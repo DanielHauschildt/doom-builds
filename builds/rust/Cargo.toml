@@ -9,6 +9,11 @@ name = "doom-rs"
 path = "src/main.rs"
 
 [dependencies]
+sdl2 = { version = "0.37", optional = true }
+
+[features]
+default = ["window"]
+window = ["sdl2"]
 
 [profile.release]
 opt-level = 3

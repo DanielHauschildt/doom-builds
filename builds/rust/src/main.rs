@@ -15,6 +15,8 @@ mod tables;
 mod ui;
 mod user;
 mod wad;
+#[cfg(feature = "window")]
+mod window;
 
 use game::*;
 use std::io::Write;
@@ -65,10 +67,44 @@ fn main() {
         Some(r)
     };
 
-    let Some(demo) = val("-playdemo") else {
-        eprintln!("usage: doom-rs -iwad <wad> -playdemo <demo> [-nodraw] [-statehash file] [-statedump tic] [-maxtics n]");
-        std::process::exit(1);
-    };
+    let demo = val("-playdemo");
+    if demo.is_none() || arg("-window").is_some() {
+        #[cfg(feature = "window")]
+        {
+            let mut r = rend.unwrap_or_else(|| render::Renderer::new(&g));
+            if let Some(d) = demo.as_ref() {
+                g.singledemo = true;
+                g.g_defered_play_demo(d);
+            } else {
+                // new game: -warp e m | -warp m, -skill 1..5
+                let skill = val("-skill").and_then(|s| s.parse::<i32>().ok()).unwrap_or(3) - 1;
+                let (mut ep, mut map) = (1, 1);
+                if let Some(i) = arg("-warp") {
+                    let a: Option<i32> = args.get(i + 1).and_then(|s| s.parse().ok());
+                    let b: Option<i32> = args.get(i + 2).and_then(|s| s.parse().ok());
+                    if g.gamemode == GameMode::Commercial {
+                        map = a.unwrap_or(1);
+                    } else {
+                        ep = a.unwrap_or(1);
+                        map = b.unwrap_or(1);
+                    }
+                }
+                g.playeringame[0] = true;
+                g.g_defered_init_new(skill.clamp(0, 4), ep, map);
+            }
+            if let Err(e) = window::run(&mut g, &mut r, demo.is_some()) {
+                eprintln!("window: {}", e);
+                std::process::exit(1);
+            }
+            return;
+        }
+        #[cfg(not(feature = "window"))]
+        {
+            eprintln!("usage: doom-rs -iwad <wad> -playdemo <demo> [-nodraw] [-statehash file] [-statedump tic] [-maxtics n]");
+            std::process::exit(1);
+        }
+    }
+    let demo = demo.unwrap();
     g.singledemo = true;
     g.g_defered_play_demo(&demo);
 
