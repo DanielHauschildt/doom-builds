@@ -378,8 +378,9 @@ P_TryMove(thing, x, y) -> bool:
     thing.x := x; thing.y := y
     P_SetThingPosition(thing)
     if !(thing.flags & (MF_TELEPORT | MF_NOCLIP)):
-        while numspechit > 0:                       // C: while (numspechit--)
-            numspechit--
+        loop:                                       // C: while (numspechit--)  (ch16 §16.6.2)
+            old := numspechit; numspechit := old - 1   // decrement ALWAYS happens
+            if old == 0: break                      // leaves numspechit == -1
             ld := spechit[numspechit]               // LAST touched first
             side := P_PointOnLineSide(thing.x, thing.y, ld)
             oldside := P_PointOnLineSide(oldx, oldy, ld)
@@ -391,8 +392,9 @@ P_TryMove(thing, x, y) -> bool:
 - The step-up test (24 units) is strict `>`; a step of exactly 24 is allowed.
 - `z` is not changed here; `P_ZMovement` snaps the mover to the new floor next.
 - `P_CrossSpecialLine` may teleport the thing (`P_TeleportMove` resets `numspechit := 0`
-  and the globals). The loop then ends (`numspechit` is 0; C leaves it at −1, harmless
-  because every user resets it first).
+  and the globals). The loop then ends with `numspechit == -1`, exactly as in the non-teleport case:
+  the post-decrement leaves −1 in every case, and −1 is hashed (ch14 T), so it is **not**
+  harmless (ch16 §16.6.2).
 - Specials are processed in reverse order of discovery, not in crossing order.
 
 ### P_ThingHeightClip

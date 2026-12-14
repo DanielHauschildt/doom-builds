@@ -150,6 +150,7 @@ for i in 0 .. sec.linecount-1:              // the sector's line list, in order
 if actor.target == null: return false
 pl   := actor.target
 dist := P_AproxDistance(pl.x - actor.x, pl.y - actor.y)
+// range below is the >= v1.5 rule; v1.2 uses plain MELEERANGE (ch16 §16.5.3)
 if dist >= MELEERANGE - 20*FRACUNIT + pl.info.radius: return false
 if not P_CheckSight(actor, actor.target): return false
 return true
@@ -391,7 +392,7 @@ A_Chase(actor):
     if actor.reactiontime != 0: actor.reactiontime -= 1
 
     if actor.threshold != 0:
-        if actor.target == null or actor.target.health <= 0: actor.threshold := 0
+        if actor.target == null or actor.target.health <= 0: actor.threshold := 0   // v1.2: no such test, always -= 1 (ch16 §16.5.4)
         else: actor.threshold -= 1
 
     // turn toward movedir, 45° per call
@@ -568,10 +569,12 @@ P_SpawnMissile(actor, actor.target, MT_TROOPSHOT)
 ```
 if actor.target == null: return
 A_FaceTarget(actor)
-if P_CheckMeleeRange(actor):
+if P_CheckMeleeRange(actor):                    // v1.2: no range test; P_Random always drawn
     damage := ((P_Random() % 10) + 1) * 4       // [RNG] 4..40
-    P_DamageMobj(actor.target, actor, actor, damage)
+    P_DamageMobj(actor.target, actor, actor, damage)   // v1.2: P_LineAttack(MELEERANGE, slope 0) instead
 ```
+The melee-range, A_Chase and A_SargAttack rules above are the >= v1.5 rules. v1.2 differs
+(see ch16 §16.5.3–16.5.5).
 No sound plays here. The bite sound is the demon's `attacksound`, which A_Chase played on
 entering the melee state. If the range check fails, nothing happens.
 
@@ -905,6 +908,10 @@ S_StartSound(mo, sound)
 ### A_BossDeath(mo)
 Called from the death states of the mancubus, baron (not the hell knight), spider
 mastermind, arachnotron and cyberdemon.
+
+The per-episode switch below is the `gameversion >= exe_ultimate` rule. Before Ultimate the
+non-commercial check is the one in ch16 §16.5.2 (any boss type on map 8, baron only in
+episode 1).
 ```
 if gamemode == commercial:
     if gamemap != 7: return

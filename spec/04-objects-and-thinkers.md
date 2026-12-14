@@ -366,13 +366,14 @@ P_ZMovement(mo):
             else if delta > 0 && dist < delta*3: mo.z += FLOATSPEED
 
     if mo.z <= mo.floorz:                                  // hit floor
-        if mo.flags & MF_SKULLFLY: mo.momz := -mo.momz     // bounce
+        if (mo.flags & MF_SKULLFLY) && gameversion >= exe_ultimate: mo.momz := -mo.momz   // bounce (ch16 §16.5.1)
         if mo.momz < 0:
             if mo.player && mo.momz < -GRAVITY*8:
                 mo.player.deltaviewheight := mo.momz >> 3
                 S_StartSound(mo, sfx_oof)
             mo.momz := 0
         mo.z := mo.floorz
+        if (mo.flags & MF_SKULLFLY) && gameversion < exe_ultimate: mo.momz := -mo.momz    // v1.2-v1.9, Hacx: negate AFTER landing (ch16 §16.5.1)
         if (mo.flags & MF_MISSILE) && !(mo.flags & MF_NOCLIP):
             P_ExplodeMissile(mo); return
     else if !(mo.flags & MF_NOGRAVITY):

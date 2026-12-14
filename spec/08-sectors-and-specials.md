@@ -88,11 +88,13 @@ height := currentheight; h := 0
 for i in 0 .. sec->linecount-1:
     other := getNextSector(sec->lines[i], sec); if !other: continue
     if other->floorheight > height: heightlist[h++] := other->floorheight
-    if h >= 20: break            // MAX_ADJOINING_SECTORS = 20
-if h == 0: return currentheight
+    if h >= 20: break            // linuxdoom only; the DOS rule is below
+if h == 0: return currentheight  // v1.2: return 0 (ch16 §16.5.10)
 return min(heightlist[0 .. h-1])
 ```
-This is the linuxdoom behaviour. The list is per *line*, not per distinct sector. Once 20
+**Reference (DOS) rule, which wins (ch13 #9):** the list holds 22 entries; the 23rd is a
+fatal error ("more than 22 adjoining sectors"); there is no stop-at-20. The rest of this
+paragraph describes the linuxdoom behaviour. The list is per *line*, not per distinct sector. Once 20
 entries have been collected (counting only lines whose neighbour is higher), scanning
 **stops**: lines after that point are ignored even if they lead to a lower "next higher"
 floor. The `h >= 20` check runs after each line, including lines that added nothing.
@@ -283,8 +285,8 @@ and so are the deathmatch player spawns. Order:
    sequence is one `P_Random` for each sector of type 1, 2, 3 or 4, in sector index order.
    Types 12, 13, 8, 10, 14 and 17 use none.
 4. Lines in index order: every line with `special == 48` is appended to
-   `linespeciallist[numlinespecials++]`. `MAXLINEANIMS = 64`, and there is **no bounds
-   check**: the original overflows. A safe implementation can grow the list instead.
+   `linespeciallist[numlinespecials++]`. `MAXLINEANIMS = 64`. The reference stops with a
+   fatal error when there are more than 64 scrollers (66 for v1.2); it does not overflow.
 5. Set `activeceilings[0..29] := NULL` and `activeplats[0..29] := NULL`, and zero
    `buttonlist[0..15]`.
 
@@ -303,6 +305,15 @@ non-player things can trigger it. Speeds are per tic (1 = FRACUNIT). "−8" mean
   called only when the `EV_` function returned non-zero. A failed S1 switch stays usable.
   Exceptions: 11, 51 (always cleared) and the 138/139 SR lights (texture always swapped).
 - **G1:** the special is cleared unconditionally.
+
+Numeric `type` values (hashed as integers, ch14 T). **Not from the reference: linuxdoom
+declaration order, as used by the Rust build (all 8 demos agree).** vldoor_e: normal=0,
+close30ThenOpen=1, close=2, open=3, raiseIn5Mins=4, blazeRaise=5, blazeOpen=6, blazeClose=7.
+floor_e: lowerFloor=0, lowerFloorToLowest=1, turboLower=2, raiseFloor=3, raiseFloorToNearest=4,
+raiseToTexture=5, lowerAndChange=6, raiseFloor24=7, raiseFloor24AndChange=8,
+raiseFloorCrush=9, raiseFloorTurbo=10, donutRaise=11, raiseFloor512=12. ceiling_e:
+lowerToFloor=0, raiseToHighest=1, lowerAndCrush=2, crushAndRaise=3, fastCrushAndRaise=4,
+silentCrushAndRaise=5. (`close30` below is `close30ThenOpen`.)
 
 Door types (vldoor_e): normal = open, wait 150, close; open = stay open; close = close and
 stay closed; close30 = close, wait 1050, reopen. "blaze" types are the same at speed 8.
@@ -638,7 +649,7 @@ For each tagged sector without `specialdata`: `rtn := 1`, create the thinker,
 |---|---|---|---|
 | lowerFloor | −1 | 1 | HFS (may be **above** the floor → instant snap up) |
 | lowerFloorToLowest | −1 | 1 | LFS |
-| turboLower | −1 | 4 | HFS, then `+8` if `HFS != sec->floorheight` |
+| turboLower | −1 | 4 | HFS, then `+8` if `HFS != sec->floorheight` (v1.2: always `+8`; ch16 §16.5.13) |
 | raiseFloor | +1 | 1 | LCS; if > `sec->ceilingheight` then use `sec->ceilingheight` |
 | raiseFloorCrush | +1 | 1 | same as raiseFloor, then `−8`; `crush := true` |
 | raiseFloorTurbo | +1 | 4 | NHF(sec, floorheight) |
@@ -674,10 +685,14 @@ while i < sec->linecount:                // NB: 'sec' is reassigned inside the l
             sec := getSector(secnum, i, 1)
         else:
             sec := getSector(secnum, i, 0)
-        if sec->floorheight == dest:
+        if sec->floorheight == dest:       // v1.2 (< 1.5): test is absent, first two-sided line wins (ch16 §16.5.13)
             floor->texture := sec->floorpic; floor->newspecial := sec->special; break
     i++
 ```
+Loop guard (Rust build, CHANGELOG #7; not exercised by the demos): if the bound read from the
+reassigned `sec` exceeds the original sector's line count, stop the loop there instead of
+reading past the list.
+
 `getSide`/`getSector` index the **original** sector (`secnum`). The loop bound, however, is
 read from the **reassigned** `sec`, which is the neighbour last examined. This changes how
 many lines are scanned, and can read past the original sector's line list. The new
@@ -712,9 +727,10 @@ while (secnum := P_FindSectorFromLineTag(line, secnum)) >= 0:
     while ok
 return rtn
 ```
-- Stair floors do **not** set `type` or `crush` (they are uninitialized). Implement them as
-  `crush := false` and a type other than donutRaise. Since direction is +1, only donutRaise
-  would ever matter.
+- Stair floors set `type := lowerFloor (0)` and `crush := 10` on every step (first and
+  later); `texture` and `newspecial` stay 0 (ch16 §16.6.1). Because `10 != 1`, a blocked
+  step backs off (it does not keep the new height), but each `P_ChangeSector` can still
+  damage things.
 - **Stair bug 1:** the outer tag search resumes from the **last step's** sector index
   (`secnum` was overwritten), not from the tagged sector. Tagged sectors whose index is not
   above the last step are skipped.
@@ -827,8 +843,9 @@ case up:
       count := wait; status := down; sound sfx_pstart
   elif res == pastdest:
       count := wait; status := waiting; sound sfx_pstop
-      if type in {blazeDWUS, downWaitUpStay, raiseAndChange, raiseToNearestAndChange}:
-          P_RemoveActivePlat(plat)
+      if type in {blazeDWUS, downWaitUpStay, raiseAndChange}: P_RemoveActivePlat(plat)
+      if type == raiseToNearestAndChange and gameversion > exe_doom_1_2: P_RemoveActivePlat(plat)
+          // v1.2: the plat is never removed (ch16 §16.5.14)
 case down:
   res := T_MovePlane(sector, speed, low, false, 0, -1)
   if res == pastdest: count := wait; status := waiting; sound sfx_pstop
@@ -1028,7 +1045,7 @@ for i in 0 .. numsectors-1 with sectors[i].tag == line->tag:
         if m->subsector->sector != &sectors[i]: continue
         oldx, oldy, oldz := thing->x, y, z
         if !P_TeleportMove(thing, m->x, m->y): return 0
-        thing->z := thing->floorz
+        if gameversion != exe_final: thing->z := thing->floorz     // ch16 §16.5.15
         if thing->player: player->viewz := thing->z + player->viewheight
         fog := P_SpawnMobj(oldx, oldy, oldz, MT_TFOG)            // [RNG] (lastlook)
         S_StartSound(fog, sfx_telept)
@@ -1122,6 +1139,10 @@ tic (chapter 01). Everything else in the current tic still runs.
     - `floormove_t.newspecial` for a floor,
     - `plat_t.wait` for a plat.
 
+    Field-map implementation (Rust build, CHANGELOG #6): a use of a door line on a sector
+    whose `specialdata` is a ceiling writes `speed := -1`, on a floor `newspecial := -1`,
+    on a plat `wait := -1`. Not exercised by the demos.
+
     The value is never −1 in practice, so a player's use writes −1 into that field and
     returns. Results:
     - A plat gets `wait = −1`, so its next wait lasts about 2³² tics (the lift freezes).
@@ -1146,24 +1167,25 @@ tic (chapter 01). Everything else in the current tic still runs.
 21. **Ceiling list full:** the ceiling is silently untracked and never removed. **Plat list
     full:** I_Error.
 22. **Exit switch** plays `sfx_swtchn` (§12.2).
-23. **P_FindNextHighestFloor** stops scanning after 20 qualifying lines (linuxdoom).
+23. **P_FindNextHighestFloor** stops scanning after 20 qualifying lines (linuxdoom only; the reference uses the 22-entry rule, ch13 #9).
 24. **HFS floor of −500, HCS floor of 0** when no neighbour exceeds them.
-25. **Scrolling list overflow** past 64 lines (memory corruption in the original;
-    MAXLINEANIMS).
+25. **Scrolling list overflow** past 64 lines (MAXLINEANIMS): fatal error in the reference
+    (66 for v1.2), see §5 item 4.
 
 ---
 
 ## 17. Open issues / implementation guidance
 
 - **Uninitialized fields** (the original uses non-zeroed zone memory):
-  - stair floors: `type`, `crush`, `texture`, `newspecial`;
+  - stair floors: `texture`, `newspecial` (zero them; `type` and `crush` are set, see §8.3);
   - lowerAndChange `newspecial` when no neighbour matches;
   - door-close-in-30: `topheight` and `topwait`;
   - raise*Change plats: `low`.
 
   These affect play only in unusual situations: a crushed stair, a blocked 30-second door,
-  or a blocked change-plat. Recommended: zero-initialize every thinker. For the stair
-  `crush` field this matches the observed behaviour (stairs do not crush).
+  or a blocked change-plat. Recommended: zero-initialize every thinker, **except** the stair `crush`
+  field, which is 10: stairs **do** damage things (10 hp every 4th tic) but back off when
+  blocked (ch16 §16.6.1).
 - **Donut with a one-sided line** in the ring sector before a valid line reads through a
   NULL `s3` in the original. Treat it as an error or follow your target port's emulation
   (chapter 13).

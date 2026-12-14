@@ -16,7 +16,7 @@ i386 memory). Structure layouts below are the 32-bit gcc/i386 layout of linuxdoo
 
 | Offset | Size | Field | Written from (`G_BeginRecording`) | Read into (`G_DoPlayDemo`) |
 |---|---|---|---|---|
-| 0 | 1 | version | `VERSION` (110 linuxdoom; 109 DOS v1.9) | must equal `VERSION` (§1.3) |
+| 0 | 1 | version | `VERSION` (110 linuxdoom; 109 DOS v1.9) | must equal `G_VanillaVersionCode()` (109 for 1.9/Ultimate; §1.3, ch16 §16.5.18) |
 | 1 | 1 | skill | `gameskill` (0..4) | local `skill` |
 | 2 | 1 | episode | `gameepisode` (1..4; 1 for DOOM II) | local `episode` |
 | 3 | 1 | map | `gamemap` | local `map` |
@@ -50,9 +50,10 @@ Total length = 13 + 4 · (number of players) · (number of tics) + 1.
 linuxdoom-1.10 accepts only version byte 110 and rejects (prints "Demo is from a different
 game version!" and does nothing else) the 109 demos stored in retail IWADs. The format of
 v1.9 (109) demos is byte-identical; since the IWAD demos are the acceptance tests
-(chapter 13), a reimplementation **must accept 109** (and should accept 110). Pre-1.4
-demos (no version byte; 7-byte header `skill, episode, map, playeringame[4]`) are not
-supported by either v1.9 or linuxdoom.
+(chapter 13), a reimplementation **must accept 109**. The reference rejects every version byte except
+`G_VanillaVersionCode()` (109 for 1.9/Ultimate), plus bytes 0–4 (pre-1.4 demos: no version
+byte; 7-byte header `skill, episode, map, playeringame[4]`) only under v1.2 (ch16 §16.5.18);
+110 is rejected.
 
 On rejection the original leaves `gameaction = ga_nothing` and the previous `gamestate`
 unchanged: in the attract loop from a page this immediately advances to the next item

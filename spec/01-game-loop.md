@@ -354,8 +354,9 @@ The found file becomes `wadfiles[0]`.
 a reimplementation should also accept an explicit `-iwad <path>` and classify by lump
 content when the name is unknown: `MAP01` present → commercial; else `E4M1` → retail;
 else `E3M1` → registered; else `E1M1` → shareware. (Freedoom: `freedoom2.wad` →
-commercial, `freedoom1.wad` → retail.) The *mode*, not the file name, is what all later
-logic depends on.
+commercial, `freedoom1.wad` → retail.) The *mission* (doom / doom2 / tnt / plutonia) comes from the file name; the *mode* comes
+from the `E4M1` / `E3M1` lumps (ch16 §16.2), and the version-dependent logic then keys on
+`gameversion` (ch16 §16.2.3).
 
 ### 3.3 `D_DoomMain` — order of operations
 
@@ -725,10 +726,12 @@ Demos do not store it.
 ```
 if paused: paused := false; S_ResumeSound()
 if skill > sk_nightmare: skill := sk_nightmare
-if episode < 1: episode := 1
-if gamemode == retail:        episode := min(episode, 4)
-else if gamemode == shareware: episode := min(episode, 1)
-else:                          episode := min(episode, 3)       // registered, commercial, indetermined
+if gameversion >= exe_ultimate:              // ch16 §16.5.17 (the linuxdoom gamemode clamp is not the reference)
+    if episode == 0: episode := 4            // no other clamping
+else:
+    if episode < 1: episode := 1
+    if episode > 3: episode := 3
+if episode > 1 and gamemode == shareware: episode := 1
 if map < 1: map := 1
 if map > 9 and gamemode != commercial: map := 9
 M_ClearRandom()                     // rndindex := prndindex := 0  (both RNGs)
@@ -1053,7 +1056,8 @@ A page with `pagetic = N` is therefore ticked `N+1` times before the advance is 
 ```
 players[consoleplayer].playerstate := PST_LIVE
 advancedemo := false; usergame := false; paused := false; gameaction := ga_nothing
-demosequence := (demosequence + 1) % (gamemode == retail ? 7 : 6)
+demosequence := (demosequence + 1) % ((gameversion == exe_ultimate or gameversion == exe_final) ? 7 : 6)
+// (see ch16 §16.5.19; not gamemode == retail)
 ```
 
 | `demosequence` | shareware / registered / indetermined | retail | commercial |
@@ -1062,7 +1066,7 @@ demosequence := (demosequence + 1) % (gamemode == retail ? 7 : 6)
 | 1 | play `demo1` | same | same |
 | 2 | page `CREDIT`, 200 | same | same |
 | 3 | play `demo2` | same | same |
-| 4 | page `HELP2`, 200 | page `CREDIT`, 200 | page `TITLEPIC`, 385, music `mus_dm2ttl` |
+| 4 | page `HELP2`, 200 (page `CREDIT` if `gameversion >= exe_ultimate`) | page `CREDIT`, 200 | page `TITLEPIC`, 385, music `mus_dm2ttl` |
 | 5 | play `demo3` | same | same |
 | 6 | — | play `demo4` | — |
 

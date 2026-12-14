@@ -53,3 +53,32 @@ Found while building `builds/rust` (doom-rs) from the spec. Format: tic / sectio
     during a melt is the fully revealed end screen (the melt loop runs until `done`), so I
     skip drawing intermediate melt steps and only consume the 320 `M_Random` calls of
     `wipe_initMelt`.
+
+## Round 1 spec fixes
+
+Applied 2026-12-14 from ch16 §16.8 and the "Rust build — spec issues" list above.
+
+- ch04, P_ZMovement: skull-fly momz negation gated on `gameversion >= exe_ultimate`, else after `z := floorz`.
+- ch05, P_TryMove pseudocode: loop is the post-decrement `while (numspechit--)`, ends at −1.
+- ch05, P_TryMove notes: −1 after a teleport is not harmless; it is hashed.
+- ch06, A_BossDeath: per-episode switch marked as the >= Ultimate rule; pointer to ch16 §16.5.2.
+- ch06, P_CheckMeleeRange / A_Chase / A_SargAttack: marked as >= 1.5 rules; v1.2 differs (ch16 §16.5.3–5).
+- ch08, §8.3 EV_BuildStairs: stairs set `type = lowerFloor`, `crush = 10`.
+- ch08, §17: stair `crush` exception to zero-initialization; stairs damage but back off.
+- ch08, §2 P_FindNextHighestFloor: reference 22-entry rule (ch13 #9); empty list per version; §16 item 23 aligned.
+- ch08, §5 item 4 and §16 item 25: MAXLINEANIMS overflow is a fatal error (66 for v1.2).
+- ch08, §14 EV_Teleport: `z := floorz` skipped for `exe_final`.
+- ch08, §10.1 T_PlatRaise: raiseToNearestAndChange removed only if `gameversion > exe_doom_1_2`.
+- ch08, §8.2 turboLower / lowerAndChange: v1.2 differences noted.
+- ch01, §7.1 G_InitNew: episode clamp replaced with the ch16 §16.5.17 version-based rule.
+- ch01, §10.2 D_DoAdvanceDemo: modulus keyed on `exe_ultimate`/`exe_final`; page 4 CREDIT if >= Ultimate.
+- ch01, §3.2 IWAD detection: mission from file name, mode from E4M1/E3M1 lumps.
+- ch12, §1.1 and §1.3: demo version check is `G_VanillaVersionCode()`; 110 rejected; 0–4 only under v1.2.
+- ch08, §7 (CHANGELOG #4): added numeric values of vldoor_e, floor_e, ceiling_e (linuxdoom declaration order; ch16 has no list, marked as such).
+- ch08, §16 quirk 14 (CHANGELOG #6): added field-map form of the EV_VerticalDoor aliasing.
+- ch08, §8.2 lowerAndChange (CHANGELOG #7): loop guard when the bound exceeds the original line count.
+- ch09, §3.1 R_GenerateComposite (CHANGELOG #8): clipped posts copy from the start of the post data.
+- ch09, §14 wipe (CHANGELOG #10): frame after a melt tic is the fully revealed end screen; still consume 320 M_Random.
+- ch14, Frame output (CHANGELOG #9): default screenblocks 9, high detail, `-screenblocks` / `-detail` overrides.
+- ch16, §16.8: added "Applied to chapters on 2026-12-14."
+- Skipped: ch13 #1, #25, #26, #27 (already fixed); CHANGELOG #1, #2, #3, #5 are covered by §16.8 items.

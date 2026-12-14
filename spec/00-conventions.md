@@ -75,3 +75,4 @@ Do **not** regenerate trig tables from `sin()`; use the files.
 | 13-conformance.md | acceptance tests, known linuxdoom vs DOS v1.9 differences, build order for an agent |
 | 14-state-hash.md | per-tic state hash, CLI options every implementation must offer |
 | 15-iwad-dehacked.md | the DEHACKED subset needed for Freedoom IWADs |
+| 16-game-versions.md | executable-version profiles (v1.2 … Final Doom) and every version-dependent rule |

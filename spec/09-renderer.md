@@ -293,7 +293,10 @@ computes `position = originy + topdelta` and `count = length`. If `position < 0`
 `count += position` and `position = 0`. If `position + count > height`, it sets
 `count = height - position`. If `count > 0`, it copies `count` bytes to
 `block[colofs[x] + position]`. Later patches overwrite earlier ones. Bytes that no patch
-covers are uninitialized in the original; define them as 0.
+covers are uninitialized in the original; define them as 0. When a post is clipped at the
+top (`position < 0`), the bytes are copied from the **start** of the post data (the source
+pointer is not advanced by the clipped amount); no Freedoom texture is affected (Rust build,
+CHANGELOG #8).
 
 `R_GetColumn(tex, col)`:
 ```
@@ -1590,6 +1593,10 @@ slides down. The function returns true only on the first step in which **no** co
 still active. That is one step after the last column reaches 200, and that step may be
 inside the same `ticks` batch. Each step corresponds to one 35 Hz tic of real time.
 `wipe_exitMelt` frees `y`.
+
+For frame dumps/video (ch14), the frame "after that tic" during a melt is the fully revealed
+end screen; intermediate melt steps need not be drawn, but the 320 `M_Random` calls of
+`wipe_initMelt` must still be consumed (CHANGELOG #10).
 
 ---
 

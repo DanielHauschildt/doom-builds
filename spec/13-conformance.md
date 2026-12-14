@@ -9,7 +9,7 @@ Every item marked ✔ was checked against Chocolate Doom's source.
 
 | # | Topic | Rule | Sync? | |
 |---|---|---|---|---|
-| 1 | Demo version | Accept demo version byte 109 (all IWAD demos) as well as 110 | yes | ✔ |
+| 1 | Demo version | Accept exactly the version byte(s) of the emulated executable (109 for v1.9 and Ultimate; see chapter 16 §16.2); any other is fatal | yes | ✔ |
 | 2 | `P_Random() - P_Random()` | Left call first (spread, fuzz, blood). Confirmed by reference demo sync | yes | ✔ |
 | 3 | FixedDiv | 64-bit integer division truncating toward zero is bit-identical to the original's double path (proof: \|a\|·2^16 < 2^53; 3 M random + boundary cases, 0 mismatches); overflow guard as chapter 02 | yes | ✔ |
 | 4 | Spechit overflow | Emulate as chapter 05 Quirk 6 (entries 9–14, base `0x01C09C98`, `+ line_index * 0x3E`) | yes | ✔ |
@@ -33,7 +33,9 @@ Every item marked ✔ was checked against Chocolate Doom's source.
 | 22 | Short REJECT lump | missing bytes read as 0 (documented divergence; affects only odd PWADs) | rare | |
 | 23 | Donut on a one-sided ring line | undefined in the original; treat the missing sector as "no donut" (do nothing) | rare | |
 | 24 | MAP30 after loading a save | brain-target list is not saved; spitting with 0 targets: do nothing (the original divides by zero) | rare | |
-| 25 | Thinker fields the original leaves unset | zero | rare | |
+| 25 | Thinker fields the original leaves unset | zero, **except** stair steps (`EV_BuildStairs`): `crush = 10` (emulates the original's uninitialized value: not false, not true), `type = 0` | yes | ✔ |
+| 26 | Game version | Behavior depends on the emulated executable (freedoom1 → Ultimate, freedoom2 → v1.9); chapter 16 lists every branch and its §16.8 corrections override chapters 01–12 | yes | ✔ |
+| 27 | `numspechit` after `P_TryMove` | C post-decrement loop: ends at −1 (hashed in chapter 14) | yes | ✔ |
 
 ## 13.2 Acceptance tests
 
