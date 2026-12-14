@@ -136,6 +136,13 @@ pub fn run(g: &mut Game, r: &mut Renderer, demo: bool) -> Result<(), String> {
     let tc = canvas.texture_creator();
     let mut tex = tc.create_texture_streaming(PixelFormatEnum::RGB24, 320, 200).map_err(|e| e.to_string())?;
     let mut pump = sdl.event_pump()?;
+    // audio is optional: run silently if no device is available
+    let audio = sdl.audio().ok().and_then(|a| {
+        let spec = sdl2::audio::AudioSpecDesired { freq: Some(crate::sound::SAMPLERATE as i32), channels: Some(2), samples: Some(512) };
+        let q: sdl2::audio::AudioQueue<i16> = a.open_queue(None, &spec).ok()?;
+        q.resume();
+        Some(q)
+    });
     let timer = sdl.timer()?;
     let start = timer.ticks() as u64;
     let mut keys = Keys::default();
@@ -163,6 +170,16 @@ pub fn run(g: &mut Game, r: &mut Renderer, demo: bool) -> Result<(), String> {
             }
             g.gametic += 1;
             tics_run += 1;
+            g.s_update_sounds();
+            if let Some(q) = audio.as_ref() {
+                let mut buf = Vec::with_capacity(crate::sound::SAMPLES_PER_TIC * 2);
+                g.s_mix(crate::sound::SAMPLES_PER_TIC, Some(&mut buf));
+                if q.size() < 11025 {
+                    let _ = q.queue_audio(&buf);
+                }
+            } else {
+                g.s_mix(crate::sound::SAMPLES_PER_TIC, None);
+            }
             ran += 1;
         }
         if tics_run < now {

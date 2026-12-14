@@ -10,6 +10,7 @@ mod maputl;
 mod mobj;
 mod pspr;
 mod render;
+mod sound;
 mod spec;
 mod tables;
 mod ui;
@@ -53,6 +54,8 @@ fn main() {
         Some((t, args.get(i + 2)?.clone()))
     });
     let videoout = val("-videoout");
+    let mut audio = val("-audioout").map(|f| sound::WavWriter::create(&f).expect("audioout file"));
+    g.snd.pitch_shift = arg("-pitchshift").is_some();
     let mut video = videoout.as_ref().map(|f| std::io::BufWriter::new(std::fs::File::create(f).expect("videoout file")));
     let mut rend = if nodraw && framedump.is_none() && video.is_none() {
         None
@@ -132,10 +135,21 @@ fn main() {
                 }
             }
         }
-        let hashed = g.gamestate == GS_LEVEL;
+        // spec/14: the original never displays the first tic of a level (leveltime 1).
+        let hashed = g.gamestate == GS_LEVEL && g.leveltime != 1;
         let tic = g.gametic;
         g.gametic += 1;
         tics += 1;
+        g.s_update_sounds();
+        if let Some(w) = audio.as_mut() {
+            let mut buf = Vec::with_capacity(sound::SAMPLES_PER_TIC * 2);
+            g.s_mix(sound::SAMPLES_PER_TIC, Some(&mut buf));
+            if hashed {
+                w.write(&buf);
+            }
+        } else {
+            g.s_mix(sound::SAMPLES_PER_TIC, None);
+        }
         if let Some(r) = rend.as_mut() {
             r.display(&mut g);
             if hashed {
@@ -157,5 +171,8 @@ fn main() {
     }
     if let Some(mut v) = video {
         v.flush().unwrap();
+    }
+    if let Some(w) = audio {
+        w.finish();
     }
 }

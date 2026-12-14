@@ -286,6 +286,7 @@ impl Game {
     }
 
     pub fn p_setup_level(&mut self) {
+        self.s_start();
         self.totalkills = 0;
         self.totalitems = 0;
         self.totalsecret = 0;

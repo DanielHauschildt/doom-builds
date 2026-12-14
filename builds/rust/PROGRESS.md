@@ -43,3 +43,14 @@
   Space/E use, 1-8 weapons, P pause, Esc quit. No menu, automap, intermission screen
   (intermission auto-advances after 10 s), no sound.
 - Smoke-tested with SDL_VIDEODRIVER=offscreen only (no display on this machine).
+
+## Sound (follow-up)
+- `src/sound.rs`: full ch11 S_StartSound/S_StartSoundAtVolume (link handling, distance
+  cutoff via S_AdjustSoundParams incl. map-8 rule, every pitch M_Random call, S_StopSound,
+  S_getChannel priority eviction, 3 game channels), S_UpdateSounds per tic, 8-voice mixer
+  (DMX lump handling, vol_lookup, pan law, one-at-a-time sfx, oldest-voice stealing).
+  Runs always (headless too) so M_Random matches the reference (status-bar face).
+- `-audioout <file.wav>`: 11025 Hz stereo s16, 315 frames per written video frame
+  (same tics as -videoout, so lengths match exactly). `-pitchshift` enables pitch
+  (default off, DOS behaviour). Window mode plays audio through an SDL2 queue.
+- No music. All 8 demos still SYNCED. Frame writes skip leveltime == 1 (coordinator change).

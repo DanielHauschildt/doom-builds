@@ -359,7 +359,7 @@ pub struct Anim {
     pub speed: i32,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum SoundOrigin {
     None,
     Mobj(usize),
@@ -549,6 +549,7 @@ pub struct Game {
     pub sounds: Vec<SoundEvent>,
     pub record_sounds: bool,
     pub ui: crate::ui::UiState,
+    pub snd: crate::sound::SoundState,
 }
 
 impl Game {
@@ -707,6 +708,7 @@ impl Game {
             sounds: Vec::new(),
             record_sounds: false,
             ui: Default::default(),
+            snd: Default::default(),
         };
         g.init_strings();
         g.apply_dehacked();
@@ -738,6 +740,7 @@ impl Game {
         if self.record_sounds {
             self.sounds.push(SoundEvent::Start(origin, sfx));
         }
+        self.s_start_sound(origin, sfx);
     }
     pub fn start_sound_mo(&mut self, mo: usize, sfx: i32) {
         self.start_sound(SoundOrigin::Mobj(mo), sfx)
@@ -746,6 +749,7 @@ impl Game {
         if self.record_sounds {
             self.sounds.push(SoundEvent::Stop(mo));
         }
+        self.s_stop_sound(SoundOrigin::Mobj(mo));
     }
 
     // ---------------- game flow ----------------
