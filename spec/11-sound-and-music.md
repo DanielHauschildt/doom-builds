@@ -254,8 +254,9 @@ Out of range: MAP33 →
 
 ## 11.4 `S_AdjustSoundParams(listener, source, &vol, &sep, &pitch)`
 
-Constants: `S_CLIPPING_DIST = 1200<<16`, `S_CLOSE_DIST = 160<<16`,
-`S_ATTENUATOR = (S_CLIPPING_DIST - S_CLOSE_DIST) >> 16 = 1040`,
+Constants: `S_CLIPPING_DIST = 1200<<16`, `S_CLOSE_DIST = 200<<16` **[DOS≠linux]**
+(linuxdoom-1.10 has 160; DOS v1.9 and the reference use 200),
+`S_ATTENUATOR = (S_CLIPPING_DIST - S_CLOSE_DIST) >> 16 = 1000`,
 `S_STEREO_SWING = 96<<16`. (Defined but unused: `S_MAX_VOLUME 127`, `S_PITCH_PERTURB`,
 `S_IFRACVOL 30`, `S_NUMCHANNELS 2`, `NORM_VOLUME`.)
 
@@ -280,7 +281,12 @@ else:
 return vol > 0
 ```
 `pitch` is not modified. Sources to the listener's left (counter-clockwise) get
-`sep < 128`. Division is C truncation.
+`sep < 128`. Division is C truncation. The distance term is truncated to whole units
+(`>> 16`) **before** the multiplication, exactly as written. With the default
+`snd_SfxVolume = 64` a source is audible iff `(1200·65536 − approx_dist) >> 16 ≥ 16`
+(e.g. a source 1183.5 units away gets `vol = 64·16/1000 = 1` and is started, consuming its
+pitch `M_Random`); with 160/1040 it would wrongly get 0. This decides whether a sound
+consumes an `M_Random`, which the status-bar face uses, so it shows in frames.
 
 ### Quirks to preserve (distance)
 
@@ -481,7 +487,7 @@ the played note).
 
 1. Fire the pistol next to a wall: one channel, `sep 128`, full volume; fire twice
    quickly: the second shot stops the first (same origin).
-2. Stand 600 units from an imp facing it: volume `snd*((1200-600)·)/1040` ≈ 0.577·max,
+2. Stand 600 units from an imp facing it: volume `snd*(1200-600)/1000` = 0.6·max,
    `sep 128`; turn 90° right: the sound pans left (`sep 32`).
 3. E1M8: a sound 3000 units away is still audible at volume 15 (internal); on E1M7
    it is silent.

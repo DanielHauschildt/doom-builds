@@ -1,0 +1,6 @@
+freedoom1 DEMO1: frames 7116, identical 7082 (99.5%), first differing frame 437, mean differing pixels 0.000%, length difference 0 frames
+freedoom1 DEMO2: frames 7088, identical 7080 (99.9%), first differing frame 800, mean differing pixels 0.000%, length difference 0 frames
+freedoom1 DEMO3: frames 6041, identical 5980 (99.0%), first differing frame 408, mean differing pixels 0.000%, length difference 0 frames
+freedoom1 DEMO4: frames 3135, identical 3124 (99.6%), first differing frame 446, mean differing pixels 0.000%, length difference 0 frames
+freedoom2 DEMO1: frames 2663, identical 2630 (98.8%), first differing frame 1, mean differing pixels 0.000%, length difference 0 frames
+freedoom2 DEMO2: frames 5443, identical 5433 (99.8%), first differing frame 443, mean differing pixels 0.000%, length difference 0 frames

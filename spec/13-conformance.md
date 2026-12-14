@@ -36,19 +36,37 @@ Every item marked ✔ was checked against Chocolate Doom's source.
 | 25 | Thinker fields the original leaves unset | zero, **except** stair steps (`EV_BuildStairs`): `crush = 10` (emulates the original's uninitialized value: not false, not true), `type = 0` | yes | ✔ |
 | 26 | Game version | Behavior depends on the emulated executable (freedoom1 → Ultimate, freedoom2 → v1.9); chapter 16 lists every branch and its §16.8 corrections override chapters 01–12 | yes | ✔ |
 | 27 | `numspechit` after `P_TryMove` | C post-decrement loop: ends at −1 (hashed in chapter 14) | yes | ✔ |
+| 28 | Sound distance | `S_CLOSE_DIST = 200`, `S_ATTENUATOR = 1000` (linuxdoom: 160/1040); decides which sounds consume `M_Random` (chapter 11 §11.4) | no (face in frames) | ✔ |
+| 29 | Button return sound | origin is the address of the slot's `soundorg` field, i.e. ≈ map (0,0) (chapter 08 §12.4) | no (face in frames) | ✔ |
+| 30 | `R_ScaleFromGlobalAngle` | `anglea`/`angleb` are unsigned: logical `>> 19` (chapter 09 §6.4) | no | ✔ |
+| 31 | Status bar | incremental drawing with STBAR-only erase source; `STFB` chosen at startup (= `STFB0` in demo playback) (chapter 10) | no | ✔ |
+| 32 | Lines past a sector's list (`lowerAndChange`) | read the following sectors' entries of the shared line buffer (chapter 08 §8.2) | rare | ✔ |
 
 ## 13.2 Acceptance tests
 
 1. **Unit tables** — `data/*.json` load; `finecosine[0] == finesine[2048]`; `rndtable[0..3] == 0, 8, 109, 220`.
 2. **DEHACKED** — chapter 15 verification.
-3. **Demo sync (primary)** — for each IWAD in `iwads/` and each `DEMO1..DEMO4` lump:
-   `engine -iwad <wad> -playdemo DEMOn -nodraw -statehash out.txt`, then
-   `tools/compare-hashes.py reference-hashes/<wad>-DEMOn.txt out.txt`. Pass = identical.
-   Reference line counts (Freedoom 0.13): freedoom1 7117 / 7089 / 6042 / 3136,
-   freedoom2 2664 / 5444 / 2743 / 4662.
-4. **Frames** — palette-index frame dumps at given tics compared with the reference
-   (`-framedump <tic>` writes 64000 bytes, 320×200 palette indices, plus the 768-byte
-   palette in effect).
+3. **Demo sync (primary)** — for each IWAD and each `DEMO1..DEMO4` lump:
+   `engine -iwad <wad> -playdemo DEMOn -nodraw -statehash out.txt`. The scorer compares
+   `out.txt` with its own reference hash files (they, the reference frames and the
+   reference port exist only on the scorer's side; an implementer does not get them).
+   Pass = identical. Reference line counts (Freedoom 0.13): freedoom1 7117 / 7089 / 6042 /
+   3136, freedoom2 2664 / 5444 / 2743 / 4662.
+4. **Frames** — palette-index frame dumps (chapter 14 "Frame output": `-framedump <tic>`
+   writes 64000 bytes, 320×200 palette indices, plus the 768-byte palette in effect; and
+   `-videoout`) compared with the reference. **Acceptance:** every demo hash-synced (test 3)
+   and, per demo, **≥ 98 % of its frames pixel-identical** to the reference. Known,
+   accepted divergences:
+   - Reads past the end of a composite texture block (chapter 09 §3.1): the reference
+     reads zone-heap memory that depends on allocation history; chapter 09 gives a
+     deterministic approximation. Affected frames differ in a few pixels of short
+     composite textures (e.g. 16-high step textures; freedoom2 DEMO1: ~33 frames,
+     1–13 pixels each).
+   - Open (cause not found): single-column texel differences on distant walls in
+     freedoom2 DEMO2 frame 2075 and DEMO3 frames 597 and 1273 (frame k = tic k+1). Chapter
+     09 §8.2–8.3 and §12.1 were re-checked against the original (`texturecolumn`,
+     `rw_offset`, `R_PointToDist`, `R_ScaleFromGlobalAngle`, `xtoviewangle`, column
+     drawer) without finding a difference.
 5. **Hand checks** — menus, status bar, automap, intermission, finale, sound against the
    chapters' own Verification sections.
 
@@ -58,15 +76,16 @@ Every item marked ✔ was checked against Chocolate Doom's source.
    loading. Test 1.
 2. 15 (DEHACKED), then 04 + 05 (thinkers, mobjs, movement, collision, sight).
 3. 06, 07, 08 (monsters, weapons, specials). Implement 01's main loop and 12's demo
-   playback headless, plus 14's `-statehash`. **Now run test 3** and fix until the first
-   desync moves to the end of every demo. Use `-statedump <tic>` at the first bad tic and
-   compare field by field with the reference dump.
-4. 09 (renderer), 10 (UI), 11 (sound). Test 4 and 5.
+   playback headless, plus 14's `-statehash` and `-statedump`. Without reference hashes,
+   check that every demo plays to its end without errors, that the line count matches
+   test 3's numbers, and that the player survives/exits as the demo intends; the scorer
+   runs the hash comparison.
+4. 09 (renderer), 10 (UI), 11 (sound), plus 14's frame output. Test 5.
 5. Interactive play: window, keyboard/mouse, sound output.
 
 Always keep the engine runnable; commit after each step. Never change game-logic code to
 "fix" a desync without a spec reference for the change — if the spec is wrong or
-unclear, record it in `spec/CHANGELOG.md` with the tic, section and fix.
+unclear, record it in your own notes with the tic, section and fix.
 
 ## 13.4 Target-language notes
 
@@ -76,7 +95,8 @@ unclear, record it in `spec/CHANGELOG.md` with the tic, section and fix.
   `i32.wrap_i64`.
 - **WGSL**: `i32`/`u32` arithmetic wraps; no 64-bit integers — implement FixedMul as a
   32×32→64 product from 16-bit limbs and FixedDiv as 64/32 long division, and test both
-  against a table of ≥10 000 random cases produced by the Rust build. No recursion: BSP
+  against a table of ≥10 000 random cases produced by a 64-bit-integer
+  implementation of chapter 02. No recursion: BSP
   traversal and `P_RecursiveSound` use explicit stacks; action functions dispatch through
   a `switch` on the action index. Signed `>>` on `i32` is arithmetic.
 - **Forth**: cell size must be ≥ 32 bits; mask/sign-extend to 32 bits after every

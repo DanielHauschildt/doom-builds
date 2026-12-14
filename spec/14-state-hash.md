@@ -119,7 +119,7 @@ Example shape: `1205 E1M1 1204 R=3f P=0a1b2c3d M=... S=... L=... T=... ALL=...`
 | `-statedump <tic>` | additionally write, for that gametic, every field above as JSON (`{"P":[...],"M":[...],...}` with field names as listed) to `<file>.<tic>.json`, for field-level diffing |
 | `-maxtics <n>` | stop after n tics (benchmark time limits) |
 
-## Scoring (used by the benchmark, see README)
+## Scoring (used by the benchmark's scorer)
 
 For a demo with reference hash file `ref` and candidate `cand`:
 **sync tics** = number of leading lines identical in both; **synced** = all lines identical
@@ -134,9 +134,10 @@ inspect: R → 02/all RNG sites, P → 04/07, M → 04/05/06/07, S/T → 08, L �
 | `-framedump <tic> <file>` | write the frame belonging to hash line `<tic>` (gametic as printed) as 64000 bytes of 320×200 palette indices (row-major) followed by the 768-byte RGB palette in effect for that frame (after gamma level 0 and `& 0xFC` per channel, as the VGA did) |
 | `-videoout <file>` | write raw RGB24 frames, 320×200, **exactly one per hashed tic**, in tic order: for each tic, the last frame displayed after that tic ran (during a screen melt several frames are shown per tic; only the last one counts). Encode with `ffmpeg -f rawvideo -pix_fmt rgb24 -s 320x200 -r 35 -i <file> -vf scale=1280:960:flags=neighbor -c:v libx264 -pix_fmt yuv420p out.mp4` |
 
-Frame view size is not given by the reference: use the config defaults `screenblocks 9`,
-high detail (`detaillevel 0`), with optional overrides `-screenblocks N` and `-detail 0|1`
-(Rust build choice, CHANGELOG #9).
+Frame view size: the reference frames use the built-in defaults `screenblocks 9` and
+high detail (`detaillevel 0`). Offer optional overrides `-screenblocks N` and `-detail 0|1`.
+Frames are written only while `gamestate == GS_LEVEL` (no frames for intermission, finale
+or title screens).
 
 The first tic of a level (the one after which `leveltime == 1`) is **never displayed** in
 the original: the first frame of a level appears only after its second tic. Write no
@@ -146,4 +147,4 @@ A frame "belongs" to tic T when it is displayed after the tic with hash line gam
 run and before the next tic runs. Rendering must never change game state: the hash file
 of a run with rendering must be identical to one with `-nodraw`.
 
-The reference supports both options (`tools/reference/statehash.c`).
+The reference implementation used for scoring supports both options.

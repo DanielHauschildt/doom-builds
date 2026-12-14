@@ -83,24 +83,23 @@ floor is **not** included. If no neighbour exists, or every neighbour is below �
 result is −500·FRACUNIT.
 
 ### P_FindNextHighestFloor(sec, currentheight)
+Reference (DOS v1.9) rule, which is the one to implement (ch13 #9):
 ```
-height := currentheight; h := 0
+height := currentheight; h := 0          // heightlist has room for 22 entries
 for i in 0 .. sec->linecount-1:
     other := getNextSector(sec->lines[i], sec); if !other: continue
-    if other->floorheight > height: heightlist[h++] := other->floorheight
-    if h >= 20: break            // linuxdoom only; the DOS rule is below
-if h == 0: return currentheight  // v1.2: return 0 (ch16 §16.5.10)
+    if other->floorheight > height:
+        if h == 21: height := other->floorheight          // stack-overwrite emulation
+        else if h == 22: fatal "Sector with more than 22 adjoining sectors"
+        heightlist[h++] := other->floorheight
+if h == 0: return (gameversion < exe_doom_1_5) ? 0 : currentheight   // ch16 §16.5.10
 return min(heightlist[0 .. h-1])
 ```
-**Reference (DOS) rule, which wins (ch13 #9):** the list holds 22 entries; the 23rd is a
-fatal error ("more than 22 adjoining sectors"); there is no stop-at-20. The rest of this
-paragraph describes the linuxdoom behaviour. The list is per *line*, not per distinct sector. Once 20
-entries have been collected (counting only lines whose neighbour is higher), scanning
-**stops**: lines after that point are ignored even if they lead to a lower "next higher"
-floor. The `h >= 20` check runs after each line, including lines that added nothing.
-linuxdoom also prints "Sector with more than 20 adjoining sectors" to stderr. (DOS v1.9 has
-no such check and overflows the stack array; see chapter 13. A linuxdoom-exact
-implementation uses the stop-at-20 rule.)
+The list is per *line*, not per distinct sector. Once 21 entries are held, the comparison
+height itself is raised to the 22nd entry's floor, so only even higher floors still qualify.
+linuxdoom-1.10 differs (do **not** implement for the reference): it stops scanning once
+`h >= 20` (checked after every line) and prints "Sector with more than 20 adjoining
+sectors" to stderr.
 
 ### P_FindLowestCeilingSurrounding(sec)
 Start with `height = MAXINT`. Take the minimum `ceilingheight` over all neighbours. The
@@ -306,8 +305,8 @@ non-player things can trigger it. Speeds are per tic (1 = FRACUNIT). "−8" mean
   Exceptions: 11, 51 (always cleared) and the 138/139 SR lights (texture always swapped).
 - **G1:** the special is cleared unconditionally.
 
-Numeric `type` values (hashed as integers, ch14 T). **Not from the reference: linuxdoom
-declaration order, as used by the Rust build (all 8 demos agree).** vldoor_e: normal=0,
+Numeric `type` values (hashed as integers, ch14 T), in the original's declaration
+order (verified against the reference). vldoor_e: normal=0,
 close30ThenOpen=1, close=2, open=3, raiseIn5Mins=4, blazeRaise=5, blazeOpen=6, blazeClose=7.
 floor_e: lowerFloor=0, lowerFloorToLowest=1, turboLower=2, raiseFloor=3, raiseFloorToNearest=4,
 raiseToTexture=5, lowerAndChange=6, raiseFloor24=7, raiseFloor24AndChange=8,
@@ -689,15 +688,18 @@ while i < sec->linecount:                // NB: 'sec' is reassigned inside the l
             floor->texture := sec->floorpic; floor->newspecial := sec->special; break
     i++
 ```
-Loop guard (Rust build, CHANGELOG #7; not exercised by the demos): if the bound read from the
-reassigned `sec` exceeds the original sector's line count, stop the loop there instead of
-reading past the list.
+Reading past the list (not exercised by the demos): all sectors' `lines` lists are
+consecutive slices of one buffer of `totallines` line pointers built by P_GroupLines in
+sector order (ch03), so `sectors[secnum].lines[i]` with `i >= sectors[secnum].linecount`
+is entry `first(secnum) + i` of that buffer, i.e. a line of a following sector. Emulate
+that; if `first(secnum) + i >= totallines` (past the whole buffer, undefined in the
+original) stop the loop.
 
 `getSide`/`getSector` index the **original** sector (`secnum`). The loop bound, however, is
 read from the **reassigned** `sec`, which is the neighbour last examined. This changes how
 many lines are scanned, and can read past the original sector's line list. The new
 floorpic and special are applied only on arrival (T_MoveFloor). If no neighbour has its
-floor at `dest`, `newspecial` is uninitialized (see Open issues).
+floor at `dest`, `newspecial` is uninitialized in the original; it is 0 (see §17).
 
 ### 8.3 EV_BuildStairs(line, type) — tagged
 ```
@@ -982,8 +984,8 @@ for i in 0 .. numswitches*2-1:
 - **Exit switch sound bug:** the special is cleared before the `== 11` test, so the exit
   switch plays `sfx_swtchn`, not `sfx_swtchx`.
 - The sound origin is `buttonlist[0].soundorg` (the first button slot's origin), not the
-  line's sector. This is usually NULL, which makes the sound non-positional. It is
-  audio-only.
+  line's sector. This is NULL when slot 0 is free, which makes the sound
+  non-positional (always started, so it always consumes its pitch `M_Random`).
 - Only the front sidedef is checked. Priority goes by switch-list index first and then
   top/mid/bottom.
 - If no texture matches, nothing happens (the special is still cleared when `!useAgain`).
@@ -996,8 +998,27 @@ is free: `I_Error("P_StartButton: no button slots left!")`. `MAXBUTTONS = 16`.
 
 ### 12.4 Button countdown (in P_UpdateSpecials)
 For i in 0..15 with `btimer != 0`: `btimer--`. When it reaches 0, set
-`sides[line->sidenum[0]].{top|mid|bottom}texture := btexture`, play `sfx_swtchn` at
-`soundorg`, then zero the whole slot.
+`sides[line->sidenum[0]].{top|mid|bottom}texture := btexture`, play `sfx_swtchn`, then
+zero the whole slot.
+
+**[QUIRK: preserve, affects `M_Random`]** The original calls
+`S_StartSound(&buttonlist[i].soundorg, sfx_swtchn)`: it passes the *address of the slot's
+pointer field*, not the sector's sound origin. `S_StartSound`/`S_AdjustSoundParams` then
+read `x`/`y` from the bytes that follow that field as if they were a mobj. In the
+reference (64-bit layout: `button_t` = 32 bytes with `soundorg` at offset 24, mobj `x`/`y`
+at offsets 24/28) this gives
+```
+origin.x := buttonlist[i+1].btimer      // raw fixed_t, i.e. < 1 map unit
+origin.y := 0                           // struct padding, always 0
+(i == 15: memory after the array; use (0, 0))
+```
+so the return sound is positioned at the **map origin (0, 0)** (to within 1/65536 unit;
+the DOS 32-bit layout gives `(btexture, btimer)` of slot i+1, also within one unit of
+(0, 0)). It is therefore played (and consumes its pitch `M_Random`, ch11) only if the
+console player is within the normal audible distance of (0, 0); otherwise
+`S_AdjustSoundParams` rejects it with no `M_Random`. Nothing is stopped by its
+`S_StopSound(origin)` (the pointer is unique). While the channel plays, its position is
+re-read through the same pointer each tic (the slot itself has been zeroed).
 
 ---
 
@@ -1139,9 +1160,9 @@ tic (chapter 01). Everything else in the current tic still runs.
     - `floormove_t.newspecial` for a floor,
     - `plat_t.wait` for a plat.
 
-    Field-map implementation (Rust build, CHANGELOG #6): a use of a door line on a sector
-    whose `specialdata` is a ceiling writes `speed := -1`, on a floor `newspecial := -1`,
-    on a plat `wait := -1`. Not exercised by the demos.
+    Field-map implementation (equivalent to the DOS layout): a use of a door line on a
+    sector whose `specialdata` is a ceiling reads/writes `speed`, on a floor `newspecial`,
+    on a plat `wait` in place of `door->direction`. Not exercised by the demos.
 
     The value is never −1 in practice, so a player's use writes −1 into that field and
     returns. Results:
@@ -1183,9 +1204,11 @@ tic (chapter 01). Everything else in the current tic still runs.
   - raise*Change plats: `low`.
 
   These affect play only in unusual situations: a crushed stair, a blocked 30-second door,
-  or a blocked change-plat. Recommended: zero-initialize every thinker, **except** the stair `crush`
-  field, which is 10: stairs **do** damage things (10 hp every 4th tic) but back off when
-  blocked (ch16 §16.6.1).
+  or a blocked change-plat, but they are hashed (ch14 T). **Rule:** the reference allocates
+  every sector-special thinker (doors, floors, ceilings, plats, lights, stairs, donuts) from
+  zero-filled memory, so every field not set by the code is **0**: zero-initialize every
+  such thinker. The only exception is the stair `crush` field, which is 10: stairs **do**
+  damage things (10 hp every 4th tic) but back off when blocked (ch16 §16.6.1).
 - **Donut with a one-sided line** in the ring sector before a valid line reads through a
   NULL `s3` in the original. Treat it as an error or follow your target port's emulation
   (chapter 13).

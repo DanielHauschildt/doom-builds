@@ -603,8 +603,8 @@ floor.crush := 10                     // STAIRS_UNINITIALIZED_CRUSH_FIELD_VALUE
 ```
 
 The original left `crush` uninitialized. Chocolate stores 10, "not 0 and not 1", to imitate
-that. `texture` and `newspecial` are never set; the reference hash tool zeroes level-special
-memory, so hash them as 0. `crush` is an `int` (Chocolate's `boolean` is `int`), so 10 stays
+that. `texture` and `newspecial` are never set; the reference allocates level-special
+thinkers zero-filled (ch08 §17), so they are 0. `crush` is an `int` (Chocolate's `boolean` is `int`), so 10 stays
 10. `T_MoveFloor` passes it to `T_MovePlane(sector, speed, dest, crush=10, 0, direction=+1)`,
 with these exact semantics:
 
@@ -659,11 +659,9 @@ P_Move (after a failed P_TryMove, numspechit != 0): same loop, ends at -1
 
 1. Choose `gameversion` as in §16.2: freedoom1 gives `exe_ultimate`, freedoom2 gives
    `exe_doom_1_9`. Accept `-gameversion`.
-2. Implement S1 with the version test. Without it, freedoom2 DEMO2 desyncs at tic 5098
-   (CHANGELOG #2).
-3. Stairs: `crush = 10`, `type = 0`. Without it, freedoom1 DEMO2 desyncs at tics 5177–5188
-   (CHANGELOG #3).
-4. `numspechit` ends at −1. Without it, freedoom2 DEMO1 desyncs at tic 18 (CHANGELOG #1).
+2. Implement S1 with the version test. Without it, freedoom2 DEMO2 desyncs at tic 5098.
+3. Stairs: `crush = 10`, `type = 0`. Without it, freedoom1 DEMO2 desyncs at tics 5177–5188.
+4. `numspechit` ends at −1. Without it, freedoom2 DEMO1 desyncs at tic 18.
 5. Use the ≥ 1.5 side of S3–S16, S18 and S21 for both IWADs. Use S2 Ultimate logic, S17
    Ultimate episode handling and the S19 7-step loop for freedoom1. Use the v1.9 logic for
    freedoom2.

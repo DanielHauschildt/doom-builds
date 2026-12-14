@@ -133,3 +133,46 @@ Applied 2026-12-14 from ch16 §16.8 and the "Rust build — spec issues" list ab
 - ch14, Frame output (CHANGELOG #9): default screenblocks 9, high detail, `-screenblocks` / `-detail` overrides.
 - ch16, §16.8: added "Applied to chapters on 2026-12-14."
 - Skipped: ch13 #1, #25, #26, #27 (already fixed); CHANGELOG #1, #2, #3, #5 are covered by §16.8 items.
+
+## Round 2 (folded into chapters)
+
+Applied 2026-12-15. Each Rust-build item checked against Chocolate Doom's source and the
+reference instrumentation (`tools/reference/`: zeroed PU_LEVSPEC, GS_LEVEL-only frame capture).
+Chapters no longer point to this file, reference hashes/frames or `tools/reference`.
+
+- #1 numspechit −1 → ch05 P_TryMove, ch13 #27 (round 1). Verified yes (`while (numspechit--)`).
+- #2 lost-soul bounce → ch04 P_ZMovement, ch16 §16.5.1 (round 1). Verified yes (`gameversion >= exe_ultimate`).
+- #3 stair crush 10 → ch08 §8.3/§17, ch13 #25, ch16 §16.6.1 (round 1). Verified yes
+  (`STAIRS_UNINITIALIZED_CRUSH_FIELD_VALUE`). ch08 §17 now states zero-filled special thinkers as a rule.
+- #4 mover enum values → ch08 §7. Verified yes (p_spec.h order); "not from the reference" hedge removed.
+- #5 P_FindNextHighestFloor → ch08 §2. Corrected: pseudocode now the reference rule incl. the
+  h == 21 "height := floor" overwrite (was only in ch13 #9); linuxdoom rule demoted to a note.
+- #6 EV_VerticalDoor aliasing → ch08 §16 quirk 14. Verified yes for plats (Chocolate writes
+  `plat->wait`); ceiling/floor field map is the DOS layout. Citation removed.
+- #7 lowerAndChange over-read → ch08 §8.2. Corrected: the original has no guard; it reads the
+  next sectors' entries of the shared P_GroupLines buffer; stop only past `totallines`. ch13 #32.
+- #8 clipped composite post → ch09 §3.1. Verified yes (source pointer not advanced).
+- #9 frame view size → ch14 Frame output. Verified yes (Chocolate defaults screenblocks 9,
+  detailLevel 0); added frames only in GS_LEVEL.
+- #10 wipe frames → ch09 §14. Verified yes (no tics run during the melt; only the last frame per tic kept).
+- #11 status bar incremental drawing → ch10 §10.1.4. Verified yes (screen 4 = STBAR(+STFB) only;
+  numbers redraw every frame, icons on change, STARMS/percent only on refresh). ch13 #31.
+- #12 R_ScaleFromGlobalAngle shift → ch09 §6.4. Verified yes: `anglea`/`angleb` are `angle_t`
+  (the spec's "int, arithmetic shift" was wrong). ch13 #30.
+- #13 STFB0 in netdemos → ch10 §10.1.2. Verified yes (loaded in ST_Init at startup, consoleplayer 0).
+- #14 composite over-read → ch09 §3.1 (deterministic zone-header approximation), ch13 §13.2 test 4
+  (accepted divergence; acceptance = all demos hash-synced and ≥ 98 % frames identical per demo).
+  Not reproducible exactly.
+- #15 sound volume → ch11 §11.4. Corrected: the build's 64-bit-no-truncation explanation was
+  wrong; the real cause is `S_CLOSE_DIST = 200` (`S_ATTENUATOR = 1000`) in DOS/Chocolate vs 160
+  (1040) in linuxdoom. The truncating formula stays. ch13 #28.
+- #16 button return sound → ch08 §12.4. Corrected: the sound is not suppressed; the original
+  passes `&buttonlist[i].soundorg`, so the origin is read from the following bytes ≈ map (0,0)
+  (64-bit: x = next slot's btimer, y = 0) and is usually out of range. ch13 #29. Also fixed
+  ch08 §12.2 "audio-only" (a NULL origin still consumes the pitch M_Random).
+- Distant-wall single-column differences (freedoom2 DEMO2 f2075, DEMO3 f597/f1273): ch09
+  R_StoreWallRange / R_RenderSegLoop / R_PointToDist / R_InitTextureMapping / R_DrawColumn /
+  R_AddLine / SlopeDiv re-checked against r_segs.c, r_main.c, r_bsp.c, r_draw.c, tables.c: no
+  difference found. Listed as open in ch13 §13.2.
+- Also: ch13 §13.2/§13.3 rewritten so reference data are scorer-only; ch13 §13.4 and ch14
+  no longer mention the Rust build or README; ch16 §16.7 CHANGELOG citations removed.

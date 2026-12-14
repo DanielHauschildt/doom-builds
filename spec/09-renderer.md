@@ -295,8 +295,7 @@ computes `position = originy + topdelta` and `count = length`. If `position < 0`
 `block[colofs[x] + position]`. Later patches overwrite earlier ones. Bytes that no patch
 covers are uninitialized in the original; define them as 0. When a post is clipped at the
 top (`position < 0`), the bytes are copied from the **start** of the post data (the source
-pointer is not advanced by the clipped amount); no Freedoom texture is affected (Rust build,
-CHANGELOG #8).
+pointer is not advanced by the clipped amount); no Freedoom texture is affected.
 
 `R_GetColumn(tex, col)`:
 ```
@@ -307,7 +306,26 @@ else: ensure composite; return (buffer = composite[tex], pos = colofs)
 The column drawers then read `source[pos + k]` for `k` in `0..127` (§12). Index `k` can
 run past the end of the post: through later post headers, into the next column's data,
 or past the end of the lump. Reads past the end of the buffer are undefined in the
-original. Define them as 0.
+original (they return whatever heap memory follows). For a **patch lump** define them as 0.
+
+**Reads past the end of a composite block** (best deterministic approximation; the
+reference reads the next zone-heap block, which depends on allocation history and cannot
+be reproduced exactly; ch13 §13.2 accepts the resulting pixel differences). Wall columns
+of short composite textures hit this: e.g. a 16-high composite read at texel 16..127 of
+its last column. The block is allocated by the zone allocator (size rounded up to a
+multiple of 8), and in the reference (64-bit) every block is followed directly by the
+next block's 40-byte header `{int32 size; 4 pad; ptr user; int32 tag; int32 id; ptr next;
+ptr prev}`, `size` including the header. Model the bytes after the composite as:
+```
+pad   := align8(compositesize) - compositesize      // bytes of padding, read as 0
+hdr   := byte offset after align8(compositesize)
+hdr+0 .. +3   : int32 LE  align8(compositesize) + 40   // "next block has the same size"
+hdr+16.. +19  : int32 LE  1                            // tag PU_STATIC
+hdr+20.. +23  : int32 LE  0x1D4A11                     // ZONEID
+everything else (padding, pointers, bytes beyond hdr+40): 0
+```
+This reproduces the observed case (the byte right after STEP4's 512-byte composite reads
+`0x28` = low byte of 0x228); deeper reads stay approximate.
 
 Consequences that must be preserved:
 - **Single-patch columns ignore `originy` and `topdelta`** **[QUIRK: preserve]**. Texel 0
@@ -547,9 +565,9 @@ If `dx == dy == 0`, `FixedDiv` overflows to `MAXINT`, and the original reads
 This uses the globals `rw_normalangle`, `rw_distance`, `viewangle`, `projection` and
 `detailshift`.
 ```
-anglea := (int32)(ANG90 + (visangle - viewangle))
-angleb := (int32)(ANG90 + (visangle - rw_normalangle))
-sinea := finesine[anglea >> 19]        // ARITHMETIC shift of a signed int
+anglea := (uint32)(ANG90 + (visangle - viewangle))      // angle_t: UNSIGNED
+angleb := (uint32)(ANG90 + (visangle - rw_normalangle))
+sinea := finesine[anglea >> 19]        // LOGICAL shift: index 0..8191, never negative
 sineb := finesine[angleb >> 19]
 num := FixedMul(projection, sineb) << detailshift
 den := FixedMul(rw_distance, sinea)
@@ -564,8 +582,11 @@ return scale
 **[QUIRK: preserve]** The clamp to `[256, 64*FRACUNIT]` makes walls very close to the
 player, or nearly edge-on, render with the wrong (capped) size.
 
-An angle `≥ ANG180` stored in an int becomes negative, and the original then indexes
-`finesine` with a negative index (−4096..−1). The original tables are laid out
+`anglea`/`angleb` are `angle_t` (unsigned), so an angle `≥ ANG180` gives an index in
+4096..8191 (a negative sine), e.g. `angleb = 0x80000000` reads `finesine[4096]`; with an
+arithmetic shift a one-column seg whose normal points exactly away from the view would
+get the wrong scale. Where the original does index with a negative `int` (out-of-range
+reads elsewhere), note that the original tables are laid out
 contiguously as `finetangent[4096]` followed by `finesine[10240]`, so
 `finesine[-k] == finetangent[4096-k]`. Conversely, `finetangent[4096+k] == finesine[k]`,
 and `R_RenderSegLoop` can read that range at extreme angles (§8.3). Implement both tables as one array
@@ -1595,8 +1616,9 @@ inside the same `ticks` batch. Each step corresponds to one 35 Hz tic of real ti
 `wipe_exitMelt` frees `y`.
 
 For frame dumps/video (ch14), the frame "after that tic" during a melt is the fully revealed
-end screen; intermediate melt steps need not be drawn, but the 320 `M_Random` calls of
-`wipe_initMelt` must still be consumed (CHANGELOG #10).
+end screen (no tic runs while the melt is in progress, so every melt step belongs to the
+same tic and only the last is kept); intermediate melt steps need not be drawn, but the
+320 `M_Random` calls of `wipe_initMelt` must still be consumed.
 
 ---
 
