@@ -3,3 +3,4 @@ builds/*/target/
 builds/**/node_modules/
 *.wad
 videos/**/*.mp4
+reference-frames/
