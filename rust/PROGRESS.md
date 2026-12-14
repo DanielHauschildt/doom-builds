@@ -34,3 +34,12 @@
 - No pixel reference is available, so frames are checked visually only.
 - Not done: automap, menus, intermission/finale screens (not needed for hashed tics),
   sound-start `M_Random` calls (affects the idle face choice only).
+
+## Window (step 3)
+- `src/window.rs` (SDL2, cargo feature `window`, on by default; build headless-only with
+  `--no-default-features`). `doom-rs -iwad X [-warp e m | -warp m] [-skill 1..5]` starts a
+  new game; `-playdemo D -window` watches a demo. 35 Hz tic clock, 960x720 4:3 window.
+- Keys: arrows/WASD move+turn, Shift run, Alt strafe, ,/. strafe, Ctrl/F fire,
+  Space/E use, 1-8 weapons, P pause, Esc quit. No menu, automap, intermission screen
+  (intermission auto-advances after 10 s), no sound.
+- Smoke-tested with SDL_VIDEODRIVER=offscreen only (no display on this machine).
