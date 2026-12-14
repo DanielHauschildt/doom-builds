@@ -42,3 +42,14 @@ Found while building `builds/rust` (doom-rs) from the spec. Format: tic / sectio
 7. **ch08 §8.2 lowerAndChange loop.** When the loop bound (from the reassigned neighbour
    sector) exceeds the original sector's line count, the original reads past the list. I stop
    the loop there. Not exercised by the demos.
+8. **ch09 §3.1 R_GenerateComposite, post clipped at the top.** When `originy + topdelta < 0`
+   the spec shortens `count` and sets `position = 0`, but does not say where the copied bytes
+   come from. I copy from the start of the post data (source pointer not advanced), which
+   matches the literal "copy `count` bytes" reading. No Freedoom texture seems affected.
+9. **ch14 "Frame output" / ch09 §5: view size for frame dumps.** The spec does not say which
+   `screenblocks`/`detaillevel` the reference frames use. I default to the config defaults
+   (screenblocks 9, high detail) and added `-screenblocks N` and `-detail 0|1`.
+10. **ch14 "Frame output" / ch09 §14: wipe frames.** "Last frame displayed after that tic"
+    during a melt is the fully revealed end screen (the melt loop runs until `done`), so I
+    skip drawing intermediate melt steps and only consume the 320 `M_Random` calls of
+    `wipe_initMelt`.

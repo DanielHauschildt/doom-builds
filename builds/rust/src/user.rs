@@ -220,7 +220,6 @@ impl Game {
     }
 
     // ---- UI tickers that do not affect game state (headless stubs) ----
-    pub fn st_ticker(&mut self) {}
     pub fn wi_start(&mut self) {
         self.wi_count = 0;
     }

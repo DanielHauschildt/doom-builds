@@ -548,6 +548,7 @@ pub struct Game {
     pub wi_count: i32,
     pub sounds: Vec<SoundEvent>,
     pub record_sounds: bool,
+    pub ui: crate::ui::UiState,
 }
 
 impl Game {
@@ -705,6 +706,7 @@ impl Game {
             wi_count: 0,
             sounds: Vec::new(),
             record_sounds: false,
+            ui: Default::default(),
         };
         g.init_strings();
         g.apply_dehacked();
@@ -818,6 +820,9 @@ impl Game {
         self.skyflatnum = self.flat_num("F_SKY1");
         // DOS v1.9 (chapter 13): sky only set in G_InitNew; nothing here
         self.levelstarttic = self.gametic;
+        if self.ui.wipegamestate == GS_LEVEL {
+            self.ui.wipegamestate = -1;
+        }
         self.gamestate = GS_LEVEL;
         for i in 0..MAXPLAYERS {
             if self.playeringame[i] && self.players[i].playerstate == PST_DEAD {
@@ -1200,6 +1205,7 @@ impl Game {
             GS_LEVEL => {
                 self.p_ticker();
                 self.st_ticker();
+                self.hu_ticker();
             }
             GS_INTERMISSION => self.wi_ticker(),
             GS_FINALE => self.f_ticker(),
