@@ -21,3 +21,16 @@
 - Headless playback of a whole demo takes ~0.5 s (release build).
 - Method for locating desyncs without reference dumps: dump own state (-statedump), then
   brute-force single-field changes against the reference section hash (FNV is cheap).
+
+## Renderer (step 2)
+- `src/render.rs`: full ch09 software renderer (BSP, segs, visplanes with packed DOS span
+  drawer, sky, sprites with silhouette clipping, masked mid textures, psprites, fuzz,
+  translation, low detail, all view sizes, border), status bar + HUD message line (ch10),
+  palette effects (ST_doPaletteStuff), wipe bookkeeping (320 M_Random calls).
+- `src/ui.rs`: ST_Ticker face logic, HU_Ticker message timing, palette selection.
+- CLI: `-framedump <tic> <file>`, `-videoout <file.rgb>`, `-screenblocks N`, `-detail 0|1`.
+- Rendering on: all 8 demos still SYNCED (hash identical with and without drawing).
+  Full demo with video output ~3.7 s (f1 DEMO1, 7117 frames).
+- No pixel reference is available, so frames are checked visually only.
+- Not done: automap, menus, intermission/finale screens (not needed for hashed tics),
+  sound-start `M_Random` calls (affects the idle face choice only).

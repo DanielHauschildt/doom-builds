@@ -222,6 +222,9 @@ impl Game {
         if self.deathmatch != 0 {
             self.players[pn].cards = [true; 6];
         }
+        if pn == self.consoleplayer {
+            self.st_hu_start();
+        }
     }
 
     pub fn p_spawn_map_thing(&mut self, mt: &MapThing) {
