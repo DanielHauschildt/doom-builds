@@ -1,0 +1,16 @@
+[package]
+name = "doom-rs"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-2.0"
+
+[[bin]]
+name = "doom-rs"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+debug = 1
+overflow-checks = false
