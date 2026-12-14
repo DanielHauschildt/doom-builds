@@ -163,6 +163,7 @@ fn main() {
                 if let Some(v) = video.as_mut() {
                     v.write_all(&r.frame_rgb()).unwrap();
                 }
+                r.frame_no += 1;
             }
         }
     }

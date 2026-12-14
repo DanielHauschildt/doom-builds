@@ -30,6 +30,11 @@ pub struct UiState {
     pub show_messages: bool,
     // display
     pub wipegamestate: i32,
+    // status bar widget memory (incremental drawing, st_lib)
+    pub st_firsttime: bool,
+    pub arms_old: [i32; 6],
+    pub face_old: i32,
+    pub keys_old: [i32; 3],
 }
 
 impl Default for UiState {
@@ -55,6 +60,10 @@ impl Default for UiState {
             message_text: String::new(),
             show_messages: true,
             wipegamestate: GS_DEMOSCREEN,
+            st_firsttime: true,
+            arms_old: [-1; 6],
+            face_old: -1,
+            keys_old: [-1; 3],
         }
     }
 }
@@ -70,6 +79,10 @@ impl Game {
         u.st_oldhealth = -1;
         u.oldweaponsowned = self.players[pn].weaponowned;
         u.keyboxes = [-1; 3];
+        u.st_firsttime = true;
+        u.arms_old = [-1; 6];
+        u.face_old = -1;
+        u.keys_old = [-1; 3];
         u.message_on = false;
         u.message_dontfuckwithme = false;
         u.message_nottobefuckedwith = false;

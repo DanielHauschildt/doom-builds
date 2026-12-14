@@ -267,6 +267,10 @@ pub struct Renderer {
     oldgamestate: i32,
     borderdrawcount: i32,
     menuactivestate: bool,
+    pub frame_no: i64,
+    dbg_tex: i32,
+    faceback: usize,
+    dbg: Option<(i64, usize)>,
 }
 
 impl Renderer {
@@ -387,6 +391,10 @@ impl Renderer {
             oldgamestate: -1,
             borderdrawcount: 0,
             menuactivestate: false,
+            frame_no: 0,
+            dbg_tex: -1,
+            faceback: g.consoleplayer,
+            dbg: std::env::var("DBGPIX").ok().map(|v| { let p: Vec<i64> = v.split(',').map(|x| x.parse().unwrap()).collect(); (p[0], (p[2] * 320 + p[1]) as usize) }),
         };
         r.init_textures(g);
         r.init_sprites(g);
@@ -512,7 +520,7 @@ impl Renderer {
         let col = (col & td.widthmask) as usize;
         let l = td.collump[col];
         if l > 0 {
-            (g.wad.data(l as usize), td.colofs[col] as isize)
+            (g.wad.data_ext(l as usize), td.colofs[col] as isize)
         } else {
             (&td.composite[..], td.colofs[col] as isize)
         }
@@ -685,7 +693,7 @@ impl Renderer {
                 }
                 _ => cm[rd(src, pos + ((frac >> 16) & 127) as isize) as usize],
             };
-            scr[dest] = px;
+            scr[dest] = px; if let Some((f, t)) = self.dbg { if f == self.frame_no && t == dest { eprintln!("COL x={} yl={} yh={} px={} frac={} pos={} len={} tm={} isc={} cmap={} tex={} cf={}", dc.x, dc.yl, dc.yh, px, frac>>16, pos, src.len(), dc.texturemid, dc.iscale, dc.colormap, self.dbg_tex, match cf {ColFn::Base=>0,ColFn::Fuzz=>1,ColFn::Trans(_)=>2}); } }
             if low {
                 scr[dest + 1] = px;
             }
@@ -714,7 +722,7 @@ impl Renderer {
         for _ in 0..=count {
             let off = FUZZOFFSET[self.fuzzpos] * SW as i32;
             let s = (dest as i32 + off) as usize;
-            scr[dest] = self.colormaps[6 * 256 + scr[s] as usize];
+            scr[dest] = self.colormaps[6 * 256 + scr[s] as usize]; if let Some((f, t)) = self.dbg { if f == self.frame_no && t == dest { eprintln!("FUZZ x={} fuzzpos={}", dc.x, self.fuzzpos); } }
             if low {
                 let s2 = (dest as i32 + 1 + off) as usize;
                 scr[dest + 1] = self.colormaps[6 * 256 + scr[s2] as usize];
@@ -742,7 +750,7 @@ impl Renderer {
             let xtemp = position >> 26;
             let spot = (xtemp | ytemp) as usize;
             let px = cm[*flat.get(spot).unwrap_or(&0) as usize];
-            scr[dest] = px;
+            scr[dest] = px; if let Some((f, t)) = self.dbg { if f == self.frame_no && t == dest { eprintln!("SPAN y={} x1={} x2={} px={}", y, x1, x2, px); } }
             if low {
                 scr[dest + 1] = px;
                 dest += 2;
@@ -776,8 +784,8 @@ impl Renderer {
     fn scale_from_global_angle(&self, visangle: u32) -> i32 {
         let anglea = ANG90.wrapping_add(visangle.wrapping_sub(self.viewangle)) as i32;
         let angleb = ANG90.wrapping_add(visangle.wrapping_sub(self.rw_normalangle)) as i32;
-        let sinea = self.finesine(anglea >> 19);
-        let sineb = self.finesine(angleb >> 19);
+        let sinea = self.finesine(((anglea as u32) >> 19) as i32);
+        let sineb = self.finesine(((angleb as u32) >> 19) as i32);
         let num = fixed_mul(self.projection, sineb) << self.detailshift;
         let den = fixed_mul(self.rw_distance, sinea);
         if den > (num >> 16) {
@@ -1439,6 +1447,7 @@ impl Renderer {
                 dc.yl = yl;
                 dc.yh = yh;
                 dc.texturemid = self.rw_midtexturemid;
+                self.dbg_tex = self.midtexture;
                 let (src, pos) = Self::get_column(&self.tex, g, self.midtexture, texturecolumn);
                 // SAFETY of borrows: src borrows self.tex / g, drawing writes self.screens
                 let src: &[u8] = unsafe { std::slice::from_raw_parts(src.as_ptr(), src.len()) };
@@ -1456,6 +1465,7 @@ impl Renderer {
                         dc.yl = yl;
                         dc.yh = mid;
                         dc.texturemid = self.rw_toptexturemid;
+                        self.dbg_tex = self.toptexture;
                         let (src, pos) = Self::get_column(&self.tex, g, self.toptexture, texturecolumn);
                         let src: &[u8] = unsafe { std::slice::from_raw_parts(src.as_ptr(), src.len()) };
                         self.draw_column(&dc, src, pos, ColFn::Base);
@@ -1476,6 +1486,7 @@ impl Renderer {
                         dc.yl = mid;
                         dc.yh = yh;
                         dc.texturemid = self.rw_bottomtexturemid;
+                        self.dbg_tex = self.bottomtexture;
                         let (src, pos) = Self::get_column(&self.tex, g, self.bottomtexture, texturecolumn);
                         let src: &[u8] = unsafe { std::slice::from_raw_parts(src.as_ptr(), src.len()) };
                         self.draw_column(&dc, src, pos, ColFn::Base);
@@ -1628,6 +1639,7 @@ impl Renderer {
                     if dc.yl <= dc.yh {
                         let angle = (self.viewangle.wrapping_add(self.xtoviewangle[x as usize])) >> 22;
                         dc.x = x;
+                        self.dbg_tex = g.skytexture;
                         let (src, pos) = Self::get_column(&self.tex, g, g.skytexture, angle as i32);
                         let src: &[u8] = unsafe { std::slice::from_raw_parts(src.as_ptr(), src.len()) };
                         self.draw_column(&dc, src, pos, ColFn::Base);
@@ -1846,6 +1858,7 @@ impl Renderer {
                 dc.x = x;
                 let fclip = self.clip_get(ds.sprbottomclip, x) as i32;
                 let cclip = self.clip_get(ds.sprtopclip, x) as i32;
+                self.dbg_tex = texnum;
                 let (src, pos) = Self::get_column(&self.tex, g, texnum, col as i32);
                 let src: &[u8] = unsafe { std::slice::from_raw_parts(src.as_ptr(), src.len()) };
                 self.draw_masked_column(src, pos - 3, &mut dc, sprtopscreen, spryscale, fclip, cclip, ColFn::Base);
@@ -2173,58 +2186,130 @@ impl Renderer {
         }
     }
 
-    fn st_drawer(&mut self, g: &Game) {
-        if self.viewheight == 200 && !g.automapactive {
+    /// Copy a rectangle from the status-bar background (screen 4) to screen 0.
+    fn st_erase(&mut self, x: i32, y: i32, w: i32, h: i32) {
+        for yy in y.max(168)..(y + h).min(200) {
+            for xx in x.max(0)..(x + w).min(320) {
+                let v = self.screens[4][((yy - 168) as usize) * SW + xx as usize];
+                self.screens[0][yy as usize * SW + xx as usize] = v;
+            }
+        }
+    }
+
+    /// STlib_updateMultIcon: erase the old patch's rectangle, draw the new one.
+    fn st_mult_icon(&mut self, g: &Game, x: i32, y: i32, old: &mut i32, inum: i32, refresh: bool, name: &dyn Fn(i32) -> String) {
+        if (*old != inum || refresh) && inum != -1 {
+            if *old != -1 {
+                if let Some(l) = g.wad.check_num(&name(*old)) {
+                    let d = g.wad.data(l);
+                    let (w, h, lo, to) = (rd16(d, 0), rd16(d, 2), rd16(d, 4), rd16(d, 6));
+                    self.st_erase(x - lo, y - to, w, h);
+                }
+            }
+            self.draw_patch_name(g, x, y, &name(inum));
+            *old = inum;
+        }
+    }
+
+    /// ST_Drawer: incremental drawing as in st_lib (refresh = full redraw from STBAR).
+    fn st_drawer(&mut self, g: &mut Game, refresh: bool) {
+        let statusbaron = !(self.viewheight == 200) || g.automapactive;
+        let refresh = g.ui.st_firsttime || refresh;
+        if !statusbaron {
             return;
         }
-        let p = &g.players[g.consoleplayer];
-        self.draw_patch_name(g, 0, 168, "STBAR");
-        if g.netgame {
-            self.draw_patch_name(g, 143, 168, &format!("STFB{}", g.consoleplayer));
+        let mut u = std::mem::take(&mut g.ui.arms_old);
+        let mut face_old = g.ui.face_old;
+        let mut keys_old = g.ui.keys_old;
+        let gr: &Game = g;
+        if refresh {
+            // ST_doRefresh: STBAR (+STFB) into the background buffer, copy to screen
+            if let Some(l) = gr.wad.check_num("STBAR") {
+                let d = gr.wad.data(l).to_vec();
+                self.draw_patch(0, 0, 4, &d);
+            }
+            if gr.netgame {
+                if let Some(l) = gr.wad.check_num(&format!("STFB{}", self.faceback)) {
+                    let d = gr.wad.data(l).to_vec();
+                    self.draw_patch(143, 0, 4, &d);
+                }
+            }
+            self.st_erase(0, 168, 320, 32);
         }
-        let ready = g.st_ready_ammo();
-        self.st_draw_num(g, 44, 171, ready, 3, "STTNUM");
-        self.draw_patch_name(g, 90, 171, "STTPRCNT");
-        self.st_draw_num(g, 90, 171, p.health, 3, "STTNUM");
-        if g.deathmatch == 0 {
-            self.draw_patch_name(g, 104, 168, "STARMS");
+        let p = &gr.players[gr.consoleplayer];
+        // widgets in creation order (ST_createWidgets)
+        let ready = gr.st_ready_ammo();
+        self.st_num_erase(gr, 44, 171, 3, "STTNUM");
+        self.st_draw_num(gr, 44, 171, ready, 3, "STTNUM");
+        if refresh {
+            self.draw_patch_name(gr, 90, 171, "STTPRCNT");
+        }
+        self.st_num_erase(gr, 90, 171, 3, "STTNUM");
+        self.st_draw_num(gr, 90, 171, p.health, 3, "STTNUM");
+        if gr.deathmatch == 0 && refresh {
+            self.draw_patch_name(gr, 104, 168, "STARMS");
+        }
+        if gr.deathmatch == 0 {
             for i in 0..6 {
-                let owned = p.weaponowned[i + 1];
-                let name = if owned { format!("STYSNUM{}", i + 2) } else { format!("STGNUM{}", i + 2) };
-                self.draw_patch_name(g, 111 + (i as i32 % 3) * 12, 172 + (i as i32 / 3) * 10, &name);
+                let owned = p.weaponowned[i + 1] as i32;
+                let nm = move |v: i32| if v != 0 { format!("STYSNUM{}", i + 2) } else { format!("STGNUM{}", i + 2) };
+                let mut o = u[i];
+                self.st_mult_icon(gr, 111 + (i as i32 % 3) * 12, 172 + (i as i32 / 3) * 10, &mut o, owned, refresh, &nm);
+                u[i] = o;
             }
         } else {
-            self.st_draw_num(g, 138, 171, g.ui.st_fragscount, 2, "STTNUM");
+            self.st_num_erase(gr, 138, 171, 2, "STTNUM");
+            self.st_draw_num(gr, 138, 171, gr.ui.st_fragscount, 2, "STTNUM");
         }
-        let fi = g.ui.st_faceindex;
-        let face = if fi == 40 {
-            "STFGOD0".to_string()
-        } else if fi == 41 {
-            "STFDEAD0".to_string()
-        } else {
-            let pl = fi / 8;
-            match fi % 8 {
-                0..=2 => format!("STFST{}{}", pl, fi % 8),
-                3 => format!("STFTR{}0", pl),
-                4 => format!("STFTL{}0", pl),
-                5 => format!("STFOUCH{}", pl),
-                6 => format!("STFEVL{}", pl),
-                _ => format!("STFKILL{}", pl),
+        let facename = |fi: i32| -> String {
+            if fi == 40 {
+                "STFGOD0".to_string()
+            } else if fi == 41 {
+                "STFDEAD0".to_string()
+            } else {
+                let pl = fi / 8;
+                match fi % 8 {
+                    0..=2 => format!("STFST{}{}", pl, fi % 8),
+                    3 => format!("STFTR{}0", pl),
+                    4 => format!("STFTL{}0", pl),
+                    5 => format!("STFOUCH{}", pl),
+                    6 => format!("STFEVL{}", pl),
+                    _ => format!("STFKILL{}", pl),
+                }
             }
         };
-        self.draw_patch_name(g, 143, 168, &face);
-        self.draw_patch_name(g, 221, 171, "STTPRCNT");
-        self.st_draw_num(g, 221, 171, p.armorpoints, 3, "STTNUM");
+        self.st_mult_icon(gr, 143, 168, &mut face_old, gr.ui.st_faceindex, refresh, &facename);
+        if refresh {
+            self.draw_patch_name(gr, 221, 171, "STTPRCNT");
+        }
+        self.st_num_erase(gr, 221, 171, 3, "STTNUM");
+        self.st_draw_num(gr, 221, 171, p.armorpoints, 3, "STTNUM");
         for i in 0..3 {
-            let k = g.ui.keyboxes[i];
-            if k >= 0 {
-                self.draw_patch_name(g, 239, 171 + 10 * i as i32, &format!("STKEYS{}", k));
-            }
+            let k = gr.ui.keyboxes[i];
+            self.st_mult_icon(gr, 239, 171 + 10 * i as i32, &mut keys_old[i], k, refresh, &|v: i32| format!("STKEYS{}", v));
         }
         for (row, am) in [0usize, 1, 3, 2].iter().enumerate() {
             let y = 173 + 6 * row as i32;
-            self.st_draw_num(g, 288, y, p.ammo[*am], 3, "STYSNUM");
-            self.st_draw_num(g, 314, y, p.maxammo[*am], 3, "STYSNUM");
+            self.st_num_erase(gr, 288, y, 3, "STYSNUM");
+            self.st_draw_num(gr, 288, y, p.ammo[*am], 3, "STYSNUM");
+        }
+        for (row, am) in [0usize, 1, 3, 2].iter().enumerate() {
+            let y = 173 + 6 * row as i32;
+            self.st_num_erase(gr, 314, y, 3, "STYSNUM");
+            self.st_draw_num(gr, 314, y, p.maxammo[*am], 3, "STYSNUM");
+        }
+        g.ui.arms_old = u;
+        g.ui.face_old = face_old;
+        g.ui.keys_old = keys_old;
+        g.ui.st_firsttime = false;
+    }
+
+    /// Erase rectangle of a number widget (n.x - width*w, n.y, width*w, h).
+    fn st_num_erase(&mut self, g: &Game, x: i32, y: i32, width: i32, font: &str) {
+        if let Some(l) = g.wad.check_num(&format!("{}0", font)) {
+            let d = g.wad.data(l);
+            let (w, h) = (rd16(d, 0), rd16(d, 2));
+            self.st_erase(x - width * w, y, width * w, h);
         }
     }
 
@@ -2275,7 +2360,8 @@ impl Renderer {
                 self.viewactivestate = false;
                 self.fill_back_screen(gr);
             }
-            self.st_drawer(gr);
+            self.st_drawer(g, wipe);
+            let gr: &Game = g;
             if !gr.automapactive {
                 self.render_player_view(gr, gr.displayplayer);
             }

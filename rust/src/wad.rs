@@ -78,6 +78,11 @@ impl Wad {
         let l = &self.lumps[n];
         &self.files[l.file][l.pos..l.pos + l.size]
     }
+    /// Lump data followed by the rest of its WAD file (for out-of-lump reads).
+    pub fn data_ext(&self, n: usize) -> &[u8] {
+        let l = &self.lumps[n];
+        &self.files[l.file][l.pos..]
+    }
     pub fn len(&self, n: usize) -> usize {
         self.lumps[n].size
     }
