@@ -210,8 +210,15 @@ impl Game {
         }
         self.p_set_thing_position(thing);
         if self.mobjs[thing].flags & (MF_TELEPORT | MF_NOCLIP) == 0 {
-            while self.numspechit > 0 {
+            // C: while (numspechit--) -- leaves numspechit at -1 (hashed in T)
+            loop {
+                let old = self.numspechit;
                 self.numspechit -= 1;
+                if old <= 0 {
+                    // (old < 0 cannot loop in C either: the -1 is truthy, but it is only
+                    // reached when a teleport reset the count to 0 inside the loop)
+                    break;
+                }
                 let ld = self.spechit[self.numspechit as usize];
                 let side = self.p_point_on_line_side(self.mobjs[thing].x, self.mobjs[thing].y, ld);
                 let oldside = self.p_point_on_line_side(oldx, oldy, ld);

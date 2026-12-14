@@ -45,6 +45,11 @@ pub const PS_DOWN: i32 = 1;
 pub const PS_WAITING: i32 = 2;
 pub const PS_IN_STASIS: i32 = 3;
 
+/// Stair floors leave `crush` uninitialized in the original. The reference port's state
+/// hash shows the value 10 for every stair step (freedoom1 DEMO2, tics 5177-5188), so we
+/// use that (it is non-zero, i.e. P_ChangeSector crunches, but != 1, so the step still
+/// backs off when blocked). See spec/CHANGELOG.md.
+const STAIR_CRUSH: i32 = 10;
 const VDOORSPEED: i32 = 2 * FRACUNIT;
 const VDOORWAIT: i32 = 150;
 const FLOORSPEED: i32 = FRACUNIT;
@@ -733,7 +738,7 @@ impl Game {
             }
             rtn = 1;
             let mut height = self.lv.sectors[sec].floorheight.wrapping_add(stairsize);
-            let f = FloorMove { direction: 1, sector: sec, speed, floordestheight: height, ..Default::default() };
+            let f = FloorMove { direction: 1, sector: sec, speed, floordestheight: height, crush: STAIR_CRUSH, ..Default::default() };
             let id = self.p_add_thinker(TData::Floor(f));
             self.lv.sectors[sec].specialdata = Some(id);
             let texture = self.lv.sectors[sec].floorpic;
@@ -758,7 +763,7 @@ impl Game {
                     }
                     sec = tsec;
                     secnum = tsec as i32;
-                    let f = FloorMove { direction: 1, sector: sec, speed, floordestheight: height, ..Default::default() };
+                    let f = FloorMove { direction: 1, sector: sec, speed, floordestheight: height, crush: STAIR_CRUSH, ..Default::default() };
                     let id = self.p_add_thinker(TData::Floor(f));
                     self.lv.sectors[sec].specialdata = Some(id);
                     ok = true;
