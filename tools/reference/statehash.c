@@ -4,6 +4,8 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include "i_video.h"
 #include "doomdef.h"
 #include "doomstat.h"
 #include "d_player.h"
@@ -151,7 +153,7 @@ static u32 sec_S(void)
 static u32 sec_L(void)
 {
     u32 h = h_new();
-    for (int i = 0; i < numlines; i++) { rec_begin(); F(lines[i].special); F(lines[i].flags); rec_end(0); }
+    for (int i = 0; i < numlines; i++) { rec_begin(); F(lines[i].special); F(lines[i].flags & ~0x100); rec_end(0); }
     for (int i = 0; i < numsides; i++)
     {
         side_t *s = &sides[i];
@@ -249,4 +251,56 @@ void SH_Tic(void)
     h = h_i32(h, r); h = h_i32(h, p); h = h_i32(h, m); h = h_i32(h, s); h = h_i32(h, l); h = h_i32(h, t);
     fprintf(hashfile, "%d E%dM%d %d R=%02x P=%08x M=%08x S=%08x L=%08x T=%08x ALL=%08x\n",
             gametic, gameepisode, gamemap, leveltime, prndindex, p, m, s, l, t, h);
+}
+
+// ---- frames: -framedump <tic> <file>, -videoout <file> (spec/14 "Frame output") ----
+extern pixel_t *I_VideoBuffer;
+static unsigned char sh_pal[768];
+static FILE *videofile;
+static unsigned char *pending;      // last frame shown for pending_tic
+static int pending_tic = -1;
+static int framedump_tic = -1;
+static char framedump_name[512];
+
+void SH_Palette(int i, int r, int g, int b) { sh_pal[3*i] = r; sh_pal[3*i+1] = g; sh_pal[3*i+2] = b; }
+
+static void flush_pending(void)
+{
+    if (pending_tic < 0) return;
+    if (videofile)
+    {
+        static unsigned char rgb[320 * 200 * 3];
+        for (int i = 0; i < 320 * 200; i++)
+        memcpy(rgb + 3*i, pending + 64000 + 3*pending[i], 3);
+        fwrite(rgb, 1, sizeof rgb, videofile);
+    }
+    if (pending_tic == framedump_tic)
+    {
+        FILE *f = fopen(framedump_name, "wb");
+        if (f) { fwrite(pending, 1, 64000 + 768, f); fclose(f); }
+    }
+    pending_tic = -1;
+}
+
+void SH_FrameInit(void)
+{
+    int p = M_CheckParmWithArgs("-videoout", 1);
+    if (p > 0) videofile = fopen(myargv[p + 1], "wb");
+    p = M_CheckParmWithArgs("-framedump", 2);
+    if (p > 0) { framedump_tic = atoi(myargv[p + 1]);
+                 snprintf(framedump_name, sizeof framedump_name, "%s", myargv[p + 2]); }
+    if (videofile || framedump_tic >= 0) pending = malloc(64000 + 768);
+    atexit(flush_pending);
+}
+
+// Called from I_FinishUpdate. The frame belongs to the last completed tic (gametic - 1);
+// only the last frame shown for each tic is kept, so output has one frame per tic.
+void SH_Frame(void)
+{
+    if (!pending || gamestate != GS_LEVEL) return;
+    int tic = gametic - 1;
+    if (tic != pending_tic) flush_pending();
+    memcpy(pending, I_VideoBuffer, 64000);
+    memcpy(pending + 64000, sh_pal, 768);
+    pending_tic = tic;
 }

@@ -69,7 +69,9 @@ specialdata != null (as bool), soundtraversed, idx(soundtarget)`.
 `floorpic`/`ceilingpic` are flat numbers as defined in chapter 03 (index from `F_START`).
 
 ### L — lines and sides
-For every line in map order: `special, flags`. Then for every side in map order:
+For every line in map order: `special, flags & ~0x100` (the `ML_MAPPED` bit is
+cleared before hashing: the renderer sets it when a wall is drawn, so it depends on
+whether frames are drawn and must not affect the hash). Then for every side in map order:
 `textureoffset, rowoffset, toptexture, bottomtexture, midtexture` (texture numbers per
 chapter 03; 0 = none).
 
@@ -124,3 +126,16 @@ For a demo with reference hash file `ref` and candidate `cand`:
 and the same count. A desync is reported as the first differing line plus the first
 differing section letter (R, then P, M, S, L, T order), which names the chapter to
 inspect: R → 02/all RNG sites, P → 04/07, M → 04/05/06/07, S/T → 08, L → 08.
+
+## Frame output (rendering tests and videos)
+
+| Option | Meaning |
+|---|---|
+| `-framedump <tic> <file>` | write the frame belonging to hash line `<tic>` (gametic as printed) as 64000 bytes of 320×200 palette indices (row-major) followed by the 768-byte RGB palette in effect for that frame (after gamma level 0 and `& 0xFC` per channel, as the VGA did) |
+| `-videoout <file>` | write raw RGB24 frames, 320×200, **exactly one per hashed tic**, in tic order: for each tic, the last frame displayed after that tic ran (during a screen melt several frames are shown per tic; only the last one counts). Encode with `ffmpeg -f rawvideo -pix_fmt rgb24 -s 320x200 -r 35 -i <file> -vf scale=1280:960:flags=neighbor -c:v libx264 -pix_fmt yuv420p out.mp4` |
+
+A frame "belongs" to tic T when it is displayed after the tic with hash line gametic T has
+run and before the next tic runs. Rendering must never change game state: the hash file
+of a run with rendering must be identical to one with `-nodraw`.
+
+The reference supports both options (`tools/reference/statehash.c`).
