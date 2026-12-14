@@ -31,7 +31,7 @@
 - CLI: `-framedump <tic> <file>`, `-videoout <file.rgb>`, `-screenblocks N`, `-detail 0|1`.
 - Rendering on: all 8 demos still SYNCED (hash identical with and without drawing).
   Full demo with video output ~3.7 s (f1 DEMO1, 7117 frames).
-- No pixel reference is available, so frames are checked visually only.
+- Pixel reference: see "Pixel exactness" below.
 - Not done: automap, menus, intermission/finale screens (not needed for hashed tics),
   sound-start `M_Random` calls (affects the idle face choice only).
 
@@ -54,3 +54,30 @@
   (same tics as -videoout, so lengths match exactly). `-pitchshift` enables pitch
   (default off, DOS behaviour). Window mode plays audio through an SDL2 queue.
 - No music. All 8 demos still SYNCED. Frame writes skip leveltime == 1 (coordinator change).
+
+## Pixel exactness vs reference-frames (2026-12-14)
+
+Identical frames (tools/compare-frames.py), all 8 demos still SYNCED:
+
+| demo | before | after |
+|---|---|---|
+| freedoom1 DEMO1 | ~2% | 7082/7116 (99.5%) |
+| freedoom1 DEMO2 | ~2% | 7080/7088 (99.9%) |
+| freedoom1 DEMO3 | 0 | 5980/6041 (99.0%) |
+| freedoom1 DEMO4 | 0 | 3124/3135 (99.6%) |
+| freedoom2 DEMO1 | 16 | 2630/2663 (98.8%) |
+| freedoom2 DEMO2 | 0 | 5433/5443 (99.8%) |
+| freedoom2 DEMO3 | 1936 | 2727/2742 (99.5%) |
+| freedoom2 DEMO4 | ? | 4611/4661 (98.9%) |
+
+Causes fixed (spec/CHANGELOG.md #11-#13, #15, #16): incremental st_lib status bar,
+STFB0 faceback in demos, unsigned angle shift in R_ScaleFromGlobalAngle, sound volume
+computed without early truncation, button-return sound inaudible (no M_Random).
+
+Remaining differences (~200 frames, 1-25 pixels each):
+- ~all: wall columns that read past the end of a short composite texture block
+  (CHANGELOG #14). The reference shows heap bytes, we use 0. Not fixable from the spec.
+- 3 frames (f2 DEMO2 2075, f2 DEMO3 597/1273): a single 1-2 pixel column of a wall at
+  minimum scale (scale 256, iscale 0xFFFFFF) shows a different texel. Not explained.
+Debug hooks (env): DBGPIX=frame,x,y (who wrote a pixel), RNDSHIFT=tic,delta,
+SNDDBG=tic (S_StartSound calls).
