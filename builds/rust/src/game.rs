@@ -1164,6 +1164,12 @@ impl Game {
 
     // ---------------- ticker ----------------
     pub fn g_ticker(&mut self) {
+        if let Ok(v) = std::env::var("RNDSHIFT") {
+            let p: Vec<i64> = v.split(',').map(|x| x.parse().unwrap()).collect();
+            if p[0] == self.gametic as i64 {
+                self.rndindex = ((self.rndindex as i64 + p[1]).rem_euclid(256)) as usize;
+            }
+        }
         for i in 0..MAXPLAYERS {
             if self.playeringame[i] && self.players[i].playerstate == PST_REBORN {
                 self.g_do_reborn(i);

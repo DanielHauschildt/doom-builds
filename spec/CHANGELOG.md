@@ -54,6 +54,45 @@ Found while building `builds/rust` (doom-rs) from the spec. Format: tic / sectio
     skip drawing intermediate melt steps and only consume the 320 `M_Random` calls of
     `wipe_initMelt`.
 
+11. **ch10 §10.1.4 status-bar widgets: "redraw every frame" is not equivalent.** The spec says
+    redrawing STBAR plus all widgets each frame gives the same pixels as the incremental
+    st_lib drawing. It does not: `STlib_updateMultIcon` erases the *old* patch rectangle by
+    copying from the background buffer (screen 4 = STBAR only), so when a weapon number changes
+    from grey to yellow the STARMS panel pixels under the old digit's rectangle are replaced by
+    STBAR pixels (dark), and the smaller yellow digit is drawn on that. Found with the frame
+    reference (freedoom2 DEMO1, arms "3", every frame after the shotgun pickup). I implemented
+    the incremental model: refresh = STBAR(+STFB) into screen 4, copy, draw all widgets; otherwise
+    numbers erase+redraw, multicons erase old rect + draw when changed, percent signs and
+    STARMS only on refresh.
+12. **ch09 §6.4 R_ScaleFromGlobalAngle: shift of `anglea`/`angleb`.** The spec says ARITHMETIC
+    shift of a signed int (so `angleb = 0x80000000` reads `finesine[-4096] = finetangent[0]`,
+    a huge negative value). The reference behaves as an unsigned (logical) shift
+    (`finesine[4096]`): with the arithmetic shift a one-column seg whose normal is exactly
+    opposite the view direction got scale 64.0 and left a wrong-light column (freedoom2 DEMO1
+    frames 254–259). I use `(angle as u32) >> 19`.
+13. **ch10 §10.1.2 faceback patch.** "`STFB%d` of `consoleplayer`" is loaded in `ST_Init` at
+    startup, when `consoleplayer` is still 0 for `-playdemo`; the demo header's consoleplayer
+    is set later. The reference always shows `STFB0` (green) in netdemos recorded from
+    player 2/3 (freedoom1 DEMO3/DEMO4, freedoom2 DEMO2: ~0.8 % of pixels in every frame). I
+    take the faceback number from consoleplayer at renderer init.
+14. **ch09 §3.1 reads past the end of a composite texture block.** The spec defines such reads
+    as 0. The reference returns real heap bytes (e.g. the byte right after STEP4's 512-byte
+    composite is consistently 40 = 0x28, which looks like the low byte of the next zone block's
+    size field 0x228 = 512+40 header). Wall columns of short composite textures (16-high STEP
+    textures) read texel 16 or 127 past the block. Not reproducible without emulating the zone
+    allocator; left as 0. Remaining freedoom2 DEMO1 differences (33 frames, 1–13 pixels each)
+    are all this case.
+
+15. **ch11 §11.4 S_AdjustSoundParams volume rounding.** The spec computes
+    `vol := (snd_SfxVolume * ((S_CLIPPING_DIST - approx_dist) >> 16)) / S_ATTENUATOR`, i.e. the
+    distance term truncated to whole units first. With that formula a sound at 1183.5 units gets
+    vol 0 (rejected, no `M_Random`), but the reference starts it (one extra `M_Random`, the
+    status-bar face drifts: freedoom2 DEMO3 frames from ~539, freedoom1 DEMO2 from 800). A scan
+    showed the reference matches `((snd_SfxVolume * (S_CLIPPING_DIST - approx_dist)) >> 16) /
+    S_ATTENUATOR` computed in 64 bits (no early truncation), with snd_SfxVolume = 64, on all 8
+    demos; internal volumes 72..86 with the spec formula fit some demos but not all. Implemented
+    the 64-bit form for the normal case; the map-8 formula is left as specified (not exercised).
+
 ## Round 1 spec fixes
 
 Applied 2026-12-14 from ch16 §16.8 and the "Rust build — spec issues" list above.

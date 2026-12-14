@@ -106,7 +106,9 @@ impl Game {
             }
             15 + ((v - 15) * ((S_CLIPPING_DIST - approx_dist) >> 16)) / S_ATTENUATOR
         } else {
-            (v * ((S_CLIPPING_DIST - approx_dist) >> 16)) / S_ATTENUATOR
+            // Reference behaviour (CHANGELOG #15): the distance term is not truncated to whole
+            // map units before the multiply.
+            ((((v as i64) * ((S_CLIPPING_DIST - approx_dist) as i64)) >> 16) / S_ATTENUATOR as i64) as i32
         };
         (vol > 0, vol, sep)
     }
@@ -124,6 +126,10 @@ impl Game {
             return;
         }
         let sfx = sfx_id as usize;
+        if std::env::var("SNDDBG").map(|v| v.parse::<i32>().unwrap_or(-1) == self.gametic).unwrap_or(false) {
+            let lm = self.players[self.consoleplayer].mo;
+            eprintln!("SND tic={} sfx={} origin={:?} listener={:?} xy={:?} lxy={:?}", self.gametic, SFXNAMES[sfx_id as usize], origin, lm, self.origin_xy(origin), lm.map(|m| (self.mobjs[m].x, self.mobjs[m].y)));
+        }
         let mut volume = self.snd.sfx_volume;
         let mut pitch;
         if SFXLINK[sfx] >= 0 {
