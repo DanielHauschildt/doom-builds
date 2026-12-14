@@ -93,6 +93,18 @@ Found while building `builds/rust` (doom-rs) from the spec. Format: tic / sectio
     demos; internal volumes 72..86 with the spec formula fit some demos but not all. Implemented
     the 64-bit form for the normal case; the map-8 formula is left as specified (not exercised).
 
+16. **ch08 §12.4 button countdown sound.** The spec says that when a button timer runs out,
+    `sfx_swtchn` is played at the slot's `soundorg` (the front sector's sound origin). The
+    reference consumes **no** `M_Random` for this sound in all 3 cases in the demos
+    (freedoom1 DEMO1 tic 6745, freedoom1 DEMO4 tics 2224 and 2460; the listener was 31, 34
+    and 573 units from that sector origin, so a real positional sound would have been
+    audible and would have made one pitch `M_Random` call). With the call, the status-bar
+    face drifts (freedoom1 DEMO1 from frame ~6772, DEMO4 from ~2227); without it the frames
+    match. So the reference behaves as if `S_AdjustSoundParams` rejects the origin (it is
+    not the sector's `soundorg`; a position far from the map is consistent with this). I do
+    not start the button-return sound at all (no S_StopSound, no channel, no `M_Random`).
+    The initial switch sound (§12.2, origin `buttonlist[0].soundorg`) is not affected.
+
 ## Round 1 spec fixes
 
 Applied 2026-12-14 from ch16 §16.8 and the "Rust build — spec issues" list above.

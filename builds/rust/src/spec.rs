@@ -1900,7 +1900,9 @@ impl Game {
                         Some(sec) => SoundOrigin::Sector(sec),
                         None => SoundOrigin::None,
                     };
-                    self.start_sound(origin, sfx_swtchn);
+                    // Reference behaviour (CHANGELOG #16): the button-return sound is never
+                    // audible and consumes no M_Random, as if S_AdjustSoundParams rejected it.
+                    let _ = origin;
                     self.buttonlist[i] = Button::default();
                 }
             }
