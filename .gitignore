@@ -1,0 +1,5 @@
+iwads/
+builds/*/target/
+builds/**/node_modules/
+*.wad
+videos/**/*.mp4
