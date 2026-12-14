@@ -530,8 +530,12 @@ impl Game {
         }
         let m = &self.mobjs[mo];
         if m.z <= m.floorz {
+            // Lost soul floor bounce: Ultimate DOOM (retail) bounces before the landing
+            // check; DOOM v1.9 / DOOM II negate after momz was zeroed (net: no bounce).
+            // Found by demo desync (freedoom2 DEMO2 tic 5098), see spec/CHANGELOG.md.
+            let correct_bounce = self.gamemode == GameMode::Retail;
             let m = &mut self.mobjs[mo];
-            if m.flags & MF_SKULLFLY != 0 {
+            if correct_bounce && m.flags & MF_SKULLFLY != 0 {
                 m.momz = -m.momz;
             }
             if m.momz < 0 {
@@ -545,6 +549,9 @@ impl Game {
             }
             let m = &mut self.mobjs[mo];
             m.z = m.floorz;
+            if !correct_bounce && m.flags & MF_SKULLFLY != 0 {
+                m.momz = -m.momz;
+            }
             if m.flags & MF_MISSILE != 0 && m.flags & MF_NOCLIP == 0 {
                 self.p_explode_missile(mo);
                 return;
