@@ -1,0 +1,5 @@
+#!/bin/sh
+# DOOM engine in Forth - launcher
+self=$(readlink -f "$0"); dir=$(dirname "$self")
+gf=$(command -v gforth-fast || command -v gforth) || { echo "gforth not found" >&2; exit 1; }
+exec "$gf" "$dir/src/main.fs" "$@"
