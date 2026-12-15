@@ -1,0 +1,27 @@
+[package]
+name = "doom-rs"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "doom-rs"
+path = "src/main.rs"
+
+[features]
+default = ["window"]
+window = ["dep:sdl2"]
+# Test aid only: compiles the chapter 17 override out, to check the base game against the recorded demos.
+base-game = []
+
+[dependencies]
+sdl2 = { version = "0.37", optional = true }
+
+# The original game relies on 32-bit two's-complement wraparound everywhere.
+# With overflow checks off, Rust's integer + - * << are defined to wrap.
+[profile.dev]
+overflow-checks = false
+opt-level = 1
+[profile.release]
+overflow-checks = false
+opt-level = 3
+debug = 1

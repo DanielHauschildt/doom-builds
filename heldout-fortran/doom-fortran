@@ -1,0 +1,18 @@
+#!/bin/sh
+# Launcher: builds on first use, then starts the SDL2 build for interactive play and the plain build for everything else.
+dir=$(dirname "$(readlink -f "$0")")
+if [ ! -x "$dir/bin/doom" ]; then
+  # only one of several parallel starts may build
+  if command -v flock >/dev/null; then flock "$dir/Makefile" make -s -C "$dir" >&2; else make -s -C "$dir" >&2; fi
+  [ -x "$dir/bin/doom" ] || exit 1
+fi
+window=1
+for a in "$@"; do
+  case "$a" in
+    -nodraw|-nowindow|-statehash|-statedump|-framedump|-videoout|-audioout) window=0 ;;
+  esac
+done
+if [ $window = 1 ] && [ -x "$dir/bin/doom-sdl" ]; then
+  exec "$dir/bin/doom-sdl" "$@"
+fi
+exec "$dir/bin/doom" "$@"

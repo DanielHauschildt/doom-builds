@@ -8,6 +8,8 @@ Code generated from the specification in the private repo `doom-spec`. The two a
 |---|---|
 | `heldout-{rust,wat,wgsl,forth}` | Zero-shot sandbox builds from the spec alone |
 | `heldout-{superhot,necromancer,noir}` | The same, with one override chapter |
+| `heldout-fortran` | Zero-shot sandbox build from spec v3 |
+| `heldout-{superhot,necromancer}-v3` | The two overrides, rebuilt from spec v3 |
 | `heldout-control` | Control built **without** the spec, from the model's memory |
 | `rust` | Development build, tuned against the reference. Not proof of anything |
 | `play-wgsl`, `play-superhot` | Playable copies with hand-made changes. Not scored |

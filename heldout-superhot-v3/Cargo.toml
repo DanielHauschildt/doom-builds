@@ -1,0 +1,27 @@
+[package]
+name = "doom-rs"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "doom-rs"
+path = "src/main.rs"
+
+[features]
+default = ["window"]
+window = ["dep:sdl2"]
+# Self-test only: plays the base game without the spec/17 override, so that the
+# IWAD demos can be checked to run as they were recorded.
+basegame = []
+
+[dependencies]
+sdl2 = { version = "0.37", features = ["raw-window-handle"], optional = true }
+
+# Game arithmetic relies on wrapping two's-complement integers everywhere.
+[profile.release]
+opt-level = 3
+overflow-checks = false
+debug = 1
+[profile.dev]
+opt-level = 1
+overflow-checks = false
