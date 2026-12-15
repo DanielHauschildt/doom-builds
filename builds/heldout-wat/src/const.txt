@@ -1,0 +1,307 @@
+# Named constants, record layouts (32-bit fields) and static memory.
+const FRACUNIT 65536
+const MAXINT 0x7fffffff
+const MININT 0x80000000
+const ANG45 0x20000000
+const ANG90 0x40000000
+const ANG180 0x80000000
+const ANG270 0xC0000000
+# action functions: indices into the function table (src/90_tables.wat keeps the same order)
+enum A_NONE A_Light0 A_WeaponReady A_Lower A_Raise A_Punch A_ReFire A_FirePistol A_Light1 A_FireShotgun
+ A_Light2 A_FireShotgun2 A_CheckReload A_OpenShotgun2 A_LoadShotgun2 A_CloseShotgun2 A_FireCGun A_GunFlash
+ A_FireMissile A_Saw A_FirePlasma A_BFGsound A_FireBFG A_BFGSpray A_Explode A_Pain A_PlayerScream A_Fall
+ A_XScream A_Look A_Chase A_FaceTarget A_PosAttack A_Scream A_SPosAttack A_VileChase A_VileStart A_VileTarget
+ A_VileAttack A_StartFire A_Fire A_FireCrackle A_Tracer A_SkelWhoosh A_SkelFist A_SkelMissile A_FatRaise
+ A_FatAttack1 A_FatAttack2 A_FatAttack3 A_BossDeath A_CPosAttack A_CPosRefire A_TroopAttack A_SargAttack
+ A_HeadAttack A_BruisAttack A_SkullAttack A_Metal A_SpidRefire A_BabyMetal A_BspiAttack A_Hoof A_CyberAttack
+ A_PainAttack A_PainDie A_KeenDie A_BrainPain A_BrainScream A_BrainDie A_BrainAwake A_BrainSpit A_SpawnSound
+ A_SpawnFly A_BrainExplode
+# thinker functions: value stored in thinker.func (0 = stasis, -1 = removed); table slot = TF_BASE + value
+const TF_BASE 80
+enum TF_NULL TF_DOOR TF_FLOOR TF_CEILING TF_PLAT TF_FLASH TF_STROBE TF_GLOW TF_FLICKER TF_MOBJ
+# iterator callbacks (table slots)
+enum 96: CB_CheckLine CB_CheckThing CB_StompThing CB_AddLineIntercepts CB_AddThingIntercepts CB_SlideTraverse
+ CB_AimTraverse CB_ShootTraverse CB_UseTraverse CB_RadiusAttack CB_ChangeSector CB_VileCheck
+const TABLESIZE 120
+struct th prev next func kind
+struct mo prev next func kind x y z snext sprev angle sprite frame bnext bprev subsector floorz ceilingz
+ radius height momx momy momz type info tics state flags health movedir movecount target reactiontime
+ threshold player lastlook spx spy spangle sptype spoptions tracer idx
+struct st sprite frame tics action next misc1 misc2
+struct pl mo playerstate fwd side turn consist chatchar buttons viewz viewheight deltaviewheight bob health
+ armorpoints armortype powers:6 cards:6 backpack frags:4 readyweapon pendingweapon weaponowned:9 ammo:4 maxammo:4
+ attackdown usedown cheats refire killcount itemcount secretcount message damagecount bonuscount attacker
+ extralight fixedcolormap colormap psp:8 didsecret
+struct psp state tics sx sy
+struct wi ammo up down ready atk flash
+struct vx x y
+struct sec floorheight ceilingheight floorpic ceilingpic lightlevel special tag soundtraversed soundtarget
+ blockbox:4 sndx sndy sndz validcount thinglist specialdata linecount lines
+const sec.soundorg sec.sndx-mo.x
+struct sd texoff rowoff top bottom mid sector
+struct ln v1 v2 dx dy flags special tag side0 side1 bbox:4 slopetype front back validcount specialdata sndx sndy sndz
+struct sg v1 v2 offset angle side line front back
+struct ss sector numlines firstline
+struct nd x y dx dy bbox0:4 bbox1:4 child0 child1
+enum BOXTOP BOXBOTTOM BOXLEFT BOXRIGHT
+enum ST_HORIZONTAL ST_VERTICAL ST_POSITIVE ST_NEGATIVE
+const ML_BLOCKING 1
+const ML_BLOCKMONSTERS 2
+const ML_TWOSIDED 4
+const ML_DONTPEGTOP 8
+const ML_DONTPEGBOTTOM 16
+const ML_SECRET 32
+const ML_SOUNDBLOCK 64
+const ML_DONTDRAW 128
+const ML_MAPPED 256
+enum wp_fist wp_pistol wp_shotgun wp_chaingun wp_missile wp_plasma wp_bfg wp_chainsaw wp_supershotgun NUMWEAPONS wp_nochange
+enum pw_invulnerability pw_strength pw_invisibility pw_ironfeet pw_allmap pw_infrared
+enum it_bluecard it_yellowcard it_redcard it_blueskull it_yellowskull it_redskull
+enum sk_baby sk_easy sk_medium sk_hard sk_nightmare
+enum shareware registered commercial retail indetermined
+enum GS_LEVEL GS_INTERMISSION GS_FINALE GS_DEMOSCREEN
+enum ga_nothing ga_loadlevel ga_newgame ga_loadgame ga_savegame ga_playdemo ga_completed ga_victory ga_worlddone ga_screenshot
+enum PST_LIVE PST_DEAD PST_REBORN
+enum exe_doom_1_2 exe_doom_1_5 exe_doom_1_666 exe_doom_1_7 exe_doom_1_8 exe_doom_1_9 exe_hacx exe_ultimate exe_final exe_final2 exe_chex
+const MF_SHADOW_N 0xfffbffff
+const VIEWHEIGHT 41*65536
+const MAXMOVE 30*65536
+const HALFMOVE 15*65536
+const FRICTION 0xE800
+const STOPSPEED 0x1000
+const MAXRADIUS 32*65536
+const MELEERANGE 64*65536
+const MISSILERANGE 2048*65536
+const USERANGE 64*65536
+const ANG5 0x038E38E3
+const ONFLOORZ 0x80000000
+const ONCEILINGZ 0x7fffffff
+# textures
+struct tx name:2 width height npatches patches mask collump colofs comp compsize built
+struct sfx name:2 singularity priority link pitch volume lump usefulness data
+# static memory
+bss lumps 16*16384
+bss players pl.SIZE*4
+bss thinkercap 16
+bss playerstarts 20*4
+bss dmstarts 20*10
+bss itemresp 20*128
+bss itemresptime 4*128
+bss bodyque 4*32
+bss scratch 4096
+const lumps.ptr lumps+8
+const lumps.len lumps+12
+bss tmbbox 16
+bss gbox 16
+bss spechit 4*512
+bss intercepts 12*2048
+bss trace 16
+bss dl 16
+bss strace 16
+bss divl 16
+struct ic frac isaline d
+const R 8
+const ln.bb_bottom ln.bbox+4
+const ln.bb_left ln.bbox+8
+const ln.bb_right ln.bbox+12
+const sec.bb_top sec.blockbox
+const sec.bb_bottom sec.blockbox+4
+const sec.bb_left sec.blockbox+8
+const sec.bb_right sec.blockbox+12
+bss mapthing 20
+bss playeringame 16
+const mobjinfo.flags mobjinfo+21*4
+const HALFVIEW 41*32768
+const pl.power_strength pl.powers+4
+const pl.power_invis pl.powers+8
+const pl.power_ironfeet pl.powers+12
+const pl.power_infrared pl.powers+20
+bss maxammo 16
+bss clipammo 16
+bss braintargets 4*128
+bss junk ln.SIZE
+bss dirtab 64
+bss oppotab 48
+const dirtab.y dirtab+32
+const oppotab.diags oppotab+16
+const vileradius mobjinfo+MT_VILE*92+17*4
+const skullradius mobjinfo+MT_SKULL*92+17*4
+enum door_normal close30ThenOpen door_close door_open raiseIn5Mins blazeRaise blazeOpen blazeClose
+enum lowerFloor lowerFloorToLowest turboLower raiseFloor raiseFloorToNearest raiseToTexture lowerAndChange
+ raiseFloor24 raiseFloor24AndChange raiseFloorCrush raiseFloorTurbo donutRaise raiseFloor512
+bss linespecials 4*142
+# sector thinkers; fields after the 16-byte header are in state-hash order
+struct vd hdr:4 type sector topheight speed direction topwait topcountdown
+struct fm hdr:4 type crush sector direction newspecial texture dest speed
+struct cl hdr:4 type sector bottom top speed crush direction tag olddir
+struct pt hdr:4 sector speed low high wait count status oldstatus crush tag type
+struct lf hdr:4 sector count maxlight minlight maxtime mintime
+struct sb hdr:4 sector count minlight maxlight darktime brighttime
+struct gw hdr:4 sector minlight maxlight direction
+struct ff hdr:4 sector count maxlight minlight
+enum lowerToFloor raiseToHighest lowerAndCrush crushAndRaise fastCrushAndRaise silentCrushAndRaise
+enum perpetualRaise downWaitUpStay raiseAndChange raiseToNearestAndChange blazeDWUS
+enum plat_up plat_down plat_waiting plat_stasis
+bss activeceilings 120
+bss activeplats 120
+struct bt line where texture timer soundorg
+bss buttonlist 16*bt.SIZE
+bss buttonorg 16*64
+bss switchlist 4*100
+struct an istexture picnum basepic numpics speed
+bss anims 32*an.SIZE
+bss scrollers 4*66
+bss heightlist 4*23
+const pl.skulls pl.cards+12
+const alias.floor fm.newspecial-vd.direction
+const alias.ceil cl.speed-vd.direction
+const alias.plat pt.wait-vd.direction
+bss dbg 64
+bss pars 4*10*4
+bss cpars 32*4
+bss turbomsg 64
+bss wicnt 64
+bss wianim 10*8
+struct lcmd fwd side turn buttons
+bss livecmd lcmd.SIZE
+# intermission animation: definition rows are bytes {type period frames x y data1 0 0}
+enum ANIM_ALWAYS ANIM_RANDOM ANIM_LEVEL
+bss wianimdefs 25*8
+enum WI_NoState WI_StatCount WI_ShowNextLoc
+bss castorder 17*4
+bss castsounds 34*8
+const turbomsg.suffix turbomsg+32
+const scratch.b scratch+64
+const bruisershotspeed mobjinfo+MT_BRUISERSHOT*92+15*4
+const headshotspeed mobjinfo+MT_HEADSHOT*92+15*4
+const troopshotspeed mobjinfo+MT_TROOPSHOT*92+15*4
+bss dehwords 128
+const dw.frame dehwords
+const dw.subnumber dehwords+7
+const dw.sprite dw.subnumber+17
+const dw.duration dw.sprite+14
+const dw.next dw.duration+9
+const dw.unk1 dw.next+11
+const dw.unk2 dw.unk1+10
+const dw.strings dw.unk2+10
+const dw.pars dw.strings+10
+const dw.par dw.pars+7
+const castsounds.sfx castsounds+4
+bss hashline 256
+bss names.P 1024
+bss names.M 256
+bss names.S 160
+bss names.L 64
+bss names.D 96
+bss names.H 80
+bss names.T0 160*9
+const names.T1 names.T0+160
+const names.T2 names.T0+320
+const names.T3 names.T0+480
+const names.T4 names.T0+640
+const names.T5 names.T0+800
+const names.T6 names.T0+960
+const names.T7 names.T0+1120
+const names.T8 names.T0+1280
+bss kindinfo 32
+const kindinfo.sec kindinfo+1
+const TF_DOOR.slot TF_BASE+TF_DOOR
+# ---- renderer
+bss screens 64000*5
+const screen1 screens+64000
+const screen4 screens+256000
+bss pics 8*400
+bss viewangletox 4*4096
+bss xtoviewangle 4*321
+bss yslope 4*200
+bss distscale 4*320
+bss scalelight 4*16*48
+bss scalelightfixed 4*48
+bss zlight 4*16*128
+bss translation 3*256
+bss floorclip 2*320
+bss ceilingclip 2*320
+bss screenheightarray 2*320
+bss negonearray 2*320
+bss clipbot 2*320
+bss cliptop 2*320
+bss solidsegs 8*340
+bss openings 20480*2*4
+struct vp height picnum light minx maxx tops:161
+const vp.top 21
+const vp.bottom 343
+const MAXPLANES 512
+bss visplanes MAXPLANES*vp.SIZE
+bss spanstart 4*256
+bss cachedheight 4*200
+bss cacheddistance 4*200
+bss cachedxstep 4*200
+bss cachedystep 4*200
+struct ds x1 x2 curline scale1 scale2 scalestep silhouette bsil tsil topclip botclip masked
+bss drawsegs 257*ds.SIZE
+struct vs x1 x2 gx gy gz gzt startfrac scale xiscale texturemid patch colormap flags
+bss vissprites 130*vs.SIZE
+const overflowsprite vissprites+128*vs.SIZE
+const weaponsprite vissprites+129*vs.SIZE
+bss vissort 4*128
+# sprite frame: rotate (0/1, -1 unused), lump[8] absolute lump numbers (-1 unused), flip[8]
+struct sf rotate lump:8 flip:8
+bss spritedefs 8*138
+bss sprtemp 29*sf.SIZE
+bss rgbout 192000
+bss palout 768
+const FUZZBITS 807151847202229
+bss checkcoord 48
+const openings.END openings+163840
+const pl.psp2 pl.psp+16
+# ---- status bar / HUD
+enum P_TALL
+const P_SHORT 10
+const P_KEYS 20
+const P_GREY 26
+const P_FACES 32
+const P_PRCNT 74
+const P_MINUS 75
+const P_ARMS 76
+const P_BAR 77
+const P_FB 78
+const P_FONT 80
+bss oldweapons 4*9
+bss keyboxes 4*3
+bss oldicon 4*10
+bss hudmsg 256
+const screens.bar screens+53760
+bss lnodes 108
+bss meltbss 4*160
+const screen2 screens+128000
+const screen3 screens+192000
+# ---- sound: one record per game channel, including its mixer voice
+struct ch sfx origin pos frac end step left right playing
+const NUMCHANNELS 3
+const MAXCHANNELS 8
+bss channels MAXCHANNELS*ch.SIZE
+bss mixbuf 8*1024
+bss mixout 4*1024
+bss spmus 16
+# ---- input, cheats, automap, menus
+bss arrow_player 7*16
+bss arrow_cheat 16*16
+bss arrow_thing 3*16
+bss gamekeys 256
+bss cheatseq 16*12
+bss cheatcur 4*16
+bss cheatparam 8
+bss amsave 16
+bss ammarks 8*10
+bss menuhdr 8*8
+bss menuitems 8*96
+bss msgbuf 512
+enum MN_MAIN MN_EPI MN_NEW MN_OPT MN_SOUND MN_READ1 MN_READ2
+enum MR_NONE MR_NIGHTMARE MR_ENDGAME MR_QUIT
+const KEY_RIGHT 0xAE
+const KEY_LEFT 0xAC
+const KEY_UP 0xAD
+const KEY_DOWN 0xAF
+const pl.chainsaw pl.weaponowned+28
+const msgbuf.mark msgbuf+400
+const pl.power_allmap pl.powers+16

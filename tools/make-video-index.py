@@ -3,7 +3,11 @@
 import json, os, sys
 
 root = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "videos")
-GROUPS = [("compare-heldout-rust", "Zero-shot Rust, side by side: reference · Rust · differences"),
+GROUPS = [("compare-heldout-forth", "Zero-shot Forth, side by side: reference · Forth · differences"),
+          ("compare-heldout-wat", "Zero-shot WebAssembly, side by side: reference · WebAssembly · differences"),
+          ("heldout-forth", "Zero-shot Forth build"),
+          ("heldout-wat", "Zero-shot WebAssembly build"),
+          ("compare-heldout-rust", "Zero-shot Rust, side by side: reference · Rust · differences"),
           ("heldout-rust", "Zero-shot Rust build (sandbox, spec only)"),
           ("compare", "Side by side: reference · Rust · differences"),
           ("rust", "Rust development build (tuned against the reference)"),

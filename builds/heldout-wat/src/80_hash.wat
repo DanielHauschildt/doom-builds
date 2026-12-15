@@ -1,0 +1,198 @@
+;; ===================================================================
+;; State hash and state dump (ch14). One field walk serves both:
+;; $h feeds the FNV hash and, when dumping, also writes the field as JSON.
+;; ===================================================================
+(global $hacc (mut i32) (i32.const 0)) (global $hashtic (export "hashtic") (mut i32) (i32.const 0))
+(global $dumping (mut i32) (i32.const 0)) (global $out (mut i32) (i32.const 0)) (global $np (mut i32) (i32.const 0)) (global $nmobjs (mut i32) (i32.const 0))
+
+;; field names, NUL separated, in hashing order
+(data (i32.const @names.P) "playeringame\00playerstate\00mo\00mo.x\00mo.y\00mo.z\00mo.angle\00mo.momx\00mo.momy\00mo.momz\00viewz\00viewheight\00deltaviewheight\00bob\00health\00armorpoints\00armortype\00readyweapon\00pendingweapon\00"
+ "ammo[0]\00ammo[1]\00ammo[2]\00ammo[3]\00maxammo[0]\00maxammo[1]\00maxammo[2]\00maxammo[3]\00weaponowned[0]\00weaponowned[1]\00weaponowned[2]\00weaponowned[3]\00weaponowned[4]\00weaponowned[5]\00weaponowned[6]\00weaponowned[7]\00weaponowned[8]\00"
+ "cards[0]\00cards[1]\00cards[2]\00cards[3]\00cards[4]\00cards[5]\00powers[0]\00powers[1]\00powers[2]\00powers[3]\00powers[4]\00powers[5]\00backpack\00killcount\00itemcount\00secretcount\00damagecount\00bonuscount\00extralight\00fixedcolormap\00refire\00attackdown\00usedown\00cheats\00attacker\00"
+ "psprites[0].state\00psprites[0].tics\00psprites[0].sx\00psprites[0].sy\00psprites[1].state\00psprites[1].tics\00psprites[1].sx\00psprites[1].sy\00")
+(data (i32.const @names.M) "type\00x\00y\00z\00angle\00momx\00momy\00momz\00floorz\00ceilingz\00radius\00height\00health\00state\00tics\00sprite\00frame\00flags\00movedir\00movecount\00reactiontime\00threshold\00lastlook\00target\00tracer\00player\00")
+(data (i32.const @names.S) "floorheight\00ceilingheight\00lightlevel\00special\00tag\00floorpic\00ceilingpic\00specialdata\00soundtraversed\00soundtarget\00")
+(data (i32.const @names.L) "special\00flags\00")
+(data (i32.const @names.D) "textureoffset\00rowoffset\00toptexture\00bottomtexture\00midtexture\00")
+;; per kind, 160 bytes apart
+(data (i32.const @names.T1) "kind\00type\00sector\00topheight\00speed\00direction\00topwait\00topcountdown\00")
+(data (i32.const @names.T2) "kind\00type\00crush\00sector\00direction\00newspecial\00texture\00floordestheight\00speed\00")
+(data (i32.const @names.T3) "kind\00type\00sector\00bottomheight\00topheight\00speed\00crush\00direction\00tag\00olddirection\00")
+(data (i32.const @names.T4) "kind\00sector\00speed\00low\00high\00wait\00count\00status\00oldstatus\00crush\00tag\00type\00")
+(data (i32.const @names.T5) "kind\00sector\00count\00maxlight\00minlight\00maxtime\00mintime\00")
+(data (i32.const @names.T6) "kind\00sector\00count\00minlight\00maxlight\00darktime\00brighttime\00")
+(data (i32.const @names.T7) "kind\00sector\00minlight\00maxlight\00direction\00")
+(data (i32.const @names.T8) "kind\00sector\00count\00maxlight\00minlight\00")
+;; kind -> field count, index of the sector field
+(data (i32.const @kindinfo) "\00\00\07\01\08\02\09\01\0b\00\06\00\06\00\04\00\04\00")
+
+(func $putc (param $c i32) (i32.store8 (global.get $out) (local.get $c)) (global.set $out (i32.add (global.get $out) (i32.const 1))))
+(func $putdec (param $v i32) (local $d i32)
+  (if (i32.lt_s (local.get $v) (i32.const 0)) (then (call $putc (i32.const 45)) (local.set $v (i32.sub (i32.const 0) (local.get $v)))))
+  (call $putudec (local.get $v)))
+(func $putudec (param $v i32)
+  (if (i32.ge_u (local.get $v) (i32.const 10)) (then (call $putudec (i32.div_u (local.get $v) (i32.const 10)))))
+  (call $putc (i32.add (i32.const 48) (i32.rem_u (local.get $v) (i32.const 10)))))
+(func $puthex (param $v i32) (param $digits i32) (local $d i32)
+  (loop $l
+    (local.set $digits (i32.sub (local.get $digits) (i32.const 1)))
+    (local.set $d (i32.and (i32.shr_u (local.get $v) (i32.shl (local.get $digits) (i32.const 2))) (i32.const 15)))
+    (call $putc (i32.add (local.get $d) (select (i32.const 48) (i32.const 87) (i32.lt_u (local.get $d) (i32.const 10)))))
+    (br_if $l (local.get $digits))))
+(func $putname (local $c i32)
+  (call $putc (i32.const 34))
+  (loop $l (local.set $c (i32.load8_u (global.get $np))) (global.set $np (i32.add (global.get $np) (i32.const 1)))
+    (if (local.get $c) (then (call $putc (local.get $c)) (br $l))))
+  (call $putc (i32.const 34)) (call $putc (i32.const 58)))
+
+(func $h (param $v i32) (local $a i32)
+  (local.set $a (global.get $hacc))
+  (local.set $a (i32.mul (i32.xor (local.get $a) (i32.and (local.get $v) (i32.const 255))) (i32.const 0x01000193)))
+  (local.set $a (i32.mul (i32.xor (local.get $a) (i32.and (i32.shr_u (local.get $v) (i32.const 8)) (i32.const 255))) (i32.const 0x01000193)))
+  (local.set $a (i32.mul (i32.xor (local.get $a) (i32.and (i32.shr_u (local.get $v) (i32.const 16)) (i32.const 255))) (i32.const 0x01000193)))
+  (global.set $hacc (i32.mul (i32.xor (local.get $a) (i32.shr_u (local.get $v) (i32.const 24))) (i32.const 0x01000193)))
+  (if (global.get $dumping) (then (if (global.get $np) (then (call $putname) (call $putdec (local.get $v)) (call $putc (i32.const 44)))))))
+(func $hnew (global.set $hacc (i32.const 0x811C9DC5)))
+(func $hn (param $p i32) (param $n i32) ;; n consecutive words
+  (loop $l (call $h (i32.load (local.get $p))) (local.set $p (i32.add (local.get $p) (i32.const 4))) (br_if $l (local.tee $n (i32.sub (local.get $n) (i32.const 1))))))
+;; JSON structure helpers; no-ops when not dumping
+(func $open (param $names i32) (if (global.get $dumping) (then (global.set $np (local.get $names)) (call $putc (i32.const 123)))))
+(func $close (param $c i32) ;; replace the trailing comma by a bracket, then ",\n"
+  (if (global.get $dumping) (then
+    (if (i32.eq (i32.load8_u (i32.sub (global.get $out) (i32.const 1))) (i32.const 44)) (then (global.set $out (i32.sub (global.get $out) (i32.const 1)))))
+    (if (i32.eq (i32.load16_u (i32.sub (global.get $out) (i32.const 2))) (i32.const 0x0a2c)) (then (global.set $out (i32.sub (global.get $out) (i32.const 2)))))
+    (call $putc (local.get $c)) (call $putc (i32.const 44)) (call $putc (i32.const 10)) (global.set $np (i32.const 0)))))
+(func $section (param $letter i32) ;; "X":[
+  (if (global.get $dumping) (then (call $putc (i32.const 34)) (call $putc (local.get $letter)) (call $putc (i32.const 34)) (call $putc (i32.const 58)) (call $putc (i32.const 91)) (global.set $np (i32.const 0))))
+  (call $hnew))
+
+(func $mobjidx (param $m i32) (result i32)
+  (if (i32.eqz (local.get $m)) (then (return (i32.const -1))))
+  (if (i32.ne (i32.load offset=@mo.func (local.get $m)) (i32.const @TF_MOBJ)) (then (return (i32.const -1))))
+  (i32.load offset=@mo.idx (local.get $m)))
+(func $numbermobjs (local $t i32) (local $n i32)
+  (local.set $t (i32.load offset=@th.next (i32.const @thinkercap)))
+  (block $e (loop $l (br_if $e (i32.eq (local.get $t) (i32.const @thinkercap)))
+    (if (i32.eq (i32.load offset=@th.func (local.get $t)) (i32.const @TF_MOBJ)) (then (i32.store offset=@mo.idx (local.get $t) (local.get $n)) (local.set $n (i32.add (local.get $n) (i32.const 1)))))
+    (local.set $t (i32.load offset=@th.next (local.get $t))) (br $l)))
+  (global.set $nmobjs (local.get $n)))
+
+(func $hashP (result i32) (local $i i32) (local $p i32) (local $m i32)
+  (call $section (i32.const 80))
+  (loop $l
+    (call $open (i32.const @names.P))
+    (call $h (i32.ne (call $ingame (local.get $i)) (i32.const 0)))
+    (if (call $ingame (local.get $i)) (then
+      (local.set $p (call $player (local.get $i))) (local.set $m (i32.load offset=@pl.mo (local.get $p)))
+      (call $h (i32.load offset=@pl.playerstate (local.get $p))) (call $h (call $mobjidx (local.get $m)))
+      (call $hn (i32.add (local.get $m) (i32.const @mo.x)) (i32.const 3)) (call $h (i32.load offset=@mo.angle (local.get $m))) (call $hn (i32.add (local.get $m) (i32.const @mo.momx)) (i32.const 3))
+      (call $hn (i32.add (local.get $p) (i32.const @pl.viewz)) (i32.const 7)) ;; viewz .. armortype
+      (call $hn (i32.add (local.get $p) (i32.const @pl.readyweapon)) (i32.const 2))
+      (call $hn (i32.add (local.get $p) (i32.const @pl.ammo)) (i32.const 8))
+      (call $hn (i32.add (local.get $p) (i32.const @pl.weaponowned)) (i32.const 9)) (call $hn (i32.add (local.get $p) (i32.const @pl.cards)) (i32.const 6)) (call $hn (i32.add (local.get $p) (i32.const @pl.powers)) (i32.const 6))
+      (call $h (i32.load offset=@pl.backpack (local.get $p))) (call $hn (i32.add (local.get $p) (i32.const @pl.killcount)) (i32.const 3))
+      (call $hn (i32.add (local.get $p) (i32.const @pl.damagecount)) (i32.const 2)) (call $hn (i32.add (local.get $p) (i32.const @pl.extralight)) (i32.const 2))
+      (call $h (i32.load offset=@pl.refire (local.get $p))) (call $h (i32.load offset=@pl.attackdown (local.get $p))) (call $h (i32.load offset=@pl.usedown (local.get $p))) (call $h (i32.load offset=@pl.cheats (local.get $p)))
+      (call $h (call $mobjidx (i32.load offset=@pl.attacker (local.get $p))))
+      (local.set $m (call $psp (local.get $p) (i32.const 0)))
+      (call $h (select (i32.load (local.get $m)) (i32.const -1) (i32.load (local.get $m)))) (call $hn (i32.add (local.get $m) (i32.const 4)) (i32.const 3))
+      (call $h (select (i32.load offset=16 (local.get $m)) (i32.const -1) (i32.load offset=16 (local.get $m)))) (call $hn (i32.add (local.get $m) (i32.const 20)) (i32.const 3))))
+    (call $close (i32.const 125))
+    (br_if $l (i32.lt_u (local.tee $i (i32.add (local.get $i) (i32.const 1))) (i32.const 4))))
+  (call $close (i32.const 93)) (global.get $hacc))
+
+(func $hashM (result i32) (local $m i32) (local $p i32)
+  (call $section (i32.const 77))
+  (call $h (global.get $nmobjs))
+  (local.set $m (i32.load offset=@th.next (i32.const @thinkercap)))
+  (block $e (loop $l (br_if $e (i32.eq (local.get $m) (i32.const @thinkercap)))
+    (if (i32.eq (i32.load offset=@th.func (local.get $m)) (i32.const @TF_MOBJ)) (then
+      (call $open (i32.const @names.M))
+      (call $h (i32.load offset=@mo.type (local.get $m))) (call $hn (i32.add (local.get $m) (i32.const @mo.x)) (i32.const 3)) (call $h (i32.load offset=@mo.angle (local.get $m)))
+      (call $hn (i32.add (local.get $m) (i32.const @mo.momx)) (i32.const 3)) (call $hn (i32.add (local.get $m) (i32.const @mo.floorz)) (i32.const 4))
+      (call $h (i32.load offset=@mo.health (local.get $m))) (call $h (i32.load offset=@mo.state (local.get $m))) (call $h (i32.load offset=@mo.tics (local.get $m)))
+      (call $h (i32.load offset=@mo.sprite (local.get $m))) (call $h (i32.load offset=@mo.frame (local.get $m))) (call $h (i32.load offset=@mo.flags (local.get $m)))
+      (call $h (i32.load offset=@mo.movedir (local.get $m))) (call $h (i32.load offset=@mo.movecount (local.get $m))) (call $h (i32.load offset=@mo.reactiontime (local.get $m))) (call $h (i32.load offset=@mo.threshold (local.get $m)))
+      (call $h (i32.load offset=@mo.lastlook (local.get $m))) (call $h (call $mobjidx (i32.load offset=@mo.target (local.get $m)))) (call $h (call $mobjidx (i32.load offset=@mo.tracer (local.get $m))))
+      (local.set $p (i32.load offset=@mo.player (local.get $m)))
+      (call $h (if (result i32) (local.get $p) (then (i32.div_u (i32.sub (local.get $p) (i32.const @players)) (i32.const @pl.SIZE))) (else (i32.const -1))))
+      (call $close (i32.const 125))))
+    (local.set $m (i32.load offset=@th.next (local.get $m))) (br $l)))
+  (call $close (i32.const 93)) (global.get $hacc))
+
+(func $hashS (result i32) (local $i i32) (local $s i32)
+  (call $section (i32.const 83))
+  (loop $l
+    (local.set $s (call $sector (local.get $i)))
+    (call $open (i32.const @names.S))
+    (call $hn (local.get $s) (i32.const 2)) (call $h (i32.load offset=@sec.lightlevel (local.get $s))) (call $h (i32.load offset=@sec.special (local.get $s))) (call $h (i32.load offset=@sec.tag (local.get $s)))
+    (call $h (i32.load offset=@sec.floorpic (local.get $s))) (call $h (i32.load offset=@sec.ceilingpic (local.get $s))) (call $h (i32.ne (i32.load offset=@sec.specialdata (local.get $s)) (i32.const 0)))
+    (call $h (i32.load offset=@sec.soundtraversed (local.get $s))) (call $h (call $mobjidx (i32.load offset=@sec.soundtarget (local.get $s))))
+    (call $close (i32.const 125))
+    (br_if $l (i32.lt_s (local.tee $i (i32.add (local.get $i) (i32.const 1))) (global.get $numsectors))))
+  (call $close (i32.const 93)) (global.get $hacc))
+
+(func $hashL (result i32) (local $i i32) (local $p i32)
+  (call $section (i32.const 76))
+  (loop $l
+    (local.set $p (call $line (local.get $i)))
+    (call $open (i32.const @names.L)) (call $h (i32.load offset=@ln.special (local.get $p))) (call $h (i32.and (i32.load offset=@ln.flags (local.get $p)) (i32.const -257))) (call $close (i32.const 125))
+    (br_if $l (i32.lt_s (local.tee $i (i32.add (local.get $i) (i32.const 1))) (global.get $numlines))))
+  (local.set $i (i32.const 0))
+  (loop $l
+    (call $open (i32.const @names.D)) (call $hn (call $side (local.get $i)) (i32.const 5)) (call $close (i32.const 125))
+    (br_if $l (i32.lt_s (local.tee $i (i32.add (local.get $i) (i32.const 1))) (global.get $numsides))))
+  (call $close (i32.const 93)) (global.get $hacc))
+
+(func $hashT (result i32) (local $t i32) (local $k i32) (local $i i32) (local $n i32) (local $v i32)
+  (call $section (i32.const 84))
+  (local.set $t (i32.load offset=@th.next (i32.const @thinkercap)))
+  (block $e (loop $l (br_if $e (i32.eq (local.get $t) (i32.const @thinkercap)))
+    (local.set $k (i32.load offset=@th.kind (local.get $t)))
+    (if (i32.and (i32.ne (local.get $k) (i32.const @TF_MOBJ)) (i32.ne (i32.load offset=@th.func (local.get $t)) (i32.const -1))) (then
+      (call $open (i32.add (i32.const @names.T0) (i32.mul (local.get $k) (i32.const 160))))
+      (call $h (local.get $k))
+      (local.set $i (i32.const 0)) (local.set $n (i32.load8_u offset=@kindinfo (i32.shl (local.get $k) (i32.const 1))))
+      (loop $f
+        (local.set $v (i32.load offset=16 (i32.add (local.get $t) (i32.shl (local.get $i) (i32.const 2)))))
+        (if (i32.eq (local.get $i) (i32.load8_u offset=@kindinfo.sec (i32.shl (local.get $k) (i32.const 1)))) (then (local.set $v (call $secnum (local.get $v)))))
+        (call $h (local.get $v))
+        (br_if $f (i32.lt_u (local.tee $i (i32.add (local.get $i) (i32.const 1))) (local.get $n))))
+      (call $close (i32.const 125))))
+    (local.set $t (i32.load offset=@th.next (local.get $t))) (br $l)))
+  (call $h (global.get $numspechit))
+  (call $close (i32.const 93)) (global.get $hacc))
+
+(func $field (param $letter i32) (param $v i32) (call $putc (i32.const 32)) (call $putc (local.get $letter)) (call $putc (i32.const 61)) (call $puthex (local.get $v) (i32.const 8)))
+;; writes the hash line for the last tic; returns its length at @hashline, 0 when not in a level
+(func (export "hash") (result i32) (local $r i32) (local $p i32) (local $m i32) (local $s i32) (local $l i32) (local $t i32)
+  (if (i32.ne (global.get $gamestate) (i32.const @GS_LEVEL)) (then (return (i32.const 0))))
+  (global.set $dumping (i32.const 0))
+  (call $numbermobjs)
+  (call $hnew) (call $h (global.get $prndindex)) (local.set $r (global.get $hacc))
+  (local.set $p (call $hashP)) (local.set $m (call $hashM)) (local.set $s (call $hashS)) (local.set $l (call $hashL)) (local.set $t (call $hashT))
+  (call $hnew) (call $h (global.get $leveltime)) (call $h (global.get $hashtic)) (call $h (global.get $gameepisode)) (call $h (global.get $gamemap))
+  (call $h (local.get $r)) (call $h (local.get $p)) (call $h (local.get $m)) (call $h (local.get $s)) (call $h (local.get $l)) (call $h (local.get $t))
+  (global.set $out (i32.const @hashline))
+  (call $putdec (global.get $hashtic)) (call $putc (i32.const 32)) (call $putc (i32.const 69)) (call $putdec (global.get $gameepisode)) (call $putc (i32.const 77)) (call $putdec (global.get $gamemap))
+  (call $putc (i32.const 32)) (call $putdec (global.get $leveltime))
+  (call $putc (i32.const 32)) (call $putc (i32.const 82)) (call $putc (i32.const 61)) (call $puthex (global.get $prndindex) (i32.const 2))
+  (call $field (i32.const 80) (local.get $p)) (call $field (i32.const 77) (local.get $m)) (call $field (i32.const 83) (local.get $s)) (call $field (i32.const 76) (local.get $l)) (call $field (i32.const 84) (local.get $t))
+  (call $putc (i32.const 32)) (call $putc (i32.const 65)) (call $putc (i32.const 76)) (call $field2 (global.get $hacc))
+  (call $putc (i32.const 10))
+  (i32.sub (global.get $out) (i32.const @hashline)))
+(func $field2 (param $v i32) (call $putc (i32.const 76)) (call $putc (i32.const 61)) (call $puthex (local.get $v) (i32.const 8)))
+(global (export "hashline") i32 (i32.const @hashline))
+
+;; JSON dump of every hashed field: returns length, address in dump_ptr
+(global $dumpbuf (export "dump_ptr") (mut i32) (i32.const 0))
+(func (export "dump") (result i32)
+  (if (i32.ne (global.get $gamestate) (i32.const @GS_LEVEL)) (then (return (i32.const 0))))
+  (global.set $dumpbuf (call $alloc (i32.const 16777216)))
+  (global.set $out (global.get $dumpbuf)) (global.set $dumping (i32.const 1))
+  (call $numbermobjs)
+  (call $open (i32.const @names.H)) (call $h (global.get $prndindex)) (call $h (global.get $leveltime)) (call $h (global.get $hashtic)) (call $h (global.get $gameepisode)) (call $h (global.get $gamemap)) (call $h (global.get $numspechit))
+  (drop (call $hashP)) (drop (call $hashM)) (drop (call $hashS)) (drop (call $hashL)) (drop (call $hashT))
+  (call $close (i32.const 125)) (global.set $dumping (i32.const 0))
+  (i32.sub (i32.sub (global.get $out) (global.get $dumpbuf)) (i32.const 2)))
+(data (i32.const @names.H) "R\00leveltime\00gametic\00gameepisode\00gamemap\00numspechit\00")

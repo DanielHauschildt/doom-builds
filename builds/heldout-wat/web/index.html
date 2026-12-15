@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>DOOM in WebAssembly text</title>
+<style>
+  body { margin: 0; background: #111; color: #bbb; font: 14px sans-serif; text-align: center }
+  canvas { width: min(100vw, 133.33vh - 60px); aspect-ratio: 4/3; image-rendering: pixelated; background: #000; display: block; margin: 0 auto }
+  p { margin: 8px } a { color: #9bf }
+</style>
+<canvas id="screen" width="320" height="200" tabindex="0"></canvas>
+<p id="status">Choose an IWAD: <input type="file" id="wad" accept=".wad"> (or open this page with <code>?iwad=url</code>)</p>
+<p>Arrows move/turn, Ctrl or mouse fire, Space use, Alt strafe, Shift run, 1-7 weapons, Tab map, Esc menu, Pause or Shift+P pause. Click the picture to capture the mouse.</p>
+<script src="main.js"></script>

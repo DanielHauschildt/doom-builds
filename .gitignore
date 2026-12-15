@@ -5,3 +5,4 @@ builds/**/node_modules/
 videos/**/*.mp4
 reference-frames/
 results/transcripts/
+builds/*/out/

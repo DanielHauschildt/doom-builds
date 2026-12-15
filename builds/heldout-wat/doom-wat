@@ -1,0 +1,93 @@
+#!/usr/bin/env node
+// Host for doom.wasm: command line, file reading/writing and byte passing only.
+'use strict';
+const fs = require('fs'), path = require('path');
+const argv = process.argv.slice(2);
+const at = n => argv.findIndex(a => a.toLowerCase() === n);
+const has = n => at(n) >= 0;
+const arg = (n, k = 1) => { const i = at(n); return i >= 0 && i + k < argv.length ? argv[i + k] : undefined; };
+const die = m => { process.stderr.write(m + '\n'); process.exit(1); };
+const VERSIONS = ['1.2', '1.5', '1.666', '1.7', '1.8', '1.9', 'hacx', 'ultimate', 'final', 'final2', 'chex'];
+
+const iwad = arg('-iwad');
+if (!iwad) die(`usage: doom-wat -iwad <file> -playdemo <lump-or-file> [-nodraw] [-statehash <file>] [-statedump <tic>]
+  [-maxtics <n>] [-framedump <tic> <file>] [-videoout <file>] [-audioout <file.wav>] [-screenblocks <n>] [-detail 0|1]
+  [-gameversion ${VERSIONS.join('|')}] [-nodeh] [-skill n] [-warp e m | -warp m] [-nomonsters] [-fast] [-respawn]`);
+
+let X, flushAll = () => {};
+const u8 = (p, n) => new Uint8Array(X.memory.buffer, p, n);
+const latin = (p, n) => Buffer.from(u8(p, n)).toString('latin1').replace(/\0+$/, '');
+const env = {
+  error(p, n, a) { flushAll(); die(`I_Error: ${latin(p, n)} ${a}`); },
+  log(p, n) { process.stderr.write(latin(p, n) + '\n'); },
+};
+X = new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(path.join(__dirname, 'doom.wasm'))), { env }).exports;
+
+const put = b => { const p = X.alloc(b.length); u8(p, b.length).set(b); return p; };
+const putName = s => put(Buffer.from(s + '\0'.repeat(17), 'latin1'));
+const addFile = f => {
+  let b; try { b = fs.readFileSync(f); } catch (e) { die(`cannot read ${f}`); }
+  X.add_file(put(b), b.length, putName(path.basename(f).replace(/\.[^.]*$/, '')));
+};
+addFile(iwad);
+const fi = at('-file');
+if (fi >= 0) for (let i = fi + 1; i < argv.length && argv[i][0] !== '-'; i++) addFile(argv[i]);
+
+let demo = arg('-playdemo');
+if (demo !== undefined) {
+  const f = [demo, demo + '.lmp'].find(n => fs.existsSync(n) && fs.statSync(n).isFile());
+  if (f) { addFile(f); demo = path.basename(f).replace(/\.[^.]*$/, ''); }
+}
+const nodraw = has('-nodraw');
+const gv = arg('-gameversion');
+if (gv !== undefined) { if (!VERSIONS.includes(gv)) die(`Unknown game version '${gv}'`); X.opt_gameversion.value = VERSIONS.indexOf(gv); }
+X.opt_nodraw.value = +nodraw; X.opt_nodeh.value = +has('-nodeh');
+X.opt_nomonsters.value = +has('-nomonsters'); X.opt_fast.value = +has('-fast'); X.opt_respawn.value = +has('-respawn');
+X.opt_deathmatch.value = has('-altdeath') ? 2 : +has('-deathmatch');
+if (arg('-screenblocks') !== undefined) X.opt_screenblocks.value = +arg('-screenblocks');
+if (arg('-detail') !== undefined) X.opt_detail.value = +arg('-detail');
+X.init(putName(path.basename(iwad)));
+
+if (demo !== undefined) X.playdemo(putName(demo));
+else if (has('-warp') || has('-skill')) {
+  const a = +arg('-warp') || 1, b = +arg('-warp', 2) || 1;
+  X.newgame(+(arg('-skill') || 3) - 1, X.commercial() ? 1 : a, X.commercial() ? a : b);
+} else X.starttitle();
+
+// buffered output file
+const sink = f => {
+  const fd = fs.openSync(f, 'w'); let q = [], n = 0;
+  const flush = () => { if (n) { const b = Buffer.concat(q); let o = 0; while (o < b.length) o += fs.writeSync(fd, b, o); } q = []; n = 0; };
+  return { fd, flush, write(b) { q.push(Buffer.from(b)); n += b.length; if (n > 1 << 22) flush(); } };
+};
+const hashFile = arg('-statehash'), dumpTic = arg('-statedump'), videoFile = arg('-videoout'), audioFile = arg('-audioout');
+const frameTic = arg('-framedump'), frameFile = arg('-framedump', 2);
+const maxtics = arg('-maxtics') === undefined ? Infinity : +arg('-maxtics');
+const H = hashFile && sink(hashFile), V = videoFile && sink(videoFile), A = audioFile && sink(audioFile);
+let audioBytes = 0;
+const wavHeader = n => {
+  const h = Buffer.alloc(44); h.write('RIFF', 0); h.writeUInt32LE(36 + n, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16);
+  h.writeUInt16LE(1, 20); h.writeUInt16LE(2, 22); h.writeUInt32LE(11025, 24); h.writeUInt32LE(44100, 28); h.writeUInt16LE(4, 32); h.writeUInt16LE(16, 34);
+  h.write('data', 36); h.writeUInt32LE(n, 40); return h;
+};
+if (A) A.write(wavHeader(0));
+flushAll = () => {
+  for (const s of [H, V, A]) if (s) s.flush();
+  if (A) fs.writeSync(A.fd, wavHeader(audioBytes), 0, 44, 0);
+};
+
+for (let n = 0; n < maxtics; n++) {
+  if (X.tic()) break;
+  const tic = X.hashtic.value;
+  if (H) { const len = X.hash(); if (len) H.write(u8(X.hashline.value, len)); }
+  if (dumpTic !== undefined && +dumpTic === tic) {
+    const len = X.dump(); if (len) fs.writeFileSync(`${hashFile || 'state'}.${tic}.json`, u8(X.dump_ptr.value, len));
+  }
+  if (nodraw) continue;
+  if (X.display()) {
+    if (frameFile && +frameTic === tic) fs.writeFileSync(frameFile, Buffer.concat([u8(X.screen.value, 64000), u8(X.framepal(), 768)]));
+    if (V) V.write(u8(X.rgb(), 192000));
+    if (A) { A.write(u8(X.mix(315), 1260)); audioBytes += 1260; }
+  } else if (A) X.mix(315);
+}
+flushAll();

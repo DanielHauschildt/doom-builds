@@ -1,0 +1,33 @@
+{
+ "_license": "Extracted from id Software's DOOM source (linuxdoom-1.10), GPLv2. Values are exact; do not edit by hand.",
+ "data": {
+  "MF_SPECIAL": 1,
+  "MF_SOLID": 2,
+  "MF_SHOOTABLE": 4,
+  "MF_NOSECTOR": 8,
+  "MF_NOBLOCKMAP": 16,
+  "MF_AMBUSH": 32,
+  "MF_JUSTHIT": 64,
+  "MF_JUSTATTACKED": 128,
+  "MF_SPAWNCEILING": 256,
+  "MF_NOGRAVITY": 512,
+  "MF_DROPOFF": 1024,
+  "MF_PICKUP": 2048,
+  "MF_NOCLIP": 4096,
+  "MF_SLIDE": 8192,
+  "MF_FLOAT": 16384,
+  "MF_TELEPORT": 32768,
+  "MF_MISSILE": 65536,
+  "MF_DROPPED": 131072,
+  "MF_SHADOW": 262144,
+  "MF_NOBLOOD": 524288,
+  "MF_CORPSE": 1048576,
+  "MF_INFLOAT": 2097152,
+  "MF_COUNTKILL": 4194304,
+  "MF_COUNTITEM": 8388608,
+  "MF_SKULLFLY": 16777216,
+  "MF_NOTDMATCH": 33554432,
+  "MF_TRANSLATION": 201326592,
+  "MF_TRANSSHIFT": 26
+ }
+}
