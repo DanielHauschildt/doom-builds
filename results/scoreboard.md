@@ -32,11 +32,15 @@ wall-clock time.
 
 - **Isolation held.** The proxy log shows only Anthropic hosts during the Rust run. Earlier
   GitHub, crates.io, Google and rust-lang entries are from sandbox setup, before the start.
-- **The spec gives the 8 expected hash line counts** (13.2). That is the only reference
-  output the builder had. It reveals demo length, not game state.
+- **The spec contains some results from the reference comparison.** 13.2 gives the 8 expected
+  hash line counts and a few frame numbers with known pixel differences. 16 names three
+  desyncs (freedoom2 DEMO2 tic 5098, freedoom1 DEMO2 tics 5177-5188, freedoom2 DEMO1 tic 18)
+  that appear if a given rule is left out. The Forth builder used these to test itself. No
+  hashes or game state are included. Remove these hints in v2 for a stricter test.
 - **The model's own memory can't be isolated.** DOOM's source is public and probably in the
   training data. The Rust report cites "DOS/Chocolate code" for the fog-spawn angle index and
-  overrides the spec there, so the result shows spec + model, not spec alone.
+  overrides the spec there, so the result shows spec + model, not spec alone. The WGSL
+  builder also said it wrote its monster code "partly from memory", then checked it against 06.
 - All languages are scored against the same frozen spec, `heldout-v1`. Fixes wait for v2.
 
 ### Spec fixes waiting for v2 (from the held-out Rust report, not yet verified)
