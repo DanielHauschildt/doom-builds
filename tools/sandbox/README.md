@@ -41,3 +41,19 @@ One user per build: `doombuild` (WAT), `doombuild2` (WGSL), `doombuild3` (Forth)
 
 Builds that share the machine and the plan's rate limits can slow each other down, so
 their wall-clock times are not directly comparable with the Rust run, which ran alone.
+
+## Vanilla runs
+
+Use a **new** user per run (`add-sandbox.sh`), start Claude with `run-vanilla.sh`, and check
+the `init` event of the session before trusting the result: `skills` and `mcp_servers`
+empty, `memory_paths` null, tools only Agent, Bash, Edit, Read, Write.
+
+Tested on `doombuild4`: that holds, and no account skills were synced. Four built-in Claude
+Code plugins still load, and the account email is still in the context.
+
+The first held-out builds (Rust, WAT, WGSL, Forth; spec `heldout-v1`) used `run-claude.sh`,
+which is less strict: the skill list was visible and auto-memory was on. No build had called
+a skill, and all memory folders were empty when checked (2026-12-15 ~06:40; the Rust folder
+was wiped before this check).
+
+None of this removes what the model learned in training.
