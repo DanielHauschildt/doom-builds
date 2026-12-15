@@ -1,0 +1,28 @@
+[package]
+name = "doom-rs"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-2.0-only"
+
+[[bin]]
+name = "doom-rs"
+path = "src/main.rs"
+
+# No crates: SDL2 is loaded at run time (src/sdl.rs), so the headless modes
+# work on machines without it.
+[dependencies]
+
+[profile.release]
+opt-level = 3
+debug = 1
+overflow-checks = false
+panic = "unwind"
+
+[profile.dev]
+overflow-checks = false
+opt-level = 1
+
+[features]
+# Test aid only: switches the chapter 17 override off so that the built-in demos,
+# which were recorded in the base game, must play sensibly.
+basegame = []
