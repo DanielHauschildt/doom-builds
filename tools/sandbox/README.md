@@ -26,3 +26,18 @@ slowly.
 2. As `doombuild`: `~/run-claude.sh -p "<task>"` with the build task for one language.
 3. As the scorer: copy the finished build out and run it against `reference-hashes/` and
    `reference-frames/` with `tools/compare-hashes.py` / `tools/compare-frames.py`.
+
+## Parallel builds
+
+One user per build: `doombuild` (WAT), `doombuild2` (WGSL), `doombuild3` (Forth).
+
+- `add-sandbox.sh <user> <credentials>` creates a user with the same toolchains, crates,
+  read-only spec and firewall chain. It copies only the short-lived access token, not the
+  refresh token, so a sandbox can't rotate the owner's login. Builds must finish before
+  that token expires.
+- `run-isolated.sh` gives the user a private `/tmp`, `/var/tmp` and `/dev/shm` and hides
+  other users' processes. `build.sh <user> <variant>` starts a build with it.
+- `reset.sh` wipes `doombuild` between builds. Archive the build first.
+
+Builds that share the machine and the plan's rate limits can slow each other down, so
+their wall-clock times are not directly comparable with the Rust run, which ran alone.

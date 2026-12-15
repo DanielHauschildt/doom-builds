@@ -3,8 +3,10 @@
 import json, os, sys
 
 root = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "videos")
-GROUPS = [("compare", "Side by side: reference · Rust · differences"),
-          ("rust", "Rust build (from the spec)"),
+GROUPS = [("compare-heldout-rust", "Zero-shot Rust, side by side: reference · Rust · differences"),
+          ("heldout-rust", "Zero-shot Rust build (sandbox, spec only)"),
+          ("compare", "Side by side: reference · Rust · differences"),
+          ("rust", "Rust development build (tuned against the reference)"),
           ("reference", "Reference (Chocolate Doom)")]
 groups = []
 for folder, label in GROUPS:
