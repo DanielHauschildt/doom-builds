@@ -1,0 +1,1095 @@
+{
+ "_license": "Extracted from id Software's DOOM source (linuxdoom-1.10), GPLv2. Values are exact; do not edit by hand.",
+ "data": [
+  {
+   "index": 0,
+   "enum": "sfx_None",
+   "name": "none",
+   "singularity": 0,
+   "priority": 0,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 1,
+   "enum": "sfx_pistol",
+   "name": "pistol",
+   "singularity": 0,
+   "priority": 64,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 2,
+   "enum": "sfx_shotgn",
+   "name": "shotgn",
+   "singularity": 0,
+   "priority": 64,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 3,
+   "enum": "sfx_sgcock",
+   "name": "sgcock",
+   "singularity": 0,
+   "priority": 64,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 4,
+   "enum": "sfx_dshtgn",
+   "name": "dshtgn",
+   "singularity": 0,
+   "priority": 64,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 5,
+   "enum": "sfx_dbopn",
+   "name": "dbopn",
+   "singularity": 0,
+   "priority": 64,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 6,
+   "enum": "sfx_dbcls",
+   "name": "dbcls",
+   "singularity": 0,
+   "priority": 64,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 7,
+   "enum": "sfx_dbload",
+   "name": "dbload",
+   "singularity": 0,
+   "priority": 64,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 8,
+   "enum": "sfx_plasma",
+   "name": "plasma",
+   "singularity": 0,
+   "priority": 64,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 9,
+   "enum": "sfx_bfg",
+   "name": "bfg",
+   "singularity": 0,
+   "priority": 64,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 10,
+   "enum": "sfx_sawup",
+   "name": "sawup",
+   "singularity": 0,
+   "priority": 64,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 11,
+   "enum": "sfx_sawidl",
+   "name": "sawidl",
+   "singularity": 0,
+   "priority": 118,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 12,
+   "enum": "sfx_sawful",
+   "name": "sawful",
+   "singularity": 0,
+   "priority": 64,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 13,
+   "enum": "sfx_sawhit",
+   "name": "sawhit",
+   "singularity": 0,
+   "priority": 64,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 14,
+   "enum": "sfx_rlaunc",
+   "name": "rlaunc",
+   "singularity": 0,
+   "priority": 64,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 15,
+   "enum": "sfx_rxplod",
+   "name": "rxplod",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 16,
+   "enum": "sfx_firsht",
+   "name": "firsht",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 17,
+   "enum": "sfx_firxpl",
+   "name": "firxpl",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 18,
+   "enum": "sfx_pstart",
+   "name": "pstart",
+   "singularity": 0,
+   "priority": 100,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 19,
+   "enum": "sfx_pstop",
+   "name": "pstop",
+   "singularity": 0,
+   "priority": 100,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 20,
+   "enum": "sfx_doropn",
+   "name": "doropn",
+   "singularity": 0,
+   "priority": 100,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 21,
+   "enum": "sfx_dorcls",
+   "name": "dorcls",
+   "singularity": 0,
+   "priority": 100,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 22,
+   "enum": "sfx_stnmov",
+   "name": "stnmov",
+   "singularity": 0,
+   "priority": 119,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 23,
+   "enum": "sfx_swtchn",
+   "name": "swtchn",
+   "singularity": 0,
+   "priority": 78,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 24,
+   "enum": "sfx_swtchx",
+   "name": "swtchx",
+   "singularity": 0,
+   "priority": 78,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 25,
+   "enum": "sfx_plpain",
+   "name": "plpain",
+   "singularity": 0,
+   "priority": 96,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 26,
+   "enum": "sfx_dmpain",
+   "name": "dmpain",
+   "singularity": 0,
+   "priority": 96,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 27,
+   "enum": "sfx_popain",
+   "name": "popain",
+   "singularity": 0,
+   "priority": 96,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 28,
+   "enum": "sfx_vipain",
+   "name": "vipain",
+   "singularity": 0,
+   "priority": 96,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 29,
+   "enum": "sfx_mnpain",
+   "name": "mnpain",
+   "singularity": 0,
+   "priority": 96,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 30,
+   "enum": "sfx_pepain",
+   "name": "pepain",
+   "singularity": 0,
+   "priority": 96,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 31,
+   "enum": "sfx_slop",
+   "name": "slop",
+   "singularity": 0,
+   "priority": 78,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 32,
+   "enum": "sfx_itemup",
+   "name": "itemup",
+   "singularity": 1,
+   "priority": 78,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 33,
+   "enum": "sfx_wpnup",
+   "name": "wpnup",
+   "singularity": 1,
+   "priority": 78,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 34,
+   "enum": "sfx_oof",
+   "name": "oof",
+   "singularity": 0,
+   "priority": 96,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 35,
+   "enum": "sfx_telept",
+   "name": "telept",
+   "singularity": 0,
+   "priority": 32,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 36,
+   "enum": "sfx_posit1",
+   "name": "posit1",
+   "singularity": 1,
+   "priority": 98,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 37,
+   "enum": "sfx_posit2",
+   "name": "posit2",
+   "singularity": 1,
+   "priority": 98,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 38,
+   "enum": "sfx_posit3",
+   "name": "posit3",
+   "singularity": 1,
+   "priority": 98,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 39,
+   "enum": "sfx_bgsit1",
+   "name": "bgsit1",
+   "singularity": 1,
+   "priority": 98,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 40,
+   "enum": "sfx_bgsit2",
+   "name": "bgsit2",
+   "singularity": 1,
+   "priority": 98,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 41,
+   "enum": "sfx_sgtsit",
+   "name": "sgtsit",
+   "singularity": 1,
+   "priority": 98,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 42,
+   "enum": "sfx_cacsit",
+   "name": "cacsit",
+   "singularity": 1,
+   "priority": 98,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 43,
+   "enum": "sfx_brssit",
+   "name": "brssit",
+   "singularity": 1,
+   "priority": 94,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 44,
+   "enum": "sfx_cybsit",
+   "name": "cybsit",
+   "singularity": 1,
+   "priority": 92,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 45,
+   "enum": "sfx_spisit",
+   "name": "spisit",
+   "singularity": 1,
+   "priority": 90,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 46,
+   "enum": "sfx_bspsit",
+   "name": "bspsit",
+   "singularity": 1,
+   "priority": 90,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 47,
+   "enum": "sfx_kntsit",
+   "name": "kntsit",
+   "singularity": 1,
+   "priority": 90,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 48,
+   "enum": "sfx_vilsit",
+   "name": "vilsit",
+   "singularity": 1,
+   "priority": 90,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 49,
+   "enum": "sfx_mansit",
+   "name": "mansit",
+   "singularity": 1,
+   "priority": 90,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 50,
+   "enum": "sfx_pesit",
+   "name": "pesit",
+   "singularity": 1,
+   "priority": 90,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 51,
+   "enum": "sfx_sklatk",
+   "name": "sklatk",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 52,
+   "enum": "sfx_sgtatk",
+   "name": "sgtatk",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 53,
+   "enum": "sfx_skepch",
+   "name": "skepch",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 54,
+   "enum": "sfx_vilatk",
+   "name": "vilatk",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 55,
+   "enum": "sfx_claw",
+   "name": "claw",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 56,
+   "enum": "sfx_skeswg",
+   "name": "skeswg",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 57,
+   "enum": "sfx_pldeth",
+   "name": "pldeth",
+   "singularity": 0,
+   "priority": 32,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 58,
+   "enum": "sfx_pdiehi",
+   "name": "pdiehi",
+   "singularity": 0,
+   "priority": 32,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 59,
+   "enum": "sfx_podth1",
+   "name": "podth1",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 60,
+   "enum": "sfx_podth2",
+   "name": "podth2",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 61,
+   "enum": "sfx_podth3",
+   "name": "podth3",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 62,
+   "enum": "sfx_bgdth1",
+   "name": "bgdth1",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 63,
+   "enum": "sfx_bgdth2",
+   "name": "bgdth2",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 64,
+   "enum": "sfx_sgtdth",
+   "name": "sgtdth",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 65,
+   "enum": "sfx_cacdth",
+   "name": "cacdth",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 66,
+   "enum": "sfx_skldth",
+   "name": "skldth",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 67,
+   "enum": "sfx_brsdth",
+   "name": "brsdth",
+   "singularity": 0,
+   "priority": 32,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 68,
+   "enum": "sfx_cybdth",
+   "name": "cybdth",
+   "singularity": 0,
+   "priority": 32,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 69,
+   "enum": "sfx_spidth",
+   "name": "spidth",
+   "singularity": 0,
+   "priority": 32,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 70,
+   "enum": "sfx_bspdth",
+   "name": "bspdth",
+   "singularity": 0,
+   "priority": 32,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 71,
+   "enum": "sfx_vildth",
+   "name": "vildth",
+   "singularity": 0,
+   "priority": 32,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 72,
+   "enum": "sfx_kntdth",
+   "name": "kntdth",
+   "singularity": 0,
+   "priority": 32,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 73,
+   "enum": "sfx_pedth",
+   "name": "pedth",
+   "singularity": 0,
+   "priority": 32,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 74,
+   "enum": "sfx_skedth",
+   "name": "skedth",
+   "singularity": 0,
+   "priority": 32,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 75,
+   "enum": "sfx_posact",
+   "name": "posact",
+   "singularity": 1,
+   "priority": 120,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 76,
+   "enum": "sfx_bgact",
+   "name": "bgact",
+   "singularity": 1,
+   "priority": 120,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 77,
+   "enum": "sfx_dmact",
+   "name": "dmact",
+   "singularity": 1,
+   "priority": 120,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 78,
+   "enum": "sfx_bspact",
+   "name": "bspact",
+   "singularity": 1,
+   "priority": 100,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 79,
+   "enum": "sfx_bspwlk",
+   "name": "bspwlk",
+   "singularity": 1,
+   "priority": 100,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 80,
+   "enum": "sfx_vilact",
+   "name": "vilact",
+   "singularity": 1,
+   "priority": 100,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 81,
+   "enum": "sfx_noway",
+   "name": "noway",
+   "singularity": 0,
+   "priority": 78,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 82,
+   "enum": "sfx_barexp",
+   "name": "barexp",
+   "singularity": 0,
+   "priority": 60,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 83,
+   "enum": "sfx_punch",
+   "name": "punch",
+   "singularity": 0,
+   "priority": 64,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 84,
+   "enum": "sfx_hoof",
+   "name": "hoof",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 85,
+   "enum": "sfx_metal",
+   "name": "metal",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 86,
+   "enum": "sfx_chgun",
+   "name": "chgun",
+   "singularity": 0,
+   "priority": 64,
+   "link": "sfx_pistol",
+   "link_pitch": 150,
+   "link_volume": 0
+  },
+  {
+   "index": 87,
+   "enum": "sfx_tink",
+   "name": "tink",
+   "singularity": 0,
+   "priority": 60,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 88,
+   "enum": "sfx_bdopn",
+   "name": "bdopn",
+   "singularity": 0,
+   "priority": 100,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 89,
+   "enum": "sfx_bdcls",
+   "name": "bdcls",
+   "singularity": 0,
+   "priority": 100,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 90,
+   "enum": "sfx_itmbk",
+   "name": "itmbk",
+   "singularity": 0,
+   "priority": 100,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 91,
+   "enum": "sfx_flame",
+   "name": "flame",
+   "singularity": 0,
+   "priority": 32,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 92,
+   "enum": "sfx_flamst",
+   "name": "flamst",
+   "singularity": 0,
+   "priority": 32,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 93,
+   "enum": "sfx_getpow",
+   "name": "getpow",
+   "singularity": 0,
+   "priority": 60,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 94,
+   "enum": "sfx_bospit",
+   "name": "bospit",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 95,
+   "enum": "sfx_boscub",
+   "name": "boscub",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 96,
+   "enum": "sfx_bossit",
+   "name": "bossit",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 97,
+   "enum": "sfx_bospn",
+   "name": "bospn",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 98,
+   "enum": "sfx_bosdth",
+   "name": "bosdth",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 99,
+   "enum": "sfx_manatk",
+   "name": "manatk",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 100,
+   "enum": "sfx_mandth",
+   "name": "mandth",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 101,
+   "enum": "sfx_sssit",
+   "name": "sssit",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 102,
+   "enum": "sfx_ssdth",
+   "name": "ssdth",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 103,
+   "enum": "sfx_keenpn",
+   "name": "keenpn",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 104,
+   "enum": "sfx_keendt",
+   "name": "keendt",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 105,
+   "enum": "sfx_skeact",
+   "name": "skeact",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 106,
+   "enum": "sfx_skesit",
+   "name": "skesit",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 107,
+   "enum": "sfx_skeatk",
+   "name": "skeatk",
+   "singularity": 0,
+   "priority": 70,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  },
+  {
+   "index": 108,
+   "enum": "sfx_radio",
+   "name": "radio",
+   "singularity": 0,
+   "priority": 60,
+   "link": null,
+   "link_pitch": -1,
+   "link_volume": -1
+  }
+ ]
+}
