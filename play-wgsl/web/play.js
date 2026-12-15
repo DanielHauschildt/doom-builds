@@ -84,7 +84,7 @@ async function sound() {
   ac = new AudioContext();
   const src = `registerProcessor("q",class extends AudioWorkletProcessor{constructor(){super();this.q=[];this.p=0;this.on=false;this.port.onmessage=e=>{this.q.push(e.data);if(this.q.length>8)this.q.splice(0,this.q.length-4)}}
 process(_,o){const[l,r]=o[0],s=11025/sampleRate;if(!this.on&&this.q.length>=3)this.on=true;for(let i=0;i<l.length&&this.on;i++){if(!this.q.length){this.on=false;break}const k=this.p|0;l[i]=this.q[0][k*2]/32768;r[i]=this.q[0][k*2+1]/32768;this.p+=s;if(this.p>=315){this.p-=315;this.q.shift()}}return true}})`;
-  await ac.audioWorklet.addModule(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+  await ac.audioWorklet.addModule("data:text/javascript," + encodeURIComponent(src)); // a blob URL is refused when the page is opened as a file
   node = new AudioWorkletNode(ac, "q", { outputChannelCount: [2] }); node.connect(ac.destination);
 }
 // ---- input
