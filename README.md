@@ -11,6 +11,7 @@ Code generated from the specification in the private repo `doom-spec`. The two a
 | `heldout-{fortran,prolog}` | Zero-shot sandbox builds from spec v3 |
 | `heldout-plain-monsters` | Rust, from a spec with the monsters chapter in plain words |
 | `heldout-pure-spec` | Rust, from the pure spec: behavior only, no code in it |
+| `heldout-changed` | Rust, from the pure spec with 28 changed rules (doom-spec `tests/changed-rules`) |
 | `heldout-{superhot,necromancer}-v3` | The two overrides, rebuilt from spec v3 |
 | `heldout-control` | Control built **without** the spec, from the model's memory |
 | `rust` | Development build, tuned against the reference. Not proof of anything |

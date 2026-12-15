@@ -1,0 +1,22 @@
+[package]
+name = "doom-rs"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "doom-rs"
+path = "src/main.rs"
+
+[features]
+# Self-test only: the constants of the published original instead of those of the
+# spec. The Freedoom demos were recorded with the original, so with this feature
+# they must play through sensibly (see REPORT.md). Never use it for real.
+vanilla = []
+
+[profile.release]
+opt-level = 3
+overflow-checks = false
+debug = 1
+[profile.dev]
+opt-level = 1
+overflow-checks = false
