@@ -106,7 +106,10 @@ One ASCII line per hashed tic, `\n`-terminated, lower-case hex, 8 digits:
 <gametic> E<ep>M<map> <leveltime> R=<2 hex digits, raw prndindex> P=<8> M=<8> S=<8> L=<8> T=<8> ALL=<8>
 ```
 
-Example shape: `1205 E1M1 1204 R=3f P=0a1b2c3d M=... S=... L=... T=... ALL=...`
+`<gametic>` is the value before this tic's increment: the first line of a demo has gametic 0 and
+leveltime 1.
+
+Example shape: `1204 E1M1 1205 R=3f P=0a1b2c3d M=... S=... L=... T=... ALL=...`
 
 ## Command-line interface every implementation must offer
 

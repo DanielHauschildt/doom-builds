@@ -176,3 +176,12 @@ Chapters no longer point to this file, reference hashes/frames or `tools/referen
   difference found. Listed as open in ch13 §13.2.
 - Also: ch13 §13.2/§13.3 rewritten so reference data are scorer-only; ch13 §13.4 and ch14
   no longer mention the Rust build or README; ch16 §16.7 CHANGELOG citations removed.
+
+## v2 (2026-12-15): hints removed, overrides added
+
+- Removed everything that came from the reference comparison: demo line counts and known frame
+  differences (13.2, 13.3), three desync tics (16.7).
+- 14: the printed gametic is the value before the increment; fixed the example line.
+- 15: the fullbright frame patches change the hash, because `mobj.frame` is hashed. Found by
+  the held-out Forth and WAT builds.
+- `overrides/`: SUPERHOT, NECROMANCER and NOIR, each a chapter 17 that wins over 01-16.

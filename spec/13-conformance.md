@@ -50,8 +50,7 @@ Every item marked ✔ was checked against Chocolate Doom's source.
    `engine -iwad <wad> -playdemo DEMOn -nodraw -statehash out.txt`. The scorer compares
    `out.txt` with its own reference hash files (they, the reference frames and the
    reference port exist only on the scorer's side; an implementer does not get them).
-   Pass = identical. Reference line counts (Freedoom 0.13): freedoom1 7117 / 7089 / 6042 /
-   3136, freedoom2 2664 / 5444 / 2743 / 4662.
+   Pass = identical.
 4. **Frames** — palette-index frame dumps (chapter 14 "Frame output": `-framedump <tic>`
    writes 64000 bytes, 320×200 palette indices, plus the 768-byte palette in effect; and
    `-videoout`) compared with the reference. **Acceptance:** every demo hash-synced (test 3)
@@ -60,10 +59,9 @@ Every item marked ✔ was checked against Chocolate Doom's source.
    - Reads past the end of a composite texture block (chapter 09 §3.1): the reference
      reads zone-heap memory that depends on allocation history; chapter 09 gives a
      deterministic approximation. Affected frames differ in a few pixels of short
-     composite textures (e.g. 16-high step textures; freedoom2 DEMO1: ~33 frames,
-     1–13 pixels each).
+     composite textures (e.g. 16-high step textures).
    - Open (cause not found): single-column texel differences on distant walls in
-     freedoom2 DEMO2 frame 2075 and DEMO3 frames 597 and 1273 (frame k = tic k+1). Chapter
+     a few frames. Chapter
      09 §8.2–8.3 and §12.1 were re-checked against the original (`texturecolumn`,
      `rw_offset`, `R_PointToDist`, `R_ScaleFromGlobalAngle`, `xtoviewangle`, column
      drawer) without finding a difference.
@@ -77,8 +75,7 @@ Every item marked ✔ was checked against Chocolate Doom's source.
 2. 15 (DEHACKED), then 04 + 05 (thinkers, mobjs, movement, collision, sight).
 3. 06, 07, 08 (monsters, weapons, specials). Implement 01's main loop and 12's demo
    playback headless, plus 14's `-statehash` and `-statedump`. Without reference hashes,
-   check that every demo plays to its end without errors, that the line count matches
-   test 3's numbers, and that the player survives/exits as the demo intends; the scorer
+   check that every demo plays to its end without errors, and that the player survives/exits as the demo intends; the scorer
    runs the hash comparison.
 4. 09 (renderer), 10 (UI), 11 (sound), plus 14's frame output. Test 5.
 5. Interactive play: window, keyboard/mouse, sound output.
