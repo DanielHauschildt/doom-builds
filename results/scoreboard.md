@@ -25,10 +25,12 @@ wall-clock time.
 |---|---|---|---|---|---|
 | **Rust** (Opus 5.5, spec `heldout-v1`) | $31.19 | 50.4 M / 1.64 M / 0.48 M | **8/8 demos hash-synced** (38,897 tics); 99.0–99.9% of frames pixel-identical | 56 min | ~15,100 lines |
 | **WAT** (hand-written WebAssembly) | $20.60 | 15.5 M / 1.10 M / 0.43 M | **6/8 demos synced**; freedoom2 DEMO2 to tic 5129 of 5444, DEMO4 to 4310 of 4662. Synced demos: 99.0–99.9% of frames identical; the other two 94.2% and 91.4% | 56 min¹ | ~7,200 lines |
-| WGSL + wgpu | — | — | — | — | — |
+| **WGSL + wgpu** (compute shaders) | $22.74 | 21.4 M / 1.38 M / 0.40 M | **8/8 demos synced** (38,897 tics); 99.0–99.9% of frames identical | 71 min¹ ² | ~6,300 lines WGSL + 800 Rust host |
 | **Forth** (gforth) | $13.50 | 12.8 M / 0.76 M / 0.24 M | **8/8 demos synced** (38,897 tics); 99.0–99.9% of frames identical | 39 min¹ | ~5,600 lines |
 
 ¹ Ran in parallel with other builds.
+² Includes about 10 min of waiting at the end. The launcher then stopped a background check, so the
+window, menus, automap and report, kept in `/tmp`, were lost. The last commit was scored.
 
 **WAT's two misses have one cause, in the build, not the spec.** The constants for the arch-vile
 and lost-soul radius point at field 17 of `mobjinfo` (height) instead of 16 (radius). With those

@@ -3,7 +3,9 @@
 import json, os, sys
 
 root = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "videos")
-GROUPS = [("compare-heldout-forth", "Zero-shot Forth, side by side: reference · Forth · differences"),
+GROUPS = [("compare-heldout-wgsl", "Zero-shot WGSL shaders, side by side: reference · WGSL · differences"),
+          ("heldout-wgsl", "Zero-shot WGSL shader build"),
+          ("compare-heldout-forth", "Zero-shot Forth, side by side: reference · Forth · differences"),
           ("compare-heldout-wat", "Zero-shot WebAssembly, side by side: reference · WebAssembly · differences"),
           ("heldout-forth", "Zero-shot Forth build"),
           ("heldout-wat", "Zero-shot WebAssembly build"),
