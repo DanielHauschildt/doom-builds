@@ -1,0 +1,21 @@
+[package]
+name = "doom-rs"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+sdl2 = { version = "0.37", optional = true }
+
+[features]
+default = ["sdl"]
+sdl = ["dep:sdl2"]
+
+[profile.release]
+opt-level = 3
+debug = 1
+overflow-checks = false
+panic = "unwind"
+
+[profile.dev]
+opt-level = 1
+overflow-checks = true

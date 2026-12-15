@@ -9,7 +9,7 @@ wall-clock time.
 
 | Build | Cost | Tokens (cache read / cache write / output) | Quality | Time | Size |
 |---|---|---|---|---|---|
-| Rust (3 sessions: logic, sound, pixels) | $26.65 | 64.6 M / 1.16 M / 0.40 M | 8/8 demos hash-synced (52,897 tics); 98.8–99.9% of frames pixel-identical | 90 min | ~14,700 lines |
+| Rust (3 sessions: logic, sound, pixels) | $26.65 | 64.6 M / 1.16 M / 0.40 M | 8/8 demos hash-synced (38,897 tics); 98.8–99.9% of frames pixel-identical | 90 min | ~14,700 lines |
 
 ## Spec authoring
 
@@ -23,7 +23,25 @@ wall-clock time.
 
 | Build | Cost | Tokens | Quality (sync / frames) | Time | Size |
 |---|---|---|---|---|---|
-| Rust | — | — | — | — | — |
+| **Rust** (Opus 5.5, spec `heldout-v1`) | $31.19 | 50.4 M / 1.64 M / 0.48 M | **8/8 demos hash-synced** (38,897 tics); 99.0–99.9% of frames pixel-identical | 56 min | ~15,100 lines |
 | WAT | — | — | — | — | — |
 | WGSL + wgpu | — | — | — | — | — |
 | Forth | — | — | — | — | — |
+
+### Reading the held-out results
+
+- **Isolation held.** The proxy log shows only Anthropic hosts during the Rust run. Earlier
+  GitHub, crates.io, Google and rust-lang entries are from sandbox setup, before the start.
+- **The spec gives the 8 expected hash line counts** (13.2). That is the only reference
+  output the builder had. It reveals demo length, not game state.
+- **The model's own memory can't be isolated.** DOOM's source is public and probably in the
+  training data. The Rust report cites "DOS/Chocolate code" for the fog-spawn angle index and
+  overrides the spec there, so the result shows spec + model, not spec alone.
+- All languages are scored against the same frozen spec, `heldout-v1`. Fixes wait for v2.
+
+### Spec fixes waiting for v2 (from the held-out Rust report, not yet verified)
+
+- 01 §8.3: fog-spawn angle index is described as unsigned; the builder used a signed index.
+- 12 vs 13 #1: a demo version mismatch is "silently ignored" in one and fatal in the other.
+- 14: say whether the printed gametic is before or after the increment; define the
+  `-statedump` JSON layout.
