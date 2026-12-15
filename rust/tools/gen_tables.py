@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Generate src/tables.rs from ../../data/*.json (run from builds/rust)."""
+"""Generate src/tables.rs from doom-spec/data/*.json."""
 import json, os
-D = os.path.join(os.path.dirname(__file__), '..', '..', '..', 'data')
+D = os.path.join(os.environ.get('DOOM_SPEC') or os.path.join(os.path.dirname(__file__), '..', '..', '..', 'doom-spec'), 'data')
 def load(n): return json.load(open(os.path.join(D, n)))['data']
 out = []
 w = out.append

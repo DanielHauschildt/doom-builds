@@ -1,0 +1,7 @@
+*/target/
+*/out/
+heldout-wat/build/
+**/node_modules/
+*.wad
+/bin/
+/transcripts/
