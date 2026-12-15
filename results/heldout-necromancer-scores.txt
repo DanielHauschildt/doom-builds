@@ -1,0 +1,8 @@
+freedoom1-DEMO1 exit=0 sync 7117/7117 tics — SYNCED  | frames 7115, identical 6671 (93.8%), first differing frame 1128, mean differing pixels 2.922%, length difference 0 frames
+freedoom1-DEMO2 exit=0 sync 1289/7089 tics first desync at gametic 1289 E2M4 leveltime 1290: sections M -> 04/05/06/07 mobjs  | frames 7088, identical 7006 (98.8%), first differing frame 1324, mean differing pixels 0.184%, length difference 0 frames
+freedoom1-DEMO3 exit=0 sync 6042/6042 tics — SYNCED  | frames 6041, identical 6038 (100.0%), first differing frame 408, mean differing pixels 0.000%, length difference 0 frames
+freedoom1-DEMO4 exit=0 sync 3136/3136 tics — SYNCED  | frames 3135, identical 3135 (100.0%), first differing frame None, mean differing pixels 0.000%, length difference 0 frames
+freedoom2-DEMO1 exit=0 sync 2664/2664 tics — SYNCED  | frames 2663, identical 2642 (99.2%), first differing frame 1, mean differing pixels 0.000%, length difference 0 frames
+freedoom2-DEMO2 exit=0 sync 5444/5444 tics — SYNCED  | frames 5443, identical 5441 (100.0%), first differing frame 461, mean differing pixels 0.000%, length difference 0 frames
+freedoom2-DEMO3 exit=0 sync 2743/2743 tics — SYNCED  | frames 2741, identical 1866 (68.1%), first differing frame 389, mean differing pixels 13.715%, length difference 0 frames
+freedoom2-DEMO4 exit=0 sync 4662/4662 tics — SYNCED  | frames 4661, identical 4598 (98.6%), first differing frame 218, mean differing pixels 0.000%, length difference 0 frames

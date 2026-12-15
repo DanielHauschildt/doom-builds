@@ -869,11 +869,25 @@ if not P_CheckPosition(players[playernum].mo, x, y): return false
 if bodyqueslot >= BODYQUESIZE: P_RemoveMobj(bodyque[bodyqueslot % 32])     // flush old corpse
 bodyque[bodyqueslot % 32] := players[playernum].mo; bodyqueslot++
 ss := R_PointInSubsector(x, y)
-an := (ANG45 * (mthing.angle / 45)) >> ANGLETOFINESHIFT    // uint32 multiply, C int division
-mo := P_SpawnMobj(x + 20*finecosine[an], y + 20*finesine[an], ss.sector.floorheight, MT_TFOG)   [RNG] (inside P_SpawnMobj)
+an := (uint32)(ANG45 * (mthing.angle / 45)) >> ANGLETOFINESHIFT    // wrapping; C int division; a multiple of 1024
+(xa, ya) := fog offset for an, table below         // NOT always finecosine/finesine
+mo := P_SpawnMobj(x + 20*xa, y + 20*ya, ss.sector.floorheight, MT_TFOG)   [RNG] (inside P_SpawnMobj)
 if players[consoleplayer].viewz != 1: S_StartSound(mo, sfx_telept)
 return true
 ```
+
+In the DOS executable `an` is signed, so the four angles from 180° up index before the start of the
+tables and read `finetangent`. All arithmetic wraps to int32 (`20*finetangent[0]` overflows):
+
+| `an` | mapthing angle | `xa` | `ya` |
+|---|---|---|---|
+| 0, 1024, 2048, 3072 | 0, 45, 90, 135 | `finecosine[an]` | `finesine[an]` |
+| 4096 | 180 | `finetangent[2048]` = 25 | `finetangent[0]` = −170910304 |
+| 5120 | 225 | `finetangent[3072]` = 65586 | `finetangent[1024]` = −65485 |
+| 6144 | 270 | `finesine[0]` = 25 | `finetangent[2048]` = 25 |
+| 7168 | 315 | `finesine[1024]` = 46358 | `finetangent[3072]` = 65586 |
+
+So a player who respawns facing west gets a fog far outside the map.
 
 `P_CheckPosition` is evaluated with the *dead* body as the test object (its radius/flags),
 and has the usual side effects of `P_CheckPosition` (globals `tmfloorz` etc., ch. 05).

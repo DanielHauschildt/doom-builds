@@ -1,0 +1,24 @@
+[package]
+name = "doom-rs"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "doom-rs"
+path = "src/main.rs"
+
+[dependencies]
+sdl2 = { version = "0.37", optional = true }
+
+[features]
+default = ["sdl"]
+sdl = ["dep:sdl2"]
+
+# All game arithmetic is 32-bit two's complement with silent wrap (spec 00).
+[profile.dev]
+overflow-checks = false
+opt-level = 1
+[profile.release]
+overflow-checks = false
+opt-level = 3
+debug = 1

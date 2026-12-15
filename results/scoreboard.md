@@ -41,9 +41,16 @@ two numbers corrected in a scratch copy, both demos sync. The scored build is un
 | Run | What it tests | Cost | Quality | Time |
 |---|---|---|---|---|
 | No-spec control | same task with only the output format: how far does memory get? | — | — | — |
-| Superhot | override of time | — | — | — |
-| Necromancer | override of monster behaviour | — | — | — |
-| Noir | override of looks | — | — | — |
+| **Superhot** | override of time | $16.12 | **7/8 synced** as delivered (freedoom1 DEMO2 to tic 1289 of 7089); **8/8** after two spec corrections³ | 36 min |
+| **Necromancer** | override of monster behaviour | $16.71 | **7/8 synced** as delivered (freedoom1 DEMO2 to tic 1289 of 7089); **8/8** after two spec corrections³ | 38 min |
+| **Noir** | override of looks | $14.92 | **8/8 synced**; 99.2–99.9% of frames identical | 32 min |
+
+³ Spec errors, not build errors: 01 §8.3 (fog of a respawning player) and 14 (frame after a level
+restart). Both builds followed the wrong text and diverged at the same tic. With only those two rules
+corrected in scratch copies, all 8 demos sync and 98.6–100% of frames are identical. As delivered, a
+missing frame after the restart also shifts the rest of freedoom1 DEMO1 (93.8% identical) and
+freedoom2 DEMO3 (68%). The first held-out Rust build had flagged 01 §8.3; it was not checked before
+these runs started.
 
 The override references are Chocolate Doom plus `tools/reference/overrides.py`. Without an
 override that build still matches all 8 base hashes. Superhot differs from the base game from
@@ -67,6 +74,7 @@ gametic 1 in every demo, Necromancer from gametic 33 to 478, Noir only in the pi
 ### Spec fixes waiting for v2 (from the held-out Rust report, not yet verified)
 
 - 01 §8.3: fog-spawn angle index is described as unsigned; the builder used a signed index.
+  (Confirmed as a spec error, fixed in v3.)
 - 12 vs 13 #1: a demo version mismatch is "silently ignored" in one and fatal in the other.
 - 14: say whether the printed gametic is before or after the increment; define the
   `-statedump` JSON layout.

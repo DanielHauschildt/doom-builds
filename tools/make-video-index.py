@@ -3,7 +3,13 @@
 import json, os, sys
 
 root = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "videos")
-GROUPS = [("compare-heldout-wgsl", "Zero-shot WGSL shaders, side by side: reference · WGSL · differences"),
+GROUPS = [("compare-heldout-superhot", "Override SUPERHOT, side by side: reference · Rust · differences"),
+          ("compare-heldout-necromancer", "Override NECROMANCER, side by side: reference · Rust · differences"),
+          ("heldout-superhot", "Override SUPERHOT (zero-shot Rust build)"),
+          ("heldout-necromancer", "Override NECROMANCER (zero-shot Rust build)"),
+          ("compare-heldout-noir", "Override NOIR, side by side: reference · Rust · differences"),
+          ("heldout-noir", "Override NOIR (zero-shot Rust build)"),
+          ("compare-heldout-wgsl", "Zero-shot WGSL shaders, side by side: reference · WGSL · differences"),
           ("heldout-wgsl", "Zero-shot WGSL shader build"),
           ("compare-heldout-forth", "Zero-shot Forth, side by side: reference · Forth · differences"),
           ("compare-heldout-wat", "Zero-shot WebAssembly, side by side: reference · WebAssembly · differences"),

@@ -1,0 +1,27 @@
+[package]
+name = "doom-rs"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-2.0-only"
+
+[[bin]]
+name = "doom-rs"
+path = "src/main.rs"
+
+[features]
+default = ["window"]
+window = ["dep:sdl2"]
+# Test only: switches the chapter 17 override off, to check the base game with its own demos.
+basegame = []
+
+[dependencies]
+sdl2 = { version = "0.37", optional = true }
+
+# Game arithmetic wraps on overflow (spec ch00): overflow checks must stay off.
+[profile.dev]
+opt-level = 1
+overflow-checks = false
+[profile.release]
+opt-level = 3
+overflow-checks = false
+debug = 1

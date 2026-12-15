@@ -6,3 +6,4 @@ videos/**/*.mp4
 reference-frames/
 results/transcripts/
 builds/*/out/
+results/bin/

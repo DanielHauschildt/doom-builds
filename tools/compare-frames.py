@@ -38,7 +38,7 @@ def main():
             out[d] = (255, 0, 0)
             fd.write(out.tobytes())
         n += 1
-    extra = (len(fr.read()) - len(fc.read())) // FRAME
+    extra = (len(a) + len(fr.read()) - len(b) - len(fc.read())) // FRAME
     print(f"frames {n}, identical {same} ({100 * same / max(n, 1):.1f}%), "
           f"first differing frame {first}, mean differing pixels "
           f"{100 * (sum(shares) / max(n, 1)):.3f}%, length difference {extra} frames")

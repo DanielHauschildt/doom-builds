@@ -142,9 +142,10 @@ high detail (`detaillevel 0`). Offer optional overrides `-screenblocks N` and `-
 Frames are written only while `gamestate == GS_LEVEL` (no frames for intermission, finale
 or title screens).
 
-The first tic of a level (the one after which `leveltime == 1`) is **never displayed** in
-the original: the first frame of a level appears only after its second tic. Write no
-frame for it, so a one-level demo with N hash lines yields N−1 frames.
+The first tic of a demo (hash line gametic 0) is **never displayed** in the original: the first
+frame appears only after the second tic. Write no frame for it, so a demo with N hash lines yields
+N−1 frames. A level that restarts later in the demo (the player died and respawns) **does** show its
+first tic.
 
 A frame "belongs" to tic T when it is displayed after the tic with hash line gametic T has
 run and before the next tic runs. Rendering must never change game state: the hash file

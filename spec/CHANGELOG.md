@@ -185,3 +185,9 @@ Chapters no longer point to this file, reference hashes/frames or `tools/referen
 - 15: the fullbright frame patches change the hash, because `mobj.frame` is hashed. Found by
   the held-out Forth and WAT builds.
 - `overrides/`: SUPERHOT, NECROMANCER and NOIR, each a chapter 17 that wins over 01-16.
+
+## v3 (2026-12-15): two errors found by the override builds
+
+- 01 §8.3: the fog of a respawning player uses the DOS signed-index bug. The chapter had the clean
+  version. First seen in freedoom1 DEMO2 under SUPERHOT and NECROMANCER, at tic 1289 in both.
+- 14: only the first tic of the demo has no frame, not the first tic of every level.
