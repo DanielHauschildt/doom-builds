@@ -1,0 +1,27 @@
+[package]
+name = "doom-rs"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-2.0-only"
+
+[[bin]]
+name = "doom-rs"
+path = "src/main.rs"
+
+[features]
+default = ["window"]
+# SDL2 window + audio output. Build with --no-default-features for a pure headless binary.
+window = ["dep:sdl2"]
+
+[dependencies]
+sdl2 = { version = "0.37", optional = true }
+
+# The simulation relies on two's-complement wrapping i32/u32 arithmetic everywhere
+# (spec/00): overflow-checks MUST stay off in every profile.
+[profile.dev]
+opt-level = 1
+overflow-checks = false
+[profile.release]
+opt-level = 3
+overflow-checks = false
+debug = 1

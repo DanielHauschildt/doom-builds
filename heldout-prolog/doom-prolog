@@ -1,0 +1,3 @@
+#!/bin/sh
+D=$(dirname "$(readlink -f "$0")")
+exec swipl -O --stack-limit=24g --no-tty -f none -g main "$D/src/main.pl" -- "$@"
