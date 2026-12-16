@@ -2,7 +2,7 @@
 
 | Input | Value |
 |---|---|
-| Spec | doom-spec `ac150096b7376d4eb9d27dd1d9131bac0cf2fabc` |
+| Spec | doom-spec `179a5feff952db0b3fcfc6511530ce2b60a87c40` |
 | Changes | `tests/changed-rules/changes.py` |
 | Model | `claude-opus-5-5` |
 
