@@ -2,7 +2,7 @@
 
 | Input | Value |
 |---|---|
-| Spec | doom-spec `1936b1c38eb2911215a97a18ffaa16d1515b1976` |
+| Spec | doom-spec `3bf3c3bf6ee1af038dff964dd6fa0b95ad8bfad8` |
 | Variant | none, the game as specified |
 | Model | `claude-opus-5-5` |
 | Agent | Claude Code 2.1.347, sandbox of doom-spec `tools/sandbox` |
@@ -13,7 +13,7 @@
 
 Build a DOOM engine in Rust that is as fast as possible on the hardware above, for the game specified in ~/spec (read-only). Read ~/spec/README.md first. You have nothing else: no source code, no reference implementation, no reference outputs, and no internet except the model API. The spec is authoritative: where it differs from what you know about DOOM, follow the spec. Rust crates are available offline only from the vendored set listed in ~/crates/Cargo.toml (use exactly those versions, or none).
 
-The spec says what must come out, not how. Every result it describes must stay exactly the same. Everything else is free: data layout, order of work where it can't be seen, caches, threads, vector instructions, unsafe code, build options for exactly this processor. You are on this machine, so measure, don't guess.
+The spec says what must come out, not how. Chapter 00 §1.1 says what counts as a result and what is up to you. Every result must stay exactly the same. Everything else is free: data layout, order of work where it can't be seen, caches, threads, vector instructions, unsafe code, build options for exactly this processor. You are on this machine, so measure, don't guess.
 
 Work in the current folder (a cargo project, binary name doom-rs; git init and commit as you go). `cargo build --release` must use all build options by itself.
 
