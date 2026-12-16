@@ -2,7 +2,7 @@
 
 | Input | Value |
 |---|---|
-| Spec | doom-spec `07e966811455fb02a7f98f8c77980f9ef6b9433a` |
+| Spec | doom-spec `3e38ce27530fcb467069630e60cabfa5c09602ed` |
 | Only | `spec/14-state-hash.md` |
 | Model | `claude-opus-5-5` |
 
