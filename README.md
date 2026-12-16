@@ -38,3 +38,5 @@ The code will differ each time. The behavior must not, and the state check of th
 
 The scripts expect both repos side by side; set `DOOM_SPEC` if `doom-spec` is elsewhere. `bin/` and `transcripts/` are local only.
 License: GPLv2, see `LICENSE-GPLv2.txt`.
+
+**To play a Rust build on another computer**, run `./package.sh paint paint-doom.zip`, copy the file there, unpack it and start `./play.sh`.
