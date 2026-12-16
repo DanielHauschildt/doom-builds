@@ -1,6 +1,6 @@
-*/target/
-*/out/
-heldout-wat/build/
+**/target/
+**/out/
+heldout-wat/src/build/
 **/node_modules/
 *.wad
 /bin/

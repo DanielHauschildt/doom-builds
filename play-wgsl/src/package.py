@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pack the published browser version into one HTML file that runs by double-click: videos/play/doom-webgpu.zip"""
 import base64, gzip, os, pathlib, zipfile
-P = pathlib.Path(os.environ.get("DOOM_SPEC") or pathlib.Path(__file__).resolve().parents[2] / "doom-spec") / "videos/play"
+P = pathlib.Path(os.environ.get("DOOM_SPEC") or pathlib.Path(__file__).resolve().parents[3] / "doom-spec") / "videos/play"
 data = "".join(f'<script type="text/plain" id="{f.relative_to(P)}">{base64.b64encode(gzip.compress(f.read_bytes(), 9)).decode()}</script>\n'
                for g in ("freedoom1", "freedoom2") for f in sorted((P / g).iterdir()))
 shim = """<script>

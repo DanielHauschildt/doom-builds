@@ -7,7 +7,7 @@ command -v cargo >/dev/null || need "Rust" "$how"
 command -v sdl2-config >/dev/null || need "SDL2" "$how"
 export LIBRARY_PATH="$(sdl2-config --prefix)/lib${LIBRARY_PATH:+:$LIBRARY_PATH}"
 cargo build --release
-W=freedoom1.wad; [ -f $W ] || W=${DOOM_SPEC:-../../doom-spec}/iwads/$W
+W=freedoom1.wad; [ -f $W ] || W=${DOOM_SPEC:-../../../doom-spec}/iwads/$W
 [ $# -gt 0 ] || set -- -warp 1 1 -skill 3
 case " $* " in *" -iwad "*) ;; *) set -- -iwad "$W" "$@";; esac
 exec "${CARGO_TARGET_DIR:-target}/release/doom-rs" "$@"

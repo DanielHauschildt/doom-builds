@@ -1,0 +1,25 @@
+# DOOM in Forth, spec v1
+
+| Input | Value |
+|---|---|
+| Spec | doom-spec `3e38ce27530fcb467069630e60cabfa5c09602ed` |
+| Model | `claude-opus-5-5` |
+
+## Task
+
+Build a complete DOOM engine in Forth (gforth 0.7.3, 64-bit) from the specification in ~/spec (read-only). Read ~/spec/README.md first. You have nothing else: no source code, no reference implementation, no reference outputs, and no internet except the model API. Tools available: gforth, python3 (only for data conversion and checking your output), ffmpeg.
+
+Work in the current folder (git init and commit as you go).
+
+Language rules:
+- All engine logic and all file I/O (WAD and DEHACKED parsing, simulation, renderer, status bar, HUD, sound, state hash, command line) is Forth that you write yourself. No C libraries or C interface for engine logic, and no transpiler from another language.
+- Scripts may only turn data/*.json into Forth source or binary tables.
+- Provide an executable doom-forth that takes the command-line options below.
+
+Required, in this priority order:
+1. Game logic and headless demo playback, exactly as specified, with every command-line option that spec/14 requires (-iwad, -playdemo, -nodraw, -statehash, -statedump, -maxtics, -framedump, -videoout) and the DEHACKED subset of spec/15. The engine will be scored outside this sandbox by comparing its -statehash output for the 8 built-in demos of iwads/freedoom1.wad and iwads/freedoom2.wad (DEMO1..DEMO4) against the original, tic by tic. Use the spec's own verification sections and self-checks (e.g. every demo must play to its end marker) to test yourself.
+2. The software renderer, status bar and HUD per spec/09 and spec/10, with -framedump and -videoout exactly as spec/14 defines them (frames are compared pixel by pixel outside the sandbox).
+3. Sound effects per spec/11 (all M_Random calls in the sound-start path matter for the face, even with no audio device), with -audioout <file.wav> writing 11025 Hz stereo s16 audio in sync with -videoout (315 sample frames per video frame).
+4. A playable window or terminal front end, with menus and automap as far as time allows.
+
+When you are done, write REPORT.md: what is implemented, how you tested it, anything in the spec you found ambiguous or contradictory (section and your decision). Stop when 1-3 are complete and self-checked.
