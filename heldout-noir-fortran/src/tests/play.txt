@@ -1,0 +1,15 @@
+5 down up
+20 down ctrl
+60 up up
+61 down left
+80 up left
+81 down up
+82 down shift
+140 up ctrl
+141 key space
+160 mouse 1 200 30
+170 mouse 0 -300 0
+200 key 1
+230 down ctrl
+300 up ctrl
+600 up up

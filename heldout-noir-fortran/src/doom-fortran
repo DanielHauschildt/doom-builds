@@ -1,0 +1,8 @@
+#!/bin/sh
+# Starts the game from any folder. All options are passed on.
+here=$(CDPATH= cd -- "$(dirname -- "$(readlink -f -- "$0")")" && pwd)
+if [ ! -x "$here/src/doom-fortran-bin" ]; then
+  echo "The game isn't built yet. Run: make -C $here/src" >&2
+  exit 1
+fi
+exec "$here/src/doom-fortran-bin" "$@"

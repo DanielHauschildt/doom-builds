@@ -1,0 +1,8 @@
+#!/bin/sh
+# Starts the game from any folder; all options go to the program.
+here=$(dirname -- "$(readlink -f -- "$0")")
+if [ ! -x "$here/src/doom" ]; then
+  echo "doom-fortran: building the game first" >&2
+  make -C "$here/src" >&2 || exit 1
+fi
+exec "$here/src/doom" "$@"
