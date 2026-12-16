@@ -1,0 +1,31 @@
+[package]
+name = "doom-rs"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-2.0"
+description = "Paint DOOM: the DOOM variant in which you shoot paint and nobody dies"
+
+# The library holds the game and the drawing. It doesn't know SDL2.
+[lib]
+name = "doom"
+path = "src/lib.rs"
+
+[[bin]]
+name = "doom-rs"
+path = "src/main.rs"
+
+[features]
+default = ["window"]
+window = ["dep:sdl2"]
+
+[dependencies]
+sdl2 = { version = "0.37", optional = true }
+
+[profile.release]
+opt-level = 3
+debug = 1
+overflow-checks = false
+
+[profile.dev]
+opt-level = 1
+overflow-checks = false

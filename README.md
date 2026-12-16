@@ -28,6 +28,7 @@ The code will differ each time. The behavior must not, and the state check of th
 | `heldout-pure-spec` | Rust, from the pure spec: behavior only, no code in it |
 | `heldout-changed` | Rust, from the pure spec with 28 changed rules (doom-spec `tests/changed-rules`) |
 | `heldout-views` | Rust, from the pure spec with the override Views: third person, isometric and from above |
+| `heldout-paint` | Rust, the variant Paint: shoot paint, monsters surrender. All four views |
 | `heldout-{superhot,necromancer}-v3` | The two overrides, rebuilt from spec v3 |
 | `heldout-control` | Control built **without** the spec, from the model's memory |
 | `rust` | Development build, tuned against the reference. Not proof of anything |
