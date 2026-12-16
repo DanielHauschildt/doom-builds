@@ -3,8 +3,11 @@
 | Input | Value |
 |---|---|
 | Spec | doom-spec `3e38ce27530fcb467069630e60cabfa5c09602ed` |
+| Variant | none, the game as specified |
 | Only | `spec/14-state-hash.md` |
 | Model | `claude-opus-5-5` |
+| Agent | Claude Code 2.1.347, sandbox of doom-spec `tools/sandbox` |
+| Tools | Rust 1.100.1, SDL2 2.32.10 |
 
 ## Task
 
@@ -19,3 +22,13 @@ Required, in this priority order:
 2. The software renderer, status bar and HUD, with -framedump and -videoout exactly as spec/14 defines them (frames are compared pixel by pixel outside the sandbox).
 
 When you are done, write REPORT.md: what is implemented, how you tested it, and which parts you were unsure about. Stop when 1-2 are complete and self-checked.
+
+## Artifact
+
+The source code is in `src/`. This command, run there, makes the game:
+
+```
+cargo build --release   # needs SDL2. The game: target/release/doom-rs
+```
+
+Start it with `-iwad <file>`.

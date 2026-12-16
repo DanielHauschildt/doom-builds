@@ -3,7 +3,10 @@
 | Input | Value |
 |---|---|
 | Spec | doom-spec `0127882eed4b775bccafecf8faca787f0bb472d4` |
+| Variant | none, the game as specified |
 | Model | `claude-opus-5-5` |
+| Agent | Claude Code 2.1.347, sandbox of doom-spec `tools/sandbox` |
+| Tools | SWI-Prolog 9.2.9, SDL2 2.32.10 |
 
 ## Task
 
@@ -24,3 +27,13 @@ Required, in this priority order:
 4. A playable terminal front end, with menus and automap as far as time allows.
 
 When you are done, write REPORT.md: what is implemented, how you tested it, anything in the spec you found ambiguous or contradictory (section and your decision). Stop when 1-3 are complete and self-checked.
+
+## Artifact
+
+The source code is in `src/`. This command, run there, makes the game:
+
+```
+./doom-prolog   # nothing to compile
+```
+
+Start it with `-iwad <file>`.

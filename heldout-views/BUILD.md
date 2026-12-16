@@ -3,8 +3,10 @@
 | Input | Value |
 |---|---|
 | Spec | doom-spec `24a25ddd1531f4d4016a582d491928dc28228998` |
-| Chapter 17 | `spec/overrides/views.md` |
+| Variant | `spec/overrides/views.md` |
 | Model | `claude-opus-5-5` |
+| Agent | Claude Code 2.1.347, sandbox of doom-spec `tools/sandbox` |
+| Tools | Rust 1.100.1, SDL2 2.32.10 |
 
 ## Task
 
@@ -20,3 +22,13 @@ Required, in this priority order:
 5. Sound effects per spec/11 (the display draws that sounds make matter for the face, even with no audio device), in the window and with -audioout <file.wav> writing 11025 Hz stereo s16 audio in sync with -videoout (315 sample frames per video frame).
 
 When you are done, write REPORT.md: what is implemented, how you tested it, speed of each view, anything in the spec you found ambiguous or contradictory (section and your decision). Stop when 1-5 are complete and self-checked.
+
+## Artifact
+
+The source code is in `src/`. This command, run there, makes the game:
+
+```
+cargo build --release   # needs SDL2. The game: target/release/doom-rs
+```
+
+Start it with `-iwad <file>`.
