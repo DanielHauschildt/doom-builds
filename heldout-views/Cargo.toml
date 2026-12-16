@@ -1,0 +1,29 @@
+[workspace]
+members = ["crates/core", "crates/render"]
+
+[package]
+name = "doom-rs"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "doom-rs"
+path = "src/main.rs"
+
+[features]
+default = ["window"]
+window = ["dep:sdl2"]
+
+[dependencies]
+doom-core = { path = "crates/core" }
+doom-render = { path = "crates/render" }
+sdl2 = { version = "0.37", optional = true }
+
+[profile.release]
+opt-level = 3
+overflow-checks = false
+debug = 1
+
+[profile.dev]
+opt-level = 1
+overflow-checks = false
