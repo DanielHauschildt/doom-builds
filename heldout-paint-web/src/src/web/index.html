@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Paint</title>
+<style>
+html, body { margin: 0; height: 100%; background: #111; color: #ddd; font: 15px/1.45 system-ui, sans-serif; overflow: hidden; }
+#stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+#view { aspect-ratio: 4 / 3; width: min(100vw, 133.333vh); background: #000; image-rendering: pixelated; outline: none; display: block; }
+#panel { position: fixed; left: 50%; bottom: 4vh; transform: translateX(-50%); width: min(44rem, 92vw); max-height: 88vh; overflow: auto; box-sizing: border-box; background: rgba(17, 17, 17, .9); border: 1px solid #444; border-radius: 6px; padding: 12px 18px; }
+#panel.off { display: none; }
+#text { font-size: 17px; } #text.bad { color: #ff9a4d; }
+#bar { height: 4px; background: #333; margin: 8px 0; } #bar div { height: 100%; width: 0; background: #ff7f1a; }
+button { font: inherit; background: #ff7f1a; color: #111; border: 0; border-radius: 4px; padding: 5px 12px; cursor: pointer; } button:hover { background: #ffa050; }
+button:focus-visible, summary:focus-visible, input:focus-visible { outline: 2px solid #8ab4ff; outline-offset: 2px; }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 10px 0 4px; }
+table { border-collapse: collapse; margin-top: 6px; } td { padding: 1px 14px 1px 0; vertical-align: top; } td:first-child { color: #ffb070; white-space: nowrap; }
+summary { cursor: pointer; } a { color: #8ab4ff; }
+</style></head><body>
+<div id="stage"><canvas id="view" width="640" height="400" tabindex="0" aria-label="The game"></canvas></div>
+<div id="panel">
+  <div id="text" role="status">Loading …</div>
+  <div id="bar"><div></div></div>
+  <div class="row"><button id="pick">Choose a game file (IWAD) …</button><button id="full">Full screen</button><label><input type="checkbox" id="walk" checked> moving the mouse forward walks</label></div>
+  <input type="file" id="file" accept=".wad,.WAD" hidden>
+  <details><summary>Keys</summary><table>
+    <tr><td>Arrows, W A S D</td><td>walk and turn; W A S D strafe. From above and isometric: directions on the screen</td></tr>
+    <tr><td>Mouse</td><td>turn, or aim with the cross from above and isometric. Left button: fire. Right button: dive. Middle: walk forward. Wheel: weapons</td></tr>
+    <tr><td>Ctrl</td><td>fire</td></tr><tr><td>C (hold)</td><td>dive in your paint: refills the tank, fast, hard to see</td></tr>
+    <tr><td>Space</td><td>open doors, press switches. Hold it at ALL CLEAR to leave the level</td></tr>
+    <tr><td>Hold C and Space</td><td>start the level again</td></tr>
+    <tr><td>1 to 7</td><td>weapons; 7 is the storm, when its meter is at 100</td></tr>
+    <tr><td>Shift, Alt, comma, period</td><td>run, strafe, strafe left, strafe right</td></tr>
+    <tr><td>Backspace</td><td>next view: first person, third person, isometric, from above</td></tr>
+    <tr><td>Tab</td><td>automap</td></tr><tr><td>- and =</td><td>size of the view, zoom</td></tr>
+    <tr><td>Esc</td><td>menu</td></tr><tr><td>F1 to F11</td><td>help, save, load, sound, detail, quick save, end game, messages, quick load, quit, brightness</td></tr>
+  </table><p>Closing keys of the browser such as Ctrl+W work as always in a window. In full screen the game gets them.</p></details>
+</div>
+<script src="engine.js"></script><script src="host.js"></script><script src="page.js"></script>
+</body></html>

@@ -1,0 +1,877 @@
+{
+ "_license": "Values derived from id Software's GPL release of DOOM, GPLv2. Labels are our own. Values are exact; do not edit by hand.",
+ "data": [
+  {
+   "sound": 0,
+   "name": "none",
+   "priority": 0,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 1,
+   "name": "pistol",
+   "priority": 64,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 2,
+   "name": "shotgn",
+   "priority": 64,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 3,
+   "name": "sgcock",
+   "priority": 64,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 4,
+   "name": "dshtgn",
+   "priority": 64,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 5,
+   "name": "dbopn",
+   "priority": 64,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 6,
+   "name": "dbcls",
+   "priority": 64,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 7,
+   "name": "dbload",
+   "priority": 64,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 8,
+   "name": "plasma",
+   "priority": 64,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 9,
+   "name": "bfg",
+   "priority": 64,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 10,
+   "name": "sawup",
+   "priority": 64,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 11,
+   "name": "sawidl",
+   "priority": 118,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 12,
+   "name": "sawful",
+   "priority": 64,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 13,
+   "name": "sawhit",
+   "priority": 64,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 14,
+   "name": "rlaunc",
+   "priority": 64,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 15,
+   "name": "rxplod",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 16,
+   "name": "firsht",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 17,
+   "name": "firxpl",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 18,
+   "name": "pstart",
+   "priority": 100,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 19,
+   "name": "pstop",
+   "priority": 100,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 20,
+   "name": "doropn",
+   "priority": 100,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 21,
+   "name": "dorcls",
+   "priority": 100,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 22,
+   "name": "stnmov",
+   "priority": 119,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 23,
+   "name": "swtchn",
+   "priority": 78,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 24,
+   "name": "swtchx",
+   "priority": 78,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 25,
+   "name": "plpain",
+   "priority": 96,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 26,
+   "name": "dmpain",
+   "priority": 96,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 27,
+   "name": "popain",
+   "priority": 96,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 28,
+   "name": "vipain",
+   "priority": 96,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 29,
+   "name": "mnpain",
+   "priority": 96,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 30,
+   "name": "pepain",
+   "priority": 96,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 31,
+   "name": "slop",
+   "priority": 78,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 32,
+   "name": "itemup",
+   "priority": 78,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 33,
+   "name": "wpnup",
+   "priority": 78,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 34,
+   "name": "oof",
+   "priority": 96,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 35,
+   "name": "telept",
+   "priority": 32,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 36,
+   "name": "posit1",
+   "priority": 98,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 37,
+   "name": "posit2",
+   "priority": 98,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 38,
+   "name": "posit3",
+   "priority": 98,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 39,
+   "name": "bgsit1",
+   "priority": 98,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 40,
+   "name": "bgsit2",
+   "priority": 98,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 41,
+   "name": "sgtsit",
+   "priority": 98,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 42,
+   "name": "cacsit",
+   "priority": 98,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 43,
+   "name": "brssit",
+   "priority": 94,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 44,
+   "name": "cybsit",
+   "priority": 92,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 45,
+   "name": "spisit",
+   "priority": 90,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 46,
+   "name": "bspsit",
+   "priority": 90,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 47,
+   "name": "kntsit",
+   "priority": 90,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 48,
+   "name": "vilsit",
+   "priority": 90,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 49,
+   "name": "mansit",
+   "priority": 90,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 50,
+   "name": "pesit",
+   "priority": 90,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 51,
+   "name": "sklatk",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 52,
+   "name": "sgtatk",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 53,
+   "name": "skepch",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 54,
+   "name": "vilatk",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 55,
+   "name": "claw",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 56,
+   "name": "skeswg",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 57,
+   "name": "pldeth",
+   "priority": 32,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 58,
+   "name": "pdiehi",
+   "priority": 32,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 59,
+   "name": "podth1",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 60,
+   "name": "podth2",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 61,
+   "name": "podth3",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 62,
+   "name": "bgdth1",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 63,
+   "name": "bgdth2",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 64,
+   "name": "sgtdth",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 65,
+   "name": "cacdth",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 66,
+   "name": "skldth",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 67,
+   "name": "brsdth",
+   "priority": 32,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 68,
+   "name": "cybdth",
+   "priority": 32,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 69,
+   "name": "spidth",
+   "priority": 32,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 70,
+   "name": "bspdth",
+   "priority": 32,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 71,
+   "name": "vildth",
+   "priority": 32,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 72,
+   "name": "kntdth",
+   "priority": 32,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 73,
+   "name": "pedth",
+   "priority": 32,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 74,
+   "name": "skedth",
+   "priority": 32,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 75,
+   "name": "posact",
+   "priority": 120,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 76,
+   "name": "bgact",
+   "priority": 120,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 77,
+   "name": "dmact",
+   "priority": 120,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 78,
+   "name": "bspact",
+   "priority": 100,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 79,
+   "name": "bspwlk",
+   "priority": 100,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 80,
+   "name": "vilact",
+   "priority": 100,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 81,
+   "name": "noway",
+   "priority": 78,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 82,
+   "name": "barexp",
+   "priority": 60,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 83,
+   "name": "punch",
+   "priority": 64,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 84,
+   "name": "hoof",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 85,
+   "name": "metal",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 86,
+   "name": "chgun",
+   "priority": 64,
+   "plays instead": "pistol",
+   "pitch": 150,
+   "volume change": 0
+  },
+  {
+   "sound": 87,
+   "name": "tink",
+   "priority": 60,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 88,
+   "name": "bdopn",
+   "priority": 100,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 89,
+   "name": "bdcls",
+   "priority": 100,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 90,
+   "name": "itmbk",
+   "priority": 100,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 91,
+   "name": "flame",
+   "priority": 32,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 92,
+   "name": "flamst",
+   "priority": 32,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 93,
+   "name": "getpow",
+   "priority": 60,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 94,
+   "name": "bospit",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 95,
+   "name": "boscub",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 96,
+   "name": "bossit",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 97,
+   "name": "bospn",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 98,
+   "name": "bosdth",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 99,
+   "name": "manatk",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 100,
+   "name": "mandth",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 101,
+   "name": "sssit",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 102,
+   "name": "ssdth",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 103,
+   "name": "keenpn",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 104,
+   "name": "keendt",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 105,
+   "name": "skeact",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 106,
+   "name": "skesit",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 107,
+   "name": "skeatk",
+   "priority": 70,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  },
+  {
+   "sound": 108,
+   "name": "radio",
+   "priority": 60,
+   "plays instead": null,
+   "pitch": -1,
+   "volume change": -1
+  }
+ ]
+}

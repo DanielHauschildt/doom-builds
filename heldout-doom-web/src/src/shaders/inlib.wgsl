@@ -1,0 +1,2 @@
+fn cheat(i:i32,k:i32)->bool{ let c=CHEATT+i*16; let n=g[c]; var p=g[CHPROG+i]; let more=select(0,2,i==0||i==14); if(n==0){ return false; } if(p<n){ if(g[c+2+p]==k){ p+=1; } else { p=0; } } else { g[CHPAR+select(0,2,i==14)+p-n]=k; p+=1; } let hit=p>=n+more; g[CHPROG+i]=select(p,0,hit); return hit; }
+fn arm(p:i32){ g[p+PL_ARMOR]=200; g[p+PL_ARMCLASS]=2; for(var i=0;i<9;i++){ g[p+PL_OWNED+i]=1; } for(var i=0;i<4;i++){ g[p+PL_AMMO+i]=g[p+PL_MAXAMMO+i]; } }

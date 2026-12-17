@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DOOM in WGSL</title>
+<style>
+html,body{margin:0;height:100%;background:#000;color:#ccc;font:15px/1.5 system-ui,sans-serif}
+body{display:flex;flex-direction:column}
+#stage{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden}
+canvas{display:block;background:#000;outline:none;cursor:pointer}
+#box{position:absolute;max-width:34em;margin:1em;padding:1.2em 1.6em;background:#1b1715ee;border:1px solid #5a4a3a;border-radius:6px}
+#box:empty,#box[hidden]{display:none}
+#box h1{font-size:1.2em;margin:0 0 .4em;color:#e8b060}
+#box p{margin:.5em 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#bar{display:flex;flex-wrap:wrap;gap:.3em 1.2em;align-items:center;padding:.35em .8em;background:#14110f;font-size:13px;color:#a99}
+#bar label{cursor:pointer;white-space:nowrap}
+button,.file{font:inherit;color:#eee;background:#4a3524;border:1px solid #7a5a3a;border-radius:4px;padding:.15em .8em;cursor:pointer}
+button:hover,.file:hover{background:#6a4b30}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.file:focus-within,button:focus-visible{outline:2px solid #e8b060}
+details{flex-basis:100%}
+progress{width:100%}
+:fullscreen #bar{display:none}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="screen" width="640" height="480" tabindex="0"></canvas><div id="box"><h1>Loading</h1><p>…</p></div></div>
+<div id="bar">
+<label class="file">Choose a game file (WAD)<input type="file" id="file" accept=".wad,.WAD"></label>
+<button id="full">Full screen</button>
+<label><input type="checkbox" id="wasd"> WASD to walk</label>
+<label><input type="checkbox" id="run"> Always run</label>
+<label><input type="checkbox" id="novert"> Mouse only turns</label>
+<span id="info"></span>
+<details><summary>Keys</summary>
+Arrows: walk and turn · Ctrl or left mouse button: fire · Space: use, open doors · Shift: run · Alt or right mouse button: strafe while held · , and .: step sideways ·
+1 to 7 or mouse wheel: weapons · Tab: map · Esc: menu · F2 / F3: save / load · F6 / F9: quick save / quick load · F5: detail · F8: messages · F11: brightness · + and −: size of the view · Pause or P: pause.
+Click the picture to play with the mouse; Esc releases it. With Ctrl, take care: the browser keeps shortcuts such as Ctrl+W for itself, so fire with the mouse when you walk with WASD.</details>
+</div>
+<script src="engine.js"></script>
+<script src="doom.js"></script>
+</body>
+</html>

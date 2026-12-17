@@ -1,0 +1,19 @@
+// The state check (chapter 14): five sections and the line for the host.
+case P_HASH:{ var n=0; var o=g[G_THFIRST]; loop{ if(o==0){ break; } if(g[o]==K_OBJ){ g[o+O_NUM]=n; n+=1; } else { g[o+O_NUM]=0; } o=g[o+O_NEXT]; } cost+=n>>3u; g[G_HCOUNT]=n; hs=FNV0; hv(g[G_RNDPOS]); g[G_HR]=i32(hs); g[G_DUMPN]=0; g[G_DUMPING]=bi(g[G_GAMETIC]-1==g[G_DUMPTIC]);
+ mark(0); hv(g[G_RNDPOS]); hs=FNV0; mark(1);
+ for(var i=0;i<4;i++){ let p=PLR+i*PLSZ; hv(g[p+PL_IN]); if(g[p+PL_IN]==0){ continue; } let m=g[p+PL_MO]; hv(g[p+PL_LIFE]); hv(onum(m)); hv(g[m+O_X]); hv(g[m+O_Y]); hv(g[m+O_Z]); hv(g[m+O_ANG]); hv(g[m+O_MX]); hv(g[m+O_MY]); hv(g[m+O_MZ]);
+  hv(g[p+PL_VIEWZ]); hv(g[p+PL_VHEIGHT]); hv(g[p+PL_DVH]); hv(g[p+PL_BOB]); hv(g[p+PL_HEALTH]); hv(g[p+PL_ARMOR]); hv(g[p+PL_ARMCLASS]); hv(g[p+PL_READY]); hv(g[p+PL_PENDING]);
+  for(var k=0;k<4;k++){ hv(g[p+PL_AMMO+k]); } for(var k=0;k<4;k++){ hv(g[p+PL_MAXAMMO+k]); } for(var k=0;k<9;k++){ hv(g[p+PL_OWNED+k]); } for(var k=0;k<6;k++){ hv(g[p+PL_CARDS+k]); } for(var k=0;k<6;k++){ hv(g[p+PL_POWER+k]); }
+  hv(g[p+PL_BACKPACK]); hv(g[p+PL_KILLS]); hv(g[p+PL_ITEMS]); hv(g[p+PL_SECRETS]); hv(g[p+PL_DMGCNT]); hv(g[p+PL_BONUSCNT]); hv(g[p+PL_EXTRALIGHT]); hv(g[p+PL_FIXEDMAP]); hv(g[p+PL_REFIRE]); hv(g[p+PL_ATKDOWN]); hv(g[p+PL_USEDOWN]); hv(g[p+PL_CHEATS]); hv(onum(g[p+PL_ATTACKER]));
+  for(var k=0;k<2;k++){ let q=p+PL_PSP+k*4; hv(select(g[q],-1,g[q]==0)); hv(g[q+1]); hv(g[q+2]); hv(g[q+3]); } }
+ g[G_HP]=i32(hs); hs=FNV0; mark(2); hv(n); g[G_HM]=i32(hs); a0=g[G_THFIRST]; pc=P_HASHM; }
+case P_HASHM:{ hs=u32(g[G_HM]); var o=a0; var n=0; loop{ if(o==0||n>=32){ break; } if(g[o]==K_OBJ){ n+=1; hv(g[o+O_TYPE]); hv(g[o+O_X]); hv(g[o+O_Y]); hv(g[o+O_Z]); hv(g[o+O_ANG]); hv(g[o+O_MX]); hv(g[o+O_MY]); hv(g[o+O_MZ]); hv(g[o+O_FLOORZ]); hv(g[o+O_CEILZ]); hv(g[o+O_RADIUS]); hv(g[o+O_HEIGHT]); hv(g[o+O_HEALTH]); hv(g[o+O_STATE]); hv(g[o+O_TICS]); hv(g[o+O_SPRITE]); hv(g[o+O_FRAME]); hv(g[o+O_FLAGS]); hv(g[o+O_MOVEDIR]); hv(g[o+O_MOVECOUNT]); hv(g[o+O_REACT]); hv(g[o+O_THRESH]); hv(g[o+O_LASTLOOK]); hv(onum(g[o+O_TARGET])); hv(onum(g[o+O_TRACER])); hv(g[o+O_PLAYER]); } o=g[o+O_NEXT]; }
+ cost+=8; g[G_HM]=i32(hs); a0=o; if(o==0){ mark(3); g[G_HS]=i32(FNV0); pc=P_HASHS; } }
+case P_HASHS:{ hs=u32(g[G_HS]); let e=min(g[G_NSEC],a0+64); for(var i=a0;i<e;i++){ let s=SEC+i*SSZ; hv(g[s+S_FLOORH]); hv(g[s+S_CEILH]); hv(g[s+S_LIGHT]); hv(g[s+S_SPECIAL]); hv(g[s+S_TAG]); hv(g[s+S_FPIC]); hv(g[s+S_CPIC]); hv(bi(g[s+S_MOVER]!=0)); hv(g[s+S_NOISE]); hv(onum(g[s+S_SNDT])); }
+ cost+=8; g[G_HS]=i32(hs); a0=e; if(e==g[G_NSEC]){ a0=0; mark(4); if(g[G_LDIRTY]!=0||g[G_DUMPING]!=0){ g[G_HL]=i32(FNV0); g[G_LDIRTY]=0; pc=P_HASHL; } else { pc=P_HASHT; } } }
+case P_HASHL:{ hs=u32(g[G_HL]); let e=min(g[G_NLINE],a0+256); for(var i=a0;i<e;i++){ let l=LIN+i*LSZ; hv(g[l+L_SPECIAL]); hv(g[l+L_FLAGS]&~256); } cost+=8; g[G_HL]=i32(hs); a0=e; if(e==g[G_NLINE]){ a0=0; pc=P_HASHD; } }
+case P_HASHD:{ hs=u32(g[G_HL]); let e=min(g[G_NSIDE],a0+128); for(var i=a0;i<e;i++){ let s=SID+i*SDSZ; hv(g[s+SD_XOFF]); hv(g[s+SD_YOFF]); hv(g[s+SD_UPPER]); hv(g[s+SD_LOWER]); hv(g[s+SD_MID]); } cost+=8; g[G_HL]=i32(hs); a0=e; if(e==g[G_NSIDE]){ pc=P_HASHT; } }
+case P_HASHT:{ hs=FNV0; mark(5); var o=g[G_THFIRST]; loop{ if(o==0){ break; } let k=g[o]; if(k>K_OBJ){ hv(k-1); let w=g[T_MVSEC+k]; for(var j=0;j<g[T_MVLEN+k];j++){ var v=g[o+M_0+j]; if(j==w){ v=(v-SEC)/SSZ; } hv(v); } } o=g[o+O_NEXT]; } hv(g[G_NUMSPEC]); let t=i32(hs); mark(6);
+ hs=FNV0; hv(g[G_LEVELTIME]); hv(g[G_GAMETIC]-1); hv(g[G_EPISODE]); hv(g[G_MAP]); hv(g[G_HR]); hv(g[G_HP]); hv(g[G_HM]); hv(g[G_HS]); hv(g[G_HL]); hv(t);
+ let q=OUTQ+g[G_OUTN]*12; g[q]=g[G_GAMETIC]-1; g[q+1]=g[G_EPISODE]; g[q+2]=g[G_MAP]; g[q+3]=g[G_LEVELTIME]; g[q+4]=g[G_RNDPOS]; g[q+5]=g[G_HP]; g[q+6]=g[G_HM]; g[q+7]=g[G_HS]; g[q+8]=g[G_HL]; g[q+9]=t; g[q+10]=i32(hs); g[G_OUTN]+=1; pc=P_OUTWAIT; }
+case P_OUTWAIT:{ if(g[G_OUTN]<OUTMAX&&g[G_DUMPING]==0){ ret(); } else { run=false; } }

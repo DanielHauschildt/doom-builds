@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DOOM in WGSL</title>
+<style>
+html,body{margin:0;height:100%;background:#000;color:#bbb;font:15px/1.5 system-ui,sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+canvas{display:block;outline:none;width:min(100vw,133.333vh);height:min(75vw,100vh)}
+#box{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#000c;text-align:center;padding:24px}
+#box[hidden]{display:none}
+#msg{font-size:20px;color:#eee;max-width:44em;white-space:pre-line}
+#help{font-size:13px;color:#888;max-width:54em}
+button,label.b{font:inherit;color:#eee;background:#333;border:1px solid #666;border-radius:4px;padding:6px 14px;cursor:pointer}
+button:hover,label.b:hover{background:#444} button:focus-visible,label.b:focus-within{outline:2px solid #ddd}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+kbd{color:#ddd}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="screen" width="1600" height="1200" tabindex="0" aria-label="Game screen"></canvas></div>
+<div id="box">
+  <div id="msg" role="status">Loading …</div>
+  <div id="buttons"><button id="again" hidden>Start again</button> <label class="b">Choose a game file (WAD) <input id="file" type="file" accept=".wad,.WAD"></label> <button id="full">Full screen</button></div>
+  <div id="help"><kbd>Arrows</kbd> or <kbd>W A S D</kbd> move · <kbd>Ctrl</kbd> or left mouse button fire · <kbd>Space</kbd> use · <kbd>Shift</kbd> run · <kbd>Alt</kbd> strafe · <kbd>1</kbd>–<kbd>7</kbd> weapons · <kbd>Tab</kbd> map · <kbd>Esc</kbd> menu · <kbd>F2</kbd>/<kbd>F3</kbd> save/load · <kbd>Pause</kbd> pause<br>
+  A click on the picture captures the mouse, <kbd>Esc</kbd> frees it. In full screen the browser also leaves <kbd>Ctrl</kbd>+<kbd>W</kbd> to the game.</div>
+</div>
+<script src="shaders.js"></script>
+<script src="engine.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

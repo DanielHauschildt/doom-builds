@@ -1,0 +1,6 @@
+// Beginning of the intermission (chapter 10 sections 5.1 and 5.7): animations of the map of the episode.
+fn wi_anims(){ let ep=g[G_EPISODE]; let on=g[G_MODE]!=MODE_DOOM2&&ep>=1&&ep<=3; g[G_WIANN]=0; if(!on){ return; } let n=g[T_WIANN+ep-1]; g[G_WIANN]=n; for(var i=0;i<n;i++){ let q=WIAN+i*2; g[q]=-1; if(ep==2){ g[q+1]=g[G_WICLK]+1; } else { g[q+1]=g[G_WICLK]+1+mrnd()%select(11,8,ep==3&&i==5); } } }
+fn pop_start_wi(){ g[G_WIST]=0; g[G_WICLK]=0; g[G_WISP]=1; g[G_WIPAUSE]=35; g[G_WIHURRY]=0; let dm=g[G_DEATHMATCH]!=0; let net=g[G_NETGAME]!=0; for(var i=0;i<40;i++){ g[WIV+i]=select(-1,0,net||dm); } wi_anims();
+ if(net&&!dm){ var s=0; for(var i=0;i<4;i++){ if(g[PLR+i*PLSZ+PL_IN]!=0){ s+=wi_frags(i); } } if(g[G_WIFRAGS]!=0){ s+=1; } g[G_WIFRAGS]=bi(s!=0); } }
+fn wi_frags(i:i32)->i32{ var s=0; for(var j=0;j<4;j++){ if(g[PLR+j*PLSZ+PL_IN]==0){ continue; } let f=g[PLR+i*PLSZ+PL_FRAGS+j]; if(j==i){ s-=f; } else { s+=f; } } return s; }
+fn wi_goal(i:i32,k:i32)->i32{ let p=PLR+i*PLSZ; switch(k){ case 0:{ return g[p+PL_KILLS]*100/max(g[G_WMMAXK],1); } case 1:{ return g[p+PL_ITEMS]*100/max(g[G_WMMAXI],1); } case 2:{ return g[p+PL_SECRETS]*100/max(g[G_WMMAXS],1); } default:{ return wi_frags(i); } } }

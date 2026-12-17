@@ -1,0 +1,21 @@
+// Plays the page with scripted keys in headless Chrome and takes screenshots: node tools/play-test.mjs <outdir>
+import {Chrome} from './chrome.mjs'; import {fileURLToPath} from 'node:url'; import path from 'node:path'; import fs from 'node:fs';
+const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../dist/index.html'), out = process.argv[2] || '/tmp/shots'; fs.mkdirSync(out, {recursive: true});
+const c = new Chrome(); const sl = ms => new Promise(r => setTimeout(r, ms));
+await c.open(`file://${dist}?iwad=freedoom1.wad&test`); await c.until('run&&run.status&&$("box").hidden', 300000);
+let i = 0; const shot = async n => { await c.shot(`${out}/${String(i++).padStart(2, '0')}_${n}.png`); };
+const g = async n => console.log(n, await c.eval('JSON.stringify([run.seq,run.status[4],run.status[7],run.inflight,run.over,run.evdone,run.ev.length])'));
+const key = async (code, key, vk, hold) => { await c.key(code, key, vk, hold); };
+await sl(3000); await g('title'); await shot('title');
+await key('Escape', 'Escape', 27); await sl(1500); await shot('menu'); await key('Enter', 'Enter', 13); await sl(1500); await shot('episode');
+await key('Enter', 'Enter', 13); await sl(1500); await shot('skill'); await key('Enter', 'Enter', 13); await sl(300); await shot('melt'); await sl(4000); await g('game'); await shot('game');
+await key('ArrowUp', 'ArrowUp', 38, 1500); await shot('moved'); await key('ControlLeft', 'Control', 17, 500); await sl(200); await shot('fire');
+await key('Tab', 'Tab', 9); await sl(800); await shot('map'); await key('Tab', 'Tab', 9);
+await key('F2', 'F2', 113); await sl(700); await shot('savemenu'); await key('Enter', 'Enter', 13); await sl(400);
+for (const k of 'abc') await key('Key' + k.toUpperCase(), k, k.toUpperCase().charCodeAt(0)); await sl(500); await shot('typing'); await key('Enter', 'Enter', 13); await sl(3000); await shot('saved'); await g('saved');
+console.log(await c.eval('[...store.mem].map(([k,v])=>k+" "+v.length+" "+String.fromCharCode(...v.subarray(0,30)))+" sound pieces "+speaker.count+" ack "+run.ack'));
+await key('ArrowLeft', 'ArrowLeft', 37, 1000); await key('F3', 'F3', 114); await sl(700); await shot('loadmenu'); await key('Enter', 'Enter', 13); await sl(5000); await shot('loaded'); await g('loaded');
+await key('F1', 'F1', 112); await sl(700); await shot('help'); await key('Escape', 'Escape', 27); await sl(500);
+await key('Escape', 'Escape', 27); await sl(500); for (let k = 0; k < 5; k++) { await key('ArrowDown', 'ArrowDown', 40); await sl(200); } await key('Enter', 'Enter', 13); await sl(700); await shot('quit');
+await key('KeyY', 'y', 89); await sl(4000); await shot('quitting'); await g('end');
+console.log('errors', await c.eval('JSON.stringify(E.errors)'), c.log.join('\n').slice(0, 2000)); c.close(); process.exit();

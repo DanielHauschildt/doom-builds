@@ -1,0 +1,51 @@
+// Intermission (chapter 10 section 5).
+case P_WITIC:{ let c=g[G_WICLK]+1; g[G_WICLK]=c; let d2=g[G_MODE]==MODE_DOOM2; if(c==1){ g[G_MUSICWANT]=select(MUS_inter,MUS_dm2int,d2); g[G_MUSICLOOP]=1; }
+  for(var i=0;i<4;i++){ let p=PLR+i*PLSZ; if(g[p+PL_IN]==0){ continue; } let b=g[p+PL_BUTTONS]; if((b&1)!=0){ if(g[p+PL_ATKDOWN]==0){ g[G_WIHURRY]=1; } g[p+PL_ATKDOWN]=1; } else { g[p+PL_ATKDOWN]=0; } if((b&2)!=0){ if(g[p+PL_USEDOWN]==0){ g[G_WIHURRY]=1; } g[p+PL_USEDOWN]=1; } else { g[p+PL_USEDOWN]=0; } }
+  let ep=g[G_EPISODE]; for(var i=0;i<g[G_WIANN];i++){ let q=WIAN+i*2; if(c!=g[q+1]){ continue; } if(ep==2){ let one=i!=7; if(!(g[G_WIST]==0&&i==7)&&g[G_WMNEXT]==select(8,i+1,i<7)){ g[q]=min(g[q]+1,select(2,0,one)); g[q+1]=c+11; } } else { g[q]=(g[q]+1)%3; g[q+1]=c+select(11,8,ep==3&&i==5); } }
+  let st=g[G_WIST]; ret(); if(st==0){ if(g[G_DEATHMATCH]!=0){ sp+=1; pc=P_WIDM; } else if(g[G_NETGAME]!=0){ sp+=1; pc=P_WICOOP; } else { sp+=1; pc=P_WISINGLE; } }
+  else if(st==1){ g[G_WICNT]-=1; if(g[G_WICNT]==0||g[G_WIHURRY]!=0){ wi_end(); } else { g[G_WIPTR]=bi((g[G_WICNT]&31)<20); } } else { g[G_WICNT]-=1; if(g[G_WICNT]==0){ sp+=1; pc=P_WORLDDONE; } } }
+case P_WISINGLE:{ ret(); let s=g[G_WISP]; let beat=(g[G_WICLK]&3)==0; let tg=g[G_WMTIME]/35; let pg=g[G_WMPAR]/35; let pn=PLR+g[G_CONSOLE]*PLSZ; let me=g[G_CONSOLE];
+  if(g[G_WIHURRY]!=0&&s!=10){ g[G_WIHURRY]=0; for(var k=0;k<3;k++){ g[WIV+k]=wi_goal(me,k); } g[WIV+3]=tg; g[WIV+4]=pg; snd0(SFX_barexp); g[G_WISP]=10; }
+  else if(s==2||s==4||s==6){ let k=s/2-1; let v=g[WIV+k]+2; if(beat){ snd0(SFX_pistol); } let go=wi_goal(me,k); if(v>=go){ g[WIV+k]=go; snd0(SFX_barexp); g[G_WISP]=s+1; g[G_WIPAUSE]=35; } else { g[WIV+k]=v; } }
+  else if(s==8){ if(beat){ snd0(SFX_pistol); } g[WIV+3]=min(g[WIV+3]+3,tg); g[WIV+4]=min(g[WIV+4]+3,pg); if(g[WIV+3]>=tg&&g[WIV+4]>=pg){ snd0(SFX_barexp); g[G_WISP]=9; g[G_WIPAUSE]=35; } }
+  else if(s==10){ if(g[G_WIHURRY]!=0){ snd0(SFX_sgcock); wi_next(); } } else { g[G_WIPAUSE]-=1; if(g[G_WIPAUSE]==0){ g[G_WISP]=s+1; } } }
+case P_WICOOP:{ ret(); let s=g[G_WISP]; let beat=(g[G_WICLK]&3)==0; let fr=g[G_WIFRAGS]!=0;
+  if(g[G_WIHURRY]!=0&&s!=10){ g[G_WIHURRY]=0; for(var i=0;i<4;i++){ if(g[PLR+i*PLSZ+PL_IN]!=0){ for(var k=0;k<4;k++){ if(k<3||fr){ g[WIV+i*4+k]=wi_goal(i,k); } } } } snd0(SFX_barexp); g[G_WISP]=10; }
+  else if(s==2||s==4||s==6||s==8){ let k=s/2-1; if(beat){ snd0(SFX_pistol); } var more=false; for(var i=0;i<4;i++){ if(g[PLR+i*PLSZ+PL_IN]==0){ continue; } let go=wi_goal(i,k); let v=g[WIV+i*4+k]+select(2,1,k==3); if(v>=go){ g[WIV+i*4+k]=go; } else { g[WIV+i*4+k]=v; more=true; } }
+    if(!more){ snd0(select(SFX_barexp,SFX_pldeth,k==3)); g[G_WISP]=s+select(1,3,s==6&&!fr); g[G_WIPAUSE]=35; } }
+  else if(s==10){ if(g[G_WIHURRY]!=0){ snd0(SFX_sgcock); wi_next(); } } else { g[G_WIPAUSE]-=1; if(g[G_WIPAUSE]==0){ g[G_WISP]=s+1; } } }
+case P_WIDM:{ ret(); let s=g[G_WISP]; let beat=(g[G_WICLK]&3)==0; // WIV: 16 numbers, then 4 sums
+  if(g[G_WIHURRY]!=0&&s!=4){ g[G_WIHURRY]=0; for(var i=0;i<4;i++){ if(g[PLR+i*PLSZ+PL_IN]!=0){ for(var j=0;j<4;j++){ if(g[PLR+j*PLSZ+PL_IN]!=0){ g[WIV+i*4+j]=g[PLR+i*PLSZ+PL_FRAGS+j]; } } g[WIV+16+i]=wi_frags(i); } } snd0(SFX_barexp); g[G_WISP]=4; }
+  else if(s==2){ if(beat){ snd0(SFX_pistol); } var more=false; for(var i=0;i<4;i++){ if(g[PLR+i*PLSZ+PL_IN]==0){ continue; } for(var j=0;j<4;j++){ if(g[PLR+j*PLSZ+PL_IN]==0){ continue; } let go=g[PLR+i*PLSZ+PL_FRAGS+j]; let q=WIV+i*4+j; if(g[q]!=go){ g[q]=clamp(g[q]+select(1,-1,go<0),-99,99); more=true; } } g[WIV+16+i]=clamp(wi_frags(i),-99,99); }
+    if(!more){ snd0(SFX_barexp); g[G_WISP]=3; g[G_WIPAUSE]=35; } }
+  else if(s==4){ if(g[G_WIHURRY]!=0){ snd0(SFX_slop); wi_next(); } } else { g[G_WIPAUSE]-=1; if(g[G_WIPAUSE]==0){ g[G_WISP]=s+1; } } }
+case P_WIDRAW:{ ret(); cost+=8; let d2=g[G_MODE]==MODE_DOOM2; let ep=g[G_EPISODE]; let st=g[G_WIST]; let map3=!d2&&ep<=3; pic(g[select(LN_INTERPIC,LN_WIMAP0+clamp(ep-1,0,2),map3)],0,0);
+  for(var i=0;i<g[G_WIANN];i++){ let f=g[WIAN+i*2]; if(f<0){ continue; } var j=i; if(ep==2&&i==8){ j=4; } let l=find_lump(0x414957|((47+ep)<<24u),48|((48+j)<<8u)|(48<<16u)|((48+f)<<24u)); var q=T_WIAPOS+i*2; if(ep==2){ q=T_WIAPOS+20+i*2; } if(ep==3){ q=T_WIAPOS+38+i*2; } pic(l,g[q],g[q+1]); }
+  if(st==0){ // finished
+   let last=g[G_WMLAST]; var y=2; if(!(d2&&last==32)){ let l=levelname(last); if(l<0||last>32){ fatal(52); } else { pic(l,(320-lw(l))/2,2); y=2+5*lh(l)/4; } } if(pc!=P_HALT){ pic(g[LN_WIF],(320-lw(g[LN_WIF]))/2,y); if(g[G_DEATHMATCH]!=0){ sp+=1; pc=P_WIDRAWD; } else if(g[G_NETGAME]!=0){ sp+=1; pc=P_WIDRAWC; } else { let h=3*lh(g[LN_WINUM])/2;
+    pic(g[LN_WIOSTK],50,50); wpct(270,50,g[WIV]); pic(g[LN_WIOSTI],50,50+h); wpct(270,50+h,g[WIV+1]); pic(g[LN_WISCRT2],50,50+2*h); wpct(270,50+2*h,g[WIV+2]); pic(g[LN_WITIME],16,168); wtime(144,168,g[WIV+3]); if(d2||ep<4){ pic(g[LN_WIPAR],176,168); wtime(304,168,g[WIV+4]); } } } }
+  else { let next=g[G_WMNEXT]; let last=g[G_WMLAST]; if(map3){ let e=(ep-1)*9; let to=select(last,next-1,last==8); for(var i=0;i<=to;i++){ splat(g[LN_WISPLAT],e+i); } if(g[G_WMSECRET]!=0){ splat(g[LN_WISPLAT],e+8); } if(st==2||g[G_WIPTR]!=0){ if(fits(g[LN_WIURH0],e+next)){ splat(g[LN_WIURH0],e+next); } else { splat(g[LN_WIURH1],e+next); } } }
+   if(!(d2&&next==30)){ let l=levelname(next); pic(g[LN_WIENTER],(320-lw(g[LN_WIENTER]))/2,2); pic(l,(320-lw(l))/2,2+5*lh(l)/4); } } }
+case P_WIDRAWC:{ ret(); let fr=g[G_WIFRAGS]!=0; let L=32+lw(g[LN_STFST01])/2+select(32,0,fr); let o=select(LN_WIOSTI,LN_WIOBJ,g[LN_WIOBJ]>=0); pic(g[LN_WIOSTK],L+64-lw(g[LN_WIOSTK]),50); pic(g[o],L+128-lw(g[o]),50); pic(g[LN_WIOSTS],L+192-lw(g[LN_WIOSTS]),50); if(fr){ pic(g[LN_WIFRGS],L+256-lw(g[LN_WIFRGS]),50); }
+  var y=50+lh(g[LN_WIOSTK]); let pw=lw(g[LN_WIPCNT]); for(var i=0;i<4;i++){ if(g[PLR+i*PLSZ+PL_IN]==0){ continue; } let l=g[LN_STPB+i]; pic(l,L-lw(l),y); if(i==g[G_CONSOLE]){ pic(g[LN_STFST01],L-lw(l),y); } for(var k=0;k<3;k++){ wpct(L+64+64*k-pw,y+10,g[WIV+i*4+k]); } if(fr){ let z=wnum(L+256,y+10,g[WIV+i*4+3],-1); } y+=33; } }
+case P_WIDRAWD:{ ret(); pic(g[LN_WIMSTT],269-lw(g[LN_WIMSTT])/2,45); pic(g[LN_WIKILRS],10,100); pic(g[LN_WIVCTMS],5,50); let w=lw(g[LN_WINUM]);
+  for(var i=0;i<4;i++){ if(g[PLR+i*PLSZ+PL_IN]==0){ continue; } let x=82+40*i; let y=68+33*i; let l=g[LN_STPB+i]; let h=lw(l)/2; pic(l,x-h,35); pic(l,42-h,y); if(i==g[G_CONSOLE]){ pic(g[LN_STFDEAD0],x-h,35); pic(g[LN_STFST01],42-h,y); }
+   for(var j=0;j<4;j++){ if(g[PLR+j*PLSZ+PL_IN]!=0){ let z=wnum(82+40*j+w,y+10,g[WIV+i*4+j],2); } } let z=wnum(269+w,y+10,g[WIV+16+i],2); } }
+// ---- finale (section 6)
+case P_FINALE:{ ret(); if(g[G_AMACTIVE]!=0){ g[G_AMACTIVE]=0; g[G_AMCLOSED]=1; } g[G_PHASE]=2; g[G_FINCLK]=0; g[G_FINST]=0; g[G_FINEND]=0; let d2=g[G_MODE]==MODE_DOOM2; g[G_MUSICWANT]=select(MUS_victor,MUS_read_m,d2); g[G_MUSICLOOP]=1; let m=g[G_MAP];
+  if(!d2){ let e=clamp(g[G_EPISODE],1,4)-1; g[G_FINTX]=TX_finale_E1+e; g[G_FINFLAT]=e; } else { var k=0; if(m==11){ k=1; } if(m==20){ k=2; } if(m==30){ k=3; } if(m==15){ k=4; } if(m==31){ k=5; } g[G_FINTX]=select(select(TX_finale_MAP06,TX_finale_TNT_MAP06,g[G_GAMEKIND]==3),TX_finale_Plutonia_MAP06,g[G_GAMEKIND]==4)+k; g[G_FINFLAT]=4+k; } }
+case P_FINTIC:{ ret(); let d2=g[G_MODE]==MODE_DOOM2; var any=false; for(var i=0;i<4;i++){ if(g[PLR+i*PLSZ+PL_BUTTONS]!=0){ any=true; } }
+  if(d2&&g[G_FINCLK]>50&&any){ if(g[G_MAP]==30){ g[G_FINST]=2; g[G_MELTREQ]=1; g[G_MUSICWANT]=MUS_evil; g[G_MUSICLOOP]=1; g[G_CASTN]=0; let s=g[TIT+g[T_CASTT]*TISZ+I_SEEST]; g[G_CASTST]=s; g[G_CASTTICS]=g[STT+s*STSZ+2]; g[G_CASTFR]=0; g[G_CASTDEAD]=0; g[G_CASTATK]=0; g[G_CASTMEL]=0; } else { g[G_ACTION]=GA_WORLDDONE; } }
+  g[G_FINCLK]+=1; if(g[G_FINST]==2){ sp+=1; pc=P_CAST; } else if(!d2&&g[G_FINST]==0&&g[G_FINCLK]>3*tn(g[G_FINTX])+250){ g[G_FINCLK]=0; g[G_FINST]=1; g[G_MELTREQ]=1; if(g[G_EPISODE]==3){ g[G_MUSICWANT]=MUS_bunny; g[G_MUSICLOOP]=0; } } }
+case P_CAST:{ ret(); g[G_CASTTICS]-=1; if(g[G_CASTTICS]<=0){ let q=STT+g[G_CASTST]*STSZ; var same=false;
+   if(g[q+2]==-1||g[q+4]==0){ let n=(g[G_CASTN]+1)%17; g[G_CASTN]=n; g[G_CASTDEAD]=0; let t=TIT+g[T_CASTT+n]*TISZ; if(g[t+I_SEESND]!=0){ snd0(g[t+I_SEESND]); } g[G_CASTST]=g[t+I_SEEST]; g[G_CASTFR]=0; }
+   else if(g[G_CASTST]==154){ same=true; g[G_CASTATK]=0; g[G_CASTFR]=0; g[G_CASTST]=g[TIT+g[T_CASTT+g[G_CASTN]]*TISZ+I_SEEST]; }
+   else { let s=g[q+4]; g[G_CASTST]=s; g[G_CASTFR]+=1; for(var i=0;i<NCASTS;i++){ if(g[T_CASTS+i*2]==s){ snd0(g[T_CASTS+i*2+1]); } } }
+   let t=TIT+g[T_CASTT+g[G_CASTN]]*TISZ; if(!same){ if(g[G_CASTFR]==12){ g[G_CASTATK]=1; let me=g[G_CASTMEL]!=0; var s=g[t+select(I_MISSST,I_MELEEST,me)]; g[G_CASTMEL]^=1; if(s==0){ s=g[t+select(I_MELEEST,I_MISSST,me)]; } g[G_CASTST]=s; }
+    if(g[G_CASTATK]!=0&&(g[G_CASTFR]==24||g[G_CASTST]==g[t+I_SEEST])){ g[G_CASTATK]=0; g[G_CASTFR]=0; g[G_CASTST]=g[t+I_SEEST]; } }
+   let d=g[STT+g[G_CASTST]*STSZ+2]; g[G_CASTTICS]=select(d,15,d==-1); } }
+case P_FINKEY:{ rv=0; ret(); if(g[G_FINST]==2){ rv=1; if(g[G_CASTDEAD]==0){ let t=TIT+g[T_CASTT+g[G_CASTN]]*TISZ; g[G_CASTDEAD]=1; let s=g[t+I_DEATHST]; g[G_CASTST]=s; g[G_CASTTICS]=g[STT+s*STSZ+2]; g[G_CASTFR]=0; g[G_CASTATK]=0; if(g[t+I_DEATHSND]!=0){ snd0(g[t+I_DEATHSND]); } } } }
+case P_FINDRAW:{ ret(); cost+=8; let st=g[G_FINST]; if(st==0){ let q=BGF+g[G_FINFLAT]*2; let l=find_lump(g[q],g[q+1]); if(l<0){ fatal(53); } else { cmd(0,319,0,199,2,lumpadr(l),0,0,0); let t=g[G_FINTX]; let x=mtext(ta(t),clamp((g[G_FINCLK]-10)/3,0,tn(t)),10,10,11); } }
+  else if(st==2){ pic(find_lump(g[BGF+20],g[BGF+21]),0,0); let t=TX_cast_zombieman+g[G_CASTN]; let x=text(ta(t),tn(t),160-textwidth(ta(t),tn(t))/2,180); let s=STT+g[G_CASTST]*STSZ; let f=SPRF+(g[s]*29+(g[s+1]&0x7fff))*9; let l=g[f+1]; if(g[f]==-1){ fatal(41); } else { picc(l&0xffff,160,170,0,319,0,199,select(0,3,l>=65536)); } }
+  else { let e=g[G_EPISODE]; let c=g[G_FINCLK]; if(e==1){ pic(g[select(LN_HELP2,LN_CREDIT,g[G_VERSION]>=VER_ULTIMATE)],0,0); } else if(e==2){ pic(g[LN_VICTORY2],0,0); } else if(e==4){ pic(g[LN_ENDPIC],0,0); }
+   else if(e==3){ let s=clamp(320-(c-230)/2,0,320); let a=lumpadr(g[LN_PFUB2]); let b=lumpadr(g[LN_PFUB1]); cmd(0,319-s,0,199,0,a,-s,0,320); cmd(320-s,319,0,199,0,b,320-s,0,320); if(c>=1130){ let n=clamp((c-1180)/5,0,6); if(c>=1180&&n>g[G_FINEND]){ g[G_FINEND]=n; snd0(SFX_pistol); } pic(g[LN_END+select(0,n,c>=1180)],108,68); } } } }

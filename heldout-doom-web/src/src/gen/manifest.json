@@ -1,0 +1,347 @@
+{
+ "pipes": [
+  {
+   "name": "init",
+   "kind": "seq",
+   "wg": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "load",
+   "kind": "seq",
+   "wg": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "game",
+   "kind": "seq",
+   "wg": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "hud",
+   "kind": "seq",
+   "wg": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "save",
+   "kind": "seq",
+   "wg": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "input",
+   "kind": "seq",
+   "wg": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "menu",
+   "kind": "seq",
+   "wg": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "wi",
+   "kind": "seq",
+   "wg": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "view",
+   "kind": "seq",
+   "wg": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "amap",
+   "kind": "par",
+   "wg": [
+    256,
+    1
+   ]
+  },
+  {
+   "name": "show",
+   "kind": "par",
+   "wg": [
+    1000,
+    1
+   ]
+  },
+  {
+   "name": "tex",
+   "kind": "par",
+   "wg": [
+    256,
+    1
+   ]
+  },
+  {
+   "name": "col",
+   "kind": "par",
+   "wg": [
+    10,
+    1
+   ]
+  },
+  {
+   "name": "paint",
+   "kind": "par",
+   "wg": [
+    40,
+    1
+   ]
+  },
+  {
+   "name": "floor",
+   "kind": "par",
+   "wg": [
+    25,
+    1
+   ]
+  },
+  {
+   "name": "mask",
+   "kind": "par",
+   "wg": [
+    40,
+    1
+   ]
+  },
+  {
+   "name": "ui",
+   "kind": "par",
+   "wg": [
+    40,
+    1
+   ]
+  },
+  {
+   "name": "mix",
+   "kind": "par",
+   "wg": [
+    40,
+    1
+   ]
+  },
+  {
+   "name": "core",
+   "kind": "seq",
+   "wg": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "play",
+   "kind": "seq",
+   "wg": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "act",
+   "kind": "seq",
+   "wg": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "atk",
+   "kind": "seq",
+   "wg": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "spec",
+   "kind": "seq",
+   "wg": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "hash",
+   "kind": "seq",
+   "wg": [
+    1,
+    1
+   ]
+  }
+ ],
+ "chains": {
+  "INIT": [
+   "init",
+   "tex"
+  ],
+  "ROUND": [
+   "game",
+   "save",
+   "hud",
+   "wi",
+   "hud",
+   "load",
+   "play",
+   "act",
+   "core",
+   "atk",
+   "act",
+   "spec",
+   "core",
+   "act",
+   "hash"
+  ],
+  "DRAW": [
+   "game",
+   "input",
+   "show",
+   "menu",
+   "input",
+   "wi",
+   "hud",
+   "amap",
+   "mix",
+   "hud",
+   "view",
+   "col",
+   "view",
+   "paint",
+   "floor",
+   "view",
+   "mask",
+   "view",
+   "mask",
+   "hud",
+   "menu",
+   "hud",
+   "ui",
+   "hud"
+  ]
+ },
+ "const": {
+  "P_INIT": 200,
+  "P_WAIT": 166,
+  "P_OUTWAIT": 195,
+  "P_HALT": 9999,
+  "G_WORDS": 4939636,
+  "GSCAL": 58425,
+  "OUTQ": 3026620,
+  "OUTMAX": 4096,
+  "DUMPQ": 3075780,
+  "DUMPIX": 3075772,
+  "DUMPMAX": 262144,
+  "TABLES_END": 59449,
+  "FB": 2024607,
+  "PRES": 2216607,
+  "PALRGB": 2024223,
+  "FRQ": 2599986,
+  "AUQ": 2983986,
+  "FRMAX": 8,
+  "AUMAX": 8,
+  "EVQ": 1978092,
+  "KEYS": 1978348,
+  "SLOTD": 1978671,
+  "SAVEB": 1978923,
+  "STK": 59449,
+  "PLR": 87948,
+  "G_ACTION": 58431,
+  "G_ALWAYSRUN": 58435,
+  "G_AUDIO": 58480,
+  "G_AUN": 58481,
+  "G_AUSEQ": 58482,
+  "G_BEGIN": 58484,
+  "G_BUDGET": 58494,
+  "G_DEATHMATCH": 58525,
+  "G_DEMOADR": 58532,
+  "G_DEMOLEN": 58535,
+  "G_DEMON0": 58536,
+  "G_DEMON1": 58537,
+  "G_DONE": 58540,
+  "G_DRAWON": 58541,
+  "G_DUMPING": 58542,
+  "G_DUMPN": 58543,
+  "G_DUMPTIC": 58544,
+  "G_EPISODE": 58545,
+  "G_ERR": 58546,
+  "G_ERRARG": 58547,
+  "G_EVMADE": 58549,
+  "G_FDTIC": 58554,
+  "G_FDUMP": 58555,
+  "G_FRAMES": 58566,
+  "G_FREE": 58567,
+  "G_FRN": 58569,
+  "G_GAMEKIND": 58571,
+  "G_GAMETIC": 58572,
+  "G_GAMMA": 58573,
+  "G_GO": 58575,
+  "G_HASHON": 58576,
+  "G_INITED": 58588,
+  "G_LEVELTIME": 58597,
+  "G_LOADED": 58599,
+  "G_LOADREQ": 58600,
+  "G_LOADSLOT": 58601,
+  "G_MAP": 58604,
+  "G_MELTING": 58609,
+  "G_MENUON": 58614,
+  "G_MSENS": 58621,
+  "G_MUSICWANT": 58629,
+  "G_MUSVOL": 58630,
+  "G_NEWEP": 58636,
+  "G_NEWMAP": 58637,
+  "G_NEWSKILL": 58638,
+  "G_NOCHEATDEH": 58642,
+  "G_NODEH": 58643,
+  "G_NOINPUT": 58645,
+  "G_NOW": 58650,
+  "G_OPTFAST": 58671,
+  "G_OPTMSGS": 58672,
+  "G_OPTNOMON": 58673,
+  "G_OPTRESPAWN": 58674,
+  "G_OPTSOLONET": 58675,
+  "G_OPTTIMER": 58676,
+  "G_OPTWASD": 58677,
+  "G_OUTN": 58678,
+  "G_PC": 58685,
+  "G_PHASE": 58686,
+  "G_QUIT": 58695,
+  "G_SAVED": 58704,
+  "G_SAVELEN": 58705,
+  "G_SETBLOCKS": 58712,
+  "G_SETDETAIL": 58713,
+  "G_SFXVOL": 58714,
+  "G_SHOWADR": 58716,
+  "G_SNDCHANS": 58728,
+  "G_SP": 58731,
+  "G_STEPS": 58739,
+  "G_TICLIMIT": 58758,
+  "G_TURBO": 58778,
+  "G_VERSION": 58791,
+  "G_VIDEO": 58793,
+  "G_VIEWADD": 58794,
+  "G_VSIZENEW": 58802
+ }
+}

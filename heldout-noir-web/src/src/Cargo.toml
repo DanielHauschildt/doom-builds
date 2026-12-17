@@ -1,0 +1,17 @@
+[package]
+name = "doom-rs"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "doom-rs"
+path = "rust/main.rs"
+
+[dependencies]
+wgpu = "25"
+pollster = "0.4"
+bytemuck = { version = "1", features = ["derive"] }
+hound = "3"
+
+[profile.release]
+opt-level = 3

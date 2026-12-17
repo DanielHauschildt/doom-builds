@@ -1,0 +1,24 @@
+init: common init
+input: common ui_core input
+load: common load
+sima: common sim_core sim_move sim_play sim_mon sim_spec sim_main sim_a
+simb: common sim_core sim_move sim_play sim_mon sim_spec sim_main sim_b
+simc: common sim_core sim_move sim_play sim_mon sim_spec sim_main sim_c
+uitic: common ui_core uitic
+hash: common hash
+tail: common tail
+atlas: common ren atlas
+gate: common ui_core gate
+vis: common ren vis
+known: common ren known
+prep: common ui_core ren prep
+world: common ren world
+keep: common ren keep
+seen: common ren seen
+lines: common ren lines
+sprites: common ren sprites
+final: common ren final
+mix: common ren mix
+hud: common ui_core ren hud
+ui: common ren ui
+amap: common ui_core ren amap

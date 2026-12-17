@@ -1,0 +1,20 @@
+init: init.wgsl
+texcols: texcols.wgsl
+load: load.wgsl
+save: save.wgsl
+unsave: unsave.wgsl
+texcomp: texcomp.wgsl
+game: machine.wgsl game.wgsl
+play: machine.wgsl play.wgsl play2.wgsl
+hash: hash.wgsl
+front: rend.wgsl front.wgsl
+cols: rend.wgsl cols.wgsl
+rows: rend.wgsl rows.wgsl
+mask: rend.wgsl mask.wgsl
+fuzz: fuzz.wgsl
+ui: machine.wgsl ui.wgsl
+uicols: uicols.wgsl
+finish: finish.wgsl
+drawend: drawend.wgsl
+snd: snd.wgsl
+mix: mix.wgsl
