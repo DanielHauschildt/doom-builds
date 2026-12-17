@@ -1,0 +1,239 @@
+{
+ "_license": "Values derived from id Software's GPL release of DOOM, GPLv2. Labels are our own. Values are exact; do not edit by hand.",
+ "data": [
+  {
+   "weapon": 0,
+   "label": "fist",
+   "ammo": "none",
+   "ammo number": 5,
+   "raise state": {
+    "state": 4,
+    "label": "fist raise"
+   },
+   "lower state": {
+    "state": 3,
+    "label": "fist lower"
+   },
+   "ready state": {
+    "state": 2,
+    "label": "fist ready"
+   },
+   "fire state": {
+    "state": 5,
+    "label": "fist fire 1"
+   },
+   "flash state": {
+    "state": 0,
+    "label": "none"
+   }
+  },
+  {
+   "weapon": 1,
+   "label": "pistol",
+   "ammo": "bullets",
+   "ammo number": 0,
+   "raise state": {
+    "state": 12,
+    "label": "pistol raise"
+   },
+   "lower state": {
+    "state": 11,
+    "label": "pistol lower"
+   },
+   "ready state": {
+    "state": 10,
+    "label": "pistol ready"
+   },
+   "fire state": {
+    "state": 13,
+    "label": "pistol fire 1"
+   },
+   "flash state": {
+    "state": 17,
+    "label": "pistol flash"
+   }
+  },
+  {
+   "weapon": 2,
+   "label": "shotgun",
+   "ammo": "shells",
+   "ammo number": 1,
+   "raise state": {
+    "state": 20,
+    "label": "shotgun raise"
+   },
+   "lower state": {
+    "state": 19,
+    "label": "shotgun lower"
+   },
+   "ready state": {
+    "state": 18,
+    "label": "shotgun ready"
+   },
+   "fire state": {
+    "state": 21,
+    "label": "shotgun fire 1"
+   },
+   "flash state": {
+    "state": 30,
+    "label": "shotgun flash 1"
+   }
+  },
+  {
+   "weapon": 3,
+   "label": "chaingun",
+   "ammo": "bullets",
+   "ammo number": 0,
+   "raise state": {
+    "state": 51,
+    "label": "chaingun raise"
+   },
+   "lower state": {
+    "state": 50,
+    "label": "chaingun lower"
+   },
+   "ready state": {
+    "state": 49,
+    "label": "chaingun ready"
+   },
+   "fire state": {
+    "state": 52,
+    "label": "chaingun fire 1"
+   },
+   "flash state": {
+    "state": 55,
+    "label": "chaingun flash 1"
+   }
+  },
+  {
+   "weapon": 4,
+   "label": "rocket launcher",
+   "ammo": "rockets",
+   "ammo number": 3,
+   "raise state": {
+    "state": 59,
+    "label": "rocket launcher raise"
+   },
+   "lower state": {
+    "state": 58,
+    "label": "rocket launcher lower"
+   },
+   "ready state": {
+    "state": 57,
+    "label": "rocket launcher ready"
+   },
+   "fire state": {
+    "state": 60,
+    "label": "rocket launcher fire 1"
+   },
+   "flash state": {
+    "state": 63,
+    "label": "rocket launcher flash 1"
+   }
+  },
+  {
+   "weapon": 5,
+   "label": "plasma rifle",
+   "ammo": "cells",
+   "ammo number": 2,
+   "raise state": {
+    "state": 76,
+    "label": "plasma rifle raise"
+   },
+   "lower state": {
+    "state": 75,
+    "label": "plasma rifle lower"
+   },
+   "ready state": {
+    "state": 74,
+    "label": "plasma rifle ready"
+   },
+   "fire state": {
+    "state": 77,
+    "label": "plasma rifle fire 1"
+   },
+   "flash state": {
+    "state": 79,
+    "label": "plasma rifle flash 1"
+   }
+  },
+  {
+   "weapon": 6,
+   "label": "BFG",
+   "ammo": "cells",
+   "ammo number": 2,
+   "raise state": {
+    "state": 83,
+    "label": "BFG raise"
+   },
+   "lower state": {
+    "state": 82,
+    "label": "BFG lower"
+   },
+   "ready state": {
+    "state": 81,
+    "label": "BFG ready"
+   },
+   "fire state": {
+    "state": 84,
+    "label": "BFG fire 1"
+   },
+   "flash state": {
+    "state": 88,
+    "label": "BFG flash 1"
+   }
+  },
+  {
+   "weapon": 7,
+   "label": "chainsaw",
+   "ammo": "none",
+   "ammo number": 5,
+   "raise state": {
+    "state": 70,
+    "label": "chainsaw raise"
+   },
+   "lower state": {
+    "state": 69,
+    "label": "chainsaw lower"
+   },
+   "ready state": {
+    "state": 67,
+    "label": "chainsaw ready"
+   },
+   "fire state": {
+    "state": 71,
+    "label": "chainsaw fire 1"
+   },
+   "flash state": {
+    "state": 0,
+    "label": "none"
+   }
+  },
+  {
+   "weapon": 8,
+   "label": "super shotgun",
+   "ammo": "shells",
+   "ammo number": 1,
+   "raise state": {
+    "state": 34,
+    "label": "super shotgun raise"
+   },
+   "lower state": {
+    "state": 33,
+    "label": "super shotgun lower"
+   },
+   "ready state": {
+    "state": 32,
+    "label": "super shotgun ready"
+   },
+   "fire state": {
+    "state": 35,
+    "label": "super shotgun fire 1"
+   },
+   "flash state": {
+    "state": 47,
+    "label": "super shotgun flash 1"
+   }
+  }
+ ]
+}

@@ -1,0 +1,7 @@
+/target
+/out
+*.wav
+*.rgb
+*.png
+!docs/*.png
+/.claude

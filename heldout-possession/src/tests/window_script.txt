@@ -1,0 +1,25 @@
+40 shot /tmp/t/w_title.ppm
+50 down 27
+51 up 27
+60 shot /tmp/t/w_menu.ppm
+70 down 13
+71 up 13
+90 down 13
+91 up 13
+100 shot /tmp/t/w_skill.ppm
+110 down 13
+111 up 13
+200 down 173
+260 up 173
+261 down 157
+300 up 157
+310 shot /tmp/t/w_game.ppm
+320 down 9
+321 up 9
+340 shot /tmp/t/w_map.ppm
+350 down 9
+351 up 9
+360 down 27
+361 up 27
+380 shot /tmp/t/w_esc.ppm
+390 quit
