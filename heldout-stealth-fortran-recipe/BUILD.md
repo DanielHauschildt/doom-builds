@@ -1,8 +1,8 @@
-# Stealth DOOM, in Fortran
+# Stealth Freedoom engine, in Fortran
 
 | Input | Value |
 |---|---|
-| Spec | doom-spec `c0cf825af4897be0d58961e4bd7195829b5ab54e` |
+| Spec | doom-spec `4bc3dff8ab1aa239cc8da0a261343ee9c12c9a53` |
 | Variant | `variants/stealth.md` |
 | Model | `claude-opus-5-5` |
 | Agent | Claude Code 2.1.347, sandbox of doom-spec `tools/sandbox` |
@@ -10,7 +10,7 @@
 
 ## Task
 
-Build a complete engine in modern Fortran (gfortran 15, free-form) for the DOOM variant specified in ~/spec (read-only). VARIANT.md holds the new rules and wins over everything else. It wins over the base game in spec/. Read ~/spec/README.md first. You have nothing else: no source code, no reference implementation, no reference outputs, and no internet except the model API. The spec is authoritative: where it differs from what you know about DOOM, follow the spec. Tools available: gfortran, make, python3 (only for data conversion and checking your output), ffmpeg.
+Build a complete engine in modern Fortran (gfortran 15, free-form) for the variant specified in ~/spec (read-only). VARIANT.md holds the new rules and wins over everything else. It wins over the base game in spec/. Read ~/spec/README.md first. You have nothing else: no source code, no reference implementation, no reference outputs, and no internet except the model API. The spec is authoritative: where it differs from what you know about the original engine, follow the spec. Tools available: gfortran, make, python3 (only for data conversion and checking your output), ffmpeg.
 
 Work in the current folder (git init and commit as you go).
 

@@ -1,8 +1,8 @@
-# DOOM in Forth
+# Freedoom engine in Forth
 
 | Input | Value |
 |---|---|
-| Spec | doom-spec `c0cf825af4897be0d58961e4bd7195829b5ab54e` |
+| Spec | doom-spec `4bc3dff8ab1aa239cc8da0a261343ee9c12c9a53` |
 | Variant | none, the game as specified |
 | Model | `claude-opus-5-5` |
 | Agent | Claude Code 2.1.347, sandbox of doom-spec `tools/sandbox` |
@@ -10,7 +10,7 @@
 
 ## Task
 
-Build a complete DOOM engine in Forth (gforth 0.7.3, 64-bit) from the specification in ~/spec (read-only). Read ~/spec/README.md first. You have nothing else: no source code, no reference implementation, no reference outputs, and no internet except the model API. Tools available: gforth, python3 (only for data conversion and checking your output), ffmpeg.
+Build a complete Freedoom engine in Forth (gforth 0.7.3, 64-bit) from the specification in ~/spec (read-only). Read ~/spec/README.md first. You have nothing else: no source code, no reference implementation, no reference outputs, and no internet except the model API. Tools available: gforth, python3 (only for data conversion and checking your output), ffmpeg.
 
 Work in the current folder (git init and commit as you go).
 

@@ -1,8 +1,8 @@
-# DOOM in GPU shaders (WGSL)
+# Freedoom engine in GPU shaders (WGSL)
 
 | Input | Value |
 |---|---|
-| Spec | doom-spec `c0cf825af4897be0d58961e4bd7195829b5ab54e` |
+| Spec | doom-spec `4bc3dff8ab1aa239cc8da0a261343ee9c12c9a53` |
 | Variant | none, the game as specified |
 | Model | `claude-opus-5-5` |
 | Agent | Claude Code 2.1.347, sandbox of doom-spec `tools/sandbox` |
@@ -10,7 +10,7 @@
 
 ## Task
 
-Build a complete DOOM engine in WGSL compute shaders, run by a small native Rust wgpu host, from the specification in ~/spec (read-only). Read ~/spec/README.md first. You have nothing else: no source code, no reference implementation, no reference outputs, and no internet except the model API. Rust crates are available offline only from the vendored set listed in ~/crates/Cargo.toml (use exactly those versions). The GPU is llvmpipe (software Vulkan), so batch tics per submission and keep readbacks few.
+Build a complete Freedoom engine in WGSL compute shaders, run by a small native Rust wgpu host, from the specification in ~/spec (read-only). Read ~/spec/README.md first. You have nothing else: no source code, no reference implementation, no reference outputs, and no internet except the model API. Rust crates are available offline only from the vendored set listed in ~/crates/Cargo.toml (use exactly those versions). The GPU is llvmpipe (software Vulkan), so batch tics per submission and keep readbacks few.
 
 Work in the current folder (git init and commit as you go).
 
