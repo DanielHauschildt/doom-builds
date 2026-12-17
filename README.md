@@ -31,6 +31,7 @@ The code will differ each time. The behavior must not, and the state check of th
 | `heldout-{noir,paint}-fortran` | The variants Noir and Paint in Fortran |
 | `heldout-{doom,noir,paint}-web` | The original game, Noir and Paint in GPU shaders, with a page for the browser |
 | `heldout-fast` | Rust, the original game, as fast as possible on one named machine |
+| `heldout-fast-relaxed` | Rust, as fast as possible, with the variant relaxed-display (same game, looser pictures) |
 | `heldout-paint` | Rust, the variant Paint: shoot paint, monsters surrender. All four views |
 | `heldout-{superhot,necromancer}-v3` | The two overrides, rebuilt from spec v3 |
 | `heldout-control` | Control built **without** the spec, from the model's memory |
