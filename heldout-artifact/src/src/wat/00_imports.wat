@@ -1,0 +1,10 @@
+;; ===== 00_imports: functions from the JavaScript glue (see DESIGN.md) =====
+(import "env" "log" (func $js_log (param i32 i32)))
+(import "env" "snd_register" (func $js_snd_register (param i32 i32 i32 i32)))
+(import "env" "snd_play" (func $js_snd_play (param i32 f64 f64)))
+(import "env" "music_register" (func $js_music_register (param i32 i32 i32 i32)))
+(import "env" "music_play" (func $js_music_play (param i32 f64)))
+(import "env" "music_volume" (func $js_music_volume (param f64)))
+(import "env" "store_write" (func $js_store_write (param i32 i32 i32)))
+(import "env" "store_read" (func $js_store_read (param i32 i32 i32) (result i32)))
+(memory (export "memory") 160)

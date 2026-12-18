@@ -1,0 +1,10 @@
+      gamestate <= GS_DEMOSCREEN; gameaction <= GA_NOTHING; gameskill <= 0; gameepisode <= 1; gamemap <= 1;
+      leveltime <= 0; gametic <= 0; maketic <= 0; deathmatch <= 0; netgame <= 0; netdemo <= 0; playeringame <= 4'b0001;
+      consoleplayer <= 0; displayplayer <= 0; demoplayback <= 0; singledemo <= 0; timingdemo <= 0;
+      paused <= 0; menuactive <= 0; automapactive <= 0; viewactive <= 1; usergame <= 0;
+      respawnmonsters <= 0; respawnparm <= 0; fastparm <= 0; nomonsters <= 0; secretexit <= 0;
+      validcount <= 1; cur_palette <= 0; usegamma <= 0; pal_valid <= 0; advancedemo <= 0; demosequence <= 32'hFFFFFFFF;
+      pagetic <= 0; gamekeydown <= 0; turnheld <= 0; sendpause <= 0; turbomark <= 0; main_n <= 0; onground <= 0;
+      pool_bump <= POOL_BASE; fq_head <= 0; fq_tail <= 0; level_alloc <= LEVEL_BASE; loadlevel_in_progress <= 0;
+      numnodes <= 0; bmapwidth <= 0; bmapheight <= 0; skytexture <= 0; skyflatnum <= 0; demo_num <= 1;
+      wipegamestate <= 0; iquehead <= 0; iquetail <= 0; bodyqueslot <= 0;

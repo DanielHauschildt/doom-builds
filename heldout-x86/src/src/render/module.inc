@@ -1,0 +1,11 @@
+; module render: r_main, r_bsp, r_segs, r_plane, r_things, r_draw, r_data, r_sky, f_wipe
+%include "render/r_defs.inc"
+%include "render/r_main.asm"
+%include "render/r_data.asm"
+%include "render/r_bsp.asm"
+%include "render/r_segs.asm"
+%include "render/r_plane.asm"
+%include "render/r_things.asm"
+%include "render/r_draw.asm"
+%include "render/r_sky.asm"
+%include "render/f_wipe.asm"

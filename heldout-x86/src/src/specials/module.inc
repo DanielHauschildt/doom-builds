@@ -1,0 +1,10 @@
+; module specials: %include its .asm files here
+%include "specials/sp_defs.inc"
+%include "specials/p_spec.asm"
+%include "specials/p_floor.asm"
+%include "specials/p_doors.asm"
+%include "specials/p_ceilng.asm"
+%include "specials/p_plats.asm"
+%include "specials/p_lights.asm"
+%include "specials/p_switch.asm"
+%include "specials/p_telept.asm"

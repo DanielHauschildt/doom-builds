@@ -1,0 +1,4 @@
+build*/
+gen/
+doom.img
+*.img
