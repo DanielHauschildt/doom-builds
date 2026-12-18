@@ -1,0 +1,4 @@
+src/target/
+*.lmp
+*.ppm
+.claude/

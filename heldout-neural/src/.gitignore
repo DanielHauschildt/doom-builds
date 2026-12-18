@@ -1,0 +1,6 @@
+*.o
+build/
+__pycache__/
+*.nnet
+*.nnet.json
+src/render/rtest

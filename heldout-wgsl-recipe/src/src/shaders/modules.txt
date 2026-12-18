@@ -1,0 +1,18 @@
+# <module> <files...>; a module may appear on several lines (files are appended in order)
+# shared foundation
+sim common.wgsl globals.wgsl machine.wgsl mobj.wgsl maputl.wgsl procs_map.wgsl
+render common.wgsl globals.wgsl
+# section A: monsters, weapons, items, players (chapters 06, 07)
+sim sec_a.wgsl enemy.wgsl pspr.wgsl inter.wgsl
+# section B: sectors and specials (chapter 08)
+sim sec_b.wgsl
+# section C: setup, game flow, demos, patches, versions (chapters 01, 03, 12, 15, 16)
+sim sec_c.wgsl c_init.wgsl
+# UI game-side part (chapter 10: tickers, responders, menus state)
+sim ui_common.wgsl ui_sim.wgsl
+# sound start logic and mixing (chapter 11)
+sim sound.wgsl
+# renderer (chapter 09)
+render r_view.wgsl
+# UI drawing (chapter 10) and frame composition
+render ui_common.wgsl ui_draw.wgsl

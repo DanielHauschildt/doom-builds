@@ -1,0 +1,19 @@
+[package]
+name = "doom-wgpu"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "doom-wgpu"
+path = "src/main.rs"
+
+[dependencies]
+sdl2 = { version = "0.37", features = ["raw-window-handle"] }
+wgpu = "25"
+pollster = "0.4"
+bytemuck = { version = "1", features = ["derive"] }
+hound = "3"
+
+[profile.release]
+opt-level = 3
+debug = false
