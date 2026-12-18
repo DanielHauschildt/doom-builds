@@ -1,0 +1,9 @@
+src/build/
+doom-fortran-bin
+*.ppm
+*.png
+out/
+*.lmp
+*.dsg
+tests/test_ui
+tests/ui_build/

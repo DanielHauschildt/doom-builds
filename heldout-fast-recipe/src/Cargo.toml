@@ -1,0 +1,22 @@
+[package]
+name = "doom-rs"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "doom-rs"
+path = "src/main.rs"
+
+[dependencies]
+sdl2 = { version = "0.37", features = ["raw-window-handle"] }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false
+incremental = false
+
+[profile.dev]
+opt-level = 1

@@ -1,0 +1,4979 @@
+{
+ "_license": "Values derived from id Software's GPL release of DOOM, GPLv2. Labels are our own. Values are exact; do not edit by hand.",
+ "data": [
+  {
+   "type": 0,
+   "label": "player",
+   "thing number": null,
+   "health": 100,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 3670016,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 0,
+   "pain chance": 255,
+   "flags": 33557510,
+   "flag labels": [
+    "solid",
+    "shootable",
+    "crosses ledges",
+    "picks up items",
+    "not in deathmatch"
+   ],
+   "first state": {
+    "state": 149,
+    "label": "player"
+   },
+   "see state": {
+    "state": 150,
+    "label": "player chase 1"
+   },
+   "pain state": {
+    "state": 156,
+    "label": "player pain"
+   },
+   "melee state": null,
+   "missile state": {
+    "state": 154,
+    "label": "player attack 1"
+   },
+   "death state": {
+    "state": 158,
+    "label": "player death 1"
+   },
+   "gib state": {
+    "state": 165,
+    "label": "player gibbed 1"
+   },
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": "plpain",
+   "death sound": "pldeth",
+   "active sound": null
+  },
+  {
+   "type": 1,
+   "label": "zombieman",
+   "thing number": 3004,
+   "health": 20,
+   "speed": 8,
+   "radius": 1310720,
+   "height": 3670016,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 200,
+   "flags": 4194310,
+   "flag labels": [
+    "solid",
+    "shootable",
+    "counts as kill"
+   ],
+   "first state": {
+    "state": 174,
+    "label": "zombieman idle"
+   },
+   "see state": {
+    "state": 176,
+    "label": "zombieman chase 1"
+   },
+   "pain state": {
+    "state": 187,
+    "label": "zombieman pain"
+   },
+   "melee state": null,
+   "missile state": {
+    "state": 184,
+    "label": "zombieman attack 1"
+   },
+   "death state": {
+    "state": 189,
+    "label": "zombieman death 1"
+   },
+   "gib state": {
+    "state": 194,
+    "label": "zombieman gibbed 1"
+   },
+   "raise state": {
+    "state": 203,
+    "label": "zombieman raise 1"
+   },
+   "see sound": "posit1",
+   "attack sound": "pistol",
+   "pain sound": "popain",
+   "death sound": "podth1",
+   "active sound": "posact"
+  },
+  {
+   "type": 2,
+   "label": "shotgun guy",
+   "thing number": 9,
+   "health": 30,
+   "speed": 8,
+   "radius": 1310720,
+   "height": 3670016,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 170,
+   "flags": 4194310,
+   "flag labels": [
+    "solid",
+    "shootable",
+    "counts as kill"
+   ],
+   "first state": {
+    "state": 207,
+    "label": "shotgun guy idle"
+   },
+   "see state": {
+    "state": 209,
+    "label": "shotgun guy chase 1"
+   },
+   "pain state": {
+    "state": 220,
+    "label": "shotgun guy pain"
+   },
+   "melee state": null,
+   "missile state": {
+    "state": 217,
+    "label": "shotgun guy attack 1"
+   },
+   "death state": {
+    "state": 222,
+    "label": "shotgun guy death 1"
+   },
+   "gib state": {
+    "state": 227,
+    "label": "shotgun guy gibbed 1"
+   },
+   "raise state": {
+    "state": 236,
+    "label": "shotgun guy raise 1"
+   },
+   "see sound": "posit2",
+   "attack sound": null,
+   "pain sound": "popain",
+   "death sound": "podth2",
+   "active sound": "posact"
+  },
+  {
+   "type": 3,
+   "label": "arch-vile",
+   "thing number": 64,
+   "health": 700,
+   "speed": 15,
+   "radius": 1310720,
+   "height": 3670016,
+   "mass": 500,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 10,
+   "flags": 4194310,
+   "flag labels": [
+    "solid",
+    "shootable",
+    "counts as kill"
+   ],
+   "first state": {
+    "state": 241,
+    "label": "arch-vile idle"
+   },
+   "see state": {
+    "state": 243,
+    "label": "arch-vile chase 1"
+   },
+   "pain state": {
+    "state": 269,
+    "label": "arch-vile pain"
+   },
+   "melee state": null,
+   "missile state": {
+    "state": 255,
+    "label": "arch-vile attack 1"
+   },
+   "death state": {
+    "state": 271,
+    "label": "arch-vile death 1"
+   },
+   "gib state": null,
+   "raise state": null,
+   "see sound": "vilsit",
+   "attack sound": null,
+   "pain sound": "vipain",
+   "death sound": "vildth",
+   "active sound": "vilact"
+  },
+  {
+   "type": 4,
+   "label": "arch-vile fire",
+   "thing number": null,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 528,
+   "flag labels": [
+    "not in blockmap",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 281,
+    "label": "arch-vile fire 1"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 5,
+   "label": "revenant",
+   "thing number": 66,
+   "health": 300,
+   "speed": 10,
+   "radius": 1310720,
+   "height": 3670016,
+   "mass": 500,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 100,
+   "flags": 4194310,
+   "flag labels": [
+    "solid",
+    "shootable",
+    "counts as kill"
+   ],
+   "first state": {
+    "state": 321,
+    "label": "revenant idle"
+   },
+   "see state": {
+    "state": 323,
+    "label": "revenant chase 1"
+   },
+   "pain state": {
+    "state": 343,
+    "label": "revenant pain"
+   },
+   "melee state": {
+    "state": 335,
+    "label": "revenant punch 1"
+   },
+   "missile state": {
+    "state": 339,
+    "label": "revenant launch 1"
+   },
+   "death state": {
+    "state": 345,
+    "label": "revenant death 1"
+   },
+   "gib state": null,
+   "raise state": {
+    "state": 351,
+    "label": "revenant raise 1"
+   },
+   "see sound": "skesit",
+   "attack sound": null,
+   "pain sound": "popain",
+   "death sound": "skedth",
+   "active sound": "skeact"
+  },
+  {
+   "type": 6,
+   "label": "revenant missile",
+   "thing number": null,
+   "health": 1000,
+   "speed": 655360,
+   "radius": 720896,
+   "height": 524288,
+   "mass": 100,
+   "damage": 10,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 67088,
+   "flag labels": [
+    "not in blockmap",
+    "missile",
+    "crosses ledges",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 316,
+    "label": "revenant missile"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": {
+    "state": 318,
+    "label": "revenant missile burst 1"
+   },
+   "gib state": null,
+   "raise state": null,
+   "see sound": "skeatk",
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": "barexp",
+   "active sound": null
+  },
+  {
+   "type": 7,
+   "label": "smoke",
+   "thing number": null,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 528,
+   "flag labels": [
+    "not in blockmap",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 311,
+    "label": "smoke 1"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 8,
+   "label": "mancubus",
+   "thing number": 67,
+   "health": 600,
+   "speed": 8,
+   "radius": 3145728,
+   "height": 4194304,
+   "mass": 1000,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 80,
+   "flags": 4194310,
+   "flag labels": [
+    "solid",
+    "shootable",
+    "counts as kill"
+   ],
+   "first state": {
+    "state": 362,
+    "label": "mancubus idle"
+   },
+   "see state": {
+    "state": 364,
+    "label": "mancubus chase 1"
+   },
+   "pain state": {
+    "state": 386,
+    "label": "mancubus pain"
+   },
+   "melee state": null,
+   "missile state": {
+    "state": 376,
+    "label": "mancubus attack 1"
+   },
+   "death state": {
+    "state": 388,
+    "label": "mancubus death 1"
+   },
+   "gib state": null,
+   "raise state": {
+    "state": 398,
+    "label": "mancubus raise 1"
+   },
+   "see sound": "mansit",
+   "attack sound": null,
+   "pain sound": "mnpain",
+   "death sound": "mandth",
+   "active sound": "posact"
+  },
+  {
+   "type": 9,
+   "label": "mancubus shot",
+   "thing number": null,
+   "health": 1000,
+   "speed": 1310720,
+   "radius": 393216,
+   "height": 524288,
+   "mass": 100,
+   "damage": 8,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 67088,
+   "flag labels": [
+    "not in blockmap",
+    "missile",
+    "crosses ledges",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 357,
+    "label": "mancubus shot 1"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": {
+    "state": 359,
+    "label": "mancubus shot burst 1"
+   },
+   "gib state": null,
+   "raise state": null,
+   "see sound": "firsht",
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": "firxpl",
+   "active sound": null
+  },
+  {
+   "type": 10,
+   "label": "chaingunner",
+   "thing number": 65,
+   "health": 70,
+   "speed": 8,
+   "radius": 1310720,
+   "height": 3670016,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 170,
+   "flags": 4194310,
+   "flag labels": [
+    "solid",
+    "shootable",
+    "counts as kill"
+   ],
+   "first state": {
+    "state": 406,
+    "label": "chaingunner idle"
+   },
+   "see state": {
+    "state": 408,
+    "label": "chaingunner chase 1"
+   },
+   "pain state": {
+    "state": 420,
+    "label": "chaingunner pain"
+   },
+   "melee state": null,
+   "missile state": {
+    "state": 416,
+    "label": "chaingunner attack 1"
+   },
+   "death state": {
+    "state": 422,
+    "label": "chaingunner death 1"
+   },
+   "gib state": {
+    "state": 429,
+    "label": "chaingunner gibbed 1"
+   },
+   "raise state": {
+    "state": 435,
+    "label": "chaingunner raise 1"
+   },
+   "see sound": "posit2",
+   "attack sound": null,
+   "pain sound": "popain",
+   "death sound": "podth2",
+   "active sound": "posact"
+  },
+  {
+   "type": 11,
+   "label": "imp",
+   "thing number": 3001,
+   "health": 60,
+   "speed": 8,
+   "radius": 1310720,
+   "height": 3670016,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 200,
+   "flags": 4194310,
+   "flag labels": [
+    "solid",
+    "shootable",
+    "counts as kill"
+   ],
+   "first state": {
+    "state": 442,
+    "label": "imp idle"
+   },
+   "see state": {
+    "state": 444,
+    "label": "imp chase 1"
+   },
+   "pain state": {
+    "state": 455,
+    "label": "imp pain"
+   },
+   "melee state": {
+    "state": 452,
+    "label": "imp attack 1"
+   },
+   "missile state": {
+    "state": 452,
+    "label": "imp attack 1"
+   },
+   "death state": {
+    "state": 457,
+    "label": "imp death 1"
+   },
+   "gib state": {
+    "state": 462,
+    "label": "imp gibbed 1"
+   },
+   "raise state": {
+    "state": 470,
+    "label": "imp raise 1"
+   },
+   "see sound": "bgsit1",
+   "attack sound": null,
+   "pain sound": "popain",
+   "death sound": "bgdth1",
+   "active sound": "bgact"
+  },
+  {
+   "type": 12,
+   "label": "demon",
+   "thing number": 3002,
+   "health": 150,
+   "speed": 10,
+   "radius": 1966080,
+   "height": 3670016,
+   "mass": 400,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 180,
+   "flags": 4194310,
+   "flag labels": [
+    "solid",
+    "shootable",
+    "counts as kill"
+   ],
+   "first state": {
+    "state": 475,
+    "label": "demon idle"
+   },
+   "see state": {
+    "state": 477,
+    "label": "demon chase 1"
+   },
+   "pain state": {
+    "state": 488,
+    "label": "demon pain"
+   },
+   "melee state": {
+    "state": 485,
+    "label": "demon attack 1"
+   },
+   "missile state": null,
+   "death state": {
+    "state": 490,
+    "label": "demon death 1"
+   },
+   "gib state": null,
+   "raise state": {
+    "state": 496,
+    "label": "demon raise 1"
+   },
+   "see sound": "sgtsit",
+   "attack sound": "sgtatk",
+   "pain sound": "dmpain",
+   "death sound": "sgtdth",
+   "active sound": "dmact"
+  },
+  {
+   "type": 13,
+   "label": "spectre",
+   "thing number": 58,
+   "health": 150,
+   "speed": 10,
+   "radius": 1966080,
+   "height": 3670016,
+   "mass": 400,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 180,
+   "flags": 4456454,
+   "flag labels": [
+    "solid",
+    "shootable",
+    "shadowed",
+    "counts as kill"
+   ],
+   "first state": {
+    "state": 475,
+    "label": "demon idle"
+   },
+   "see state": {
+    "state": 477,
+    "label": "demon chase 1"
+   },
+   "pain state": {
+    "state": 488,
+    "label": "demon pain"
+   },
+   "melee state": {
+    "state": 485,
+    "label": "demon attack 1"
+   },
+   "missile state": null,
+   "death state": {
+    "state": 490,
+    "label": "demon death 1"
+   },
+   "gib state": null,
+   "raise state": {
+    "state": 496,
+    "label": "demon raise 1"
+   },
+   "see sound": "sgtsit",
+   "attack sound": "sgtatk",
+   "pain sound": "dmpain",
+   "death sound": "sgtdth",
+   "active sound": "dmact"
+  },
+  {
+   "type": 14,
+   "label": "cacodemon",
+   "thing number": 3005,
+   "health": 400,
+   "speed": 8,
+   "radius": 2031616,
+   "height": 3670016,
+   "mass": 400,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 128,
+   "flags": 4211206,
+   "flag labels": [
+    "solid",
+    "shootable",
+    "floats",
+    "no gravity",
+    "counts as kill"
+   ],
+   "first state": {
+    "state": 502,
+    "label": "cacodemon idle"
+   },
+   "see state": {
+    "state": 503,
+    "label": "cacodemon chase 1"
+   },
+   "pain state": {
+    "state": 507,
+    "label": "cacodemon pain"
+   },
+   "melee state": null,
+   "missile state": {
+    "state": 504,
+    "label": "cacodemon attack 1"
+   },
+   "death state": {
+    "state": 510,
+    "label": "cacodemon death 1"
+   },
+   "gib state": null,
+   "raise state": {
+    "state": 516,
+    "label": "cacodemon raise 1"
+   },
+   "see sound": "cacsit",
+   "attack sound": null,
+   "pain sound": "dmpain",
+   "death sound": "cacdth",
+   "active sound": "dmact"
+  },
+  {
+   "type": 15,
+   "label": "baron",
+   "thing number": 3003,
+   "health": 1000,
+   "speed": 8,
+   "radius": 1572864,
+   "height": 4194304,
+   "mass": 1000,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 50,
+   "flags": 4194310,
+   "flag labels": [
+    "solid",
+    "shootable",
+    "counts as kill"
+   ],
+   "first state": {
+    "state": 527,
+    "label": "baron idle"
+   },
+   "see state": {
+    "state": 529,
+    "label": "baron chase 1"
+   },
+   "pain state": {
+    "state": 540,
+    "label": "baron pain"
+   },
+   "melee state": {
+    "state": 537,
+    "label": "baron attack 1"
+   },
+   "missile state": {
+    "state": 537,
+    "label": "baron attack 1"
+   },
+   "death state": {
+    "state": 542,
+    "label": "baron death 1"
+   },
+   "gib state": null,
+   "raise state": {
+    "state": 549,
+    "label": "baron raise 1"
+   },
+   "see sound": "brssit",
+   "attack sound": null,
+   "pain sound": "dmpain",
+   "death sound": "brsdth",
+   "active sound": "dmact"
+  },
+  {
+   "type": 16,
+   "label": "baron shot",
+   "thing number": null,
+   "health": 1000,
+   "speed": 983040,
+   "radius": 393216,
+   "height": 524288,
+   "mass": 100,
+   "damage": 8,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 67088,
+   "flag labels": [
+    "not in blockmap",
+    "missile",
+    "crosses ledges",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 522,
+    "label": "baron shot 1"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": {
+    "state": 524,
+    "label": "baron shot burst 1"
+   },
+   "gib state": null,
+   "raise state": null,
+   "see sound": "firsht",
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": "firxpl",
+   "active sound": null
+  },
+  {
+   "type": 17,
+   "label": "hell knight",
+   "thing number": 69,
+   "health": 500,
+   "speed": 8,
+   "radius": 1572864,
+   "height": 4194304,
+   "mass": 1000,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 50,
+   "flags": 4194310,
+   "flag labels": [
+    "solid",
+    "shootable",
+    "counts as kill"
+   ],
+   "first state": {
+    "state": 556,
+    "label": "hell knight idle"
+   },
+   "see state": {
+    "state": 558,
+    "label": "hell knight chase 1"
+   },
+   "pain state": {
+    "state": 569,
+    "label": "hell knight pain"
+   },
+   "melee state": {
+    "state": 566,
+    "label": "hell knight attack 1"
+   },
+   "missile state": {
+    "state": 566,
+    "label": "hell knight attack 1"
+   },
+   "death state": {
+    "state": 571,
+    "label": "hell knight death 1"
+   },
+   "gib state": null,
+   "raise state": {
+    "state": 578,
+    "label": "hell knight raise 1"
+   },
+   "see sound": "kntsit",
+   "attack sound": null,
+   "pain sound": "dmpain",
+   "death sound": "kntdth",
+   "active sound": "dmact"
+  },
+  {
+   "type": 18,
+   "label": "lost soul",
+   "thing number": 3006,
+   "health": 100,
+   "speed": 8,
+   "radius": 1048576,
+   "height": 3670016,
+   "mass": 50,
+   "damage": 3,
+   "reaction time": 8,
+   "pain chance": 256,
+   "flags": 16902,
+   "flag labels": [
+    "solid",
+    "shootable",
+    "floats",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 585,
+    "label": "lost soul idle"
+   },
+   "see state": {
+    "state": 587,
+    "label": "lost soul chase 1"
+   },
+   "pain state": {
+    "state": 593,
+    "label": "lost soul pain"
+   },
+   "melee state": null,
+   "missile state": {
+    "state": 589,
+    "label": "lost soul attack 1"
+   },
+   "death state": {
+    "state": 595,
+    "label": "lost soul death 1"
+   },
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": "sklatk",
+   "pain sound": "dmpain",
+   "death sound": "firxpl",
+   "active sound": "dmact"
+  },
+  {
+   "type": 19,
+   "label": "spider mastermind",
+   "thing number": 7,
+   "health": 3000,
+   "speed": 12,
+   "radius": 8388608,
+   "height": 6553600,
+   "mass": 1000,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 40,
+   "flags": 4194310,
+   "flag labels": [
+    "solid",
+    "shootable",
+    "counts as kill"
+   ],
+   "first state": {
+    "state": 601,
+    "label": "spider mastermind idle"
+   },
+   "see state": {
+    "state": 603,
+    "label": "spider mastermind chase 1"
+   },
+   "pain state": {
+    "state": 619,
+    "label": "spider mastermind pain"
+   },
+   "melee state": null,
+   "missile state": {
+    "state": 615,
+    "label": "spider mastermind attack 1"
+   },
+   "death state": {
+    "state": 621,
+    "label": "spider mastermind death 1"
+   },
+   "gib state": null,
+   "raise state": null,
+   "see sound": "spisit",
+   "attack sound": "shotgn",
+   "pain sound": "dmpain",
+   "death sound": "spidth",
+   "active sound": "dmact"
+  },
+  {
+   "type": 20,
+   "label": "arachnotron",
+   "thing number": 68,
+   "health": 500,
+   "speed": 12,
+   "radius": 4194304,
+   "height": 4194304,
+   "mass": 600,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 128,
+   "flags": 4194310,
+   "flag labels": [
+    "solid",
+    "shootable",
+    "counts as kill"
+   ],
+   "first state": {
+    "state": 632,
+    "label": "arachnotron idle"
+   },
+   "see state": {
+    "state": 634,
+    "label": "arachnotron sight"
+   },
+   "pain state": {
+    "state": 651,
+    "label": "arachnotron pain"
+   },
+   "melee state": null,
+   "missile state": {
+    "state": 647,
+    "label": "arachnotron attack 1"
+   },
+   "death state": {
+    "state": 653,
+    "label": "arachnotron death 1"
+   },
+   "gib state": null,
+   "raise state": {
+    "state": 660,
+    "label": "arachnotron raise 1"
+   },
+   "see sound": "bspsit",
+   "attack sound": null,
+   "pain sound": "dmpain",
+   "death sound": "bspdth",
+   "active sound": "bspact"
+  },
+  {
+   "type": 21,
+   "label": "cyberdemon",
+   "thing number": 16,
+   "health": 4000,
+   "speed": 16,
+   "radius": 2621440,
+   "height": 7208960,
+   "mass": 1000,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 20,
+   "flags": 4194310,
+   "flag labels": [
+    "solid",
+    "shootable",
+    "counts as kill"
+   ],
+   "first state": {
+    "state": 674,
+    "label": "cyberdemon idle"
+   },
+   "see state": {
+    "state": 676,
+    "label": "cyberdemon chase 1"
+   },
+   "pain state": {
+    "state": 690,
+    "label": "cyberdemon pain"
+   },
+   "melee state": null,
+   "missile state": {
+    "state": 684,
+    "label": "cyberdemon attack 1"
+   },
+   "death state": {
+    "state": 691,
+    "label": "cyberdemon death 1"
+   },
+   "gib state": null,
+   "raise state": null,
+   "see sound": "cybsit",
+   "attack sound": null,
+   "pain sound": "dmpain",
+   "death sound": "cybdth",
+   "active sound": "dmact"
+  },
+  {
+   "type": 22,
+   "label": "pain elemental",
+   "thing number": 71,
+   "health": 400,
+   "speed": 8,
+   "radius": 2031616,
+   "height": 3670016,
+   "mass": 400,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 128,
+   "flags": 4211206,
+   "flag labels": [
+    "solid",
+    "shootable",
+    "floats",
+    "no gravity",
+    "counts as kill"
+   ],
+   "first state": {
+    "state": 701,
+    "label": "pain elemental idle"
+   },
+   "see state": {
+    "state": 702,
+    "label": "pain elemental chase 1"
+   },
+   "pain state": {
+    "state": 712,
+    "label": "pain elemental pain"
+   },
+   "melee state": null,
+   "missile state": {
+    "state": 708,
+    "label": "pain elemental attack 1"
+   },
+   "death state": {
+    "state": 714,
+    "label": "pain elemental death 1"
+   },
+   "gib state": null,
+   "raise state": {
+    "state": 720,
+    "label": "pain elemental raise 1"
+   },
+   "see sound": "pesit",
+   "attack sound": null,
+   "pain sound": "pepain",
+   "death sound": "pedth",
+   "active sound": "dmact"
+  },
+  {
+   "type": 23,
+   "label": "SS soldier",
+   "thing number": 84,
+   "health": 50,
+   "speed": 8,
+   "radius": 1310720,
+   "height": 3670016,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 170,
+   "flags": 4194310,
+   "flag labels": [
+    "solid",
+    "shootable",
+    "counts as kill"
+   ],
+   "first state": {
+    "state": 726,
+    "label": "SS soldier idle"
+   },
+   "see state": {
+    "state": 728,
+    "label": "SS soldier chase 1"
+   },
+   "pain state": {
+    "state": 742,
+    "label": "SS soldier pain"
+   },
+   "melee state": null,
+   "missile state": {
+    "state": 736,
+    "label": "SS soldier attack 1"
+   },
+   "death state": {
+    "state": 744,
+    "label": "SS soldier death 1"
+   },
+   "gib state": {
+    "state": 749,
+    "label": "SS soldier gibbed 1"
+   },
+   "raise state": {
+    "state": 758,
+    "label": "SS soldier raise 1"
+   },
+   "see sound": "sssit",
+   "attack sound": null,
+   "pain sound": "popain",
+   "death sound": "ssdth",
+   "active sound": "posact"
+  },
+  {
+   "type": 24,
+   "label": "Commander Keen",
+   "thing number": 72,
+   "health": 100,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 4718592,
+   "mass": 10000000,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 256,
+   "flags": 4195078,
+   "flag labels": [
+    "solid",
+    "hangs from ceiling",
+    "no gravity",
+    "shootable",
+    "counts as kill"
+   ],
+   "first state": {
+    "state": 763,
+    "label": "Commander Keen idle"
+   },
+   "see state": null,
+   "pain state": {
+    "state": 776,
+    "label": "Commander Keen pain"
+   },
+   "melee state": null,
+   "missile state": null,
+   "death state": {
+    "state": 764,
+    "label": "Commander Keen death"
+   },
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": "keenpn",
+   "death sound": "keendt",
+   "active sound": null
+  },
+  {
+   "type": 25,
+   "label": "Icon of Sin",
+   "thing number": 88,
+   "health": 250,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 1048576,
+   "mass": 10000000,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 255,
+   "flags": 6,
+   "flag labels": [
+    "solid",
+    "shootable"
+   ],
+   "first state": {
+    "state": 778,
+    "label": "Icon of Sin"
+   },
+   "see state": null,
+   "pain state": {
+    "state": 779,
+    "label": "Icon of Sin pain"
+   },
+   "melee state": null,
+   "missile state": null,
+   "death state": {
+    "state": 780,
+    "label": "Icon of Sin death 1"
+   },
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": "bospn",
+   "death sound": "bosdth",
+   "active sound": null
+  },
+  {
+   "type": 26,
+   "label": "cube spitter",
+   "thing number": 89,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 2097152,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 24,
+   "flag labels": [
+    "not in blockmap",
+    "not in sector list"
+   ],
+   "first state": {
+    "state": 784,
+    "label": "cube spitter"
+   },
+   "see state": {
+    "state": 785,
+    "label": "cube spitter awake"
+   },
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 27,
+   "label": "cube target",
+   "thing number": 87,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 2097152,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 24,
+   "flag labels": [
+    "not in blockmap",
+    "not in sector list"
+   ],
+   "first state": null,
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 28,
+   "label": "spawn cube",
+   "thing number": null,
+   "health": 1000,
+   "speed": 655360,
+   "radius": 393216,
+   "height": 2097152,
+   "mass": 100,
+   "damage": 3,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 71184,
+   "flag labels": [
+    "not in blockmap",
+    "missile",
+    "crosses ledges",
+    "no gravity",
+    "no clipping"
+   ],
+   "first state": {
+    "state": 787,
+    "label": "spawn cube 1"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": "bospit",
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": "firxpl",
+   "active sound": null
+  },
+  {
+   "type": 29,
+   "label": "spawn fire",
+   "thing number": null,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 528,
+   "flag labels": [
+    "not in blockmap",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 791,
+    "label": "spawn fire 1"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 30,
+   "label": "barrel",
+   "thing number": 2035,
+   "health": 20,
+   "speed": 0,
+   "radius": 655360,
+   "height": 2752512,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 524294,
+   "flag labels": [
+    "solid",
+    "shootable",
+    "no blood"
+   ],
+   "first state": {
+    "state": 806,
+    "label": "barrel 1"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": {
+    "state": 808,
+    "label": "barrel explosion"
+   },
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": "barexp",
+   "active sound": null
+  },
+  {
+   "type": 31,
+   "label": "imp shot",
+   "thing number": null,
+   "health": 1000,
+   "speed": 655360,
+   "radius": 393216,
+   "height": 524288,
+   "mass": 100,
+   "damage": 3,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 67088,
+   "flag labels": [
+    "not in blockmap",
+    "missile",
+    "crosses ledges",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 97,
+    "label": "imp shot 1"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": {
+    "state": 99,
+    "label": "imp shot burst 1"
+   },
+   "gib state": null,
+   "raise state": null,
+   "see sound": "firsht",
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": "firxpl",
+   "active sound": null
+  },
+  {
+   "type": 32,
+   "label": "cacodemon shot",
+   "thing number": null,
+   "health": 1000,
+   "speed": 655360,
+   "radius": 393216,
+   "height": 524288,
+   "mass": 100,
+   "damage": 5,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 67088,
+   "flag labels": [
+    "not in blockmap",
+    "missile",
+    "crosses ledges",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 102,
+    "label": "cacodemon shot 1"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": {
+    "state": 104,
+    "label": "cacodemon shot burst 1"
+   },
+   "gib state": null,
+   "raise state": null,
+   "see sound": "firsht",
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": "firxpl",
+   "active sound": null
+  },
+  {
+   "type": 33,
+   "label": "rocket",
+   "thing number": null,
+   "health": 1000,
+   "speed": 1310720,
+   "radius": 720896,
+   "height": 524288,
+   "mass": 100,
+   "damage": 20,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 67088,
+   "flag labels": [
+    "not in blockmap",
+    "missile",
+    "crosses ledges",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 114,
+    "label": "rocket"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": {
+    "state": 127,
+    "label": "rocket burst 1"
+   },
+   "gib state": null,
+   "raise state": null,
+   "see sound": "rlaunc",
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": "barexp",
+   "active sound": null
+  },
+  {
+   "type": 34,
+   "label": "plasma shot",
+   "thing number": null,
+   "health": 1000,
+   "speed": 1638400,
+   "radius": 851968,
+   "height": 524288,
+   "mass": 100,
+   "damage": 5,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 67088,
+   "flag labels": [
+    "not in blockmap",
+    "missile",
+    "crosses ledges",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 107,
+    "label": "plasma shot"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": {
+    "state": 109,
+    "label": "plasma shot burst"
+   },
+   "gib state": null,
+   "raise state": null,
+   "see sound": "plasma",
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": "firxpl",
+   "active sound": null
+  },
+  {
+   "type": 35,
+   "label": "BFG shot",
+   "thing number": null,
+   "health": 1000,
+   "speed": 1638400,
+   "radius": 851968,
+   "height": 524288,
+   "mass": 100,
+   "damage": 100,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 67088,
+   "flag labels": [
+    "not in blockmap",
+    "missile",
+    "crosses ledges",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 115,
+    "label": "BFG shot"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": {
+    "state": 117,
+    "label": "BFG shot burst"
+   },
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": "rxplod",
+   "active sound": null
+  },
+  {
+   "type": 36,
+   "label": "arachnotron shot",
+   "thing number": null,
+   "health": 1000,
+   "speed": 1638400,
+   "radius": 851968,
+   "height": 524288,
+   "mass": 100,
+   "damage": 5,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 67088,
+   "flag labels": [
+    "not in blockmap",
+    "missile",
+    "crosses ledges",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 667,
+    "label": "arachnotron shot"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": {
+    "state": 669,
+    "label": "arachnotron shot burst"
+   },
+   "gib state": null,
+   "raise state": null,
+   "see sound": "plasma",
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": "firxpl",
+   "active sound": null
+  },
+  {
+   "type": 37,
+   "label": "bullet puff",
+   "thing number": null,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 528,
+   "flag labels": [
+    "not in blockmap",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 93,
+    "label": "bullet puff 1"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 38,
+   "label": "blood",
+   "thing number": null,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 16,
+   "flag labels": [
+    "not in blockmap"
+   ],
+   "first state": {
+    "state": 90,
+    "label": "blood 1"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 39,
+   "label": "teleport fog",
+   "thing number": null,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 528,
+   "flag labels": [
+    "not in blockmap",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 130,
+    "label": "teleport fog"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 40,
+   "label": "item fog",
+   "thing number": null,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 528,
+   "flag labels": [
+    "not in blockmap",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 142,
+    "label": "item fog"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 41,
+   "label": "teleport destination",
+   "thing number": 14,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 24,
+   "flag labels": [
+    "not in blockmap",
+    "not in sector list"
+   ],
+   "first state": null,
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 42,
+   "label": "BFG hit",
+   "thing number": null,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 528,
+   "flag labels": [
+    "not in blockmap",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 123,
+    "label": "BFG hit"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 43,
+   "label": "green armor",
+   "thing number": 2018,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 1,
+   "flag labels": [
+    "pickup"
+   ],
+   "first state": {
+    "state": 802,
+    "label": "green armor"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 44,
+   "label": "blue armor",
+   "thing number": 2019,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 1,
+   "flag labels": [
+    "pickup"
+   ],
+   "first state": {
+    "state": 804,
+    "label": "blue armor"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 45,
+   "label": "health bonus",
+   "thing number": 2014,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 8388609,
+   "flag labels": [
+    "pickup",
+    "counts as item"
+   ],
+   "first state": {
+    "state": 816,
+    "label": "health bonus"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 46,
+   "label": "armor bonus",
+   "thing number": 2015,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 8388609,
+   "flag labels": [
+    "pickup",
+    "counts as item"
+   ],
+   "first state": {
+    "state": 822,
+    "label": "armor bonus"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 47,
+   "label": "blue keycard",
+   "thing number": 5,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 33554433,
+   "flag labels": [
+    "pickup",
+    "not in deathmatch"
+   ],
+   "first state": {
+    "state": 828,
+    "label": "blue keycard"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 48,
+   "label": "red keycard",
+   "thing number": 13,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 33554433,
+   "flag labels": [
+    "pickup",
+    "not in deathmatch"
+   ],
+   "first state": {
+    "state": 830,
+    "label": "red keycard"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 49,
+   "label": "yellow keycard",
+   "thing number": 6,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 33554433,
+   "flag labels": [
+    "pickup",
+    "not in deathmatch"
+   ],
+   "first state": {
+    "state": 832,
+    "label": "yellow keycard"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 50,
+   "label": "yellow skull key",
+   "thing number": 39,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 33554433,
+   "flag labels": [
+    "pickup",
+    "not in deathmatch"
+   ],
+   "first state": {
+    "state": 838,
+    "label": "yellow skull key"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 51,
+   "label": "red skull key",
+   "thing number": 38,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 33554433,
+   "flag labels": [
+    "pickup",
+    "not in deathmatch"
+   ],
+   "first state": {
+    "state": 836,
+    "label": "red skull key"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 52,
+   "label": "blue skull key",
+   "thing number": 40,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 33554433,
+   "flag labels": [
+    "pickup",
+    "not in deathmatch"
+   ],
+   "first state": {
+    "state": 834,
+    "label": "blue skull key"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 53,
+   "label": "stimpack",
+   "thing number": 2011,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 1,
+   "flag labels": [
+    "pickup"
+   ],
+   "first state": {
+    "state": 840,
+    "label": "stimpack"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 54,
+   "label": "medikit",
+   "thing number": 2012,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 1,
+   "flag labels": [
+    "pickup"
+   ],
+   "first state": {
+    "state": 841,
+    "label": "medikit"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 55,
+   "label": "soulsphere",
+   "thing number": 2013,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 8388609,
+   "flag labels": [
+    "pickup",
+    "counts as item"
+   ],
+   "first state": {
+    "state": 842,
+    "label": "soulsphere"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 56,
+   "label": "invulnerability",
+   "thing number": 2022,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 8388609,
+   "flag labels": [
+    "pickup",
+    "counts as item"
+   ],
+   "first state": {
+    "state": 848,
+    "label": "invulnerability"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 57,
+   "label": "berserk pack",
+   "thing number": 2023,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 8388609,
+   "flag labels": [
+    "pickup",
+    "counts as item"
+   ],
+   "first state": {
+    "state": 852,
+    "label": "berserk pack"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 58,
+   "label": "partial invisibility",
+   "thing number": 2024,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 8388609,
+   "flag labels": [
+    "pickup",
+    "counts as item"
+   ],
+   "first state": {
+    "state": 853,
+    "label": "partial invisibility"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 59,
+   "label": "radiation suit",
+   "thing number": 2025,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 1,
+   "flag labels": [
+    "pickup"
+   ],
+   "first state": {
+    "state": 861,
+    "label": "radiation suit"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 60,
+   "label": "computer map",
+   "thing number": 2026,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 8388609,
+   "flag labels": [
+    "pickup",
+    "counts as item"
+   ],
+   "first state": {
+    "state": 862,
+    "label": "computer map"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 61,
+   "label": "light visor",
+   "thing number": 2045,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 8388609,
+   "flag labels": [
+    "pickup",
+    "counts as item"
+   ],
+   "first state": {
+    "state": 868,
+    "label": "light visor"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 62,
+   "label": "megasphere",
+   "thing number": 83,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 8388609,
+   "flag labels": [
+    "pickup",
+    "counts as item"
+   ],
+   "first state": {
+    "state": 857,
+    "label": "megasphere"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 63,
+   "label": "clip",
+   "thing number": 2007,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 1,
+   "flag labels": [
+    "pickup"
+   ],
+   "first state": {
+    "state": 870,
+    "label": "clip"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 64,
+   "label": "box of bullets",
+   "thing number": 2048,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 1,
+   "flag labels": [
+    "pickup"
+   ],
+   "first state": {
+    "state": 871,
+    "label": "box of bullets"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 65,
+   "label": "rocket pickup",
+   "thing number": 2010,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 1,
+   "flag labels": [
+    "pickup"
+   ],
+   "first state": {
+    "state": 872,
+    "label": "rocket pickup"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 66,
+   "label": "box of rockets",
+   "thing number": 2046,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 1,
+   "flag labels": [
+    "pickup"
+   ],
+   "first state": {
+    "state": 873,
+    "label": "box of rockets"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 67,
+   "label": "energy cell",
+   "thing number": 2047,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 1,
+   "flag labels": [
+    "pickup"
+   ],
+   "first state": {
+    "state": 874,
+    "label": "energy cell"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 68,
+   "label": "cell pack",
+   "thing number": 17,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 1,
+   "flag labels": [
+    "pickup"
+   ],
+   "first state": {
+    "state": 875,
+    "label": "cell pack"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 69,
+   "label": "shells",
+   "thing number": 2008,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 1,
+   "flag labels": [
+    "pickup"
+   ],
+   "first state": {
+    "state": 876,
+    "label": "shells"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 70,
+   "label": "box of shells",
+   "thing number": 2049,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 1,
+   "flag labels": [
+    "pickup"
+   ],
+   "first state": {
+    "state": 877,
+    "label": "box of shells"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 71,
+   "label": "backpack",
+   "thing number": 8,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 1,
+   "flag labels": [
+    "pickup"
+   ],
+   "first state": {
+    "state": 878,
+    "label": "backpack"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 72,
+   "label": "BFG pickup",
+   "thing number": 2006,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 1,
+   "flag labels": [
+    "pickup"
+   ],
+   "first state": {
+    "state": 879,
+    "label": "BFG pickup"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 73,
+   "label": "chaingun pickup",
+   "thing number": 2002,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 1,
+   "flag labels": [
+    "pickup"
+   ],
+   "first state": {
+    "state": 880,
+    "label": "chaingun pickup"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 74,
+   "label": "chainsaw pickup",
+   "thing number": 2005,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 1,
+   "flag labels": [
+    "pickup"
+   ],
+   "first state": {
+    "state": 881,
+    "label": "chainsaw pickup"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 75,
+   "label": "rocket launcher pickup",
+   "thing number": 2003,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 1,
+   "flag labels": [
+    "pickup"
+   ],
+   "first state": {
+    "state": 882,
+    "label": "rocket launcher pickup"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 76,
+   "label": "plasma rifle pickup",
+   "thing number": 2004,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 1,
+   "flag labels": [
+    "pickup"
+   ],
+   "first state": {
+    "state": 883,
+    "label": "plasma rifle pickup"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 77,
+   "label": "shotgun pickup",
+   "thing number": 2001,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 1,
+   "flag labels": [
+    "pickup"
+   ],
+   "first state": {
+    "state": 884,
+    "label": "shotgun pickup"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 78,
+   "label": "super shotgun pickup",
+   "thing number": 82,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 1,
+   "flag labels": [
+    "pickup"
+   ],
+   "first state": {
+    "state": 885,
+    "label": "super shotgun pickup"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 79,
+   "label": "tall tech lamp",
+   "thing number": 85,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 2,
+   "flag labels": [
+    "solid"
+   ],
+   "first state": {
+    "state": 959,
+    "label": "tall tech lamp"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 80,
+   "label": "short tech lamp",
+   "thing number": 86,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 2,
+   "flag labels": [
+    "solid"
+   ],
+   "first state": {
+    "state": 963,
+    "label": "short tech lamp"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 81,
+   "label": "floor lamp",
+   "thing number": 2028,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 2,
+   "flag labels": [
+    "solid"
+   ],
+   "first state": {
+    "state": 886,
+    "label": "floor lamp"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 82,
+   "label": "tall green column",
+   "thing number": 30,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 2,
+   "flag labels": [
+    "solid"
+   ],
+   "first state": {
+    "state": 907,
+    "label": "tall green column"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 83,
+   "label": "short green column",
+   "thing number": 31,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 2,
+   "flag labels": [
+    "solid"
+   ],
+   "first state": {
+    "state": 908,
+    "label": "short green column"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 84,
+   "label": "tall red column",
+   "thing number": 32,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 2,
+   "flag labels": [
+    "solid"
+   ],
+   "first state": {
+    "state": 909,
+    "label": "tall red column"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 85,
+   "label": "short red column",
+   "thing number": 33,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 2,
+   "flag labels": [
+    "solid"
+   ],
+   "first state": {
+    "state": 910,
+    "label": "short red column"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 86,
+   "label": "red column with skull",
+   "thing number": 37,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 2,
+   "flag labels": [
+    "solid"
+   ],
+   "first state": {
+    "state": 913,
+    "label": "red column with skull"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 87,
+   "label": "green column with heart",
+   "thing number": 36,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 2,
+   "flag labels": [
+    "solid"
+   ],
+   "first state": {
+    "state": 924,
+    "label": "green column with heart"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 88,
+   "label": "evil eye",
+   "thing number": 41,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 2,
+   "flag labels": [
+    "solid"
+   ],
+   "first state": {
+    "state": 917,
+    "label": "evil eye"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 89,
+   "label": "floating skulls",
+   "thing number": 42,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 2,
+   "flag labels": [
+    "solid"
+   ],
+   "first state": {
+    "state": 921,
+    "label": "floating skulls"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 90,
+   "label": "burnt tree",
+   "thing number": 43,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 2,
+   "flag labels": [
+    "solid"
+   ],
+   "first state": {
+    "state": 914,
+    "label": "burnt tree"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 91,
+   "label": "tall blue torch",
+   "thing number": 44,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 2,
+   "flag labels": [
+    "solid"
+   ],
+   "first state": {
+    "state": 926,
+    "label": "tall blue torch"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 92,
+   "label": "tall green torch",
+   "thing number": 45,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 2,
+   "flag labels": [
+    "solid"
+   ],
+   "first state": {
+    "state": 930,
+    "label": "tall green torch"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 93,
+   "label": "tall red torch",
+   "thing number": 46,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 2,
+   "flag labels": [
+    "solid"
+   ],
+   "first state": {
+    "state": 934,
+    "label": "tall red torch"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 94,
+   "label": "short blue torch",
+   "thing number": 55,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 2,
+   "flag labels": [
+    "solid"
+   ],
+   "first state": {
+    "state": 938,
+    "label": "short blue torch"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 95,
+   "label": "short green torch",
+   "thing number": 56,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 2,
+   "flag labels": [
+    "solid"
+   ],
+   "first state": {
+    "state": 942,
+    "label": "short green torch"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 96,
+   "label": "short red torch",
+   "thing number": 57,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 2,
+   "flag labels": [
+    "solid"
+   ],
+   "first state": {
+    "state": 946,
+    "label": "short red torch"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 97,
+   "label": "brown stump",
+   "thing number": 47,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 2,
+   "flag labels": [
+    "solid"
+   ],
+   "first state": {
+    "state": 906,
+    "label": "brown stump"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 98,
+   "label": "tech pillar",
+   "thing number": 48,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 2,
+   "flag labels": [
+    "solid"
+   ],
+   "first state": {
+    "state": 916,
+    "label": "tech pillar"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 99,
+   "label": "candle",
+   "thing number": 34,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 0,
+   "flag labels": [],
+   "first state": {
+    "state": 911,
+    "label": "candle"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 100,
+   "label": "candelabra",
+   "thing number": 35,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 2,
+   "flag labels": [
+    "solid"
+   ],
+   "first state": {
+    "state": 912,
+    "label": "candelabra"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 101,
+   "label": "twitching body",
+   "thing number": 49,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 4456448,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 770,
+   "flag labels": [
+    "solid",
+    "hangs from ceiling",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 888,
+    "label": "twitching body"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 102,
+   "label": "hanging victim, arms out",
+   "thing number": 50,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 5505024,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 770,
+   "flag labels": [
+    "solid",
+    "hangs from ceiling",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 902,
+    "label": "hanging victim, arms out"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 103,
+   "label": "hanging victim, one leg",
+   "thing number": 51,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 5505024,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 770,
+   "flag labels": [
+    "solid",
+    "hangs from ceiling",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 903,
+    "label": "hanging victim, one leg"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 104,
+   "label": "hanging pair of legs",
+   "thing number": 52,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 4456448,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 770,
+   "flag labels": [
+    "solid",
+    "hangs from ceiling",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 904,
+    "label": "hanging pair of legs"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 105,
+   "label": "hanging leg",
+   "thing number": 53,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 3407872,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 770,
+   "flag labels": [
+    "solid",
+    "hangs from ceiling",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 905,
+    "label": "hanging leg"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 106,
+   "label": "hanging victim, arms out, passable",
+   "thing number": 59,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 5505024,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 768,
+   "flag labels": [
+    "hangs from ceiling",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 902,
+    "label": "hanging victim, arms out"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 107,
+   "label": "hanging pair of legs, passable",
+   "thing number": 60,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 4456448,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 768,
+   "flag labels": [
+    "hangs from ceiling",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 904,
+    "label": "hanging pair of legs"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 108,
+   "label": "hanging victim, one leg, passable",
+   "thing number": 61,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 3407872,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 768,
+   "flag labels": [
+    "hangs from ceiling",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 903,
+    "label": "hanging victim, one leg"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 109,
+   "label": "hanging leg, passable",
+   "thing number": 62,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 3407872,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 768,
+   "flag labels": [
+    "hangs from ceiling",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 905,
+    "label": "hanging leg"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 110,
+   "label": "twitching body, passable",
+   "thing number": 63,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 4456448,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 768,
+   "flag labels": [
+    "hangs from ceiling",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 888,
+    "label": "twitching body"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 111,
+   "label": "dead cacodemon",
+   "thing number": 22,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 0,
+   "flag labels": [],
+   "first state": {
+    "state": 515,
+    "label": "cacodemon death 6"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 112,
+   "label": "dead player",
+   "thing number": 15,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 0,
+   "flag labels": [],
+   "first state": {
+    "state": 164,
+    "label": "player death 7"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 113,
+   "label": "dead zombieman",
+   "thing number": 18,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 0,
+   "flag labels": [],
+   "first state": {
+    "state": 193,
+    "label": "zombieman death 5"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 114,
+   "label": "dead demon",
+   "thing number": 21,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 0,
+   "flag labels": [],
+   "first state": {
+    "state": 495,
+    "label": "demon death 6"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 115,
+   "label": "dead lost soul",
+   "thing number": 23,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 0,
+   "flag labels": [],
+   "first state": {
+    "state": 600,
+    "label": "lost soul death 6"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 116,
+   "label": "dead imp",
+   "thing number": 20,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 0,
+   "flag labels": [],
+   "first state": {
+    "state": 461,
+    "label": "imp death 5"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 117,
+   "label": "dead shotgun guy",
+   "thing number": 19,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 0,
+   "flag labels": [],
+   "first state": {
+    "state": 226,
+    "label": "shotgun guy death 5"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 118,
+   "label": "bloody mess",
+   "thing number": 10,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 0,
+   "flag labels": [],
+   "first state": {
+    "state": 173,
+    "label": "player gibbed 9"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 119,
+   "label": "bloody mess 2",
+   "thing number": 12,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 0,
+   "flag labels": [],
+   "first state": {
+    "state": 173,
+    "label": "player gibbed 9"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 120,
+   "label": "skull shish kebab",
+   "thing number": 28,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 2,
+   "flag labels": [
+    "solid"
+   ],
+   "first state": {
+    "state": 894,
+    "label": "skull shish kebab"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 121,
+   "label": "pool of blood and flesh",
+   "thing number": 24,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 0,
+   "flag labels": [],
+   "first state": {
+    "state": 895,
+    "label": "crushed remains"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 122,
+   "label": "skull on a pole",
+   "thing number": 27,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 2,
+   "flag labels": [
+    "solid"
+   ],
+   "first state": {
+    "state": 896,
+    "label": "skull on a pole"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 123,
+   "label": "skulls and candles",
+   "thing number": 29,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 2,
+   "flag labels": [
+    "solid"
+   ],
+   "first state": {
+    "state": 897,
+    "label": "skulls and candles"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 124,
+   "label": "impaled body",
+   "thing number": 25,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 2,
+   "flag labels": [
+    "solid"
+   ],
+   "first state": {
+    "state": 899,
+    "label": "impaled body"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 125,
+   "label": "twitching impaled body",
+   "thing number": 26,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 2,
+   "flag labels": [
+    "solid"
+   ],
+   "first state": {
+    "state": 900,
+    "label": "twitching impaled body"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 126,
+   "label": "big brown tree",
+   "thing number": 54,
+   "health": 1000,
+   "speed": 0,
+   "radius": 2097152,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 2,
+   "flag labels": [
+    "solid"
+   ],
+   "first state": {
+    "state": 915,
+    "label": "big brown tree"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 127,
+   "label": "burning barrel",
+   "thing number": 70,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 2,
+   "flag labels": [
+    "solid"
+   ],
+   "first state": {
+    "state": 813,
+    "label": "burning barrel 1"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 128,
+   "label": "hanging, no guts",
+   "thing number": 73,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 5767168,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 770,
+   "flag labels": [
+    "solid",
+    "hangs from ceiling",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 950,
+    "label": "hanging, no guts"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 129,
+   "label": "hanging, no guts or brain",
+   "thing number": 74,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 5767168,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 770,
+   "flag labels": [
+    "solid",
+    "hangs from ceiling",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 951,
+    "label": "hanging, no guts or brain"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 130,
+   "label": "hanging torso, looking down",
+   "thing number": 75,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 4194304,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 770,
+   "flag labels": [
+    "solid",
+    "hangs from ceiling",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 952,
+    "label": "hanging torso, looking down"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 131,
+   "label": "hanging torso, open skull",
+   "thing number": 76,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 4194304,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 770,
+   "flag labels": [
+    "solid",
+    "hangs from ceiling",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 953,
+    "label": "hanging torso, open skull"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 132,
+   "label": "hanging torso, looking up",
+   "thing number": 77,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 4194304,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 770,
+   "flag labels": [
+    "solid",
+    "hangs from ceiling",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 954,
+    "label": "hanging torso, looking up"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 133,
+   "label": "hanging torso, no brain",
+   "thing number": 78,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1048576,
+   "height": 4194304,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 770,
+   "flag labels": [
+    "solid",
+    "hangs from ceiling",
+    "no gravity"
+   ],
+   "first state": {
+    "state": 955,
+    "label": "hanging torso, no brain"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 134,
+   "label": "pool of blood",
+   "thing number": 79,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 16,
+   "flag labels": [
+    "not in blockmap"
+   ],
+   "first state": {
+    "state": 956,
+    "label": "pool of blood"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 135,
+   "label": "small pool of blood",
+   "thing number": 80,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 16,
+   "flag labels": [
+    "not in blockmap"
+   ],
+   "first state": {
+    "state": 957,
+    "label": "small pool of blood"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  },
+  {
+   "type": 136,
+   "label": "pool of brains",
+   "thing number": 81,
+   "health": 1000,
+   "speed": 0,
+   "radius": 1310720,
+   "height": 1048576,
+   "mass": 100,
+   "damage": 0,
+   "reaction time": 8,
+   "pain chance": 0,
+   "flags": 16,
+   "flag labels": [
+    "not in blockmap"
+   ],
+   "first state": {
+    "state": 958,
+    "label": "pool of brains"
+   },
+   "see state": null,
+   "pain state": null,
+   "melee state": null,
+   "missile state": null,
+   "death state": null,
+   "gib state": null,
+   "raise state": null,
+   "see sound": null,
+   "attack sound": null,
+   "pain sound": null,
+   "death sound": null,
+   "active sound": null
+  }
+ ]
+}

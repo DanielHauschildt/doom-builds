@@ -1,0 +1,5 @@
+fire 150 1 normal    # kill the zombieman
+walkcorpse 300       # stand on its corpse: the rise is due but blocked (the player's body overlaps it)
+walk 64 256 80       # step away
+wait 200             # now it rises
+end

@@ -1,0 +1,360 @@
+10 press space
+30 press ctrl 3
+60 press space
+80 press ctrl 3
+110 press space
+130 press ctrl 3
+160 press space
+180 press ctrl 3
+210 press space
+230 press ctrl 3
+260 press space
+280 press ctrl 3
+310 press space
+330 press ctrl 3
+360 press space
+380 press ctrl 3
+410 press space
+430 press ctrl 3
+460 press space
+480 press ctrl 3
+510 press space
+530 press ctrl 3
+560 press space
+580 press ctrl 3
+610 press space
+630 press ctrl 3
+660 press space
+680 press ctrl 3
+710 press space
+730 press ctrl 3
+760 press space
+780 press ctrl 3
+810 press space
+830 press ctrl 3
+860 press space
+880 press ctrl 3
+910 press space
+930 press ctrl 3
+960 press space
+980 press ctrl 3
+1010 press space
+1030 press ctrl 3
+1060 press space
+1080 press ctrl 3
+1110 press space
+1130 press ctrl 3
+1160 press space
+1180 press ctrl 3
+1210 press space
+1230 press ctrl 3
+1260 press space
+1280 press ctrl 3
+1310 press space
+1330 press ctrl 3
+1360 press space
+1380 press ctrl 3
+1410 press space
+1430 press ctrl 3
+1460 press space
+1480 press ctrl 3
+1510 press space
+1530 press ctrl 3
+1560 press space
+1580 press ctrl 3
+1610 press space
+1630 press ctrl 3
+1660 press space
+1680 press ctrl 3
+1710 press space
+1730 press ctrl 3
+1760 press space
+1780 press ctrl 3
+1810 press space
+1830 press ctrl 3
+1860 press space
+1880 press ctrl 3
+1910 press space
+1930 press ctrl 3
+1960 press space
+1980 press ctrl 3
+2010 press space
+2030 press ctrl 3
+2060 press space
+2080 press ctrl 3
+2110 press space
+2130 press ctrl 3
+2160 press space
+2180 press ctrl 3
+2210 press space
+2230 press ctrl 3
+2260 press space
+2280 press ctrl 3
+2310 press space
+2330 press ctrl 3
+2360 press space
+2380 press ctrl 3
+2410 press space
+2430 press ctrl 3
+2460 press space
+2480 press ctrl 3
+2510 press space
+2530 press ctrl 3
+2560 press space
+2580 press ctrl 3
+2610 press space
+2630 press ctrl 3
+2660 press space
+2680 press ctrl 3
+2710 press space
+2730 press ctrl 3
+2760 press space
+2780 press ctrl 3
+2810 press space
+2830 press ctrl 3
+2860 press space
+2880 press ctrl 3
+2910 press space
+2930 press ctrl 3
+2960 press space
+2980 press ctrl 3
+3010 press space
+3030 press ctrl 3
+3060 press space
+3080 press ctrl 3
+3110 press space
+3130 press ctrl 3
+3160 press space
+3180 press ctrl 3
+3210 press space
+3230 press ctrl 3
+3260 press space
+3280 press ctrl 3
+3310 press space
+3330 press ctrl 3
+3360 press space
+3380 press ctrl 3
+3410 press space
+3430 press ctrl 3
+3460 press space
+3480 press ctrl 3
+3510 press space
+3530 press ctrl 3
+3560 press space
+3580 press ctrl 3
+3610 press space
+3630 press ctrl 3
+3660 press space
+3680 press ctrl 3
+3710 press space
+3730 press ctrl 3
+3760 press space
+3780 press ctrl 3
+3810 press space
+3830 press ctrl 3
+3860 press space
+3880 press ctrl 3
+3910 press space
+3930 press ctrl 3
+3960 press space
+3980 press ctrl 3
+4010 press space
+4030 press ctrl 3
+4060 press space
+4080 press ctrl 3
+4110 press space
+4130 press ctrl 3
+4160 press space
+4180 press ctrl 3
+4210 press space
+4230 press ctrl 3
+4260 press space
+4280 press ctrl 3
+4310 press space
+4330 press ctrl 3
+4360 press space
+4380 press ctrl 3
+4410 press space
+4430 press ctrl 3
+4460 press space
+4480 press ctrl 3
+4510 press space
+4530 press ctrl 3
+4560 press space
+4580 press ctrl 3
+4610 press space
+4630 press ctrl 3
+4660 press space
+4680 press ctrl 3
+4710 press space
+4730 press ctrl 3
+4760 press space
+4780 press ctrl 3
+4810 press space
+4830 press ctrl 3
+4860 press space
+4880 press ctrl 3
+4910 press space
+4930 press ctrl 3
+4960 press space
+4980 press ctrl 3
+5010 press space
+5030 press ctrl 3
+5060 press space
+5080 press ctrl 3
+5110 press space
+5130 press ctrl 3
+5160 press space
+5180 press ctrl 3
+5210 press space
+5230 press ctrl 3
+5260 press space
+5280 press ctrl 3
+5310 press space
+5330 press ctrl 3
+5360 press space
+5380 press ctrl 3
+5410 press space
+5430 press ctrl 3
+5460 press space
+5480 press ctrl 3
+5510 press space
+5530 press ctrl 3
+5560 press space
+5580 press ctrl 3
+5610 press space
+5630 press ctrl 3
+5660 press space
+5680 press ctrl 3
+5710 press space
+5730 press ctrl 3
+5760 press space
+5780 press ctrl 3
+5810 press space
+5830 press ctrl 3
+5860 press space
+5880 press ctrl 3
+5910 press space
+5930 press ctrl 3
+5960 press space
+5980 press ctrl 3
+6010 press space
+6030 press ctrl 3
+6060 press space
+6080 press ctrl 3
+6110 press space
+6130 press ctrl 3
+6160 press space
+6180 press ctrl 3
+6210 press space
+6230 press ctrl 3
+6260 press space
+6280 press ctrl 3
+6310 press space
+6330 press ctrl 3
+6360 press space
+6380 press ctrl 3
+6410 press space
+6430 press ctrl 3
+6460 press space
+6480 press ctrl 3
+6510 press space
+6530 press ctrl 3
+6560 press space
+6580 press ctrl 3
+6610 press space
+6630 press ctrl 3
+6660 press space
+6680 press ctrl 3
+6710 press space
+6730 press ctrl 3
+6760 press space
+6780 press ctrl 3
+6810 press space
+6830 press ctrl 3
+6860 press space
+6880 press ctrl 3
+6910 press space
+6930 press ctrl 3
+6960 press space
+6980 press ctrl 3
+7010 press space
+7030 press ctrl 3
+7060 press space
+7080 press ctrl 3
+7110 press space
+7130 press ctrl 3
+7160 press space
+7180 press ctrl 3
+7210 press space
+7230 press ctrl 3
+7260 press space
+7280 press ctrl 3
+7310 press space
+7330 press ctrl 3
+7360 press space
+7380 press ctrl 3
+7410 press space
+7430 press ctrl 3
+7460 press space
+7480 press ctrl 3
+7510 press space
+7530 press ctrl 3
+7560 press space
+7580 press ctrl 3
+7610 press space
+7630 press ctrl 3
+7660 press space
+7680 press ctrl 3
+7710 press space
+7730 press ctrl 3
+7760 press space
+7780 press ctrl 3
+7810 press space
+7830 press ctrl 3
+7860 press space
+7880 press ctrl 3
+7910 press space
+7930 press ctrl 3
+7960 press space
+7980 press ctrl 3
+8010 press space
+8030 press ctrl 3
+8060 press space
+8080 press ctrl 3
+8110 press space
+8130 press ctrl 3
+8160 press space
+8180 press ctrl 3
+8210 press space
+8230 press ctrl 3
+8260 press space
+8280 press ctrl 3
+8310 press space
+8330 press ctrl 3
+8360 press space
+8380 press ctrl 3
+8410 press space
+8430 press ctrl 3
+8460 press space
+8480 press ctrl 3
+8510 press space
+8530 press ctrl 3
+8560 press space
+8580 press ctrl 3
+8610 press space
+8630 press ctrl 3
+8660 press space
+8680 press ctrl 3
+8710 press space
+8730 press ctrl 3
+8760 press space
+8780 press ctrl 3
+8810 press space
+8830 press ctrl 3
+8860 press space
+8880 press ctrl 3
+8910 press space
+8930 press ctrl 3
+8960 press space
+8980 press ctrl 3

@@ -1,0 +1,8 @@
+walk 400 512 80      # pick up plasma rifle, cells, armor, soulsphere
+fire 400 8 normal    # kill the nearest mancubus (M1)
+walk 100 100 100     # get out of the way
+wait 2500            # M1 rises as a thrall and fights M2 (kinship rule both ways)
+fire 600 8 normal    # kill whatever ordinary mancubus is left
+fire 600 8 thrall    # kill a thrall mancubus -> nothing
+wait 100
+end

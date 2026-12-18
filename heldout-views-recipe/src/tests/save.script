@@ -1,0 +1,12 @@
+# walk, shoot, then save into slot 0 with description "test" via F2
+10 down w
+80 up w
+85 down ctrl
+120 up ctrl
+150 press f2
+160 press enter
+165 press t
+166 press e
+167 press s
+168 press t
+175 press enter

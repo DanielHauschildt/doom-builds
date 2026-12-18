@@ -1,0 +1,190 @@
+BOT tic 0 hp 100 target Some((16, 22, 400))
+BOT tic 50 hp 200 target Some((16, 22, 390))
+BOT tic 100 hp 200 target Some((16, 22, 275))
+EV tic 148 p0 possess-fail target None
+BOT tic 150 hp 200 target Some((16, 22, 190))
+EV tic 150 p0 possess #16 kind 22 hp 190
+EV tic 165 host #16 hurt 15 by Some(18) hp 175 flash 0
+EV tic 179 host #16 killed #42 kind 18
+EV tic 194 host #16 killed #45 kind 18
+EV tic 194 host #16 hurt 18 by Some(11) hp 157 flash 0
+EV tic 209 host #16 killed #46 kind 18
+EV tic 219 host #16 hurt 9 by Some(18) hp 148 flash 0
+EV tic 224 host #16 killed #47 kind 18
+EV tic 239 host #16 killed #49 kind 18
+EV tic 254 host #16 killed #51 kind 18
+EV tic 269 host #16 killed #52 kind 18
+EV tic 284 host #16 killed #53 kind 18
+EV tic 299 host #16 killed #54 kind 18
+EV tic 314 host #16 killed #56 kind 18
+EV tic 314 host #16 hurt 6 by Some(18) hp 142 flash 0
+EV tic 329 host #16 killed #57 kind 18
+EV tic 344 host #16 killed #58 kind 18
+EV tic 359 host #16 killed #59 kind 18
+EV tic 366 host #16 hurt 3 by Some(18) hp 139 flash 0
+EV tic 374 host #16 killed #61 kind 18
+EV tic 389 host #16 killed #62 kind 18
+EV tic 404 host #16 killed #63 kind 18
+EV tic 404 host #16 hurt 21 by Some(18) hp 118 flash 0
+EV tic 431 host #16 killed #64 kind 18
+EV tic 446 host #16 killed #66 kind 18
+EV tic 460 host #16 hurt 24 by Some(11) hp 94 flash 0
+EV tic 474 p0 end #16 hp 94 time 726 bodyhp 194
+EV tic 476 p0 possess #16 kind 22 hp 94
+EV tic 491 host #16 killed #69 kind 18
+EV tic 495 p0 end #16 hp 94 time 1031 bodyhp 190
+EV tic 496 p0 possess #16 kind 22 hp 94
+EV tic 503 p0 end #16 hp 94 time 1043 bodyhp 184
+EV tic 504 p0 possess #16 kind 22 hp 94
+EV tic 519 host #16 killed #71 kind 18
+EV tic 534 host #16 killed #72 kind 18
+EV tic 549 host #16 killed #73 kind 18
+EV tic 564 host #16 killed #74 kind 18
+EV tic 579 host #16 killed #76 kind 18
+EV tic 594 host #16 killed #77 kind 18
+EV tic 609 host #16 killed #78 kind 18
+EV tic 624 host #16 killed #79 kind 18
+EV tic 639 host #16 killed #81 kind 18
+EV tic 654 host #16 killed #83 kind 18
+EV tic 669 host #16 killed #84 kind 18
+EV tic 680 p0 end #16 hp 94 time 874 bodyhp 182
+EV tic 682 p0 possess #16 kind 22 hp 94
+EV tic 697 host #16 killed #86 kind 18
+EV tic 712 host #16 killed #89 kind 18
+EV tic 719 p0 end #16 hp 94 time 1013 bodyhp 177
+EV tic 720 p0 possess #16 kind 22 hp 94
+EV tic 735 host #16 killed #91 kind 18
+EV tic 750 host #16 killed #92 kind 18
+EV tic 765 host #16 killed #93 kind 18
+EV tic 780 host #16 killed #95 kind 18
+EV tic 795 host #16 killed #96 kind 18
+EV tic 810 host #16 killed #97 kind 18
+EV tic 813 host #16 hurt 21 by Some(11) hp 73 flash 0
+EV tic 824 p0 end #16 hp 73 time 946 bodyhp 176
+EV tic 826 p0 possess #16 kind 22 hp 73
+EV tic 839 host #16 hurt 6 by Some(11) hp 67 flash 0
+EV tic 841 host #16 killed #101 kind 18
+EV tic 856 host #16 killed #102 kind 18
+EV tic 856 p0 end #16 hp 67 time 1020 bodyhp 173
+EV tic 858 p0 possess #16 kind 22 hp 67
+EV tic 864 host #16 hurt 6 by Some(11) hp 61 flash 0
+EV tic 889 host #16 hurt 6 by Some(11) hp 55 flash 0
+EV tic 891 host #16 killed #106 kind 18
+EV tic 893 p0 end #16 hp 55 time 1015 bodyhp 167
+EV tic 894 p0 possess #16 kind 22 hp 55
+EV tic 909 host #16 killed #107 kind 18
+EV tic 914 p0 end #16 hp 55 time 1030 bodyhp 161
+EV tic 916 p0 possess #16 kind 22 hp 55
+EV tic 931 host #16 killed #109 kind 18
+EV tic 941 p0 end #16 hp 55 time 1025 bodyhp 156
+EV tic 944 p0 possess #16 kind 22 hp 55
+EV tic 959 host #16 killed #111 kind 18
+EV tic 959 p0 end #16 hp 55 time 1035 bodyhp 148
+EV tic 960 p0 possess #16 kind 22 hp 55
+EV tic 965 host #16 hurt 6 by Some(11) hp 49 flash 0
+EV tic 971 p0 end #16 hp 49 time 1039 bodyhp 147
+EV tic 972 p0 possess #16 kind 22 hp 49
+EV tic 987 host #16 killed #115 kind 18
+EV tic 990 host #16 hurt 3 by Some(11) hp 46 flash 0
+EV tic 999 p0 end #16 hp 46 time 1023 bodyhp 145
+BOT tic 1000 hp 145 target Some((16, 22, 46))
+EV tic 1000 p0 possess #16 kind 22 hp 46
+EV tic 1015 host #16 killed #117 kind 18
+EV tic 1015 host #16 hurt 18 by Some(11) hp 28 flash 0
+EV tic 1040 host #16 hurt 12 by Some(11) hp 16 flash 0
+EV tic 1067 host #16 killed #120 kind 18
+EV tic 1067 p0 end #16 hp 16 time 983 bodyhp 141
+EV tic 1078 p0 possess #18 kind 11 hp 26
+EV tic 1127 host #18 killed #16 kind 22
+EV tic 1142 p0 end #18 hp 26 time 986 bodyhp 139
+EV tic 1144 p0 possess #18 kind 11 hp 26
+EV tic 1157 host #18 hurt 18 by Some(18) hp 8 flash 0
+EV tic 1177 p0 end #18 hp 8 time 1017 bodyhp 137
+EV tic 1180 p0 possess #18 kind 11 hp 8
+EV tic 1196 p0 end #18 hp 8 time 1034 bodyhp 135
+EV tic 1198 p0 possess #18 kind 11 hp 8
+EV tic 1219 host #18 killed #65 kind 18
+EV tic 1363 host #18 died, source Some(18)
+EV tic 1363 p0 end #18 hp -13 time 885 bodyhp 130
+EV tic 1363 host #18 hurt 21 by Some(18) hp -13 flash 0
+BOT tic 1400 hp 130 target Some((17, 22, 293))
+BOT tic 1450 hp 119 target Some((17, 22, 198))
+EV tic 1472 p0 possess-fail target None
+EV tic 1474 p0 possess #17 kind 22 hp 198
+EV tic 1513 p0 end #17 hp 198 time 1011 bodyhp 117
+EV tic 1528 p0 possess-fail target None
+EV tic 1530 p0 possess #17 kind 22 hp 198
+EV tic 1581 host #17 hurt 18 by Some(18) hp 180 flash 0
+EV tic 1647 p0 end #17 hp 180 time 933 bodyhp 115
+BOT tic 1650 hp 115 target Some((17, 22, 180))
+EV tic 1650 p0 possess-fail target None
+EV tic 1652 p0 possess-fail target None
+EV tic 1654 p0 possess #17 kind 22 hp 180
+EV tic 1675 p0 end #17 hp 180 time 1029 bodyhp 113
+EV tic 1678 p0 possess #17 kind 22 hp 180
+EV tic 1680 host #17 hurt 21 by Some(18) hp 159 flash 0
+EV tic 1693 p0 end #17 hp 159 time 1035 bodyhp 111
+EV tic 1694 p0 possess #17 kind 22 hp 159
+EV tic 1784 p0 end #17 hp 159 time 960 bodyhp 110
+BOT tic 1800 hp 108 target Some((17, 22, 159))
+EV tic 1826 p0 possess-fail target None
+EV tic 1830 p0 possess #17 kind 22 hp 159
+EV tic 1928 p0 end #17 hp 159 time 952 bodyhp 97
+BOT tic 1950 hp 97 target Some((17, 22, 159))
+EV tic 1954 p0 possess-fail target None
+EV tic 1964 p0 possess #17 kind 22 hp 159
+EV tic 2001 p0 end #17 hp 159 time 1013 bodyhp 95
+EV tic 2036 p0 possess-fail target None
+EV tic 2038 p0 possess #17 kind 22 hp 159
+EV tic 2063 p0 end #17 hp 159 time 1025 bodyhp 94
+EV tic 2068 p0 possess #17 kind 22 hp 159
+EV tic 2081 p0 end #17 hp 159 time 1037 bodyhp 93
+EV tic 2084 p0 possess #17 kind 22 hp 159
+EV tic 2096 p0 end #17 hp 159 time 1038 bodyhp 91
+EV tic 2098 p0 possess-fail target None
+BOT tic 2100 hp 91 target Some((17, 22, 159))
+EV tic 2100 p0 possess-fail target None
+EV tic 2102 p0 possess #17 kind 22 hp 159
+EV tic 2119 p0 end #17 hp 159 time 1033 bodyhp 88
+EV tic 2122 p0 possess #17 kind 22 hp 159
+EV tic 2126 p0 end #17 hp 159 time 1046 bodyhp 83
+EV tic 2128 p0 possess #17 kind 22 hp 159
+EV tic 2226 host #17 hurt 24 by Some(18) hp 135 flash 0
+EV tic 2248 p0 end #17 hp 135 time 930 bodyhp 82
+BOT tic 2250 hp 82 target Some((17, 22, 135))
+EV tic 2256 p0 possess-fail target None
+EV tic 2258 p0 possess #17 kind 22 hp 135
+EV tic 2299 p0 end #17 hp 135 time 1009 bodyhp 78
+BOT tic 2300 hp 78 target Some((17, 22, 135))
+EV tic 2300 p0 possess-fail target None
+EV tic 2302 p0 possess-fail target None
+EV tic 2304 p0 possess #17 kind 22 hp 135
+EV tic 2328 p0 end #17 hp 135 time 1026 bodyhp 76
+EV tic 2340 p0 possess-fail target None
+EV tic 2342 p0 possess #17 kind 22 hp 135
+EV tic 2364 p0 end #17 hp 135 time 1028 bodyhp 74
+EV tic 2376 p0 possess-fail target None
+EV tic 2378 p0 possess #17 kind 22 hp 135
+EV tic 2395 p0 end #17 hp 135 time 1033 bodyhp 72
+BOT tic 2400 hp 72 target Some((17, 22, 135))
+EV tic 2408 p0 possess-fail target None
+EV tic 2410 p0 possess #17 kind 22 hp 135
+EV tic 2491 p0 end #17 hp 135 time 969 bodyhp 69
+BOT tic 2500 hp 63 target Some((17, 22, 135))
+EV tic 2506 p0 possess-fail target None
+EV tic 2508 p0 possess #17 kind 22 hp 135
+EV tic 2648 p0 end #17 hp 135 time 910 bodyhp 58
+BOT tic 2650 hp 58 target Some((17, 22, 135))
+EV tic 2664 p0 possess-fail target None
+EV tic 2666 p0 possess #17 kind 22 hp 135
+EV tic 2807 p0 end #17 hp 135 time 909 bodyhp 54
+BOT tic 2850 hp 54 target Some((17, 22, 135))
+EV tic 2868 p0 possess-fail target None
+EV tic 2872 p0 possess #17 kind 22 hp 135
+EV tic 3209 p0 end #17 hp 135 time 713 bodyhp 52
+EV tic 3228 p0 possess-fail target None
+EV tic 3230 p0 possess #17 kind 22 hp 135
+EV tic 3260 p0 end #17 hp 135 time 1020 bodyhp 51
+EV tic 3288 p0 possess-fail target None
+EV tic 3294 p0 possess #17 kind 22 hp 135
+EV tic 3468 p0 end #17 hp 135 time 876 bodyhp 47

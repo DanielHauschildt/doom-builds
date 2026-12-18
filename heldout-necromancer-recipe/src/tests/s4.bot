@@ -1,0 +1,5 @@
+walk 400 512 80
+wait 500             # the thrall pain elemental hunts the barons: its lost souls are thralls
+fire 400 22 thrall   # kill it: it spits three more thrall souls while dying
+wait 300
+end

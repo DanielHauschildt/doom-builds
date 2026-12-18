@@ -1,0 +1,29 @@
+# scripted input for recording tests: tic type key
+5 down up
+40 down shift
+60 down left
+75 up left
+80 down ctrl
+120 up ctrl
+130 down right
+150 up right
+150 press space
+160 down alt
+170 down right
+200 up right
+200 up alt
+210 press 3
+220 down ctrl
+300 up ctrl
+310 mouse 0 40 0
+311 mouse 0 -10 20
+320 press 2
+330 down ctrl
+380 up ctrl
+400 up up
+400 down down
+460 up down
+470 down up
+600 up up
+610 down ctrl
+700 up ctrl

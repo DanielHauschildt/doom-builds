@@ -1,0 +1,44 @@
+# Scripted input test: menus, new game, moving, shooting, diving, views, automap, save and load.
+# Run: doom-rs -iwad freedoom1.wad -nowindow -script tests/input_script.txt -shotdir tests/out
+20 press escape
+30 shot in_menu.png
+40 press enter
+50 shot in_episode.png
+60 press enter
+70 shot in_skill.png
+80 press enter
+200 shot in_level_v1.png
+200 down up
+260 up up
+260 down ctrl
+330 up ctrl
+340 shot in_fired.png
+341 down c
+380 shot in_dive.png
+381 up c
+390 press backspace
+400 shot in_view2.png
+400 pointer 120 -60
+410 mouse 1 0 0
+420 mouse 0 0 0
+430 shot in_view2_aim.png
+440 press backspace
+450 shot in_view3.png
+460 press tab
+470 shot in_automap.png
+480 press tab
+490 press backspace
+500 shot in_view0.png
+510 press f2
+520 shot in_savemenu.png
+530 press enter
+540 type scripted
+550 press enter
+600 shot in_saved.png
+620 press f3
+630 press enter
+700 shot in_loaded.png
+720 stats
+730 press f10
+740 press y
+800 quit

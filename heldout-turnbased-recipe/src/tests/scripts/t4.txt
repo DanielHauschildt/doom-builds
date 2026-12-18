@@ -1,0 +1,4 @@
+# turn left a little (free), then far (step)
+10 down left
+14 up left
+20 quit

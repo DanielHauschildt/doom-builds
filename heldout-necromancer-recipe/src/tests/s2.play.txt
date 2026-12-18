@@ -1,0 +1,13 @@
+[level start] tic 0 E1M1 lt 0 V hp 100 kills 0/3 items 0 secret 0 pos 400,256 rnd 7
+V lt=32 death 1 type 2 thrall false by Some(0) rnd 31
+V lt=32 drop 6 item 77 from 1
+V lt=52 corpse-wait 1 type 2
+V lt=240 rise 1 type 2 movecount 189
+V lt=265 thrall-target 1 -> 2 type 11 dist 875
+V lt=278 noharm src 1 victim 0 (player true) dmg 6
+V lt=658 death 1 type 2 thrall true by Some(3) rnd 44
+V lt=658 nodrop 1 type 2 rnd 45
+[player mobj 0 died, src Some(2) type Some(11)] tic 956 E1M1 lt 956 V hp 0 kills 1/3 items 0 secret 0 pos 298,495 rnd 16
+V lt=956 death 0 type 0 thrall false by Some(2) rnd 16
+[demo end] tic 1472 E1M1 lt 1472 V hp 0 kills 1/3 items 0 secret 0 pos 283,495 rnd 18
+  player 0 hp 0 kills 1 state Dead mo Some((283, 495))

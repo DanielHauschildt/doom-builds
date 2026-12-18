@@ -1,0 +1,26 @@
+5 down 17
+40 up 17
+40 down 32
+41 down 29
+120 up 32
+120 down 31
+200 up 31
+200 down 30
+260 down 54
+300 up 30
+300 down 72
+340 up 72
+340 down 75
+400 up 75
+400 down 57
+410 up 57
+410 down 17
+500 up 17
+500 down 80
+560 up 80
+560 down 32
+700 up 32
+700 down 4
+702 up 4
+702 down 17
+900 quit

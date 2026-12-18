@@ -1,0 +1,501 @@
+# generated: all movement/aim kinds, mouse aim, strafe, run, weapons, zoom (no cheats: they are not recorded)
+40 tap 2
+60 down 17
+60 down 32
+60 down 29
+79 up 17
+79 up 32
+79 up 29
+79 tap 2
+80 down 57
+82 up 57
+87 tap 13
+88 down 17
+88 down 30
+88 down 42
+88 down 29
+103 up 17
+103 up 30
+103 up 42
+103 up 29
+103 tap 6
+104 down 57
+106 up 57
+111 tap 6
+112 down 57
+114 up 57
+119 down 30
+138 up 30
+138 up 29
+138 mouse 15 -48 0
+143 mouse 60 31 1
+148 mouse -64 12 0
+153 mouse -65 19 1
+158 mouse -28 3 0
+163 mouse 0 0 0
+163 down 32
+185 up 32
+185 down 75
+185 down 30
+185 down 29
+224 up 75
+224 up 30
+224 up 29
+224 down 17
+283 up 17
+283 up 29
+283 mouse 75 -51 0
+289 mouse -50 5 1
+295 mouse 27 -39 0
+301 mouse 7 -41 1
+307 mouse 45 -7 0
+313 mouse 0 0 0
+313 down 17
+341 up 17
+341 down 30
+341 down 32
+341 down 42
+341 down 29
+386 up 30
+386 up 32
+386 up 42
+386 up 29
+386 down 32
+386 down 30
+386 down 29
+401 up 32
+401 up 30
+401 up 29
+401 mouse 34 -24 0
+412 mouse 18 53 1
+423 mouse 8 -58 0
+434 mouse 38 -15 1
+445 mouse -37 18 0
+456 mouse 0 0 0
+456 down 17
+509 up 17
+509 shot v00509
+509 down 31
+509 down 42
+537 up 31
+537 up 42
+537 up 29
+537 shot v00537
+537 down 31
+537 down 32
+537 down 29
+572 up 31
+572 up 32
+572 up 29
+572 down 80
+572 down 31
+572 down 29
+606 up 80
+606 up 31
+606 up 29
+606 tap 12
+607 down 32
+607 down 29
+631 up 32
+631 up 29
+631 down 30
+631 down 17
+675 up 30
+675 up 17
+675 up 29
+675 mouse 36 55 0
+678 mouse 63 -10 1
+681 mouse 21 -9 0
+684 mouse 20 -47 1
+687 mouse 43 21 0
+690 mouse 0 0 0
+690 down 32
+703 up 32
+703 tap 12
+704 tap 3
+705 down 57
+707 up 57
+712 mouse -80 12 0
+716 mouse -42 8 1
+720 mouse -55 -14 0
+724 mouse 77 -57 1
+728 mouse -62 51 0
+732 mouse 0 0 0
+732 down 31
+748 up 31
+748 down 30
+748 down 31
+748 down 42
+774 up 30
+774 up 31
+774 up 42
+774 up 29
+774 down 75
+774 down 17
+774 down 29
+814 up 75
+814 up 17
+814 up 29
+814 mouse -13 1 0
+826 mouse -39 6 1
+838 mouse -75 -34 0
+850 mouse 55 -14 1
+862 mouse -43 28 0
+874 mouse 0 0 0
+874 down 17
+931 up 17
+931 down 30
+982 up 30
+982 up 29
+982 down 31
+982 down 30
+1026 up 31
+1026 up 30
+1026 up 29
+1026 shot v01026
+1026 down 56
+1026 down 31
+1061 up 31
+1061 up 56
+1061 down 72
+1061 down 17
+1061 down 29
+1117 up 72
+1117 up 17
+1117 up 29
+1117 down 75
+1117 down 32
+1117 down 29
+1139 up 75
+1139 up 32
+1139 up 29
+1139 mouse 13 -50 0
+1146 mouse -24 -47 1
+1153 mouse -22 0 0
+1160 mouse -30 -17 1
+1167 mouse -28 1 0
+1174 mouse 0 0 0
+1174 down 17
+1206 up 17
+1206 mouse -59 46 0
+1217 mouse -50 56 1
+1228 mouse 19 40 0
+1239 mouse -29 1 1
+1250 mouse -35 -5 0
+1261 mouse 0 0 0
+1261 down 30
+1312 up 30
+1312 tap 13
+1313 down 72
+1313 down 31
+1313 down 29
+1370 up 72
+1370 up 31
+1370 up 29
+1370 down 31
+1370 down 30
+1389 up 31
+1389 up 30
+1389 up 29
+1389 down 80
+1389 down 17
+1389 down 29
+1434 up 80
+1434 up 17
+1434 up 29
+1434 tap 12
+1435 down 77
+1435 down 31
+1435 down 29
+1453 up 77
+1453 up 31
+1453 up 29
+1453 down 30
+1479 up 30
+1479 up 29
+1479 down 72
+1479 down 30
+1479 down 29
+1497 up 72
+1497 up 30
+1497 up 29
+1497 mouse 27 45 0
+1506 mouse 48 -44 1
+1515 mouse 56 -41 0
+1524 mouse 54 5 1
+1533 mouse -76 51 0
+1542 mouse 0 0 0
+1542 down 32
+1585 up 32
+1585 mouse -42 -38 0
+1597 mouse -44 0 1
+1609 mouse 78 32 0
+1621 mouse -50 11 1
+1633 mouse -65 -19 0
+1645 mouse 0 0 0
+1645 down 32
+1704 up 32
+1704 down 31
+1704 down 42
+1704 down 29
+1749 up 31
+1749 up 42
+1749 up 29
+1749 tap 13
+1750 mouse -64 -4 0
+1762 mouse 3 18 1
+1774 mouse 49 17 0
+1786 mouse 51 -35 1
+1798 mouse -10 -3 0
+1810 mouse 0 0 0
+1810 down 32
+1868 up 32
+1868 down 31
+1868 down 32
+1868 down 42
+1868 down 29
+1911 up 31
+1911 up 32
+1911 up 42
+1911 up 29
+1911 down 17
+1911 down 32
+1936 up 17
+1936 up 32
+1936 up 29
+1936 down 31
+1936 down 32
+1991 up 31
+1991 up 32
+1991 up 29
+1991 tap 5
+1992 down 57
+1994 up 57
+1999 mouse -39 30 0
+2004 mouse 30 5 1
+2009 mouse 23 -17 0
+2014 mouse 27 -35 1
+2019 mouse 11 -20 0
+2024 mouse 0 0 0
+2024 down 17
+2048 up 17
+2048 shot v02048
+2048 down 32
+2048 down 30
+2048 down 42
+2048 down 29
+2093 up 32
+2093 up 30
+2093 up 42
+2093 up 29
+2093 down 72
+2093 down 31
+2093 down 29
+2107 up 72
+2107 up 31
+2107 up 29
+2107 down 17
+2107 down 32
+2107 down 42
+2107 down 29
+2133 up 17
+2133 up 32
+2133 up 42
+2133 up 29
+2133 tap 5
+2134 down 57
+2136 up 57
+2141 tap 5
+2142 down 57
+2144 up 57
+2149 down 32
+2149 down 29
+2162 up 32
+2162 up 29
+2162 tap 12
+2163 down 56
+2163 down 31
+2178 up 31
+2178 up 56
+2178 tap 12
+2179 down 77
+2179 down 30
+2179 down 29
+2210 up 77
+2210 up 30
+2210 up 29
+2210 down 17
+2210 down 29
+2265 up 17
+2265 up 29
+2265 tap 4
+2266 down 57
+2268 up 57
+2273 down 30
+2273 down 42
+2273 down 29
+2311 up 30
+2311 up 42
+2311 up 29
+2311 down 32
+2311 down 42
+2311 down 29
+2367 up 32
+2367 up 42
+2367 up 29
+2367 mouse 46 9 0
+2378 mouse 20 4 1
+2389 mouse -2 28 0
+2400 mouse -25 -31 1
+2411 mouse 7 -35 0
+2422 mouse 0 0 0
+2422 down 31
+2474 up 31
+2474 down 17
+2474 down 42
+2487 up 17
+2487 up 42
+2487 up 29
+2487 down 30
+2487 down 32
+2487 down 42
+2487 down 29
+2502 up 30
+2502 up 32
+2502 up 42
+2502 up 29
+2502 shot v02502
+2502 down 30
+2502 down 42
+2502 down 29
+2540 up 30
+2540 up 42
+2540 up 29
+2540 shot v02540
+2540 down 31
+2540 down 32
+2540 down 42
+2540 down 29
+2552 up 31
+2552 up 32
+2552 up 42
+2552 up 29
+2552 tap 13
+2553 shot v02553
+2553 down 80
+2553 down 17
+2553 down 29
+2575 up 80
+2575 up 17
+2575 up 29
+2575 tap 12
+2576 down 32
+2576 down 42
+2576 down 29
+2623 up 32
+2623 up 42
+2623 up 29
+2623 mouse -41 24 0
+2632 mouse 72 -11 1
+2641 mouse 3 32 0
+2650 mouse 46 -41 1
+2659 mouse -8 32 0
+2668 mouse 0 0 0
+2668 down 31
+2711 up 31
+2711 tap 13
+2712 mouse -45 56 0
+2721 mouse 54 36 1
+2730 mouse 49 12 0
+2739 mouse -76 45 1
+2748 mouse 69 42 0
+2757 mouse 0 0 0
+2757 down 31
+2799 up 31
+2799 tap 12
+2800 down 32
+2833 up 32
+2833 up 29
+2833 mouse -18 2 0
+2844 mouse -13 -60 1
+2855 mouse 36 42 0
+2866 mouse -63 35 1
+2877 mouse 48 54 0
+2888 mouse 0 0 0
+2888 down 17
+2941 up 17
+2941 down 30
+2941 down 17
+2941 down 29
+2998 up 30
+2998 up 17
+2998 up 29
+2998 down 32
+2998 down 31
+2998 down 42
+3049 up 32
+3049 up 31
+3049 up 42
+3049 up 29
+3049 shot v03049
+3049 down 17
+3049 down 29
+3099 up 17
+3099 up 29
+3099 mouse 65 -43 0
+3109 mouse -77 1 1
+3119 mouse -65 2 0
+3129 mouse -12 26 1
+3139 mouse -55 28 0
+3149 mouse 0 0 0
+3149 down 31
+3198 up 31
+3198 down 32
+3198 down 31
+3198 down 42
+3198 down 29
+3241 up 32
+3241 up 31
+3241 up 42
+3241 up 29
+3241 down 17
+3241 down 31
+3241 down 42
+3256 up 17
+3256 up 31
+3256 up 42
+3256 up 29
+3256 down 77
+3256 down 31
+3256 down 29
+3283 up 77
+3283 up 31
+3283 up 29
+3283 tap 6
+3284 down 57
+3286 up 57
+3291 tap 13
+3292 tap 6
+3293 down 57
+3295 up 57
+3300 down 75
+3300 down 31
+3300 down 29
+3317 up 75
+3317 up 31
+3317 up 29
+3317 tap 2
+3318 down 57
+3320 up 57
+3325 tap 5
+3326 down 57
+3328 up 57
+3333 mouse 8 -12 0
+3341 mouse 0 -45 1
+3349 mouse 4 -60 0
+3357 mouse 3 36 1
+3365 mouse 6 47 0
+3373 mouse 0 0 0
+3373 down 32
+3409 up 32
+3409 quit

@@ -1,0 +1,22 @@
+0 cmd 25 0 0 0
+40 cmd 25 0 300 1
+80 cmd 50 10 -200 1
+150 cmd 0 0 700 0
+200 cmd 50 0 0 1
+400 cmd 25 0 -500 2
+600 cmd 50 -20 100 1
+1760 shot out/a_blink_on.png
+1768 shot out/b_blink_off.png
+2101 cmd 25 0 0 0
+2120 cmd 25 0 300 1
+2140 cmd 0 0 0 0
+4201 cmd 0 0 0 0
+4230 shot out/c_loop3_ghosts.png
+4235 key 9
+4236 shot out/d_automap.png
+4237 key 9
+4240 exit
+4300 shot out/e_inter.png
+4500 shot out/f_inter2.png
+4501 dump
+4502 quit

@@ -1,0 +1,6 @@
+target/
+*.dsg
+/*.lmp
+out/
+tests/out/
+.claude/

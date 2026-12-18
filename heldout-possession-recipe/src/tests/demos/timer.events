@@ -1,0 +1,60 @@
+BOT tic 0 hp 100 target Some((29, 11, 60))
+EV tic 46 p0 possess #29 kind 11 hp 30
+EV tic 120 p0 end #29 hp 30 time 976 bodyhp 82
+EV tic 130 p0 possess #29 kind 11 hp 30
+EV tic 176 p0 end #29 hp 30 time 1004 bodyhp 73
+EV tic 178 p0 possess #29 kind 11 hp 30
+EV tic 205 p0 end #29 hp 30 time 1023 bodyhp 61
+EV tic 208 p0 possess #29 kind 11 hp 30
+EV tic 294 p0 end #29 hp 30 time 964 bodyhp 49
+EV tic 296 p0 possess #29 kind 11 hp 30
+EV tic 322 p0 end #29 hp 30 time 1024 bodyhp 37
+EV tic 324 p0 possess #29 kind 11 hp 30
+EV tic 350 p0 end #29 hp 30 time 1024 bodyhp 19
+BOT tic 400 hp 100 target Some((36, 11, 60))
+BOT tic 450 hp 100 target Some((36, 11, 40))
+EV tic 492 p0 possess-fail target None
+EV tic 494 p0 possess #36 kind 11 hp 25
+EV tic 584 host #36 hurt 6 by Some(1) hp 19 flash 0
+EV tic 670 p0 end #36 hp 19 time 874 bodyhp 88
+EV tic 674 p0 possess #36 kind 11 hp 19
+EV tic 724 p0 end #36 hp 19 time 1000 bodyhp 79
+EV tic 726 p0 possess #36 kind 11 hp 19
+EV tic 780 p0 end #36 hp 19 time 996 bodyhp 64
+EV tic 782 p0 possess #36 kind 11 hp 19
+EV tic 839 p0 end #36 hp 19 time 993 bodyhp 46
+BOT tic 850 hp 46 target Some((36, 11, 19))
+EV tic 850 p0 possess #36 kind 11 hp 19
+EV tic 949 p0 end #36 hp 19 time 951 bodyhp 43
+BOT tic 950 hp 43 target Some((36, 11, 19))
+EV tic 950 p0 possess #36 kind 11 hp 19
+EV tic 971 p0 end #36 hp 19 time 1029 bodyhp 19
+EV tic 974 p0 possess #36 kind 11 hp 19
+EV tic 1035 host #36 hurt 6 by Some(11) hp 13 flash 0
+EV tic 1088 host #36 hurt 9 by Some(11) hp 4 flash 0
+EV tic 1146 p0 end #36 hp 4 time 878 bodyhp 16
+EV tic 1148 p0 possess #36 kind 11 hp 4
+EV tic 1175 p0 end #36 hp 4 time 1023 bodyhp 7
+EV tic 1176 p0 possess #36 kind 11 hp 4
+EV tic 1201 p0 end #36 hp 4 time 1025 bodyhp 0
+BOT tic 1250 hp 100 target Some((26, 11, 35))
+EV tic 1255 p0 possess-fail target None
+EV tic 1257 p0 possess-fail target None
+EV tic 1259 p0 possess-fail target None
+EV tic 1261 p0 possess-fail target None
+EV tic 1263 p0 possess #26 kind 11 hp 20
+EV tic 1828 p0 end #26 hp 20 time 485 bodyhp 97
+EV tic 1829 p0 possess #26 kind 11 hp 20
+EV tic 1882 p0 end #26 hp 20 time 997 bodyhp 82
+EV tic 1885 p0 possess #26 kind 11 hp 20
+EV tic 1908 host #26 hurt 15 by Some(1) hp 5 flash 0
+EV tic 2028 p0 end #26 hp 5 time 907 bodyhp 73
+EV tic 2031 p0 possess #26 kind 11 hp 5
+EV tic 2070 p0 end #26 hp 5 time 1011 bodyhp 67
+EV tic 2073 p0 possess #26 kind 11 hp 5
+EV tic 2100 p0 cleared #26 time 1024
+BOT tic 2150 hp 67 target None
+BOT tic 2200 hp 67 target None
+BOT tic 2250 hp 67 target None
+BOT tic 2300 hp 67 target None
+BOT tic 2350 hp 67 target None

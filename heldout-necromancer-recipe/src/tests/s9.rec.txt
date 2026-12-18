@@ -1,0 +1,10 @@
+[level start] tic 0 E1M1 lt 0 V hp 100 kills 0/5 items 0 secret 0 pos 64,256 rnd 14
+V lt=47 death 2 type 1 thrall false by Some(0) rnd 29
+V lt=47 drop 10 item 63 from 2
+V lt=66 corpse-wait 2 type 1
+V lt=240 rise 2 type 1 movecount 175 at 18093849 16777725
+V lt=260   cand 4 type 11 dist 28239849 sight false
+V lt=260   cand 5 type 11 dist 60549097 sight true
+V lt=260 thrall-target 2 -> 5 type 11 dist 923
+[demo end] tic 348 E1M1 lt 348 V hp 100 kills 1/5 items 0 secret 0 pos 130,256 rnd 92
+  player 0 hp 100 kills 1 state Live mo Some((130, 256))

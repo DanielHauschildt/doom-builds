@@ -1,0 +1,11 @@
+freedoom1 DEMO1 state=bc646ffc4aaba230 frames=044c37bc9616ecb0 n=7152
+freedoom1 DEMO2 state=6c4aec6c4d713003 frames=2b28a9ce3f91bfbc n=7124
+freedoom1 DEMO3 state=d5ab856405992d23 frames=829f20cabbee473d n=6077
+freedoom1 DEMO4 state=2ea8c4acc98f8f93 frames=5583ccb3bad3df2f n=3171
+freedoom2 DEMO1 state=c52b7f2bd6ad3865 frames=9dc5e3f229d46a6f n=2699
+freedoom2 DEMO2 state=0948c5dc7bf01f18 frames=01edea048da1db1a n=5479
+freedoom2 DEMO3 state=0b72f20dfaf6853d frames=5bc775abc800519e n=2778
+freedoom2 DEMO4 state=ac31eb0a33f45862 frames=4629e20c13720330 n=4697
+freedoom1_dm1 state=5af8d101e336f5ca frames=b33ff68d5a53cecf n=3313
+freedoom1_e1m6 state=c140cccfdfd4574a frames=11208ede9977a6fa n=3147
+freedoom2_dm2 state=ea6915e168b86ecf frames=56511efaf6d42c74 n=2713

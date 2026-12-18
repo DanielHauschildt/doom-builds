@@ -1,0 +1,25 @@
+# walk north a bit, save via the menu into slot 0, walk on, load it back
+5 down 17
+40 up 17
+50 tap 1
+55 tap 80
+58 tap 80
+61 tap 80
+64 shot menu_main
+65 tap 28
+70 shot menu_save
+75 tap 28
+80 tap 30
+82 tap 48
+85 shot menu_typing
+90 tap 28
+100 shot after_save
+110 down 31
+150 up 31
+160 tap 1
+165 tap 72
+171 tap 28
+175 shot menu_load
+180 tap 28
+190 shot after_load
+200 quit

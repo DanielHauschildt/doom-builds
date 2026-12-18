@@ -1,0 +1,6 @@
+walk 250 256 60
+fire 150 1 normal
+wait 300
+fire 100 1 thrall
+wait 1200
+end

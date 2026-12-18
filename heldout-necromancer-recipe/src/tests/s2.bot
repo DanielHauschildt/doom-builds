@@ -1,0 +1,5 @@
+fire 250 2 normal    # kill the shotgun guy at the west end
+wait 300             # it rises; the player stands between it and the imps
+walk 400 480 60      # step out of the line of fire
+wait 900             # the thrall fights the imps
+end

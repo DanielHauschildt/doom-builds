@@ -1,0 +1,9 @@
+# four directions from the player-1 start, then monster views
+start 0 41 11 0 0 0 0 0 1 0
+start 90 41 10 0 0 0 0 0 2 0
+start 180 41 9 1 0 0 0 0 3 0
+start 270 41 11 1 0 0 0 0 4 0
+mon 1 200 0 41 11 0 0 0 0 0 5 0
+mon 3 300 30 41 11 0 0 0 0 0 6 0
+mon 8 300 -30 41 11 0 0 0 0 0 7 0
+mon 12 400 0 41 11 0 0 0 0 0 8 0

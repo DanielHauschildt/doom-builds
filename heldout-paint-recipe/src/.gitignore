@@ -1,0 +1,7 @@
+/target
+/.claude
+/*.lmp
+default.cfg
+/tests/out
+/in_*.png
+/doomsav*.dsg

@@ -1,0 +1,36 @@
+[level start] tic 0 E1M1 lt 0 V hp 100 kills 0/5 items 0 secret 0 pos 64,256 rnd 14
+V lt=47 death 2 type 1 thrall false by Some(0) rnd 29
+V lt=47 drop 10 item 63 from 2
+V lt=66 corpse-wait 2 type 1
+V lt=240 rise 2 type 1 movecount 175 at 18093849 16777725
+V lt=260   cand 4 type 11 dist 28239849 sight false
+V lt=260 thrall-search 2 none, target stays None
+V lt=260 thrall-idle 2 ignores soundtarget 0
+V lt=260   cand 4 type 11 dist 28239849 sight false
+V lt=260 thrall-search 2 none, target stays None
+V lt=270 thrall-idle 2 ignores soundtarget 0
+V lt=270   cand 4 type 11 dist 28239849 sight false
+V lt=270 thrall-search 2 none, target stays None
+V lt=280 thrall-idle 2 ignores soundtarget 0
+V lt=280   cand 4 type 11 dist 28239849 sight false
+V lt=280 thrall-search 2 none, target stays None
+V lt=290 thrall-idle 2 ignores soundtarget 0
+V lt=290   cand 4 type 11 dist 28239849 sight false
+V lt=290 thrall-search 2 none, target stays None
+V lt=300 thrall-idle 2 ignores soundtarget 0
+V lt=300   cand 4 type 11 dist 28239849 sight false
+V lt=300 thrall-search 2 none, target stays None
+V lt=310 thrall-idle 2 ignores soundtarget 0
+V lt=310   cand 4 type 11 dist 28239849 sight false
+V lt=310 thrall-search 2 none, target stays None
+V lt=320 thrall-idle 2 ignores soundtarget 0
+V lt=320   cand 4 type 11 dist 28239849 sight false
+V lt=320 thrall-search 2 none, target stays None
+V lt=330 thrall-idle 2 ignores soundtarget 0
+V lt=330   cand 4 type 11 dist 28239849 sight false
+V lt=330 thrall-search 2 none, target stays None
+V lt=340 thrall-idle 2 ignores soundtarget 0
+V lt=340   cand 4 type 11 dist 28239849 sight false
+V lt=340 thrall-search 2 none, target stays None
+[demo end] tic 348 E1M1 lt 348 V hp 100 kills 1/5 items 0 secret 0 pos 130,256 rnd 67
+  player 0 hp 100 kills 1 state Live mo Some((130, 256))

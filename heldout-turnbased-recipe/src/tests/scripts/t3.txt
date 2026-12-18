@@ -1,0 +1,3 @@
+# fire the pistol once
+10 press ctrl
+80 quit

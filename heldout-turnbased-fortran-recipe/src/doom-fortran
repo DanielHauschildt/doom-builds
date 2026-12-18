@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Fortdoom launcher: runs build/fortdoom next to this script, from any folder, with all arguments.
+DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+exec "$DIR/build/fortdoom" "$@"

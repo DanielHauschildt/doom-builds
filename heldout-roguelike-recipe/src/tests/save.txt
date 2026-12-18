@@ -1,0 +1,6 @@
+20 press esc
+25 press down
+27 press down
+29 press enter
+40 press space
+50 press f3

@@ -1,0 +1,19 @@
+# x y angle dz blocks detail fixedcm extralight shadowpick colorpick weapon invis
+# "start" instead of x y: the player-1 start, angle relative to its angle
+# "mon k dist" instead of x y: eye dist units in front of the k-th monster, looking at it (angle relative)
+start 0 41 11 0 0 0 0 0 1 0
+start 90 41 11 0 0 0 0 0 1 0
+start 180 41 10 0 0 0 0 0 1 0
+start 270 41 9 0 0 0 0 0 1 0
+mon 1 160 0 41 11 0 0 0 0 0 1 0
+mon 2 200 0 41 10 0 0 0 0 0 101 0
+mon 1 160 0 41 11 0 0 0 1 0 1 0
+mon 1 160 0 41 11 0 0 0 0 1 1 0
+mon 3 256 0 41 11 1 0 0 0 0 1 0
+start 0 41 11 0 32 0 0 0 1 0
+start 0 41 11 0 1 0 0 0 1 0
+start 0 41 11 0 0 0 0 0 1 200
+mon 4 300 20 41 9 1 0 0 0 0 1 0
+mon 5 400 -20 41 11 0 0 2 0 0 2 0
+mon 6 500 0 41 11 0 0 0 0 0 3 0
+mon 7 300 0 41 11 0 0 0 0 0 1 0

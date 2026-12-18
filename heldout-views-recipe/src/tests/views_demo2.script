@@ -1,0 +1,33 @@
+# recorded in view 2 with -turbo 120: automap-open movement, view 3, zoom + pointer, mouse button fire, 2 s keyboard rule
+10 down w
+50 up w
+55 press tab
+60 down w
+90 up w
+95 press tab
+100 press backspace
+105 down shift
+105 down a
+135 up a
+135 up shift
+140 mouse 0 40 -20
+150 press equals
+155 mouse 0 -20 30
+160 down ctrl
+175 up ctrl
+240 down ctrl
+250 up ctrl
+255 down s
+280 up s
+285 press space
+300 mouse 1 0 0
+305 mouse 0 0 0
+310 press minus
+311 press minus
+315 down d
+316 down w
+340 up d
+340 up w
+350 press backspace
+360 down up
+400 up up

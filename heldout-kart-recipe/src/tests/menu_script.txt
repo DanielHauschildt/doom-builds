@@ -1,0 +1,25 @@
+# time step, event
+60 shot
+70 down enter
+71 up enter
+90 shot
+100 down enter
+101 up enter
+120 shot
+130 down enter
+131 up enter
+200 shot
+240 down up
+330 shot
+500 shot
+520 down tab
+521 up tab
+540 shot
+550 down tab
+551 up tab
+600 up up
+610 down f10
+611 up f10
+630 shot
+640 down y
+641 up y

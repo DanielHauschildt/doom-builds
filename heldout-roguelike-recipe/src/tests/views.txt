@@ -1,0 +1,13 @@
+10 down up
+60 up up
+70 press -
+80 press -
+90 press -
+100 press f5
+130 press =
+131 press =
+132 press =
+133 press =
+134 press =
+140 press =
+150 press f5

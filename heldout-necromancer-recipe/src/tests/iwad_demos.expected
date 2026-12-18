@@ -1,0 +1,52 @@
+== freedoom1.wad demo1
+[level start] tic 0 E1M6 lt 0 B hp 100 kills 0/192 items 0 secret 0 pos 0,-160 rnd 136
+[player mobj 344 died, src Some(193) type Some(11)] tic 7041 E1M6 lt 7041 B hp 0 kills 84/192 items 18 secret 0 pos -1628,-1505 rnd 165
+[demo end] tic 7117 E1M6 lt 7117 B hp 0 kills 86/192 items 18 secret 0 pos -1548,-1503 rnd 77
+  player 0 hp 0 kills 86 state Dead mo Some((-1548, -1503))
+== freedoom1.wad demo2
+[level start] tic 0 E2M4 lt 0 B hp 100 kills 0/158 items 0 secret 0 pos -208,-1264 rnd 80
+[player mobj 11 died, src Some(261) type Some(14)] tic 6728 E2M4 lt 6728 B hp 0 kills 40/158 items 0 secret 0 pos 929,-438 rnd 120
+[demo end] tic 7089 E2M4 lt 7089 B hp 0 kills 40/158 items 0 secret 0 pos 936,-426 rnd 255
+  player 0 hp 0 kills 40 state Dead mo Some((936, -426))
+  player 1 hp 100 kills 30 state Live mo Some((1861, 16))
+  player 2 hp 45 kills 26 state Live mo Some((609, -816))
+== freedoom1.wad demo3
+[level start] tic 0 E3M9 lt 0 B hp 100 kills 0/160 items 0 secret 0 pos 480,-3808 rnd 76
+[player mobj 552 died, src Some(217) type Some(15)] tic 2940 E3M9 lt 2940 B hp 0 kills 19/160 items 9 secret 0 pos 1564,-2185 rnd 41
+[player mobj 1239 died, src Some(483) type Some(14)] tic 5604 E3M9 lt 5604 B hp 0 kills 26/160 items 9 secret 0 pos 4509,-1309 rnd 86
+[demo end] tic 6042 E3M9 lt 6042 B hp 0 kills 26/160 items 9 secret 0 pos 4531,-1281 rnd 31
+  player 0 hp 82 kills 28 state Live mo Some((5010, -1742))
+  player 1 hp 80 kills 26 state Live mo Some((2443, -3662))
+  player 2 hp 0 kills 26 state Dead mo Some((4531, -1281))
+== freedoom1.wad demo4
+[level start] tic 0 E4M6 lt 0 B hp 100 kills 0/319 items 0 secret 0 pos -56,-552 rnd 154
+[player mobj 131 died, src Some(132) type Some(0)] tic 2455 E4M6 lt 2455 B hp 0 kills 29/319 items 5 secret 0 pos -1037,508 rnd 112
+[player mobj 4 died, src None type None] tic 2688 E4M6 lt 2688 B hp 0 kills 29/319 items 5 secret 0 pos -987,477 rnd 35
+[demo end] tic 3136 E4M6 lt 3136 B hp 0 kills 29/319 items 5 secret 0 pos -987,477 rnd 38
+  player 0 hp 100 kills 32 state Live mo Some((-1689, 1174))
+  player 1 hp 0 kills 29 state Dead mo Some((-987, 477))
+  player 2 hp 15 kills 29 state Live mo Some((-1408, 491))
+== freedoom2.wad demo1
+[level start] tic 0 E1M3 lt 0 B hp 100 kills 0/73 items 0 secret 0 pos 224,1184 rnd 19
+[player mobj 0 died, src Some(43) type Some(2)] tic 2601 E1M3 lt 2601 B hp 0 kills 33/73 items 22 secret 0 pos 1428,-295 rnd 1
+[demo end] tic 2664 E1M3 lt 2664 B hp 0 kills 33/73 items 22 secret 0 pos 1468,-316 rnd 51
+  player 0 hp 0 kills 33 state Dead mo Some((1468, -316))
+== freedoom2.wad demo2
+[level start] tic 0 E1M10 lt 0 B hp 100 kills 0/132 items 0 secret 0 pos -3168,-352 rnd 173
+[player mobj 2 died, src Some(337) type Some(10)] tic 1078 E1M10 lt 1078 B hp 0 kills 14/132 items 5 secret 0 pos -3943,623 rnd 13
+[player mobj 0 died, src Some(833) type Some(0)] tic 3380 E1M10 lt 3380 B hp 78 kills 23/132 items 9 secret 2 pos -1914,-1058 rnd 75
+[player mobj 833 died, src Some(457) type Some(14)] tic 5251 E1M10 lt 5251 B hp 0 kills 41/132 items 10 secret 2 pos 142,2070 rnd 233
+[demo end] tic 5444 E1M10 lt 5444 B hp 0 kills 41/132 items 10 secret 2 pos 144,2070 rnd 125
+  player 0 hp 90 kills 15 state Live mo Some((-1886, 1697))
+  player 1 hp 0 kills 41 state Dead mo Some((144, 2070))
+== freedoom2.wad demo3
+[level start] tic 0 E1M22 lt 0 B hp 100 kills 0/98 items 0 secret 0 pos -200,-2276 rnd 110
+[player mobj 0 died, src Some(163) type Some(2)] tic 2608 E1M22 lt 2608 B hp 0 kills 28/98 items 3 secret 0 pos -521,-1849 rnd 113
+[demo end] tic 2743 E1M22 lt 2743 B hp 0 kills 28/98 items 3 secret 0 pos -541,-1897 rnd 195
+  player 0 hp 0 kills 28 state Dead mo Some((-541, -1897))
+== freedoom2.wad demo4
+[level start] tic 0 E1M23 lt 0 B hp 100 kills 0/263 items 0 secret 0 pos 56,-192 rnd 41
+[player mobj 451 died, src Some(365) type Some(3)] tic 4276 E1M23 lt 4276 B hp 0 kills 14/263 items 1 secret 0 pos 1062,2698 rnd 133
+[demo end] tic 4662 E1M23 lt 4662 B hp 0 kills 14/263 items 1 secret 0 pos 1024,2735 rnd 203
+  player 0 hp 0 kills 14 state Dead mo Some((1024, 2735))
+  player 1 hp 100 kills 28 state Live mo Some((1144, 4032))

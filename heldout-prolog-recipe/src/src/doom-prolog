@@ -1,0 +1,4 @@
+#!/bin/sh
+# Ironhell: a Freedoom engine written in Prolog.
+DIR=$(dirname "$(readlink -f "$0")")
+exec swipl -O --stack-limit=4g "$DIR/main.pl" "$@"

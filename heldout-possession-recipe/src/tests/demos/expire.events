@@ -1,0 +1,5 @@
+BOT tic 0 hp 100 target None
+BOT tic 50 hp 100 target None
+EV tic 90 p0 possess-fail target None
+EV tic 94 p0 possess #1 kind 1 hp 10
+EV tic 1144 p0 end #1 hp 10 time 0 bodyhp 100

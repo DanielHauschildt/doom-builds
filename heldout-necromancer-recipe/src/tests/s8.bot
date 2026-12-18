@@ -1,0 +1,4 @@
+walk 420 256 200     # cross the line: fast crusher over the zombieman
+walk 200 256 100
+wait 700             # it is crushed; its remains never rise
+end

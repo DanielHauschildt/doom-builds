@@ -1,0 +1,25 @@
+[package]
+name = "doom-rs"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "doomrs"
+path = "src/lib.rs"
+
+[[bin]]
+name = "doom-rs"
+path = "src/main.rs"
+
+[dependencies]
+sdl2 = { version = "0.37" }
+
+[profile.dev]
+overflow-checks = false
+opt-level = 1
+
+[profile.release]
+overflow-checks = false
+opt-level = 3
+debug = 1
+codegen-units = 16

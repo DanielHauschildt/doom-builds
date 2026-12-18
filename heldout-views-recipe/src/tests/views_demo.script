@@ -1,0 +1,49 @@
+# recorded in view 2; exercises VARIANT controls (screen directions, mouse pointer, zoom, views)
+10 down shift
+20 down w
+60 down d
+60 up w
+90 down w
+120 up w
+120 up d
+120 down s
+130 down ctrl
+140 up ctrl
+150 up s
+150 up shift
+155 mouse 0 60 0
+160 mouse 0 0 40
+170 down ctrl
+175 up ctrl
+200 mouse 1 0 0
+206 mouse 0 0 0
+230 mouse 0 -90 -30
+260 press backspace
+270 down w
+290 up w
+290 down a
+300 up a
+302 press minus
+310 press equals
+312 press equals
+320 down alt
+320 down d
+350 up d
+350 up alt
+360 press backspace
+370 down up
+420 up up
+425 down left
+440 up left
+450 press backspace
+455 down up
+480 up up
+490 press backspace
+500 down ctrl
+510 up ctrl
+515 down down
+540 up down
+560 press tab
+565 down right
+580 up right
+590 press tab

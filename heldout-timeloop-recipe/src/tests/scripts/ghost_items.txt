@@ -1,0 +1,14 @@
+0 cmd 25 0 0 0
+30 cmd 0 0 0 0
+2105 teleport -160 352 1
+2106 items 40 1
+2106 dump
+2107 teleport -300 352 1
+2110 teleport -160 352 1
+2111 items 40 1
+2111 dump
+2112 teleport -170 352 0
+2112 cmd 10 0 0 0
+2113 items 40 0
+2113 dump
+2114 quit

@@ -1,0 +1,6 @@
+[level start] tic 0 E1M1 lt 0 V hp 100 kills 0/1 items 0 secret 0 pos 64,256 rnd 3
+V lt=36 cross line 1 special 6 by 0 side 0
+V lt=76 death 1 type 1 thrall false by None rnd 9
+V lt=76 drop 3 item 63 from 1
+[demo end] tic 775 E1M1 lt 775 V hp 100 kills 1/1 items 0 secret 0 pos 183,256 rnd 17
+  player 0 hp 100 kills 1 state Live mo Some((183, 256))

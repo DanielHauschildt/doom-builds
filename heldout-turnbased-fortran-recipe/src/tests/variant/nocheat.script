@@ -1,0 +1,45 @@
+# Scripted input for the variant check (freedoom2 MAP01, -skill 4 -warp 1, -record).
+# key codes: 172 left, 173 up, 157 fire, 32 use, 122 z(wait), 52 '4', 255 pause, 9 tab, 27 escape
+30 keydown 172
+50 keyup 172
+70 keydown 173
+71 keyup 173
+100 keydown 157
+101 keyup 157
+140 keydown 157
+190 keyup 157
+260 keydown 52
+261 keyup 52
+300 keydown 157
+340 keyup 157
+380 keydown 122
+381 keyup 122
+400 keydown 32
+401 keyup 32
+420 keydown 173
+421 keyup 173
+423 keydown 255
+424 keyup 255
+440 keydown 255
+441 keyup 255
+460 keydown 9
+461 keyup 9
+462 keydown 172
+466 keyup 172
+470 keydown 9
+471 keyup 9
+480 keydown 27
+481 keyup 27
+483 keydown 172
+486 keyup 172
+490 keydown 27
+491 keyup 27
+500 keydown 175
+520 keyup 175
+540 keydown 173
+541 keyup 173
+542 keydown 157
+543 keyup 157
+560 keydown 122
+1800 keyup 122
+1801 quit

@@ -1,0 +1,21 @@
+BOT tic 0 hp 100 target Some((16, 23, 50))
+BOT tic 50 hp 200 target Some((16, 23, 40))
+EV tic 72 p0 possess-fail target None
+EV tic 74 p0 possess #16 kind 23 hp 25
+EV tic 146 host #16 hurt 15 by Some(23) hp 10 flash 0
+EV tic 206 host #16 hurt 3 by Some(23) hp 7 flash 0
+EV tic 231 host #16 hurt 6 by Some(23) hp 1 flash 0
+EV tic 232 host #16 killed #18 kind 11
+EV tic 246 host #16 died, source Some(23)
+EV tic 246 p0 end #16 hp -14 time 878 bodyhp 200
+EV tic 246 host #16 hurt 15 by Some(23) hp -14 flash 0
+BOT tic 250 hp 200 target Some((17, 23, 33))
+EV tic 282 p0 possess #17 kind 23 hp 18
+EV tic 1332 p0 end #17 hp 18 time 0 bodyhp 200
+BOT tic 1350 hp 200 target Some((17, 23, 18))
+EV tic 1354 p0 possess-fail target None
+EV tic 1368 p0 possess #17 kind 23 hp 18
+EV tic 2418 p0 end #17 hp 18 time 0 bodyhp 196
+EV tic 2438 p0 possess-fail target None
+EV tic 2448 p0 possess #17 kind 23 hp 18
+EV tic 3498 p0 end #17 hp 18 time 0 bodyhp 196

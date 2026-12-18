@@ -1,0 +1,19 @@
+5 down up
+30 up up
+40 press esc
+50 press down
+52 press down
+54 press down
+56 press enter
+62 press enter
+64 type abc
+71 press enter
+80 down right
+110 up right
+120 press esc
+122 press up
+126 press enter
+131 press enter
+136 press up
+137 press up
+140 quit

@@ -1,0 +1,3 @@
+# wait 10 steps, then one short forward tap (1 step), then wait
+10 press up
+40 quit

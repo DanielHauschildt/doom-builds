@@ -1,0 +1,22 @@
+[package]
+name = "doom-rs"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "doom-rs"
+path = "src/main.rs"
+
+[dependencies]
+sdl2 = "0.37"
+hound = "3"
+
+[profile.release]
+opt-level = 3
+debug = false
+overflow-checks = false
+panic = "unwind"
+
+[profile.dev]
+opt-level = 1
+overflow-checks = false

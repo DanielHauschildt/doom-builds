@@ -1,0 +1,5 @@
+walk 250 256 60
+fire 300 24 normal
+fire 300 24 normal
+wait 400
+end

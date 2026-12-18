@@ -1,0 +1,24 @@
+# save during waiting, after some actions (freedoom2 -warp 1)
+10 keydown 173
+12 keyup 173
+40 keydown 172
+44 keyup 172
+60 keydown 27
+61 keyup 27
+63 keydown 175
+64 keyup 175
+65 keydown 175
+66 keyup 175
+67 keydown 175
+68 keyup 175
+70 keydown 13
+71 keyup 13
+73 keydown 13
+74 keyup 13
+76 keydown 116
+77 keyup 116
+79 keydown 13
+80 keyup 13
+100 keydown 172
+102 keyup 172
+120 keyup 172

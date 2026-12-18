@@ -1,0 +1,27 @@
+# E1M1 (L=2100). Loop 1: walk forward a bit, then stand.
+0 cmd 25 0 0 0
+30 cmd 0 0 0 0
+2095 dump
+2101 dump
+# loop 2 runs; ghost 1 at start, player 0 at start: both overlap
+2110 hurt 0 1 50
+2110 hurt 1 0 50
+2111 dump
+# ghost uses the exit switch: nothing happens
+2112 use 1 407
+2113 dump
+# ghost in a secret sector: sector stays secret, no count
+2120 teleport 496 712 1
+2125 sector 52
+2125 dump
+# ghost kills a monster: player 0 gets the kill
+2130 ghostkill 1
+# player 0 dies -> new loop dropped
+2140 killp 0
+2160 press 2
+2161 dump
+2162 dump
+# loop 3 has the ghost from slot 1 only. Exit: intermission total time
+2200 exit
+2201 dump
+2202 quit

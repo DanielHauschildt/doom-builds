@@ -1,0 +1,6 @@
+fire 200 11 normal   # kill the imp
+wait 260             # its corpse rises after >=175 tics
+fire 3 11 thrall     # one pistol shot at the thrall: no revenge
+wait 600             # the thrall kills the zombieman and idles
+wait 600
+end

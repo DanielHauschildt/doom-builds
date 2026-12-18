@@ -1,0 +1,13 @@
+# death and rebirth (freedoom2 -skill 4 -warp 4)
+5 keydown 157
+6 keyup 157
+30 keydown 122
+300 keyup 122
+320 keydown 32
+321 keyup 32
+360 keydown 172
+363 keyup 172
+400 keydown 173
+401 keyup 173
+460 keydown 161
+461 keyup 161

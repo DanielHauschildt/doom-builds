@@ -1,0 +1,21 @@
+# open the menu during the title loop, start a new game, play with keys, views and automap
+5 press escape
+15 press enter
+25 press enter
+35 press enter
+100 down up
+130 up up
+140 down ctrl
+150 up ctrl
+160 press backspace
+200 down w
+230 up w
+240 press backspace
+260 down d
+280 up d
+290 press equals
+300 press backspace
+320 press tab
+340 press tab
+350 press backspace
+360 press escape

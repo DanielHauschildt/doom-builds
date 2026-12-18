@@ -1,0 +1,5 @@
+20 press f1
+30 press esc
+40 press pause
+50 press pause
+60 press f10

@@ -1,0 +1,38 @@
+# run around, strafe, fire, open doors, switch weapons; mouse turns
+1 down shift
+2 down up
+30 mouse 0 60 0
+31 mouse 0 0 0
+50 press space
+70 down ctrl
+90 up ctrl
+100 down alt
+101 down left
+140 up left
+141 up alt
+150 down .
+190 up .
+200 mouse 1 -50 10
+230 mouse 0 0 0
+240 press space
+260 up up
+261 down down
+300 up down
+301 down up
+310 down right
+360 up right
+400 press space
+420 press 1
+440 down ctrl
+520 up ctrl
+530 press 2
+600 down left
+700 up left
+720 press space
+800 down ctrl
+900 up ctrl
+1000 down right
+1020 up right
+1100 press space
+1200 down ctrl
+1400 up ctrl

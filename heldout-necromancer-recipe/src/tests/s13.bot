@@ -1,0 +1,6 @@
+fire 150 1 normal    # kill the zombieman
+wait 300             # it rises; no candidates: it becomes idle
+face 90 20           # turn away from it
+shoot 40             # noise: the idle thrall must ignore the sector's sound target (the player)
+wait 200
+end

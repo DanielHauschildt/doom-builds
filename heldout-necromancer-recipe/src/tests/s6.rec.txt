@@ -1,0 +1,6 @@
+[level start] tic 0 E1M32 lt 0 V hp 100 kills 0/2 items 0 secret 0 pos 64,256 rnd 5
+V lt=84 death 4 type 24 thrall false by Some(0) rnd 69
+V lt=158 death 3 type 24 thrall false by Some(0) rnd 183
+V lt=216 keen-death 3: all keens dead, door 666 opens
+[demo end] tic 559 E1M32 lt 559 V hp 100 kills 2/2 items 0 secret 0 pos 262,256 rnd 219
+  player 0 hp 100 kills 2 state Live mo Some((262, 256))

@@ -1,0 +1,22 @@
+BOT tic 0 hp 100 target Some((16, 14, 400))
+BOT tic 50 hp 200 target Some((16, 14, 390))
+BOT tic 100 hp 200 target Some((16, 14, 275))
+EV tic 148 p0 possess-fail target None
+BOT tic 150 hp 200 target Some((16, 14, 190))
+EV tic 150 p0 possess #16 kind 14 hp 190
+EV tic 168 host #16 hurt 30 by Some(14) hp 160 flash 0
+EV tic 219 host #16 hurt 10 by Some(14) hp 150 flash 0
+EV tic 244 host #16 killed #18 kind 11
+EV tic 466 host #16 killed #17 kind 14
+EV tic 1200 p0 end #16 hp 150 time 0 bodyhp 200
+EV tic 1210 p0 possess-fail target None
+EV tic 1214 p0 possess #16 kind 14 hp 150
+EV tic 2264 p0 end #16 hp 150 time 0 bodyhp 200
+EV tic 2290 p0 possess #16 kind 14 hp 150
+EV tic 2290 p0 end #16 hp 150 time 1050 bodyhp 191
+EV tic 2296 p0 possess #16 kind 14 hp 150
+EV tic 3346 p0 end #16 hp 150 time 0 bodyhp 191
+EV tic 3348 p0 possess-fail target None
+BOT tic 3350 hp 191 target Some((16, 14, 150))
+EV tic 3350 p0 possess-fail target None
+EV tic 3352 p0 possess #16 kind 14 hp 150

@@ -5,3 +5,6 @@ heldout-wat/src/build/
 *.wad
 /bin/
 /transcripts/
+*.o
+*.mod
+heldout-fortran-recipe/src/src/doom-fortran

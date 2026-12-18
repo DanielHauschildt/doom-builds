@@ -1,0 +1,4 @@
+# E1M2: the driver drives against the course from 1400 to 1900 (WRONG WAY banner, wrong-way rescue)
+1400 auto reverse
+1600 shot
+1900 auto on

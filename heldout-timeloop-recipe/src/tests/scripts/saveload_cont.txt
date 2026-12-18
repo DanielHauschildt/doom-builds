@@ -1,0 +1,9 @@
+0 cmd 25 0 0 0
+40 cmd 25 0 300 1
+80 cmd 50 10 -200 1
+150 cmd 0 0 700 0
+2150 save 7 cont
+2150 loadnow 7
+2160 cmd 25 0 200 1
+4400 dump
+4401 quit

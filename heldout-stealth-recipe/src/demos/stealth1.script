@@ -1,0 +1,23 @@
+40 down up
+75 up up
+90 tap ctrl
+100 down up
+100 down shift
+150 up up
+150 tap space
+175 down up
+200 print
+230 print
+240 up up
+240 up shift
+240 down right
+256 up right
+257 down up
+257 down shift
+290 up up
+290 up shift
+300 print
+300 dump 2000
+450 dump 2000
+600 dump 2000
+700 print

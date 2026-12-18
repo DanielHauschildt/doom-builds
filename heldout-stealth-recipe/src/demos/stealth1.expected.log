@@ -1,0 +1,69 @@
+[stealth] tic 90 hear: mobj 1 type 1 dist 544 reach 640 noise 1
+[stealth] tic 90 hear: mobj 48 type 1 dist 528 reach 640 noise 1
+[stealth] tic 92 wake: mobj 48 type 1 target Some(0) heard/hurt true ambush true
+[stealth] tic 110 wake: mobj 1 type 1 target Some(0) heard/hurt true ambush true
+[stealth] tic 175 wake: mobj 42 type 11 target Some(0) heard/hurt false ambush false
+[stealth] tic 176 wake: mobj 94 type 1 target Some(0) heard/hurt false ambush false
+[stealth] tic 180 wake: mobj 50 type 1 target Some(0) heard/hurt false ambush false
+tic 200 lt 200 player x=957 y=-192 z=-64 ang=0 health=100 sector=30 light=176 vis=14 range=1152 weapon=1 ammo=[49, 0, 0, 0]
+[stealth] tic 202 wake: mobj 17 type 1 target Some(0) heard/hurt false ambush false
+tic 230 lt 230 player x=1199 y=-192 z=-128 ang=0 health=100 sector=36 light=192 vis=15 range=1248 weapon=1 ammo=[49, 0, 0, 0]
+tic 300 lt 300 player x=1199 y=-272 z=-128 ang=312 health=100 sector=36 light=192 vis=12 range=960 weapon=1 ammo=[49, 0, 0, 0]
+  mobj 1 type 1 at (423,-82) dist 872 health 20 state 183 target Some(0) lastseen 298 ambush true
+  mobj 16 type 1 at (1392,-160) dist 248 health 20 state 174 target None lastseen 0 ambush true
+  mobj 17 type 1 at (1115,164) dist 478 health 20 state 176 target Some(0) lastseen 298 ambush false
+  mobj 18 type 2 at (1208,680) dist 955 health 30 state 207 target None lastseen 0 ambush true
+  mobj 23 type 1 at (912,784) dist 1199 health 20 state 174 target None lastseen 0 ambush true
+  mobj 24 type 2 at (1952,48) dist 912 health 30 state 207 target None lastseen 0 ambush false
+  mobj 25 type 1 at (1952,-536) dist 884 health 20 state 174 target None lastseen 0 ambush false
+  mobj 28 type 2 at (1752,-936) dist 940 health 30 state 207 target None lastseen 0 ambush true
+  mobj 42 type 11 at (1341,-442) dist 240 health 60 state 445 target Some(0) lastseen 190 ambush false
+  mobj 43 type 1 at (664,-656) dist 727 health 20 state 174 target None lastseen 0 ambush true
+  mobj 44 type 2 at (1376,-1024) dist 840 health 30 state 207 target None lastseen 0 ambush true
+  mobj 48 type 1 at (484,-129) dist 786 health 20 state 180 target Some(0) lastseen 298 ambush false
+  mobj 50 type 1 at (872,191) dist 627 health 20 state 181 target Some(0) lastseen 204 ambush false
+  mobj 84 type 11 at (-48,-1088) dist 1655 health 60 state 442 target None lastseen 0 ambush true
+  mobj 85 type 11 at (56,-832) dist 1423 health 60 state 442 target None lastseen 0 ambush true
+  mobj 93 type 1 at (404,-1160) dist 1286 health 20 state 174 target None lastseen 0 ambush true
+  mobj 94 type 1 at (1191,25) dist 301 health 20 state 181 target Some(0) lastseen 298 ambush false
+  mobj 111 type 1 at (1248,-752) dist 504 health 20 state 174 target None lastseen 0 ambush true
+[stealth] tic 367 giveup: mobj 42 type 11 lastseen 190
+  mobj 1 type 1 at (532,-271) dist 668 health 20 state 180 target Some(0) lastseen 318 ambush true
+  mobj 16 type 1 at (1392,-160) dist 248 health 20 state 175 target None lastseen 0 ambush true
+  mobj 17 type 1 at (1190,1) dist 278 health 20 state 186 target Some(0) lastseen 424 ambush false
+  mobj 18 type 2 at (1208,680) dist 955 health 30 state 208 target None lastseen 0 ambush true
+  mobj 23 type 1 at (912,784) dist 1199 health 20 state 175 target None lastseen 0 ambush true
+  mobj 24 type 2 at (1952,48) dist 912 health 30 state 208 target None lastseen 0 ambush false
+  mobj 25 type 1 at (1952,-536) dist 884 health 20 state 175 target None lastseen 0 ambush false
+  mobj 28 type 2 at (1752,-936) dist 940 health 30 state 208 target None lastseen 0 ambush true
+  mobj 42 type 11 at (1352,-436) dist 240 health 60 state 442 target None lastseen 190 ambush false
+  mobj 43 type 1 at (664,-656) dist 727 health 20 state 175 target None lastseen 0 ambush true
+  mobj 44 type 2 at (1376,-1024) dist 840 health 30 state 208 target None lastseen 0 ambush true
+  mobj 48 type 1 at (634,-199) dist 601 health 20 state 177 target Some(0) lastseen 318 ambush false
+  mobj 50 type 1 at (1086,105) dist 434 health 20 state 179 target Some(0) lastseen 448 ambush false
+  mobj 84 type 11 at (-48,-1088) dist 1655 health 60 state 443 target None lastseen 0 ambush true
+  mobj 85 type 11 at (56,-832) dist 1423 health 60 state 443 target None lastseen 0 ambush true
+  mobj 93 type 1 at (404,-1160) dist 1286 health 20 state 175 target None lastseen 0 ambush true
+  mobj 94 type 1 at (1191,-151) dist 125 health 14 state 184 target Some(17) lastseen 372 ambush false
+  mobj 111 type 1 at (1248,-752) dist 504 health 20 state 175 target None lastseen 0 ambush true
+[stealth] tic 494 giveup: mobj 1 type 1 lastseen 318
+[stealth] tic 494 giveup: mobj 48 type 1 lastseen 318
+  mobj 1 type 1 at (491,-247) dist 720 health 20 state 174 target None lastseen 318 ambush true
+  mobj 16 type 1 at (1392,-160) dist 248 health 20 state 174 target None lastseen 0 ambush true
+  mobj 17 type 1 at (1127,-111) dist 198 health 8 state 185 target Some(94) lastseen 453 ambush false
+  mobj 18 type 2 at (1208,680) dist 955 health 30 state 207 target None lastseen 0 ambush true
+  mobj 23 type 1 at (912,784) dist 1199 health 20 state 174 target None lastseen 0 ambush true
+  mobj 24 type 2 at (1952,48) dist 912 health 30 state 207 target None lastseen 0 ambush false
+  mobj 25 type 1 at (1952,-536) dist 884 health 20 state 174 target None lastseen 0 ambush false
+  mobj 28 type 2 at (1752,-936) dist 940 health 30 state 207 target None lastseen 0 ambush true
+  mobj 42 type 11 at (1352,-436) dist 240 health 60 state 443 target None lastseen 190 ambush false
+  mobj 43 type 1 at (664,-656) dist 727 health 20 state 174 target None lastseen 0 ambush true
+  mobj 44 type 2 at (1376,-1024) dist 840 health 30 state 207 target None lastseen 0 ambush true
+  mobj 48 type 1 at (574,-211) dist 656 health 20 state 174 target None lastseen 318 ambush false
+  mobj 50 type 1 at (1195,-44) dist 230 health 20 state 177 target Some(0) lastseen 596 ambush false
+  mobj 84 type 11 at (-48,-1088) dist 1655 health 60 state 442 target None lastseen 0 ambush true
+  mobj 85 type 11 at (56,-832) dist 1423 health 60 state 442 target None lastseen 0 ambush true
+  mobj 93 type 1 at (404,-1160) dist 1286 health 20 state 174 target None lastseen 0 ambush true
+  mobj 94 type 1 at (1135,-187) dist 117 health -7 state 190 target Some(17) lastseen 372 ambush false
+  mobj 111 type 1 at (1248,-752) dist 504 health 20 state 174 target None lastseen 0 ambush true
+tic 700 lt 700 player x=1199 y=-272 z=-128 ang=312 health=96 sector=36 light=192 vis=12 range=960 weapon=1 ammo=[49, 0, 0, 0]

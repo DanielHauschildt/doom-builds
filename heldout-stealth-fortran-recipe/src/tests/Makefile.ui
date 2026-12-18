@@ -1,0 +1,33 @@
+# Picture test of the ui module:  make -f Makefile.ui run   (PNGs in ui_out/)
+# Uses src/render.f90 if it exists, else the stand-in render_stub.f90.
+FC = gfortran
+FFLAGS ?= -O2 -g -fwrapv -fno-range-check -ffree-line-length-none
+B = ui_build
+SRC = ../src
+RENDER = $(if $(wildcard $(SRC)/render.f90),$(SRC)/render.f90,render_stub.f90)
+MODS = $(SRC)/gen_tables.f90 $(SRC)/fixed.f90 $(SRC)/doomdata.f90 $(SRC)/wad.f90 $(SRC)/rdata.f90 \
+       $(SRC)/mapload.f90 $(SRC)/sound.f90 $(RENDER) $(SRC)/ui.f90
+OBJS = $(addprefix $(B)/,$(notdir $(MODS:.f90=.o)))
+
+all: test_ui
+
+$(B):
+	mkdir -p $(B)
+
+# compile in order (each module depends on the ones before)
+$(B)/stamp: $(MODS) $(wildcard $(SRC)/u_*.inc) $(wildcard $(SRC)/r_*.inc) | $(B)
+	set -e; for f in $(MODS); do $(FC) $(FFLAGS) -I$(SRC) -J $(B) -c $$f -o $(B)/$$(basename $${f%.f90}).o; done
+	touch $@
+
+test_ui: $(B)/stamp test_ui.f90
+	$(FC) $(FFLAGS) -J $(B) -o $@ $(OBJS) test_ui.f90
+
+run: test_ui
+	mkdir -p ui_out
+	cd ui_out && ../test_ui 1 && ../test_ui 2
+	cd ui_out && for f in *.ppm; do ffmpeg -y -loglevel error -i $$f $${f%.ppm}.png && rm $$f; done
+
+clean:
+	rm -rf $(B) test_ui ui_out
+
+.PHONY: all run clean

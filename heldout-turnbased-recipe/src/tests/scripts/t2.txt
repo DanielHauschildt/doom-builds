@@ -1,0 +1,4 @@
+# hold forward for 20 steps
+10 down up
+30 up up
+60 quit

@@ -1,0 +1,15 @@
+10 down up
+60 up up
+62 down ctrl
+70 up ctrl
+80 down right
+84 up right
+90 down up
+200 up up
+210 press space
+230 down ctrl
+300 up ctrl
+320 press 3
+330 down z
+380 up z
+400 quit

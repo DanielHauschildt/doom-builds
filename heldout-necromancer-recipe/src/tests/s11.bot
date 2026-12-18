@@ -1,0 +1,4 @@
+walk 130 256 40      # pick up the shotgun
+fire 100 1 normal    # kill the zombieman where it stands
+wait 300             # it rises: nearest visible candidate within 1024 is chosen
+end
