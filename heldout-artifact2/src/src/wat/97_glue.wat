@@ -1,0 +1,10 @@
+;; ---- glue between modules (written at integration) ----
+  ;; i-th touched line of the last position check (map module list)
+  (func $P_GetSpecHit (param $i i32) (result i32)
+    (i32.load (i32.add (global.get $mp_spechit) (i32.shl (local.get $i) (i32.const 2)))))
+  (func $HU_ChatOn (result i32) (global.get $hu_chat_on))
+  (func $HU_PriorityMessage (global.set $message_dontfuckwithme (i32.const 1)))
+  (func $R_TextureHeight (param $t i32) (result i32)
+    (i32.load offset=36 (i32.add (global.get $r_textures) (i32.mul (local.get $t) (i32.const 48)))))
+  (func $P_GivePower (param $p i32) (param $pw i32) (result i32) (call $w_GivePower (local.get $p) (local.get $pw)))
+  (func $G_CheatFeedKey (param $key i32) (call $G_CheatKey (local.get $key)))

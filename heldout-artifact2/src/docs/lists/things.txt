@@ -1,0 +1,137 @@
+0	player	None
+1	zombieman	3004
+2	shotgun guy	9
+3	arch-vile	64
+4	arch-vile fire	None
+5	revenant	66
+6	revenant missile	None
+7	smoke	None
+8	mancubus	67
+9	mancubus shot	None
+10	chaingunner	65
+11	imp	3001
+12	demon	3002
+13	spectre	58
+14	cacodemon	3005
+15	baron	3003
+16	baron shot	None
+17	hell knight	69
+18	lost soul	3006
+19	spider mastermind	7
+20	arachnotron	68
+21	cyberdemon	16
+22	pain elemental	71
+23	SS soldier	84
+24	Commander Keen	72
+25	Icon of Sin	88
+26	cube spitter	89
+27	cube target	87
+28	spawn cube	None
+29	spawn fire	None
+30	barrel	2035
+31	imp shot	None
+32	cacodemon shot	None
+33	rocket	None
+34	plasma shot	None
+35	BFG shot	None
+36	arachnotron shot	None
+37	bullet puff	None
+38	blood	None
+39	teleport fog	None
+40	item fog	None
+41	teleport destination	14
+42	BFG hit	None
+43	green armor	2018
+44	blue armor	2019
+45	health bonus	2014
+46	armor bonus	2015
+47	blue keycard	5
+48	red keycard	13
+49	yellow keycard	6
+50	yellow skull key	39
+51	red skull key	38
+52	blue skull key	40
+53	stimpack	2011
+54	medikit	2012
+55	soulsphere	2013
+56	invulnerability	2022
+57	berserk pack	2023
+58	partial invisibility	2024
+59	radiation suit	2025
+60	computer map	2026
+61	light visor	2045
+62	megasphere	83
+63	clip	2007
+64	box of bullets	2048
+65	rocket pickup	2010
+66	box of rockets	2046
+67	energy cell	2047
+68	cell pack	17
+69	shells	2008
+70	box of shells	2049
+71	backpack	8
+72	BFG pickup	2006
+73	chaingun pickup	2002
+74	chainsaw pickup	2005
+75	rocket launcher pickup	2003
+76	plasma rifle pickup	2004
+77	shotgun pickup	2001
+78	super shotgun pickup	82
+79	tall tech lamp	85
+80	short tech lamp	86
+81	floor lamp	2028
+82	tall green column	30
+83	short green column	31
+84	tall red column	32
+85	short red column	33
+86	red column with skull	37
+87	green column with heart	36
+88	evil eye	41
+89	floating skulls	42
+90	burnt tree	43
+91	tall blue torch	44
+92	tall green torch	45
+93	tall red torch	46
+94	short blue torch	55
+95	short green torch	56
+96	short red torch	57
+97	brown stump	47
+98	tech pillar	48
+99	candle	34
+100	candelabra	35
+101	twitching body	49
+102	hanging victim, arms out	50
+103	hanging victim, one leg	51
+104	hanging pair of legs	52
+105	hanging leg	53
+106	hanging victim, arms out, passable	59
+107	hanging pair of legs, passable	60
+108	hanging victim, one leg, passable	61
+109	hanging leg, passable	62
+110	twitching body, passable	63
+111	dead cacodemon	22
+112	dead player	15
+113	dead zombieman	18
+114	dead demon	21
+115	dead lost soul	23
+116	dead imp	20
+117	dead shotgun guy	19
+118	bloody mess	10
+119	bloody mess 2	12
+120	skull shish kebab	28
+121	pool of blood and flesh	24
+122	skull on a pole	27
+123	skulls and candles	29
+124	impaled body	25
+125	twitching impaled body	26
+126	big brown tree	54
+127	burning barrel	70
+128	hanging, no guts	73
+129	hanging, no guts or brain	74
+130	hanging torso, looking down	75
+131	hanging torso, open skull	76
+132	hanging torso, looking up	77
+133	hanging torso, no brain	78
+134	pool of blood	79
+135	small pool of blood	80
+136	pool of brains	81

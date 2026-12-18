@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Hellforge</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  #screen { position: absolute; image-rendering: pixelated; image-rendering: crisp-edges; background: #000; outline: none; }
+  #msg { position: absolute; left: 0; right: 0; top: 40%; text-align: center; color: #c8c8c8;
+    font: 16px monospace; white-space: pre-wrap; padding: 0 1em; pointer-events: none; }
+  #touch { position: absolute; inset: 0; display: none; pointer-events: none; }
+  #touch.on { display: block; }
+  .tc { position: absolute; pointer-events: auto; border: 2px solid rgba(255,255,255,.45); background: rgba(80,80,80,.28);
+    color: rgba(255,255,255,.8); font: bold 13px sans-serif; display: flex; align-items: center; justify-content: center;
+    border-radius: 50%; box-sizing: border-box; }
+  .tc.down { background: rgba(200,40,40,.45); }
+  #stick { left: 3vmin; bottom: 3vmin; width: 34vmin; height: 34vmin; }
+  #knob { position: absolute; width: 40%; height: 40%; left: 30%; top: 30%; border-radius: 50%; background: rgba(255,255,255,.35); pointer-events: none; }
+  #b_fire { right: 3vmin; bottom: 6vmin; width: 17vmin; height: 17vmin; }
+  #b_use { right: 22vmin; bottom: 3vmin; width: 13vmin; height: 13vmin; }
+  #b_weapon { right: 4vmin; bottom: 25vmin; width: 12vmin; height: 12vmin; font-size: 10px; }
+  #b_menu { left: 2vmin; top: 2vmin; width: 11vmin; height: 11vmin; border-radius: 20%; }
+  #b_enter { right: 2vmin; top: 2vmin; width: 11vmin; height: 11vmin; border-radius: 20%; font-size: 10px; }
+  #b_y { right: 15vmin; top: 2vmin; width: 11vmin; height: 11vmin; border-radius: 20%; }
+</style>
+</head>
+<body>
+<canvas id="screen" width="320" height="200" tabindex="0"></canvas>
+<div id="msg">Loading...</div>
+<div id="touch">
+  <div class="tc" id="stick"><div id="knob"></div></div>
+  <div class="tc" id="b_fire">FIRE</div>
+  <div class="tc" id="b_use">USE</div>
+  <div class="tc" id="b_weapon">WEAPON</div>
+  <div class="tc" id="b_menu">MENU</div>
+  <div class="tc" id="b_enter">ENTER</div>
+  <div class="tc" id="b_y">Y</div>
+</div>
+<script src="audio.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

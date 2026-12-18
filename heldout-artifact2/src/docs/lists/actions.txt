@@ -1,0 +1,74 @@
+1	BFG charge sound
+2	BFG rays
+3	Icon death explosions
+4	Icon ends level
+5	Icon explosion again
+6	Icon pain
+7	Icon wakes
+8	arachnotron shot
+9	arch-vile blast
+10	arch-vile chase
+11	arch-vile mark
+12	arch-vile start
+13	baron attack
+14	become passable
+15	cacodemon attack
+16	chaingunner keeps firing
+17	chaingunner shot
+18	chase
+19	chase with arachnotron step
+20	chase with hoof step
+21	chase with metal step
+22	check reload
+23	close super shotgun
+24	cube flies
+25	cube flies with sound
+26	cyberdemon rocket
+27	death cry
+28	demon bite
+29	explode
+30	face target
+31	fire BFG
+32	fire chaingun
+33	fire follows
+34	fire follows with crackle
+35	fire pistol
+36	fire plasma
+37	fire rocket
+38	fire shotgun
+39	fire starts
+40	fire super shotgun
+41	gib sound
+42	gun flash
+43	homing
+44	imp attack
+45	last Keen
+46	last boss
+47	light 1
+48	light 2
+49	light off
+50	load super shotgun
+51	look for a target
+52	lost soul charge
+53	lower weapon
+54	mancubus ready
+55	mancubus volley 1
+56	mancubus volley 2
+57	mancubus volley 3
+58	mastermind keeps firing
+59	open super shotgun
+60	pain elemental attack
+61	pain elemental death
+62	pain sound
+63	player death cry
+64	punch
+65	raise weapon
+66	refire
+67	revenant launch
+68	revenant punch
+69	revenant swing
+70	saw
+71	shotgun guy shot
+72	spit cube
+73	weapon ready
+74	zombieman shot

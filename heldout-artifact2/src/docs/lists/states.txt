@@ -1,0 +1,967 @@
+0	none	-1	None
+1	flash end	0	light off
+2	fist ready	1	weapon ready
+3	fist lower	1	lower weapon
+4	fist raise	1	raise weapon
+5	fist fire 1	4	None
+6	fist fire 2	4	punch
+7	fist fire 3	5	None
+8	fist fire 4	4	None
+9	fist fire 5	5	refire
+10	pistol ready	1	weapon ready
+11	pistol lower	1	lower weapon
+12	pistol raise	1	raise weapon
+13	pistol fire 1	4	None
+14	pistol fire 2	6	fire pistol
+15	pistol fire 3	4	None
+16	pistol fire 4	5	refire
+17	pistol flash	7	light 1
+18	shotgun ready	1	weapon ready
+19	shotgun lower	1	lower weapon
+20	shotgun raise	1	raise weapon
+21	shotgun fire 1	3	None
+22	shotgun fire 2	7	fire shotgun
+23	shotgun fire 3	5	None
+24	shotgun fire 4	5	None
+25	shotgun fire 5	4	None
+26	shotgun fire 6	5	None
+27	shotgun fire 7	5	None
+28	shotgun fire 8	3	None
+29	shotgun fire 9	7	refire
+30	shotgun flash 1	4	light 1
+31	shotgun flash 2	3	light 2
+32	super shotgun ready	1	weapon ready
+33	super shotgun lower	1	lower weapon
+34	super shotgun raise	1	raise weapon
+35	super shotgun fire 1	3	None
+36	super shotgun fire 2	7	fire super shotgun
+37	super shotgun fire 3	7	None
+38	super shotgun fire 4	7	check reload
+39	super shotgun fire 5	7	open super shotgun
+40	super shotgun fire 6	7	None
+41	super shotgun fire 7	7	load super shotgun
+42	super shotgun fire 8	6	None
+43	super shotgun fire 9	6	close super shotgun
+44	super shotgun fire 10	5	refire
+45	super shotgun unused 1	7	None
+46	super shotgun unused 2	3	None
+47	super shotgun flash 1	5	light 1
+48	super shotgun flash 2	4	light 2
+49	chaingun ready	1	weapon ready
+50	chaingun lower	1	lower weapon
+51	chaingun raise	1	raise weapon
+52	chaingun fire 1	4	fire chaingun
+53	chaingun fire 2	4	fire chaingun
+54	chaingun fire 3	0	refire
+55	chaingun flash 1	5	light 1
+56	chaingun flash 2	5	light 2
+57	rocket launcher ready	1	weapon ready
+58	rocket launcher lower	1	lower weapon
+59	rocket launcher raise	1	raise weapon
+60	rocket launcher fire 1	8	gun flash
+61	rocket launcher fire 2	12	fire rocket
+62	rocket launcher fire 3	0	refire
+63	rocket launcher flash 1	3	light 1
+64	rocket launcher flash 2	4	None
+65	rocket launcher flash 3	4	light 2
+66	rocket launcher flash 4	4	light 2
+67	chainsaw ready	4	weapon ready
+68	chainsaw ready 2	4	weapon ready
+69	chainsaw lower	1	lower weapon
+70	chainsaw raise	1	raise weapon
+71	chainsaw fire 1	4	saw
+72	chainsaw fire 2	4	saw
+73	chainsaw fire 3	0	refire
+74	plasma rifle ready	1	weapon ready
+75	plasma rifle lower	1	lower weapon
+76	plasma rifle raise	1	raise weapon
+77	plasma rifle fire 1	3	fire plasma
+78	plasma rifle fire 2	20	refire
+79	plasma rifle flash 1	4	light 1
+80	plasma rifle flash 2	4	light 1
+81	BFG ready	1	weapon ready
+82	BFG lower	1	lower weapon
+83	BFG raise	1	raise weapon
+84	BFG fire 1	20	BFG charge sound
+85	BFG fire 2	10	gun flash
+86	BFG fire 3	10	fire BFG
+87	BFG fire 4	20	refire
+88	BFG flash 1	11	light 1
+89	BFG flash 2	6	light 2
+90	blood 1	8	None
+91	blood 2	8	None
+92	blood 3	8	None
+93	bullet puff 1	4	None
+94	bullet puff 2	4	None
+95	bullet puff 3	4	None
+96	bullet puff 4	4	None
+97	imp shot 1	4	None
+98	imp shot 2	4	None
+99	imp shot burst 1	6	None
+100	imp shot burst 2	6	None
+101	imp shot burst 3	6	None
+102	cacodemon shot 1	4	None
+103	cacodemon shot 2	4	None
+104	cacodemon shot burst 1	6	None
+105	cacodemon shot burst 2	6	None
+106	cacodemon shot burst 3	6	None
+107	plasma shot	6	None
+108	plasma shot 2	6	None
+109	plasma shot burst	4	None
+110	plasma shot burst 2	4	None
+111	plasma shot burst 3	4	None
+112	plasma shot burst 4	4	None
+113	plasma shot burst 5	4	None
+114	rocket	1	None
+115	BFG shot	4	None
+116	BFG shot 2	4	None
+117	BFG shot burst	8	None
+118	BFG shot burst 2	8	None
+119	BFG shot burst 3	8	BFG rays
+120	BFG shot burst 4	8	None
+121	BFG shot burst 5	8	None
+122	BFG shot burst 6	8	None
+123	BFG hit	8	None
+124	BFG hit 2	8	None
+125	BFG hit 3	8	None
+126	BFG hit 4	8	None
+127	rocket burst 1	8	explode
+128	rocket burst 2	6	None
+129	rocket burst 3	4	None
+130	teleport fog	6	None
+131	teleport fog 01	6	None
+132	teleport fog 02	6	None
+133	teleport fog 2	6	None
+134	teleport fog 3	6	None
+135	teleport fog 4	6	None
+136	teleport fog 5	6	None
+137	teleport fog 6	6	None
+138	teleport fog 7	6	None
+139	teleport fog 8	6	None
+140	teleport fog 9	6	None
+141	teleport fog 10	6	None
+142	item fog	6	None
+143	item fog 01	6	None
+144	item fog 02	6	None
+145	item fog 2	6	None
+146	item fog 3	6	None
+147	item fog 4	6	None
+148	item fog 5	6	None
+149	player	-1	None
+150	player chase 1	4	None
+151	player chase 2	4	None
+152	player chase 3	4	None
+153	player chase 4	4	None
+154	player attack 1	12	None
+155	player attack 2	6	None
+156	player pain	4	None
+157	player pain 2	4	pain sound
+158	player death 1	10	None
+159	player death 2	10	player death cry
+160	player death 3	10	become passable
+161	player death 4	10	None
+162	player death 5	10	None
+163	player death 6	10	None
+164	player death 7	-1	None
+165	player gibbed 1	5	None
+166	player gibbed 2	5	gib sound
+167	player gibbed 3	5	become passable
+168	player gibbed 4	5	None
+169	player gibbed 5	5	None
+170	player gibbed 6	5	None
+171	player gibbed 7	5	None
+172	player gibbed 8	5	None
+173	player gibbed 9	-1	None
+174	zombieman idle	10	look for a target
+175	zombieman idle 2	10	look for a target
+176	zombieman chase 1	4	chase
+177	zombieman chase 2	4	chase
+178	zombieman chase 3	4	chase
+179	zombieman chase 4	4	chase
+180	zombieman chase 5	4	chase
+181	zombieman chase 6	4	chase
+182	zombieman chase 7	4	chase
+183	zombieman chase 8	4	chase
+184	zombieman attack 1	10	face target
+185	zombieman attack 2	8	zombieman shot
+186	zombieman attack 3	8	None
+187	zombieman pain	3	None
+188	zombieman pain 2	3	pain sound
+189	zombieman death 1	5	None
+190	zombieman death 2	5	death cry
+191	zombieman death 3	5	become passable
+192	zombieman death 4	5	None
+193	zombieman death 5	-1	None
+194	zombieman gibbed 1	5	None
+195	zombieman gibbed 2	5	gib sound
+196	zombieman gibbed 3	5	become passable
+197	zombieman gibbed 4	5	None
+198	zombieman gibbed 5	5	None
+199	zombieman gibbed 6	5	None
+200	zombieman gibbed 7	5	None
+201	zombieman gibbed 8	5	None
+202	zombieman gibbed 9	-1	None
+203	zombieman raise 1	5	None
+204	zombieman raise 2	5	None
+205	zombieman raise 3	5	None
+206	zombieman raise 4	5	None
+207	shotgun guy idle	10	look for a target
+208	shotgun guy idle 2	10	look for a target
+209	shotgun guy chase 1	3	chase
+210	shotgun guy chase 2	3	chase
+211	shotgun guy chase 3	3	chase
+212	shotgun guy chase 4	3	chase
+213	shotgun guy chase 5	3	chase
+214	shotgun guy chase 6	3	chase
+215	shotgun guy chase 7	3	chase
+216	shotgun guy chase 8	3	chase
+217	shotgun guy attack 1	10	face target
+218	shotgun guy attack 2	10	shotgun guy shot
+219	shotgun guy attack 3	10	None
+220	shotgun guy pain	3	None
+221	shotgun guy pain 2	3	pain sound
+222	shotgun guy death 1	5	None
+223	shotgun guy death 2	5	death cry
+224	shotgun guy death 3	5	become passable
+225	shotgun guy death 4	5	None
+226	shotgun guy death 5	-1	None
+227	shotgun guy gibbed 1	5	None
+228	shotgun guy gibbed 2	5	gib sound
+229	shotgun guy gibbed 3	5	become passable
+230	shotgun guy gibbed 4	5	None
+231	shotgun guy gibbed 5	5	None
+232	shotgun guy gibbed 6	5	None
+233	shotgun guy gibbed 7	5	None
+234	shotgun guy gibbed 8	5	None
+235	shotgun guy gibbed 9	-1	None
+236	shotgun guy raise 1	5	None
+237	shotgun guy raise 2	5	None
+238	shotgun guy raise 3	5	None
+239	shotgun guy raise 4	5	None
+240	shotgun guy raise 5	5	None
+241	arch-vile idle	10	look for a target
+242	arch-vile idle 2	10	look for a target
+243	arch-vile chase 1	2	arch-vile chase
+244	arch-vile chase 2	2	arch-vile chase
+245	arch-vile chase 3	2	arch-vile chase
+246	arch-vile chase 4	2	arch-vile chase
+247	arch-vile chase 5	2	arch-vile chase
+248	arch-vile chase 6	2	arch-vile chase
+249	arch-vile chase 7	2	arch-vile chase
+250	arch-vile chase 8	2	arch-vile chase
+251	arch-vile chase 9	2	arch-vile chase
+252	arch-vile chase 10	2	arch-vile chase
+253	arch-vile chase 11	2	arch-vile chase
+254	arch-vile chase 12	2	arch-vile chase
+255	arch-vile attack 1	0	arch-vile start
+256	arch-vile attack 2	10	face target
+257	arch-vile attack 3	8	arch-vile mark
+258	arch-vile attack 4	8	face target
+259	arch-vile attack 5	8	face target
+260	arch-vile attack 6	8	face target
+261	arch-vile attack 7	8	face target
+262	arch-vile attack 8	8	face target
+263	arch-vile attack 9	8	face target
+264	arch-vile attack 10	8	arch-vile blast
+265	arch-vile attack 11	20	None
+266	arch-vile heal 1	10	None
+267	arch-vile heal 2	10	None
+268	arch-vile heal 3	10	None
+269	arch-vile pain	5	None
+270	arch-vile pain 2	5	pain sound
+271	arch-vile death 1	7	None
+272	arch-vile death 2	7	death cry
+273	arch-vile death 3	7	become passable
+274	arch-vile death 4	7	None
+275	arch-vile death 5	7	None
+276	arch-vile death 6	7	None
+277	arch-vile death 7	7	None
+278	arch-vile death 8	5	None
+279	arch-vile death 9	5	None
+280	arch-vile death 10	-1	None
+281	arch-vile fire 1	2	fire starts
+282	arch-vile fire 2	2	fire follows
+283	arch-vile fire 3	2	fire follows
+284	arch-vile fire 4	2	fire follows
+285	arch-vile fire 5	2	fire follows with crackle
+286	arch-vile fire 6	2	fire follows
+287	arch-vile fire 7	2	fire follows
+288	arch-vile fire 8	2	fire follows
+289	arch-vile fire 9	2	fire follows
+290	arch-vile fire 10	2	fire follows
+291	arch-vile fire 11	2	fire follows
+292	arch-vile fire 12	2	fire follows
+293	arch-vile fire 13	2	fire follows
+294	arch-vile fire 14	2	fire follows
+295	arch-vile fire 15	2	fire follows
+296	arch-vile fire 16	2	fire follows
+297	arch-vile fire 17	2	fire follows
+298	arch-vile fire 18	2	fire follows
+299	arch-vile fire 19	2	fire follows with crackle
+300	arch-vile fire 20	2	fire follows
+301	arch-vile fire 21	2	fire follows
+302	arch-vile fire 22	2	fire follows
+303	arch-vile fire 23	2	fire follows
+304	arch-vile fire 24	2	fire follows
+305	arch-vile fire 25	2	fire follows
+306	arch-vile fire 26	2	fire follows
+307	arch-vile fire 27	2	fire follows
+308	arch-vile fire 28	2	fire follows
+309	arch-vile fire 29	2	fire follows
+310	arch-vile fire 30	2	fire follows
+311	smoke 1	4	None
+312	smoke 2	4	None
+313	smoke 3	4	None
+314	smoke 4	4	None
+315	smoke 5	4	None
+316	revenant missile	2	homing
+317	revenant missile 2	2	homing
+318	revenant missile burst 1	8	None
+319	revenant missile burst 2	6	None
+320	revenant missile burst 3	4	None
+321	revenant idle	10	look for a target
+322	revenant idle 2	10	look for a target
+323	revenant chase 1	2	chase
+324	revenant chase 2	2	chase
+325	revenant chase 3	2	chase
+326	revenant chase 4	2	chase
+327	revenant chase 5	2	chase
+328	revenant chase 6	2	chase
+329	revenant chase 7	2	chase
+330	revenant chase 8	2	chase
+331	revenant chase 9	2	chase
+332	revenant chase 10	2	chase
+333	revenant chase 11	2	chase
+334	revenant chase 12	2	chase
+335	revenant punch 1	0	face target
+336	revenant punch 2	6	revenant swing
+337	revenant punch 3	6	face target
+338	revenant punch 4	6	revenant punch
+339	revenant launch 1	0	face target
+340	revenant launch 2	10	face target
+341	revenant launch 3	10	revenant launch
+342	revenant launch 4	10	face target
+343	revenant pain	5	None
+344	revenant pain 2	5	pain sound
+345	revenant death 1	7	None
+346	revenant death 2	7	None
+347	revenant death 3	7	death cry
+348	revenant death 4	7	become passable
+349	revenant death 5	7	None
+350	revenant death 6	-1	None
+351	revenant raise 1	5	None
+352	revenant raise 2	5	None
+353	revenant raise 3	5	None
+354	revenant raise 4	5	None
+355	revenant raise 5	5	None
+356	revenant raise 6	5	None
+357	mancubus shot 1	4	None
+358	mancubus shot 2	4	None
+359	mancubus shot burst 1	8	None
+360	mancubus shot burst 2	6	None
+361	mancubus shot burst 3	4	None
+362	mancubus idle	15	look for a target
+363	mancubus idle 2	15	look for a target
+364	mancubus chase 1	4	chase
+365	mancubus chase 2	4	chase
+366	mancubus chase 3	4	chase
+367	mancubus chase 4	4	chase
+368	mancubus chase 5	4	chase
+369	mancubus chase 6	4	chase
+370	mancubus chase 7	4	chase
+371	mancubus chase 8	4	chase
+372	mancubus chase 9	4	chase
+373	mancubus chase 10	4	chase
+374	mancubus chase 11	4	chase
+375	mancubus chase 12	4	chase
+376	mancubus attack 1	20	mancubus ready
+377	mancubus attack 2	10	mancubus volley 1
+378	mancubus attack 3	5	face target
+379	mancubus attack 4	5	face target
+380	mancubus attack 5	10	mancubus volley 2
+381	mancubus attack 6	5	face target
+382	mancubus attack 7	5	face target
+383	mancubus attack 8	10	mancubus volley 3
+384	mancubus attack 9	5	face target
+385	mancubus attack 10	5	face target
+386	mancubus pain	3	None
+387	mancubus pain 2	3	pain sound
+388	mancubus death 1	6	None
+389	mancubus death 2	6	death cry
+390	mancubus death 3	6	become passable
+391	mancubus death 4	6	None
+392	mancubus death 5	6	None
+393	mancubus death 6	6	None
+394	mancubus death 7	6	None
+395	mancubus death 8	6	None
+396	mancubus death 9	6	None
+397	mancubus death 10	-1	last boss
+398	mancubus raise 1	5	None
+399	mancubus raise 2	5	None
+400	mancubus raise 3	5	None
+401	mancubus raise 4	5	None
+402	mancubus raise 5	5	None
+403	mancubus raise 6	5	None
+404	mancubus raise 7	5	None
+405	mancubus raise 8	5	None
+406	chaingunner idle	10	look for a target
+407	chaingunner idle 2	10	look for a target
+408	chaingunner chase 1	3	chase
+409	chaingunner chase 2	3	chase
+410	chaingunner chase 3	3	chase
+411	chaingunner chase 4	3	chase
+412	chaingunner chase 5	3	chase
+413	chaingunner chase 6	3	chase
+414	chaingunner chase 7	3	chase
+415	chaingunner chase 8	3	chase
+416	chaingunner attack 1	10	face target
+417	chaingunner attack 2	4	chaingunner shot
+418	chaingunner attack 3	4	chaingunner shot
+419	chaingunner attack 4	1	chaingunner keeps firing
+420	chaingunner pain	3	None
+421	chaingunner pain 2	3	pain sound
+422	chaingunner death 1	5	None
+423	chaingunner death 2	5	death cry
+424	chaingunner death 3	5	become passable
+425	chaingunner death 4	5	None
+426	chaingunner death 5	5	None
+427	chaingunner death 6	5	None
+428	chaingunner death 7	-1	None
+429	chaingunner gibbed 1	5	None
+430	chaingunner gibbed 2	5	gib sound
+431	chaingunner gibbed 3	5	become passable
+432	chaingunner gibbed 4	5	None
+433	chaingunner gibbed 5	5	None
+434	chaingunner gibbed 6	-1	None
+435	chaingunner raise 1	5	None
+436	chaingunner raise 2	5	None
+437	chaingunner raise 3	5	None
+438	chaingunner raise 4	5	None
+439	chaingunner raise 5	5	None
+440	chaingunner raise 6	5	None
+441	chaingunner raise 7	5	None
+442	imp idle	10	look for a target
+443	imp idle 2	10	look for a target
+444	imp chase 1	3	chase
+445	imp chase 2	3	chase
+446	imp chase 3	3	chase
+447	imp chase 4	3	chase
+448	imp chase 5	3	chase
+449	imp chase 6	3	chase
+450	imp chase 7	3	chase
+451	imp chase 8	3	chase
+452	imp attack 1	8	face target
+453	imp attack 2	8	face target
+454	imp attack 3	6	imp attack
+455	imp pain	2	None
+456	imp pain 2	2	pain sound
+457	imp death 1	8	None
+458	imp death 2	8	death cry
+459	imp death 3	6	None
+460	imp death 4	6	become passable
+461	imp death 5	-1	None
+462	imp gibbed 1	5	None
+463	imp gibbed 2	5	gib sound
+464	imp gibbed 3	5	None
+465	imp gibbed 4	5	become passable
+466	imp gibbed 5	5	None
+467	imp gibbed 6	5	None
+468	imp gibbed 7	5	None
+469	imp gibbed 8	-1	None
+470	imp raise 1	8	None
+471	imp raise 2	8	None
+472	imp raise 3	6	None
+473	imp raise 4	6	None
+474	imp raise 5	6	None
+475	demon idle	10	look for a target
+476	demon idle 2	10	look for a target
+477	demon chase 1	2	chase
+478	demon chase 2	2	chase
+479	demon chase 3	2	chase
+480	demon chase 4	2	chase
+481	demon chase 5	2	chase
+482	demon chase 6	2	chase
+483	demon chase 7	2	chase
+484	demon chase 8	2	chase
+485	demon attack 1	8	face target
+486	demon attack 2	8	face target
+487	demon attack 3	8	demon bite
+488	demon pain	2	None
+489	demon pain 2	2	pain sound
+490	demon death 1	8	None
+491	demon death 2	8	death cry
+492	demon death 3	4	None
+493	demon death 4	4	become passable
+494	demon death 5	4	None
+495	demon death 6	-1	None
+496	demon raise 1	5	None
+497	demon raise 2	5	None
+498	demon raise 3	5	None
+499	demon raise 4	5	None
+500	demon raise 5	5	None
+501	demon raise 6	5	None
+502	cacodemon idle	10	look for a target
+503	cacodemon chase 1	3	chase
+504	cacodemon attack 1	5	face target
+505	cacodemon attack 2	5	face target
+506	cacodemon attack 3	5	cacodemon attack
+507	cacodemon pain	3	None
+508	cacodemon pain 2	3	pain sound
+509	cacodemon pain 3	6	None
+510	cacodemon death 1	8	None
+511	cacodemon death 2	8	death cry
+512	cacodemon death 3	8	None
+513	cacodemon death 4	8	None
+514	cacodemon death 5	8	become passable
+515	cacodemon death 6	-1	None
+516	cacodemon raise 1	8	None
+517	cacodemon raise 2	8	None
+518	cacodemon raise 3	8	None
+519	cacodemon raise 4	8	None
+520	cacodemon raise 5	8	None
+521	cacodemon raise 6	8	None
+522	baron shot 1	4	None
+523	baron shot 2	4	None
+524	baron shot burst 1	6	None
+525	baron shot burst 2	6	None
+526	baron shot burst 3	6	None
+527	baron idle	10	look for a target
+528	baron idle 2	10	look for a target
+529	baron chase 1	3	chase
+530	baron chase 2	3	chase
+531	baron chase 3	3	chase
+532	baron chase 4	3	chase
+533	baron chase 5	3	chase
+534	baron chase 6	3	chase
+535	baron chase 7	3	chase
+536	baron chase 8	3	chase
+537	baron attack 1	8	face target
+538	baron attack 2	8	face target
+539	baron attack 3	8	baron attack
+540	baron pain	2	None
+541	baron pain 2	2	pain sound
+542	baron death 1	8	None
+543	baron death 2	8	death cry
+544	baron death 3	8	None
+545	baron death 4	8	become passable
+546	baron death 5	8	None
+547	baron death 6	8	None
+548	baron death 7	-1	last boss
+549	baron raise 1	8	None
+550	baron raise 2	8	None
+551	baron raise 3	8	None
+552	baron raise 4	8	None
+553	baron raise 5	8	None
+554	baron raise 6	8	None
+555	baron raise 7	8	None
+556	hell knight idle	10	look for a target
+557	hell knight idle 2	10	look for a target
+558	hell knight chase 1	3	chase
+559	hell knight chase 2	3	chase
+560	hell knight chase 3	3	chase
+561	hell knight chase 4	3	chase
+562	hell knight chase 5	3	chase
+563	hell knight chase 6	3	chase
+564	hell knight chase 7	3	chase
+565	hell knight chase 8	3	chase
+566	hell knight attack 1	8	face target
+567	hell knight attack 2	8	face target
+568	hell knight attack 3	8	baron attack
+569	hell knight pain	2	None
+570	hell knight pain 2	2	pain sound
+571	hell knight death 1	8	None
+572	hell knight death 2	8	death cry
+573	hell knight death 3	8	None
+574	hell knight death 4	8	become passable
+575	hell knight death 5	8	None
+576	hell knight death 6	8	None
+577	hell knight death 7	-1	None
+578	hell knight raise 1	8	None
+579	hell knight raise 2	8	None
+580	hell knight raise 3	8	None
+581	hell knight raise 4	8	None
+582	hell knight raise 5	8	None
+583	hell knight raise 6	8	None
+584	hell knight raise 7	8	None
+585	lost soul idle	10	look for a target
+586	lost soul idle 2	10	look for a target
+587	lost soul chase 1	6	chase
+588	lost soul chase 2	6	chase
+589	lost soul attack 1	10	face target
+590	lost soul attack 2	4	lost soul charge
+591	lost soul attack 3	4	None
+592	lost soul attack 4	4	None
+593	lost soul pain	3	None
+594	lost soul pain 2	3	pain sound
+595	lost soul death 1	6	None
+596	lost soul death 2	6	death cry
+597	lost soul death 3	6	None
+598	lost soul death 4	6	become passable
+599	lost soul death 5	6	None
+600	lost soul death 6	6	None
+601	spider mastermind idle	10	look for a target
+602	spider mastermind idle 2	10	look for a target
+603	spider mastermind chase 1	3	chase with metal step
+604	spider mastermind chase 2	3	chase
+605	spider mastermind chase 3	3	chase
+606	spider mastermind chase 4	3	chase
+607	spider mastermind chase 5	3	chase with metal step
+608	spider mastermind chase 6	3	chase
+609	spider mastermind chase 7	3	chase
+610	spider mastermind chase 8	3	chase
+611	spider mastermind chase 9	3	chase with metal step
+612	spider mastermind chase 10	3	chase
+613	spider mastermind chase 11	3	chase
+614	spider mastermind chase 12	3	chase
+615	spider mastermind attack 1	20	face target
+616	spider mastermind attack 2	4	shotgun guy shot
+617	spider mastermind attack 3	4	shotgun guy shot
+618	spider mastermind attack 4	1	mastermind keeps firing
+619	spider mastermind pain	3	None
+620	spider mastermind pain 2	3	pain sound
+621	spider mastermind death 1	20	death cry
+622	spider mastermind death 2	10	become passable
+623	spider mastermind death 3	10	None
+624	spider mastermind death 4	10	None
+625	spider mastermind death 5	10	None
+626	spider mastermind death 6	10	None
+627	spider mastermind death 7	10	None
+628	spider mastermind death 8	10	None
+629	spider mastermind death 9	10	None
+630	spider mastermind death 10	30	None
+631	spider mastermind death 11	-1	last boss
+632	arachnotron idle	10	look for a target
+633	arachnotron idle 2	10	look for a target
+634	arachnotron sight	20	None
+635	arachnotron chase 1	3	chase with arachnotron step
+636	arachnotron chase 2	3	chase
+637	arachnotron chase 3	3	chase
+638	arachnotron chase 4	3	chase
+639	arachnotron chase 5	3	chase
+640	arachnotron chase 6	3	chase
+641	arachnotron chase 7	3	chase with arachnotron step
+642	arachnotron chase 8	3	chase
+643	arachnotron chase 9	3	chase
+644	arachnotron chase 10	3	chase
+645	arachnotron chase 11	3	chase
+646	arachnotron chase 12	3	chase
+647	arachnotron attack 1	20	face target
+648	arachnotron attack 2	4	arachnotron shot
+649	arachnotron attack 3	4	None
+650	arachnotron attack 4	1	mastermind keeps firing
+651	arachnotron pain	3	None
+652	arachnotron pain 2	3	pain sound
+653	arachnotron death 1	20	death cry
+654	arachnotron death 2	7	become passable
+655	arachnotron death 3	7	None
+656	arachnotron death 4	7	None
+657	arachnotron death 5	7	None
+658	arachnotron death 6	7	None
+659	arachnotron death 7	-1	last boss
+660	arachnotron raise 1	5	None
+661	arachnotron raise 2	5	None
+662	arachnotron raise 3	5	None
+663	arachnotron raise 4	5	None
+664	arachnotron raise 5	5	None
+665	arachnotron raise 6	5	None
+666	arachnotron raise 7	5	None
+667	arachnotron shot	5	None
+668	arachnotron shot 2	5	None
+669	arachnotron shot burst	5	None
+670	arachnotron shot burst 2	5	None
+671	arachnotron shot burst 3	5	None
+672	arachnotron shot burst 4	5	None
+673	arachnotron shot burst 5	5	None
+674	cyberdemon idle	10	look for a target
+675	cyberdemon idle 2	10	look for a target
+676	cyberdemon chase 1	3	chase with hoof step
+677	cyberdemon chase 2	3	chase
+678	cyberdemon chase 3	3	chase
+679	cyberdemon chase 4	3	chase
+680	cyberdemon chase 5	3	chase
+681	cyberdemon chase 6	3	chase
+682	cyberdemon chase 7	3	chase with metal step
+683	cyberdemon chase 8	3	chase
+684	cyberdemon attack 1	6	face target
+685	cyberdemon attack 2	12	cyberdemon rocket
+686	cyberdemon attack 3	12	face target
+687	cyberdemon attack 4	12	cyberdemon rocket
+688	cyberdemon attack 5	12	face target
+689	cyberdemon attack 6	12	cyberdemon rocket
+690	cyberdemon pain	10	pain sound
+691	cyberdemon death 1	10	None
+692	cyberdemon death 2	10	death cry
+693	cyberdemon death 3	10	None
+694	cyberdemon death 4	10	None
+695	cyberdemon death 5	10	None
+696	cyberdemon death 6	10	become passable
+697	cyberdemon death 7	10	None
+698	cyberdemon death 8	10	None
+699	cyberdemon death 9	30	None
+700	cyberdemon death 10	-1	last boss
+701	pain elemental idle	10	look for a target
+702	pain elemental chase 1	3	chase
+703	pain elemental chase 2	3	chase
+704	pain elemental chase 3	3	chase
+705	pain elemental chase 4	3	chase
+706	pain elemental chase 5	3	chase
+707	pain elemental chase 6	3	chase
+708	pain elemental attack 1	5	face target
+709	pain elemental attack 2	5	face target
+710	pain elemental attack 3	5	face target
+711	pain elemental attack 4	0	pain elemental attack
+712	pain elemental pain	6	None
+713	pain elemental pain 2	6	pain sound
+714	pain elemental death 1	8	None
+715	pain elemental death 2	8	death cry
+716	pain elemental death 3	8	None
+717	pain elemental death 4	8	None
+718	pain elemental death 5	8	pain elemental death
+719	pain elemental death 6	8	None
+720	pain elemental raise 1	8	None
+721	pain elemental raise 2	8	None
+722	pain elemental raise 3	8	None
+723	pain elemental raise 4	8	None
+724	pain elemental raise 5	8	None
+725	pain elemental raise 6	8	None
+726	SS soldier idle	10	look for a target
+727	SS soldier idle 2	10	look for a target
+728	SS soldier chase 1	3	chase
+729	SS soldier chase 2	3	chase
+730	SS soldier chase 3	3	chase
+731	SS soldier chase 4	3	chase
+732	SS soldier chase 5	3	chase
+733	SS soldier chase 6	3	chase
+734	SS soldier chase 7	3	chase
+735	SS soldier chase 8	3	chase
+736	SS soldier attack 1	10	face target
+737	SS soldier attack 2	10	face target
+738	SS soldier attack 3	4	chaingunner shot
+739	SS soldier attack 4	6	face target
+740	SS soldier attack 5	4	chaingunner shot
+741	SS soldier attack 6	1	chaingunner keeps firing
+742	SS soldier pain	3	None
+743	SS soldier pain 2	3	pain sound
+744	SS soldier death 1	5	None
+745	SS soldier death 2	5	death cry
+746	SS soldier death 3	5	become passable
+747	SS soldier death 4	5	None
+748	SS soldier death 5	-1	None
+749	SS soldier gibbed 1	5	None
+750	SS soldier gibbed 2	5	gib sound
+751	SS soldier gibbed 3	5	become passable
+752	SS soldier gibbed 4	5	None
+753	SS soldier gibbed 5	5	None
+754	SS soldier gibbed 6	5	None
+755	SS soldier gibbed 7	5	None
+756	SS soldier gibbed 8	5	None
+757	SS soldier gibbed 9	-1	None
+758	SS soldier raise 1	5	None
+759	SS soldier raise 2	5	None
+760	SS soldier raise 3	5	None
+761	SS soldier raise 4	5	None
+762	SS soldier raise 5	5	None
+763	Commander Keen idle	-1	None
+764	Commander Keen death	6	None
+765	Commander Keen death 2	6	None
+766	Commander Keen death 3	6	death cry
+767	Commander Keen death 4	6	None
+768	Commander Keen death 5	6	None
+769	Commander Keen death 6	6	None
+770	Commander Keen death 7	6	None
+771	Commander Keen death 8	6	None
+772	Commander Keen death 9	6	None
+773	Commander Keen death 10	6	None
+774	Commander Keen death 11	6	last Keen
+775	Commander Keen death 12	-1	None
+776	Commander Keen pain	4	None
+777	Commander Keen pain 2	8	pain sound
+778	Icon of Sin	-1	None
+779	Icon of Sin pain	36	Icon pain
+780	Icon of Sin death 1	100	Icon death explosions
+781	Icon of Sin death 2	10	None
+782	Icon of Sin death 3	10	None
+783	Icon of Sin death 4	-1	Icon ends level
+784	cube spitter	10	look for a target
+785	cube spitter awake	181	Icon wakes
+786	cube spitter 1	150	spit cube
+787	spawn cube 1	3	cube flies with sound
+788	spawn cube 2	3	cube flies
+789	spawn cube 3	3	cube flies
+790	spawn cube 4	3	cube flies
+791	spawn fire 1	4	fire follows
+792	spawn fire 2	4	fire follows
+793	spawn fire 3	4	fire follows
+794	spawn fire 4	4	fire follows
+795	spawn fire 5	4	fire follows
+796	spawn fire 6	4	fire follows
+797	spawn fire 7	4	fire follows
+798	spawn fire 8	4	fire follows
+799	Icon explosion 1	10	None
+800	Icon explosion 2	10	None
+801	Icon explosion 3	10	Icon explosion again
+802	green armor	6	None
+803	green armor 2	7	None
+804	blue armor	6	None
+805	blue armor 2	6	None
+806	barrel 1	6	None
+807	barrel 2	6	None
+808	barrel explosion	5	None
+809	barrel explosion 2	5	death cry
+810	barrel explosion 3	5	None
+811	barrel explosion 4	10	explode
+812	barrel explosion 5	10	None
+813	burning barrel 1	4	None
+814	burning barrel 2	4	None
+815	burning barrel 3	4	None
+816	health bonus	6	None
+817	health bonus 2	6	None
+818	health bonus 3	6	None
+819	health bonus 4	6	None
+820	health bonus 5	6	None
+821	health bonus 6	6	None
+822	armor bonus	6	None
+823	armor bonus 2	6	None
+824	armor bonus 3	6	None
+825	armor bonus 4	6	None
+826	armor bonus 5	6	None
+827	armor bonus 6	6	None
+828	blue keycard	10	None
+829	blue keycard 2	10	None
+830	red keycard	10	None
+831	red keycard 2	10	None
+832	yellow keycard	10	None
+833	yellow keycard 2	10	None
+834	blue skull key	10	None
+835	blue skull key 2	10	None
+836	red skull key	10	None
+837	red skull key 2	10	None
+838	yellow skull key	10	None
+839	yellow skull key 2	10	None
+840	stimpack	-1	None
+841	medikit	-1	None
+842	soulsphere	6	None
+843	soulsphere 2	6	None
+844	soulsphere 3	6	None
+845	soulsphere 4	6	None
+846	soulsphere 5	6	None
+847	soulsphere 6	6	None
+848	invulnerability	6	None
+849	invulnerability 2	6	None
+850	invulnerability 3	6	None
+851	invulnerability 4	6	None
+852	berserk pack	-1	None
+853	partial invisibility	6	None
+854	partial invisibility 2	6	None
+855	partial invisibility 3	6	None
+856	partial invisibility 4	6	None
+857	megasphere	6	None
+858	megasphere 2	6	None
+859	megasphere 3	6	None
+860	megasphere 4	6	None
+861	radiation suit	-1	None
+862	computer map	6	None
+863	computer map 2	6	None
+864	computer map 3	6	None
+865	computer map 4	6	None
+866	computer map 5	6	None
+867	computer map 6	6	None
+868	light visor	6	None
+869	light visor 2	6	None
+870	clip	-1	None
+871	box of bullets	-1	None
+872	rocket pickup	-1	None
+873	box of rockets	-1	None
+874	energy cell	-1	None
+875	cell pack	-1	None
+876	shells	-1	None
+877	box of shells	-1	None
+878	backpack	-1	None
+879	BFG pickup	-1	None
+880	chaingun pickup	-1	None
+881	chainsaw pickup	-1	None
+882	rocket launcher pickup	-1	None
+883	plasma rifle pickup	-1	None
+884	shotgun pickup	-1	None
+885	super shotgun pickup	-1	None
+886	floor lamp	-1	None
+887	floor lamp 2	-1	None
+888	twitching body	10	None
+889	twitching body 2	15	None
+890	twitching body 3	8	None
+891	twitching body 4	6	None
+892	twitching body 5	-1	None
+893	twitching body 6	-1	None
+894	skull shish kebab	-1	None
+895	crushed remains	-1	None
+896	skull on a pole	-1	None
+897	skulls and candles	6	None
+898	skulls and candles 2	6	None
+899	impaled body	-1	None
+900	twitching impaled body	6	None
+901	twitching impaled body 2	8	None
+902	hanging victim, arms out	-1	None
+903	hanging victim, one leg	-1	None
+904	hanging pair of legs	-1	None
+905	hanging leg	-1	None
+906	brown stump	-1	None
+907	tall green column	-1	None
+908	short green column	-1	None
+909	tall red column	-1	None
+910	short red column	-1	None
+911	candle	-1	None
+912	candelabra	-1	None
+913	red column with skull	-1	None
+914	burnt tree	-1	None
+915	big brown tree	-1	None
+916	tech pillar	-1	None
+917	evil eye	6	None
+918	evil eye 2	6	None
+919	evil eye 3	6	None
+920	evil eye 4	6	None
+921	floating skulls	6	None
+922	floating skulls 2	6	None
+923	floating skulls 3	6	None
+924	green column with heart	14	None
+925	green column with heart 2	14	None
+926	tall blue torch	4	None
+927	tall blue torch 2	4	None
+928	tall blue torch 3	4	None
+929	tall blue torch 4	4	None
+930	tall green torch	4	None
+931	tall green torch 2	4	None
+932	tall green torch 3	4	None
+933	tall green torch 4	4	None
+934	tall red torch	4	None
+935	tall red torch 2	4	None
+936	tall red torch 3	4	None
+937	tall red torch 4	4	None
+938	short blue torch	4	None
+939	short blue torch 2	4	None
+940	short blue torch 3	4	None
+941	short blue torch 4	4	None
+942	short green torch	4	None
+943	short green torch 2	4	None
+944	short green torch 3	4	None
+945	short green torch 4	4	None
+946	short red torch	4	None
+947	short red torch 2	4	None
+948	short red torch 3	4	None
+949	short red torch 4	4	None
+950	hanging, no guts	-1	None
+951	hanging, no guts or brain	-1	None
+952	hanging torso, looking down	-1	None
+953	hanging torso, open skull	-1	None
+954	hanging torso, looking up	-1	None
+955	hanging torso, no brain	-1	None
+956	pool of blood	-1	None
+957	small pool of blood	-1	None
+958	pool of brains	-1	None
+959	tall tech lamp	4	None
+960	tall tech lamp 2	4	None
+961	tall tech lamp 3	4	None
+962	tall tech lamp 4	4	None
+963	short tech lamp	4	None
+964	short tech lamp 2	4	None
+965	short tech lamp 3	4	None
+966	short tech lamp 4	4	None

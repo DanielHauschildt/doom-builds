@@ -1,0 +1,298 @@
+0	pickup green armor
+1	pickup blue armor
+2	pickup health bonus
+3	pickup armor bonus
+4	pickup stimpack
+5	pickup medikit when badly hurt
+6	pickup medikit
+7	pickup soulsphere
+8	pickup megasphere
+9	pickup blue keycard
+10	pickup yellow keycard
+11	pickup red keycard
+12	pickup blue skull key
+13	pickup yellow skull key
+14	pickup red skull key
+15	pickup invulnerability
+16	pickup berserk pack
+17	pickup partial invisibility
+18	pickup radiation suit
+19	pickup computer map
+20	pickup light visor
+21	pickup clip
+22	pickup box of bullets
+23	pickup rocket
+24	pickup box of rockets
+25	pickup energy cell
+26	pickup cell pack
+27	pickup shells
+28	pickup box of shells
+29	pickup backpack
+30	pickup BFG
+31	pickup chaingun
+32	pickup chainsaw
+33	pickup rocket launcher
+34	pickup plasma rifle
+35	pickup shotgun
+36	pickup super shotgun
+37	need blue key for switch
+38	need blue key for door
+39	need red key for switch
+40	need red key for door
+41	need yellow key for switch
+42	need yellow key for door
+43	game saved
+44	messages off
+45	messages on
+46	high detail
+47	low detail
+48	follow mode on
+49	follow mode off
+50	grid on
+51	grid off
+52	marked spot
+53	marks cleared
+54	cheat music
+55	cheat no such music
+56	cheat god mode on
+57	cheat god mode off
+58	cheat weapons and keys
+59	cheat weapons
+60	cheat no clipping on
+61	cheat no clipping off
+62	cheat power-up list
+63	cheat power-up toggled
+64	cheat chainsaw
+65	cheat changing level
+66	gamma 0
+67	gamma 1
+68	gamma 2
+69	gamma 3
+70	gamma 4
+71	cheat position
+72	screenshot
+73	turbo
+74	save name in network game
+75	note load in network game
+76	note quickload in network game
+77	note no quicksave slot
+78	note save without game
+79	ask quicksave
+80	ask quickload
+81	note new game in network game
+82	ask nightmare
+83	note shareware
+84	note end network game
+85	ask end game
+86	empty slot
+87	quit ending
+88	quit Doom I 0
+89	quit Doom I 1
+90	quit Doom I 2
+91	quit Doom I 3
+92	quit Doom I 4
+93	quit Doom I 5
+94	quit Doom I 6
+95	quit Doom I 7
+96	quit Doom II 0
+97	quit Doom II 1
+98	quit Doom II 2
+99	quit Doom II 3
+100	quit Doom II 4
+101	quit Doom II 5
+102	quit Doom II 6
+103	quit Doom II 7
+104	chat unsent
+105	chat player 0
+106	chat player 1
+107	chat player 2
+108	chat player 3
+109	chat to yourself 1
+110	chat to yourself 2
+111	chat to yourself 3
+112	chat to yourself 4
+113	chat to yourself 5
+114	chat macro 0
+115	chat macro 1
+116	chat macro 2
+117	chat macro 3
+118	chat macro 4
+119	chat macro 5
+120	chat macro 6
+121	chat macro 7
+122	chat macro 8
+123	chat macro 9
+124	title E1M1
+125	title E1M2
+126	title E1M3
+127	title E1M4
+128	title E1M5
+129	title E1M6
+130	title E1M7
+131	title E1M8
+132	title E1M9
+133	title E2M1
+134	title E2M2
+135	title E2M3
+136	title E2M4
+137	title E2M5
+138	title E2M6
+139	title E2M7
+140	title E2M8
+141	title E2M9
+142	title E3M1
+143	title E3M2
+144	title E3M3
+145	title E3M4
+146	title E3M5
+147	title E3M6
+148	title E3M7
+149	title E3M8
+150	title E3M9
+151	title E4M1
+152	title E4M2
+153	title E4M3
+154	title E4M4
+155	title E4M5
+156	title E4M6
+157	title E4M7
+158	title E4M8
+159	title E4M9
+160	title episode 5
+161	title MAP01
+162	title MAP02
+163	title MAP03
+164	title MAP04
+165	title MAP05
+166	title MAP06
+167	title MAP07
+168	title MAP08
+169	title MAP09
+170	title MAP10
+171	title MAP11
+172	title MAP12
+173	title MAP13
+174	title MAP14
+175	title MAP15
+176	title MAP16
+177	title MAP17
+178	title MAP18
+179	title MAP19
+180	title MAP20
+181	title MAP21
+182	title MAP22
+183	title MAP23
+184	title MAP24
+185	title MAP25
+186	title MAP26
+187	title MAP27
+188	title MAP28
+189	title MAP29
+190	title MAP30
+191	title MAP31
+192	title MAP32
+193	title Plutonia MAP01
+194	title Plutonia MAP02
+195	title Plutonia MAP03
+196	title Plutonia MAP04
+197	title Plutonia MAP05
+198	title Plutonia MAP06
+199	title Plutonia MAP07
+200	title Plutonia MAP08
+201	title Plutonia MAP09
+202	title Plutonia MAP10
+203	title Plutonia MAP11
+204	title Plutonia MAP12
+205	title Plutonia MAP13
+206	title Plutonia MAP14
+207	title Plutonia MAP15
+208	title Plutonia MAP16
+209	title Plutonia MAP17
+210	title Plutonia MAP18
+211	title Plutonia MAP19
+212	title Plutonia MAP20
+213	title Plutonia MAP21
+214	title Plutonia MAP22
+215	title Plutonia MAP23
+216	title Plutonia MAP24
+217	title Plutonia MAP25
+218	title Plutonia MAP26
+219	title Plutonia MAP27
+220	title Plutonia MAP28
+221	title Plutonia MAP29
+222	title Plutonia MAP30
+223	title Plutonia MAP31
+224	title Plutonia MAP32
+225	title TNT MAP01
+226	title TNT MAP02
+227	title TNT MAP03
+228	title TNT MAP04
+229	title TNT MAP05
+230	title TNT MAP06
+231	title TNT MAP07
+232	title TNT MAP08
+233	title TNT MAP09
+234	title TNT MAP10
+235	title TNT MAP11
+236	title TNT MAP12
+237	title TNT MAP13
+238	title TNT MAP14
+239	title TNT MAP15
+240	title TNT MAP16
+241	title TNT MAP17
+242	title TNT MAP18
+243	title TNT MAP19
+244	title TNT MAP20
+245	title TNT MAP21
+246	title TNT MAP22
+247	title TNT MAP23
+248	title TNT MAP24
+249	title TNT MAP25
+250	title TNT MAP26
+251	title TNT MAP27
+252	title TNT MAP28
+253	title TNT MAP29
+254	title TNT MAP30
+255	title TNT MAP31
+256	title TNT MAP32
+257	finale E1
+258	finale E2
+259	finale E3
+260	finale E4
+261	finale MAP06
+262	finale MAP11
+263	finale MAP20
+264	finale MAP30
+265	finale MAP15
+266	finale MAP31
+267	finale Plutonia MAP06
+268	finale Plutonia MAP11
+269	finale Plutonia MAP20
+270	finale Plutonia MAP30
+271	finale Plutonia MAP15
+272	finale Plutonia MAP31
+273	finale TNT MAP06
+274	finale TNT MAP11
+275	finale TNT MAP20
+276	finale TNT MAP30
+277	finale TNT MAP15
+278	finale TNT MAP31
+279	cast zombieman
+280	cast shotgun guy
+281	cast chaingunner
+282	cast imp
+283	cast demon
+284	cast lost soul
+285	cast cacodemon
+286	cast hell knight
+287	cast baron
+288	cast arachnotron
+289	cast pain elemental
+290	cast revenant
+291	cast mancubus
+292	cast arch-vile
+293	cast spider mastermind
+294	cast cyberdemon
+295	cast player
+296	startup developer mode
+297	startup CD-ROM
