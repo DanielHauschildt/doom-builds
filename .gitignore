@@ -8,3 +8,4 @@ heldout-wat/src/build/
 *.o
 *.mod
 heldout-fortran-recipe/src/src/doom-fortran
+heldout-turnbased-fortran-recipe/src/build/
