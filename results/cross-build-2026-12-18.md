@@ -1,0 +1,104 @@
+# Cross-build comparison, DEMO1 (2026-12-18)
+
+Six engines built from the same spec, compared only with each other (no reference output, no reference hashes):
+rust, fast, fortran, prolog, forth, fast-relaxed (`~/work/doom-builds/bin/heldout-<b>-recipe`). All runs used
+`-timedemo demo1` with no window. Montage: `cross-build-demo1.png` (freedoom2 first, then freedoom1; one row per
+tic, one column per build). Work files: `/tmp/claude-1000/s/249095902429/scratchpad/xbuild/`.
+
+## Method
+
+- **Pictures per game tic.**
+  - rust (`DOOMRS_SHOTS`), fast (`DOOM_SHOT`, `-threads 1`) and forth (`-shot <tic>`) are keyed by game tic.
+  - fortran (`-shotdir -shotevery 1`) and prolog (`-framedump`) number every shown picture from 1. Both show 43
+    pictures (first picture plus melt) before tic 3, so picture = tic + 41. The offset is the same in both demos.
+  - fast-relaxed (`-dumpframes`) is mapped with its own `-framehash` output (frame → tic), taking the last
+    picture of each tic.
+  - The alignment was checked at every sampled tic. The chosen picture matches the other builds exactly (fortran:
+    0.000 %), and the pictures at ±1 differ by 27–67 %, so there is no off-by-one.
+- **Colour.** The builds turn palette indices into RGB differently:
+  - fast and fast-relaxed write raw PLAYPAL.
+  - rust applies gamma table 0.
+  - fortran, prolog and forth apply gamma table 0 and then `& 252` (6-bit DAC).
+  - Before comparing, all images were mapped to that last form, the visible 6-bit VGA colour. Without this step,
+    every pair looks 7–99 % different.
+- **Metric.** The percent of the 64,000 pixels whose canonical colour differs.
+- **Game state per tic.** The rust `DOOMRS_HASH` trace (random index, x, y, health per tic) was compared with the
+  prolog `-statehash` trace and the forth `-tichash` trace. The fields were compared, not the hashes.
+
+## freedoom2.wad DEMO1 (MAP03, 2664 tics): % differing pixels
+
+| pair | 35 | 500 | 1000 | 1500 | 2000 | 2600 |
+|---|---|---|---|---|---|---|
+| rust · fast · fortran · forth (all 6 pairs) | 0 | 0 | 0 | 0 | 0 | 0 |
+| prolog vs each of those four | 1.416 | 1.416 | 1.416 | 1.416 | 1.416 | 1.416 |
+| fast-relaxed vs each of the four | 0.011 | 0.011 | 0.111 | 0.011 | 0.025 | 0.025 |
+| prolog vs fast-relaxed | 1.427 | 1.427 | 1.527 | 1.427 | 1.441 | 1.441 |
+
+Over every picture (tics 3–2664, the frame-dumping builds): fortran and prolog differ in 2661 of 2662 pictures,
+always by the same 906 pixels. Their first difference is at tic 4. fortran and fast-relaxed differ in every picture:
+the median is 16 pixels, and the most is 13.3 % at tic 3, the first picture after the melt.
+
+**End state.** All six agree:
+- The player dies at tic 2601 (fast, fortran; forth's report says 2602 in level time).
+- At the end: health 0, kills 33/73, items 22/29, secrets 0/3, position (1468, −316), random index 51 (rust, forth,
+  prolog).
+- prolog = rust and forth = rust in random index, position and health on every one of the 2663 tics.
+
+## freedoom1.wad DEMO1 (E1M6, 7117 tics): % differing pixels
+
+| pair | 35 | 500 | 1000 | 1500 | 2000 | 2600 | 5000 | 7000 |
+|---|---|---|---|---|---|---|---|---|
+| rust · fast · fortran (all 3 pairs) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| prolog vs rust/fast/fortran | 1.416 | 1.416 | 1.416 | 1.416 | 1.416 | 1.416 | 1.416 | 1.416 |
+| fast-relaxed vs rust/fast/fortran | 0.103 | 0.011 | 0.111 | 0.011 | 0.011 | 0.069 | 0.025 | 0.116 |
+| forth vs rust/fast/fortran | 1.967 | 1.434 | 0 | 59.6 | 100 | 66.0 | 65.1 | 100 |
+| prolog vs forth | 3.383 | 2.850 | 1.416 | 61.1 | 100 | 67.4 | 66.5 | 100 |
+| prolog vs fast-relaxed | 1.519 | 1.427 | 1.527 | 1.427 | 1.427 | 1.484 | 1.441 | 1.531 |
+| forth vs fast-relaxed | 2.070 | 1.445 | 0.111 | 59.65 | 100 | 65.99 | 65.05 | 100 |
+
+**End state.** Five builds agree:
+- rust, fast, fortran, prolog and fast-relaxed: the player dies at tic 7041. At the end: health 0, kills 86/192,
+  items 18/60, secrets 0/4, position (−1548, −1503), random index 77.
+- prolog = rust on all 7117 tics.
+- fast-relaxed prints only health (0) and level time (7117). Its agreement comes from those and from its pictures,
+  including the status bar at tic 7000.
+
+forth is different:
+- It ends with level time 450, health 43, kills 3, position (70, 170) and random index 5.
+- Its player dies at tic 1973 and stays dead until a use press at tic 6668 restarts the level.
+
+## Findings
+
+1. **rust, fast, fortran and forth are pixel-identical** at every sampled tic of freedoom2 DEMO1.
+   - rust, fast and fortran are also identical on all of freedoom1 DEMO1.
+   - Four languages and two separate Rust code bases agree exactly, including status bar, face, messages and
+     palette flashes. This is strong evidence that the spec pins these rules down.
+2. **prolog matches the others in game state on every tic of both demos.** Its pictures differ by a constant 906
+   pixels (1.416 %) from tic 4 on:
+   - The pixels are rows 9–15, x 13–306: the top edge and top corners of the green view-border bevel are missing.
+   - Tic 3, the first picture after the melt, is identical.
+   - Likely cause: the restore of the border strip behind the message line (10 §0.5 / §2) covers too many rows, or
+     restores from a background without the bevel. The bevel is lost after the first full border draw.
+3. **forth leaves the others on freedoom1 DEMO1 at tic 1101.**
+   - At that tic forth's random index runs 12 numbers ahead (95 vs 83). y differs from tic 1139, x from 1215 and
+     health from 1592.
+   - A spectre and a demon type are awake near the player (forth `-dumpat 1101`). The rule could not be pinned down
+     without more tracing.
+   - The other five builds agree, so this is most likely a forth bug, not a spec gap. forth's REPORT.md already
+     suspects that this demo goes out of step.
+4. **forth also draws the sky differently on E1M6** (freedoom1), from the first tics: 1.97 % at tic 35, 1.43 % at
+   tic 500.
+   - The others show the light grey Freedoom SKY1 above the windows. forth shows a brown, striped picture there.
+   - This happens before the game state splits, so it is a separate rendering difference. Its sky choice code
+     (`game.fs:190`) looks right, so the cause is more likely in the sky column lookup.
+   - Doom II MAP03 matches exactly.
+5. **fast-relaxed differs only where its variant allows.**
+   - The differences are 0.01–0.12 % per picture, with a peak of 9.7–13.3 % in the first pictures after the melt.
+     These are free "undrawn" pixels at the top left of the view and a band near the floor, and shadow (fuzz)
+     pixels.
+   - Its game state equals the others: the same deaths and end states.
+6. **The number of melt pictures in `-timedemo` is not the same in every build.**
+   - fortran and prolog show 43 pictures before tic 3 (the first picture plus the melt). fast-relaxed shows 37.
+   - rust, fast and forth finish the melt at once, which 09 §14.2 allows.
+   - It is display-only, but 09 §14.2 / 01 §3.6 leave the melt step count in `-timedemo` open. That is a spec gap if
+     picture counts should be comparable.
