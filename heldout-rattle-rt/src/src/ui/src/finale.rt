@@ -1,0 +1,627 @@
+//! Finale: text, Doom 1 end pictures, Doom II cast (spec 10 §6).
+
+use crate::video::{upper, Gfx, Patch, NOPATCH, SCREENWIDTH};
+use crate::{Event, Request, Ui};
+use game::snd::{change_music, start_sound, SoundOrigin};
+use game::wad::{name_str, rd_i32, rd_u8, uidx, Wad};
+use game::world::{GameAction, GameMission, GameMode, GameState, GameVersion, World, MAXPLAYERS};
+use info::sounds::*;
+use info::texts::*;
+use info::things::*;
+
+const TEXTSPEED: i32 = 3;
+const TEXTWAIT: i32 = 250;
+
+/// The player's first attack state (`player attack 1`).
+const S_PLAY_ATK1: usize = 154;
+
+/// The characters of the cast, in order: type and name text.
+pub const CAST_ORDER: [(usize, usize); 17] = [
+    (MT_ZOMBIEMAN, T_CAST_ZOMBIEMAN),
+    (MT_SHOTGUN_GUY, T_CAST_SHOTGUN_GUY),
+    (MT_CHAINGUNNER, T_CAST_CHAINGUNNER),
+    (MT_IMP, T_CAST_IMP),
+    (MT_DEMON, T_CAST_DEMON),
+    (MT_LOST_SOUL, T_CAST_LOST_SOUL),
+    (MT_CACODEMON, T_CAST_CACODEMON),
+    (MT_HELL_KNIGHT, T_CAST_HELL_KNIGHT),
+    (MT_BARON, T_CAST_BARON),
+    (MT_ARACHNOTRON, T_CAST_ARACHNOTRON),
+    (MT_PAIN_ELEMENTAL, T_CAST_PAIN_ELEMENTAL),
+    (MT_REVENANT, T_CAST_REVENANT),
+    (MT_MANCUBUS, T_CAST_MANCUBUS),
+    (MT_ARCH_VILE, T_CAST_ARCH_VILE),
+    (MT_SPIDER_MASTERMIND, T_CAST_SPIDER_MASTERMIND),
+    (MT_CYBERDEMON, T_CAST_CYBERDEMON),
+    (MT_PLAYER, T_CAST_PLAYER),
+];
+
+/// Default flats of the texts, in the order of `game::tables::BACKGROUND_NAMES` 0..9.
+const FLATS: [&str; 10] = ["FLOOR4_8", "SFLR6_1", "MFLR8_4", "MFLR8_3", "SLIME16", "RROCK14", "RROCK07", "RROCK17", "RROCK13", "RROCK19"];
+
+/// One frame of a cast sprite: the picture for angle 0 (or all directions), and whether mirrored.
+#[derive(Drop, Clone, Copy)]
+pub struct CastFrame {
+    pub patch: usize,
+    pub flip: bool,
+}
+
+/// Frames of one sprite used by the cast.
+#[derive(Drop)]
+pub struct CastSprite {
+    pub sprite: usize,
+    pub frames: Vec<CastFrame>,
+}
+
+#[derive(Drop)]
+pub struct Finale {
+    /// 0 text, 1 end picture (Doom 1), 2 cast.
+    pub stage: i32,
+    /// Finale clock.
+    pub count: i32,
+    pub text: Vec<u8>,
+    /// Name of the flat behind the text.
+    pub flat: String,
+    // Cast.
+    pub castnum: usize,
+    pub caststate: usize,
+    pub casttics: i32,
+    pub castframes: i32,
+    pub castdeath: bool,
+    pub castonmelee: bool,
+    pub castattacking: bool,
+    /// Last `end` picture number of the bunny scroller (laststage).
+    pub laststage: i32,
+    pub sprites: Vec<CastSprite>,
+    /// Cast background picture.
+    pub castback: usize,
+    pub end_pics: Vec<usize>,
+}
+
+fn sprite_name_matches(name: &[u8; 8], spr: &str) -> bool {
+    let s = spr.as_bytes();
+    if s.len() < 4 {
+        return false;
+    }
+    name[0] == s[0].to_ascii_uppercase() && name[1] == s[1].to_ascii_uppercase() && name[2] == s[2].to_ascii_uppercase() && name[3] == s[3].to_ascii_uppercase()
+}
+
+/// Records view `rot` of frame `frame` of a cast sprite: views 0 and 1 give the picture shown.
+fn install(frames: &mut Vec<CastFrame>, frame: u8, rot: u8, patch: usize, flip: bool) {
+    if frame < b'A' || frame > b']' || (rot != b'0' && rot != b'1') {
+        return;
+    }
+    let f = (frame - b'A') as usize;
+    while frames.len() <= f && frames.len() < 64 {
+        frames.push(CastFrame { patch: NOPATCH, flip: false });
+    }
+    if let Some(slot) = frames.get_mut(f) {
+        slot.patch = patch;
+        slot.flip = flip;
+    }
+}
+
+impl Finale {
+    pub fn new(gfx: &mut Gfx, wad: &Wad, w: &World) -> Result<Finale, String> {
+        // Flats of the texts, also those a patch names (spec 15 §4).
+        let mut k: usize = 0;
+        while k < 10 {
+            let bg = game::tables::BACKGROUND_NAMES[k];
+            let name: String = match w.tables.background(bg) {
+                Some(n) => String::from(n),
+                None => String::from(FLATS[k]),
+            };
+            gfx.load_raw(wad, &name);
+            k += 1;
+        }
+        let castback = match w.tables.background("BGCASTCALL") {
+            Some(n) => {
+                let s = String::from(n);
+                gfx.load(wad, &s)
+            }
+            None => gfx.load(wad, "BOSSBACK"),
+        };
+        let mut end_pics: Vec<usize> = Vec::new();
+        let mut e: i32 = 0;
+        while e < 7 {
+            end_pics.push(gfx.load(wad, &format!("END{}", e)));
+            e += 1;
+        }
+        // Sprites used by the cast's states.
+        let mut used: Vec<usize> = Vec::new();
+        for c in CAST_ORDER.iter() {
+            let info = w.mobjinfo(c.0);
+            let starts = [info.seestate as usize, info.meleestate as usize, info.missilestate as usize, info.deathstate as usize];
+            for s0 in starts.iter() {
+                let mut s = *s0;
+                let mut steps: i32 = 0;
+                while s != 0 && steps < 64 {
+                    let st = match w.tables.states.get(s) {
+                        Some(x) => *x,
+                        None => break,
+                    };
+                    let spr = st.sprite as usize;
+                    let mut have = false;
+                    for u in used.iter() {
+                        if *u == spr {
+                            have = true;
+                        }
+                    }
+                    if !have {
+                        used.push(spr);
+                    }
+                    s = st.next as usize;
+                    steps += 1;
+                }
+            }
+        }
+        let mut sprites: Vec<CastSprite> = Vec::new();
+        let start = wad.check_num_for_name("S_START");
+        let end = wad.check_num_for_name("S_END");
+        for spr in used.iter() {
+            let mut frames: Vec<CastFrame> = Vec::new();
+            if let (Some(a), Some(b), Some(sname)) = (start, end, info::sprites::SPRITE_NAMES.get(*spr)) {
+                let mut i = a.wrapping_add(1);
+                while i < b {
+                    let nm = wad.lump_name(i);
+                    if sprite_name_matches(&nm, sname) {
+                        let full = name_str(&nm);
+                        let id = gfx.load(wad, &full);
+                        install(&mut frames, nm[4], nm[5], id, false);
+                        if nm[6] != 0 {
+                            install(&mut frames, nm[6], nm[7], id, true);
+                        }
+                    }
+                    i += 1;
+                }
+            }
+            sprites.push(CastSprite { sprite: *spr, frames });
+        }
+        Ok(Finale {
+            stage: 0,
+            count: 0,
+            text: Vec::new(),
+            flat: String::new(),
+            castnum: 0,
+            caststate: 0,
+            casttics: 0,
+            castframes: 0,
+            castdeath: false,
+            castonmelee: false,
+            castattacking: false,
+            laststage: 0,
+            sprites,
+            castback,
+            end_pics,
+        })
+    }
+
+    fn cast_frame(&self, sprite: usize, frame: usize) -> Option<CastFrame> {
+        for s in self.sprites.iter() {
+            if s.sprite == sprite {
+                return match s.frames.get(frame) {
+                    Some(f) => Some(*f),
+                    None => None,
+                };
+            }
+        }
+        None
+    }
+}
+
+/// Number of the text, flat slot (0..9) for the current map, or None.
+fn finale_slot(w: &World) -> Option<usize> {
+    if w.gamemode == GameMode::Commercial {
+        match w.gamemap {
+            6 => Some(4),
+            11 => Some(5),
+            20 => Some(6),
+            30 => Some(7),
+            15 => Some(8),
+            31 => Some(9),
+            _ => None,
+        }
+    } else {
+        match w.gameepisode {
+            1 => Some(0),
+            2 => Some(1),
+            3 => Some(2),
+            4 => Some(3),
+            _ => None,
+        }
+    }
+}
+
+/// Sound of a state entered in a step of the cast (spec 10 §6.3).
+fn cast_sound(st: usize) -> usize {
+    match st {
+        154 => SFX_DSHTGN,
+        185 => SFX_PISTOL,
+        218 => SFX_SHOTGN,
+        256 => SFX_VILATK,
+        336 => SFX_SKESWG,
+        338 => SFX_SKEPCH,
+        340 => SFX_SKEATK,
+        377 | 380 | 383 => SFX_FIRSHT,
+        417 | 418 | 419 => SFX_SHOTGN,
+        454 => SFX_CLAW,
+        486 => SFX_SGTATK,
+        505 | 538 | 567 => SFX_FIRSHT,
+        590 => SFX_SKLATK,
+        616 | 617 => SFX_SHOTGN,
+        648 => SFX_PLASMA,
+        685 | 687 | 689 => SFX_RLAUNC,
+        710 => SFX_SKLATK,
+        _ => SFX_NONE,
+    }
+}
+
+/// Draws column `col` of `p` at screen column `x`, from row 0, ignoring the offsets.
+fn draw_patch_col(scr: &mut [u8], x: i32, p: &Patch, col: i32) {
+    let d: &[u8] = &p.data;
+    let mut ofs = uidx(rd_i32(d, uidx(col).wrapping_mul(4).wrapping_add(8)));
+    let mut guard: i32 = 0;
+    while guard < 256 {
+        guard += 1;
+        let top = rd_u8(d, ofs);
+        if top == 255 {
+            break;
+        }
+        let len = rd_u8(d, ofs.wrapping_add(1)) as i32;
+        let mut i: i32 = 0;
+        while i < len {
+            let c = rd_u8(d, ofs.wrapping_add(3).wrapping_add(uidx(i)));
+            crate::video::put(scr, x, (top as i32).wrapping_add(i), c);
+            i += 1;
+        }
+        ofs = ofs.wrapping_add(uidx(len)).wrapping_add(4);
+    }
+}
+
+impl Ui {
+    /// Starts the finale for the current episode/map (spec 10 §6.1). Sets `w.gamestate`.
+    pub fn f_start_finale(&mut self, w: &mut World) {
+        w.gameaction = GameAction::Nothing;
+        w.gamestate = GameState::Finale;
+        w.viewactive = false;
+        w.automapactive = false;
+        let slot = finale_slot(w);
+        let mut text: Vec<u8> = Vec::new();
+        let mut flat = String::from("FLOOR4_8");
+        if let Some(k) = slot {
+            let base: usize = if k < 4 {
+                T_FINALE_E1
+            } else if w.gamemission == GameMission::Plutonia {
+                T_FINALE_PLUTONIA_MAP06
+            } else if w.gamemission == GameMission::Tnt {
+                T_FINALE_TNT_MAP06
+            } else {
+                T_FINALE_MAP06
+            };
+            let idx = if k < 4 { base.wrapping_add(k) } else { base.wrapping_add(k.wrapping_sub(4)) };
+            text.extend_from_slice(w.text(idx).as_bytes());
+            if let Some(bg) = game::tables::BACKGROUND_NAMES.get(k) {
+                flat = match w.tables.background(bg) {
+                    Some(n) => String::from(n),
+                    None => match FLATS.get(k) {
+                        Some(f) => String::from(*f),
+                        None => String::new(),
+                    },
+                };
+            }
+        }
+        if w.gamemode == GameMode::Commercial {
+            change_music(w, MUS_READ_M, true);
+        } else {
+            change_music(w, MUS_VICTOR, true);
+        }
+        self.fin.text = text;
+        self.fin.flat = flat;
+        self.fin.stage = 0;
+        self.fin.count = 0;
+    }
+
+    fn f_start_cast(&mut self, w: &mut World) {
+        self.requests.push(Request::Wipe);
+        self.fin.castnum = 0;
+        let see = w.mobjinfo(CAST_ORDER[0].0).seestate as usize;
+        self.fin.caststate = see;
+        self.fin.casttics = w.state(see).tics;
+        self.fin.castdeath = false;
+        self.fin.stage = 2;
+        self.fin.castframes = 0;
+        self.fin.castonmelee = false;
+        self.fin.castattacking = false;
+        change_music(w, MUS_EVIL, true);
+    }
+
+    /// Keys during the cast (spec 10 §6.3). True if used up.
+    pub fn f_responder(&mut self, w: &mut World, ev: &Event) -> bool {
+        if self.fin.stage != 2 {
+            return false;
+        }
+        match *ev {
+            Event::KeyDown(_) => {}
+            _ => return false,
+        }
+        if self.fin.castdeath {
+            return true;
+        }
+        let kind = match CAST_ORDER.get(self.fin.castnum) {
+            Some(c) => c.0,
+            None => MT_PLAYER,
+        };
+        let info = *w.mobjinfo(kind);
+        self.fin.castdeath = true;
+        self.fin.caststate = info.deathstate as usize;
+        self.fin.casttics = w.state(self.fin.caststate).tics;
+        self.fin.castframes = 0;
+        self.fin.castattacking = false;
+        if info.deathsound != 0 {
+            start_sound(w, SoundOrigin::None, info.deathsound as usize);
+        }
+        true
+    }
+
+    fn f_cast_ticker(&mut self, w: &mut World) {
+        self.fin.casttics = self.fin.casttics.wrapping_sub(1);
+        if self.fin.casttics > 0 {
+            return;
+        }
+        let cur = *w.state(self.fin.caststate);
+        let mut stop_attack = false;
+        if cur.tics == -1 || cur.next == 0 {
+            // The next character.
+            self.fin.castnum = self.fin.castnum.wrapping_add(1);
+            self.fin.castdeath = false;
+            if self.fin.castnum >= CAST_ORDER.len() {
+                self.fin.castnum = 0;
+            }
+            let kind = match CAST_ORDER.get(self.fin.castnum) {
+                Some(c) => c.0,
+                None => MT_PLAYER,
+            };
+            let info = *w.mobjinfo(kind);
+            if info.seesound != 0 {
+                start_sound(w, SoundOrigin::None, info.seesound as usize);
+            }
+            self.fin.caststate = info.seestate as usize;
+            self.fin.castframes = 0;
+        } else if self.fin.caststate == S_PLAY_ATK1 {
+            stop_attack = true;
+        } else {
+            let st = cur.next as usize;
+            self.fin.caststate = st;
+            self.fin.castframes = self.fin.castframes.wrapping_add(1);
+            let sfx = cast_sound(st);
+            if sfx != SFX_NONE {
+                start_sound(w, SoundOrigin::None, sfx);
+            }
+        }
+        let kind = match CAST_ORDER.get(self.fin.castnum) {
+            Some(c) => c.0,
+            None => MT_PLAYER,
+        };
+        let info = *w.mobjinfo(kind);
+        if !stop_attack {
+            if self.fin.castframes == 12 {
+                self.fin.castattacking = true;
+                self.fin.caststate = if self.fin.castonmelee { info.meleestate as usize } else { info.missilestate as usize };
+                self.fin.castonmelee = !self.fin.castonmelee;
+                if self.fin.caststate == 0 {
+                    self.fin.caststate = if self.fin.castonmelee { info.meleestate as usize } else { info.missilestate as usize };
+                }
+            }
+            if self.fin.castattacking && (self.fin.castframes == 24 || self.fin.caststate == info.seestate as usize) {
+                stop_attack = true;
+            }
+        }
+        if stop_attack {
+            self.fin.castattacking = false;
+            self.fin.castframes = 0;
+            self.fin.caststate = info.seestate as usize;
+        }
+        self.fin.casttics = w.state(self.fin.caststate).tics;
+        if self.fin.casttics == -1 {
+            self.fin.casttics = 15;
+        }
+    }
+
+    pub fn f_ticker(&mut self, w: &mut World) {
+        if w.gamemode == GameMode::Commercial && self.fin.count > 50 {
+            let mut pressed = false;
+            let mut i: usize = 0;
+            while i < MAXPLAYERS {
+                if w.player(i).cmd.buttons != 0 {
+                    pressed = true;
+                }
+                i += 1;
+            }
+            if pressed {
+                if w.gamemap == 30 {
+                    self.f_start_cast(w);
+                } else {
+                    self.requests.push(Request::FinaleDone);
+                }
+            }
+        }
+        self.fin.count = self.fin.count.wrapping_add(1);
+        if self.fin.stage == 2 {
+            self.f_cast_ticker(w);
+            return;
+        }
+        if w.gamemode == GameMode::Commercial {
+            return;
+        }
+        if self.fin.stage == 0 {
+            let len = self.fin.text.len() as i64;
+            let limit = len.wrapping_mul(TEXTSPEED as i64).wrapping_add(TEXTWAIT as i64);
+            if (self.fin.count as i64) > limit {
+                self.fin.count = 0;
+                self.fin.stage = 1;
+                self.requests.push(Request::Wipe);
+                if w.gameepisode == 3 {
+                    change_music(w, MUS_BUNNY, false);
+                }
+            }
+            return;
+        }
+    }
+
+    /// Pistol shots of the episode 3 end picture (10 §6.2), made by the drawer.
+    fn f_bunny_sound(&mut self, w: &mut World) {
+        // End picture of episode 3: the pistol shots of `end1` to `end6`. Played when the picture is
+        // drawn, as in the original (no draws when no picture is drawn).
+        if self.fin.stage == 1 && w.gameepisode == 3 && self.fin.count >= 1130 {
+            if self.fin.count < 1180 {
+                self.fin.laststage = 0;
+            } else {
+                let mut stage = self.fin.count.wrapping_sub(1180) / 5;
+                if stage > 6 {
+                    stage = 6;
+                }
+                if stage > self.fin.laststage {
+                    start_sound(w, SoundOrigin::None, SFX_PISTOL);
+                    self.fin.laststage = stage;
+                }
+            }
+        }
+    }
+
+    fn f_text_write(&self, scr: &mut [u8]) -> Result<(), String> {
+        match self.gfx.raw(&self.fin.flat) {
+            Some(f) => crate::video::tile_flat(scr, f),
+            None => return Err(format!("W_GetNumForName: {} not found!", self.fin.flat)),
+        }
+        let mut cx: i32 = 10;
+        let mut cy: i32 = 10;
+        let mut count = self.fin.count.wrapping_sub(10) / TEXTSPEED;
+        if count < 0 {
+            count = 0;
+        }
+        for b in self.fin.text.iter() {
+            if count <= 0 {
+                break;
+            }
+            count -= 1;
+            if *b == b'\n' {
+                cx = 10;
+                cy = cy.wrapping_add(11);
+                continue;
+            }
+            let g = self.font.glyph(upper(*b));
+            if g == NOPATCH {
+                cx = cx.wrapping_add(4);
+                continue;
+            }
+            let wd = self.gfx.width(g);
+            if cx.wrapping_add(wd) > SCREENWIDTH {
+                break;
+            }
+            self.gfx.draw(scr, cx, cy, g)?;
+            cx = cx.wrapping_add(wd);
+        }
+        Ok(())
+    }
+
+    fn f_bunny_scroll(&self, scr: &mut [u8]) -> Result<(), String> {
+        let p1 = self.gfx.find("PFUB2");
+        let p2 = self.gfx.find("PFUB1");
+        let mut scrolled = 320i32.wrapping_sub(self.fin.count.wrapping_sub(230) / 2);
+        if scrolled > 320 {
+            scrolled = 320;
+        }
+        if scrolled < 0 {
+            scrolled = 0;
+        }
+        let (a, b) = match (self.gfx.get(p1), self.gfx.get(p2)) {
+            (Some(a), Some(b)) => (a, b),
+            _ => return Err(String::from("W_GetNumForName: PFUB1 or PFUB2 not found!")),
+        };
+        let mut x: i32 = 0;
+        while x < SCREENWIDTH {
+            let c = x.wrapping_add(scrolled);
+            if c < 320 {
+                draw_patch_col(scr, x, a, c);
+            } else {
+                draw_patch_col(scr, x, b, c.wrapping_sub(320));
+            }
+            x += 1;
+        }
+        if self.fin.count < 1130 {
+            return Ok(());
+        }
+        if self.fin.count < 1180 {
+            let e0 = match self.fin.end_pics.get(0) {
+                Some(i) => *i,
+                None => NOPATCH,
+            };
+            return self.gfx.draw(scr, (320 - 13 * 8) / 2, (200 - 8 * 8) / 2, e0);
+        }
+        let mut stage = self.fin.count.wrapping_sub(1180) / 5;
+        if stage > 6 {
+            stage = 6;
+        }
+        let e = match self.fin.end_pics.get(uidx(stage)) {
+            Some(i) => *i,
+            None => NOPATCH,
+        };
+        self.gfx.draw(scr, (320 - 13 * 8) / 2, (200 - 8 * 8) / 2, e)
+    }
+
+    fn f_cast_drawer(&self, w: &World, scr: &mut [u8]) -> Result<(), String> {
+        self.gfx.draw(scr, 0, 0, self.fin.castback)?;
+        // The name, centered at y 180.
+        let name_idx = match CAST_ORDER.get(self.fin.castnum) {
+            Some(c) => c.1,
+            None => T_CAST_PLAYER,
+        };
+        let name = w.text(name_idx).as_bytes();
+        let width = self.font.string_width(&self.gfx, name);
+        let mut cx = 160i32.wrapping_sub(width / 2);
+        for b in name.iter() {
+            let g = self.font.glyph(upper(*b));
+            if g == NOPATCH {
+                cx = cx.wrapping_add(4);
+                continue;
+            }
+            self.gfx.draw(scr, cx, 180, g)?;
+            cx = cx.wrapping_add(self.gfx.width(g));
+        }
+        let st = w.state(self.fin.caststate);
+        let frame = (st.frame & 0x7fff) as usize;
+        match self.fin.cast_frame(st.sprite as usize, frame) {
+            Some(f) => {
+                if f.flip {
+                    self.gfx.draw_flipped(scr, 160, 170, f.patch)
+                } else {
+                    self.gfx.draw(scr, 160, 170, f.patch)
+                }
+            }
+            None => Err(String::from("R_DrawSprite: missing cast frame")),
+        }
+    }
+
+    pub fn f_drawer(&mut self, w: &mut World, scr: &mut [u8]) -> Result<(), String> {
+        self.f_bunny_sound(w);
+        if self.fin.stage == 2 {
+            return self.f_cast_drawer(w, scr);
+        }
+        if self.fin.stage == 0 {
+            return self.f_text_write(scr);
+        }
+        match w.gameepisode {
+            1 => {
+                if (w.gameversion as i32) >= (GameVersion::Ultimate as i32) {
+                    self.gfx.draw_named(scr, 0, 0, "CREDIT")
+                } else {
+                    self.gfx.draw_named(scr, 0, 0, "HELP2")
+                }
+            }
+            2 => self.gfx.draw_named(scr, 0, 0, "VICTORY2"),
+            3 => self.f_bunny_scroll(scr),
+            4 => self.gfx.draw_named(scr, 0, 0, "ENDPIC"),
+            _ => Ok(()),
+        }
+    }
+}

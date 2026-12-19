@@ -1,0 +1,191 @@
+//! The window program (unproved platform layer): runs the proved engine in real time with an
+//! SDL2 window, keyboard and mouse, and sound effects. Options as the headless program, plus
+//!   -scale N    window size as a multiple of 320×240 (default 3)
+//!   -nosound    no audio device
+
+mod platform;
+
+use engine::Engine;
+use platform::{Platform, PlatformEvent};
+
+fn to_ui_event(ev: &PlatformEvent) -> Option<ui::Event> {
+    match ev {
+        PlatformEvent::KeyDown(k) => Some(ui::Event::KeyDown(*k)),
+        PlatformEvent::KeyUp(k) => Some(ui::Event::KeyUp(*k)),
+        PlatformEvent::Mouse { buttons, dx, dy } => Some(ui::Event::Mouse { buttons: *buttons, dx: *dx, dy: *dy }),
+        PlatformEvent::Quit => None,
+    }
+}
+
+#[unconfined]
+fn main() -> u8 {
+    let mut raw: Vec<String> = Vec::new();
+    let mut first = true;
+    for a in std::env::args() {
+        if first {
+            first = false;
+            continue;
+        }
+        raw.push(a);
+    }
+    let mut e = match Engine::start(raw) {
+        Ok(e) => e,
+        Err(msg) => {
+            eprintln!("{}", msg);
+            return 1;
+        }
+    };
+    let scale = match e.args.value("-scale") {
+        Some(s) => engine::args::atoi(&s).max(1).min(8),
+        None => 3,
+    };
+    let want_audio = !e.args.has("-nosound") && !e.args.has("-nosfx");
+    let mut p = match Platform::open("Rattlebones", scale, want_audio) {
+        Ok(p) => p,
+        Err(msg) => {
+            eprintln!("{}", msg);
+            return 1;
+        }
+    };
+    let audio = p.audio_rate > 0;
+    let rate = p.audio_rate as u32;
+    let fast = e.timingdemo;
+    let start_ms = p.ticks_ms();
+    let now_tics = |p: &Platform| -> i32 { ((p.ticks_ms().wrapping_sub(start_ms)) as u64 * 35 / 1000) as i32 };
+    let mut last_tic = now_tics(&p);
+    let mut melt_last = 0i32;
+    let mut mixbuf: Vec<i16> = vec![0i16; 2048];
+    let status: u8;
+    loop {
+        // Input (not during a melt).
+        let evs = p.poll();
+        let melting = match e.disp.as_ref() {
+            Some(d) => d.melting,
+            None => false,
+        };
+        let mut window_closed = false;
+        for ev in evs.iter() {
+            if let PlatformEvent::Quit = ev {
+                window_closed = true;
+                continue;
+            }
+            if melting {
+                continue;
+            }
+            if let Some(u) = e.ui.as_mut() {
+                u.time = now_tics(&p);
+            }
+            if let Some(uev) = to_ui_event(ev) {
+                engine::requests::process_event(&mut e, &uev);
+            }
+        }
+        if window_closed {
+            if e.w.demorecording {
+                e.end_recording();
+            }
+            e.save_settings();
+            status = 0;
+            break;
+        }
+        if melting {
+            let t = now_tics(&p);
+            let steps = t - melt_last;
+            if steps > 0 || fast {
+                melt_last = t;
+                if let Err(msg) = e.melt_step(steps) {
+                    eprintln!("{}", msg);
+                    return 1;
+                }
+                let pal = e.palette_rgb();
+                if let Some(d) = e.disp.as_ref() {
+                    p.present(&d.screen, &pal);
+                }
+                if !e.disp.as_ref().map(|d| d.melting).unwrap_or(false) {
+                    last_tic = now_tics(&p);
+                }
+            } else {
+                p.delay(1);
+            }
+            continue;
+        }
+        // Tics that are due (all at once in -timedemo: one per picture).
+        let t = now_tics(&p);
+        let mut due = if fast { 1 } else { t - last_tic };
+        if due <= 0 {
+            p.delay(1);
+            continue;
+        }
+        // 01 §3.5: at most 3 tics at once; the rest of the time is lost.
+        if due > 3 {
+            due = 3;
+        }
+        last_tic = t;
+        let mut quit_now = false;
+        while due > 0 {
+            if let Err(msg) = e.run_tic() {
+                eprintln!("{}", msg);
+                return 1;
+            }
+            due -= 1;
+            if e.quit.is_some() {
+                quit_now = true;
+                break;
+            }
+        }
+        if quit_now {
+            let (st, msg) = match e.quit.take() {
+                Some(q) => q,
+                None => (0, String::new()),
+            };
+            let real = ((p.ticks_ms().wrapping_sub(start_ms)) as u64 * 35 / 1000) as i32;
+            let text = msg.replace("%REALTICS%", &format!("{}", real));
+            if text.len() > 0 {
+                println!("{}", text);
+            }
+            if e.quit_wait {
+                // Let the quit sound play (spec 10: 1.5 s).
+                let until = p.ticks_ms().wrapping_add(1500);
+                while p.ticks_ms() < until {
+                    if audio && p.queued_audio_frames() < 4096 {
+                        e.w.snd.mix(&mut mixbuf, rate);
+                        p.queue_audio(&mixbuf);
+                    }
+                    p.delay(5);
+                }
+            }
+            status = if st == 0 { 0 } else { 1 };
+            if st == 0 {
+                e.save_settings();
+            }
+            break;
+        }
+        // Sound.
+        if audio {
+            e.after_tics(0);
+            while p.queued_audio_frames() < 2048 {
+                e.w.snd.mix(&mut mixbuf, rate);
+                p.queue_audio(&mixbuf);
+            }
+        } else {
+            e.after_tics(game::snd::TIC_US);
+        }
+        // Picture.
+        match e.display(true) {
+            Ok(m) => {
+                if m {
+                    melt_last = now_tics(&p);
+                }
+            }
+            Err(msg) => {
+                eprintln!("{}", msg);
+                return 1;
+            }
+        }
+        let pal = e.palette_rgb();
+        if let Some(d) = e.disp.as_ref() {
+            p.present(&d.screen, &pal);
+        }
+    }
+    p.close();
+    status
+}

@@ -1,0 +1,123 @@
+-- What the numbers of the game are (spec chapter 02), written from the spec's text.
+-- Numbers of the game are integers (ℤ); "keep the lowest 32 bits as a signed number" is `lowest_32_bits`.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from RattleIntegers.Integer use
+    difference, floor_div, leb_ℤ, ltb_ℤ, eqb_ℤ, magnitude, modulo, negsuc, pos, ℤ, ◌*ℤ◌, ◌+ℤ◌, ◌-ℤ◌, ◌/ℤ◌
+from native.Bool use eqb, leb, ltb
+from native.List use get_or
+from std.Bool use Bool, cond, false, true, ◌&&◌
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none as None, some as Some
+
+-- ---- 02 §1 Limits and sizes
+
+-- The highest number, 0x7FFFFFFF.
+abbrev pub highest : ℤ
+highest = pos 2147483647
+
+-- The lowest number, −2147483648 (0x80000000).
+abbrev pub lowest : ℤ
+lowest = negsuc 2147483647
+
+-- The lowest 32 bits of an integer, read as a signed (two's complement) number: the integer
+-- modulo 2³² in 0 .. 2³² − 1, minus 2³² if that is 2³¹ or more.
+abbrev pub lowest_32_bits : ℤ → ℤ
+lowest_32_bits n =
+    let bits = modulo n 4294967296 in
+    cond (ltb bits 2147483648) (pos bits) (difference bits 4294967296)
+
+-- The size of a number is the number without its sign; the size of the lowest number is the
+-- lowest number itself (it wraps around).
+abbrev pub size : ℤ → ℤ
+size n = lowest_32_bits (pos (magnitude n))
+
+-- ---- 02 §2 Fixed-point multiplication
+
+-- a × b ÷ 65536 rounded down (also when negative), then the lowest 32 bits as a signed number.
+abbrev pub fixed_product : ℤ → ℤ → ℤ
+fixed_product a b = lowest_32_bits (floor_div (a *ℤ b) 65536)
+
+-- ---- 02 §3 Fixed-point division
+
+-- Zero counts as positive.
+abbrev pub is_negative : ℤ → Bool
+is_negative n = ltb_ℤ n (pos 0)
+
+-- Step 1: the size of a, divided by 16384 and rounded down, is at least the size of b (both
+-- compared as signed numbers).
+abbrev pub quotient_too_large : ℤ → ℤ → Bool
+quotient_too_large a b = leb_ℤ (size b) (floor_div (size a) 16384)
+
+-- The result of a too large quotient: the highest number if a and b have the same sign, the
+-- lowest number if their signs differ.
+abbrev pub too_large_result : ℤ → ℤ → ℤ
+too_large_result a b =
+    cond (is_negative a) (cond (is_negative b) highest lowest) (cond (is_negative b) lowest highest)
+
+-- The quotient of §3: step 1, otherwise step 2: a × 65536 ÷ b cut off toward zero, then the
+-- lowest 32 bits as a signed number.
+abbrev pub fixed_quotient : ℤ → ℤ → ℤ
+fixed_quotient a b =
+    cond (quotient_too_large a b)
+      (too_large_result a b)
+      (lowest_32_bits ((a *ℤ pos 65536) /ℤ b))
+
+-- The fatal case of the table in §3: a is the lowest number and b is 0.
+abbrev pub division_fatal : ℤ → ℤ → Bool
+division_fatal a b = eqb_ℤ a lowest && eqb_ℤ b (pos 0)
+
+abbrev pub checked_quotient : ℤ → ℤ → Option ℤ
+checked_quotient a b = cond (division_fatal a b) None (Some (fixed_quotient a b))
+
+-- ---- 02 §5 Partial angle: index into the arctangent table, both sides unsigned
+
+-- If the longer side is less than raw 512 the index is 2048. Otherwise (shorter × 8, keeping
+-- its lowest 32 bits) ÷ (longer ÷ 256), both rounded down, but at most 2048.
+abbrev pub partial_index : (shorter longer : ℕ) → ℕ
+partial_index shorter longer =
+    cond (ltb longer 512) 2048
+      (let index = (shorter * 8 % 4294967296) / (longer / 256) in cond (leb index 2048) index 2048)
+
+-- ---- 02 §6 Distance
+
+-- Sizes of the differences; distance = larger + smaller − smaller ÷ 2 (half rounded down),
+-- larger and smaller compared as signed numbers; the sum wraps around.
+abbrev pub approx_distance : ℤ → ℤ → ℤ
+approx_distance dx dy =
+    let x = size dx in
+    let y = size dy in
+    let smaller = cond (ltb_ℤ x y) x y in
+    let larger = cond (ltb_ℤ x y) y x in
+    lowest_32_bits (larger +ℤ smaller -ℤ floor_div smaller 2)
+
+-- ---- 02 §9 Random numbers
+
+-- The values of `random.json`, in order.
+abbrev pub random_values : List ℕ
+random_values = [
+    0, 8, 109, 220, 222, 241, 149, 107, 75, 248, 254, 140, 16, 66, 74, 21,
+    211, 47, 80, 242, 154, 27, 205, 128, 161, 89, 77, 36, 95, 110, 85, 48,
+    212, 140, 211, 249, 22, 79, 200, 50, 28, 188, 52, 140, 202, 120, 68, 145,
+    62, 70, 184, 190, 91, 197, 152, 224, 149, 104, 25, 178, 252, 182, 202, 182,
+    141, 197, 4, 81, 181, 242, 145, 42, 39, 227, 156, 198, 225, 193, 219, 93,
+    122, 175, 249, 0, 175, 143, 70, 239, 46, 246, 163, 53, 163, 109, 168, 135,
+    2, 235, 25, 92, 20, 145, 138, 77, 69, 166, 78, 176, 173, 212, 166, 113,
+    94, 161, 41, 50, 239, 49, 111, 164, 70, 60, 2, 37, 171, 75, 136, 156,
+    11, 56, 42, 146, 138, 229, 73, 146, 77, 61, 98, 196, 135, 106, 63, 197,
+    195, 86, 96, 203, 113, 101, 170, 247, 181, 113, 80, 250, 108, 7, 255, 237,
+    129, 226, 79, 107, 112, 166, 103, 241, 24, 223, 239, 120, 198, 58, 60, 82,
+    128, 3, 184, 66, 143, 224, 145, 224, 81, 206, 163, 45, 63, 90, 168, 114,
+    59, 33, 159, 95, 28, 139, 123, 98, 125, 196, 15, 70, 194, 253, 54, 14,
+    109, 226, 71, 17, 161, 93, 186, 87, 244, 138, 20, 52, 123, 251, 26, 36,
+    17, 46, 52, 231, 232, 76, 31, 221, 84, 37, 216, 165, 212, 106, 197, 242,
+    98, 43, 39, 175, 254, 145, 190, 84, 118, 222, 187, 136, 120, 163, 236, 249
+  ]
+
+-- To draw: the position moves one further, with 255 followed by 0.
+abbrev pub next_position : ℕ → ℕ
+next_position position = (position + 1) % 256
+
+-- The result of a draw is the value at the new position.
+abbrev pub value_at : ℕ → ℤ
+value_at position = pos (get_or random_values position 0)

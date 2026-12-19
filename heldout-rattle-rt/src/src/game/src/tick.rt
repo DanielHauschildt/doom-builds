@@ -1,0 +1,117 @@
+//! One tic of a level and the order of turns (spec chapter 04 §1). OWNER: agent A.
+use crate::world::*;
+
+/// Adds a mover or object at the end of the order of turns.
+pub fn add_thinker(w: &mut World, t: Thinker) {
+    w.thinkers.push(t);
+}
+
+/// Whether a thinker was removed.
+pub fn thinker_removed(w: &World, t: Thinker) -> bool {
+    match t {
+        Thinker::Mobj(n) => match w.mobjs.get(n as usize) {
+            Some(m) => m.removed,
+            None => true,
+        },
+        Thinker::Door(n) => match w.doors.get(n as usize) {
+            Some(m) => m.removed,
+            None => true,
+        },
+        Thinker::Floor(n) => match w.floors.get(n as usize) {
+            Some(m) => m.removed,
+            None => true,
+        },
+        Thinker::Ceiling(n) => match w.ceilings.get(n as usize) {
+            Some(m) => m.removed,
+            None => true,
+        },
+        Thinker::Plat(n) => match w.plats.get(n as usize) {
+            Some(m) => m.removed,
+            None => true,
+        },
+        Thinker::Flash(n) => match w.flashes.get(n as usize) {
+            Some(m) => m.removed,
+            None => true,
+        },
+        Thinker::Strobe(n) => match w.strobes.get(n as usize) {
+            Some(m) => m.removed,
+            None => true,
+        },
+        Thinker::Glow(n) => match w.glows.get(n as usize) {
+            Some(m) => m.removed,
+            None => true,
+        },
+        Thinker::Fire(n) => match w.fires.get(n as usize) {
+            Some(m) => m.removed,
+            None => true,
+        },
+    }
+}
+
+/// Whether a mover is paused (spec 04 §1.2): it takes no turn but keeps its place.
+fn thinker_paused(w: &World, t: Thinker) -> bool {
+    match t {
+        Thinker::Ceiling(n) => match w.ceilings.get(n as usize) {
+            Some(m) => m.paused,
+            None => false,
+        },
+        Thinker::Plat(n) => match w.plats.get(n as usize) {
+            Some(m) => m.paused,
+            None => false,
+        },
+        _ => false,
+    }
+}
+
+/// Every object and mover takes its turn (spec 04 §1.1 step 2).
+pub fn p_run_thinkers(w: &mut World) {
+    // Drop removed entries; the order of the others stays.
+    let mut keep: Vec<Thinker> = Vec::with_capacity(w.thinkers.len());
+    let mut i: usize = 0;
+    while i < w.thinkers.len() {
+        let t = w.thinkers[i];
+        if !thinker_removed(w, t) {
+            keep.push(t);
+        }
+        i += 1;
+    }
+    w.thinkers = keep;
+    let mut i: usize = 0;
+    while i < w.thinkers.len() {
+        let t = w.thinkers[i];
+        i += 1;
+        if thinker_removed(w, t) {
+            continue;
+        }
+        match t {
+            Thinker::Mobj(n) => crate::mobj::p_mobj_thinker(w, n),
+            _ => {
+                if !thinker_paused(w, t) {
+                    crate::spec::run_mover(w, t);
+                }
+            }
+        }
+    }
+}
+
+/// Runs one tic of the level (spec 04 §1.1 / 01 §3.1 "the level" steps 1-7).
+pub fn p_ticker(w: &mut World) {
+    if w.paused {
+        return;
+    }
+    let cp = w.consoleplayer;
+    if !w.netgame && w.menuactive && !w.demoplayback && w.player(cp).viewz != 1 {
+        return;
+    }
+    let mut p: usize = 0;
+    while p < MAXPLAYERS {
+        if w.playeringame[p] {
+            crate::user::p_player_think(w, p);
+        }
+        p += 1;
+    }
+    p_run_thinkers(w);
+    crate::spec::p_update_specials(w);
+    crate::mobj::p_respawn_specials(w);
+    w.leveltime = w.leveltime.wrapping_add(1);
+}

@@ -1,0 +1,165 @@
+//! Menu tests: opens each menu by keys and writes /tmp/ui_menu_*.bmp.
+
+use game::world::GameState;
+use ui::{Event, Request, Ui, KEY_BACKSPACE, KEY_DOWNARROW, KEY_ENTER, KEY_ESCAPE, KEY_F1, KEY_F11, KEY_F2, KEY_F4, KEY_F6, KEY_F10, KEY_RIGHTARROW};
+
+fn key(ui: &mut Ui, w: &mut game::world::World, k: i32) {
+    let used = ui.m_responder(w, &Event::KeyDown(k));
+    let _ = used;
+    let _ = ui.m_responder(w, &Event::KeyUp(k));
+}
+
+fn drain(ui: &mut Ui, tag: &str) {
+    for r in ui.requests.iter() {
+        let s = match r {
+            Request::NewGame { skill, episode, map } => format!("NewGame skill {} ep {} map {}", skill, episode, map),
+            Request::LoadGame { slot } => format!("LoadGame {}", slot),
+            Request::SaveGame { slot, description } => format!("SaveGame {} '{}'", slot, description),
+            Request::ReadSaveSlots => String::from("ReadSaveSlots"),
+            Request::Quit { wait } => format!("Quit wait {}", wait),
+            Request::EndGame => String::from("EndGame"),
+            Request::SetViewSize { screenblocks, detail } => format!("SetViewSize {} {}", screenblocks, detail),
+            Request::Gamma(g) => format!("Gamma {}", g),
+            Request::SfxVolume(v) => format!("SfxVolume {}", v),
+            Request::MusicVolume(v) => format!("MusicVolume {}", v),
+            Request::Screenshot => String::from("Screenshot"),
+            _ => String::from("other"),
+        };
+        println!("  [{}] request: {}", tag, s);
+    }
+    ui.requests.clear();
+}
+
+fn shot(ui: &mut Ui, w: &game::world::World, wad: &game::wad::Wad, name: &str) {
+    let mut scr = ui::video::new_screen();
+    match ui.d_page_drawer(&mut scr, "TITLEPIC") {
+        Ok(()) => {}
+        Err(e) => println!("{}", e),
+    }
+    match ui.m_drawer(w, &mut scr) {
+        Ok(()) => {}
+        Err(e) => println!("m_drawer {}: {}", name, e),
+    }
+    crate::common::write_bmp(wad, &scr, &format!("/tmp/ui_menu_{}.bmp", name));
+}
+
+pub fn run() {
+    let names = ["freedoom1.wad", "freedoom2.wad"];
+    let tags = ["d1", "d2"];
+    let mut n: usize = 0;
+    while n < 2 {
+        let (wad, mut w) = crate::common::load(names[n]);
+        let t = tags[n];
+        let mut ui = match Ui::new(&wad, &w) {
+            Ok(u) => u,
+            Err(e) => {
+                println!("Ui::new failed: {}", e);
+                return;
+            }
+        };
+        let w = &mut w;
+        key(&mut ui, w, KEY_ESCAPE);
+        shot(&mut ui, w, &wad, &format!("{}_main", t));
+        key(&mut ui, w, b'n' as i32);
+        key(&mut ui, w, KEY_ENTER);
+        shot(&mut ui, w, &wad, &format!("{}_newgame", t));
+        if n == 0 {
+            key(&mut ui, w, KEY_ENTER);
+            shot(&mut ui, w, &wad, &format!("{}_skill", t));
+        }
+        key(&mut ui, w, KEY_DOWNARROW);
+        key(&mut ui, w, KEY_DOWNARROW);
+        key(&mut ui, w, KEY_ENTER);
+        shot(&mut ui, w, &wad, &format!("{}_nightmare", t));
+        key(&mut ui, w, b'y' as i32);
+        drain(&mut ui, t);
+        println!("  menuactive after nightmare yes: {}", w.menuactive);
+        // Options and sound.
+        key(&mut ui, w, KEY_ESCAPE);
+        key(&mut ui, w, b'o' as i32);
+        key(&mut ui, w, KEY_ENTER);
+        key(&mut ui, w, b's' as i32);
+        key(&mut ui, w, KEY_RIGHTARROW);
+        key(&mut ui, w, b'm' as i32);
+        key(&mut ui, w, b'm' as i32);
+        key(&mut ui, w, KEY_RIGHTARROW);
+        shot(&mut ui, w, &wad, &format!("{}_options", t));
+        key(&mut ui, w, b's' as i32);
+        key(&mut ui, w, b's' as i32);
+        key(&mut ui, w, KEY_ENTER);
+        key(&mut ui, w, KEY_RIGHTARROW);
+        shot(&mut ui, w, &wad, &format!("{}_sound", t));
+        key(&mut ui, w, KEY_ESCAPE);
+        drain(&mut ui, t);
+        // Load menu.
+        ui.set_save_slot(0, Some("FIRST SAVE"));
+        ui.set_save_slot(1, None);
+        ui.set_save_slot(2, Some("e1m3 near exit"));
+        key(&mut ui, w, KEY_ESCAPE);
+        key(&mut ui, w, b'l' as i32);
+        key(&mut ui, w, KEY_ENTER);
+        shot(&mut ui, w, &wad, &format!("{}_load", t));
+        key(&mut ui, w, b'2' as i32);
+        key(&mut ui, w, KEY_ENTER);
+        key(&mut ui, w, b'3' as i32);
+        key(&mut ui, w, KEY_ENTER);
+        drain(&mut ui, t);
+        // Save without a game: note.
+        key(&mut ui, w, KEY_F2);
+        shot(&mut ui, w, &wad, &format!("{}_note", t));
+        key(&mut ui, w, b'x' as i32);
+        println!("  menuactive after note: {}", w.menuactive);
+        // Save with a game.
+        w.usergame = true;
+        w.gamestate = GameState::Level;
+        key(&mut ui, w, KEY_F2);
+        key(&mut ui, w, b'2' as i32);
+        key(&mut ui, w, KEY_ENTER);
+        key(&mut ui, w, b'h' as i32);
+        key(&mut ui, w, b'i' as i32);
+        key(&mut ui, w, b'!' as i32);
+        shot(&mut ui, w, &wad, &format!("{}_save", t));
+        key(&mut ui, w, KEY_BACKSPACE);
+        key(&mut ui, w, KEY_ENTER);
+        drain(&mut ui, t);
+        key(&mut ui, w, KEY_F6);
+        shot(&mut ui, w, &wad, &format!("{}_quicksave", t));
+        key(&mut ui, w, b'y' as i32);
+        drain(&mut ui, t);
+        // Quit question.
+        key(&mut ui, w, KEY_ESCAPE);
+        key(&mut ui, w, KEY_F10);
+        shot(&mut ui, w, &wad, &format!("{}_quit", t));
+        key(&mut ui, w, b'n' as i32);
+        println!("  menuactive after quit no: {}", w.menuactive);
+        key(&mut ui, w, KEY_F10);
+        ui.m_window_close(w);
+        drain(&mut ui, t);
+        // Help pages.
+        key(&mut ui, w, KEY_F1);
+        shot(&mut ui, w, &wad, &format!("{}_help1", t));
+        println!("  inhelpscreens {}", ui.in_help_screens());
+        key(&mut ui, w, KEY_ENTER);
+        shot(&mut ui, w, &wad, &format!("{}_help2", t));
+        key(&mut ui, w, KEY_ESCAPE);
+        key(&mut ui, w, KEY_F4);
+        // Enter on an empty item (spec 10 §4.2): no effect and no sound, so no display draw.
+        drain(&mut ui, t);
+        ui.menu.item_on = 1;
+        let r0 = w.display_rng.index;
+        key(&mut ui, w, KEY_ENTER);
+        let ok = w.display_rng.index == r0 && ui.requests.len() == 0 && w.menuactive;
+        println!("  enter on empty item: {}", if ok { "ok" } else { "FAIL" });
+        key(&mut ui, w, KEY_ESCAPE);
+        key(&mut ui, w, KEY_F11);
+        key(&mut ui, w, b'-' as i32);
+        let mut i = 0;
+        while i < 20 {
+            ui.m_ticker(w);
+            i += 1;
+        }
+        drain(&mut ui, t);
+        println!("{}: menu test done, msg {:?}", t, w.players[0].message);
+        n += 1;
+    }
+}

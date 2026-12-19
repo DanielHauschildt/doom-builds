@@ -1,0 +1,1126 @@
+//! Intermission (spec 10 §5): statistics, map of the episode, animations.
+
+use crate::video::{Gfx, NOPATCH, SCREENHEIGHT, SCREENWIDTH};
+use crate::{Request, Ui};
+use game::snd::{change_music, start_sound, SoundOrigin};
+use game::wad::Wad;
+use game::world::{GameMode, GameVersion, WbStart, World, BT_ATTACK, BT_USE, MAXPLAYERS};
+use info::sounds::*;
+
+const TICRATE: i32 = 35;
+
+/// Phases (spec 10 §5.1).
+pub const WI_STATCOUNT: i32 = 0;
+pub const WI_SHOWNEXTLOC: i32 = 1;
+pub const WI_NOSTATE: i32 = 2;
+
+/// Places of the maps on the episode pictures (spec 10 §5.7), episodes 1 to 3, maps 1 to 9.
+const LNODES: [[(i32, i32); 9]; 3] = [
+    [(185, 164), (148, 143), (69, 122), (209, 102), (116, 89), (166, 55), (71, 56), (135, 29), (71, 24)],
+    [(254, 25), (97, 50), (188, 64), (128, 78), (214, 92), (133, 130), (208, 136), (148, 140), (235, 158)],
+    [(156, 168), (48, 154), (174, 95), (265, 75), (130, 48), (279, 23), (198, 48), (140, 25), (281, 136)],
+];
+
+const EP1_ANIMS: [(i32, i32); 10] =
+    [(224, 104), (184, 160), (112, 136), (72, 112), (88, 96), (64, 48), (192, 40), (136, 16), (80, 16), (64, 24)];
+const EP3_ANIMS: [(i32, i32); 6] = [(104, 168), (40, 136), (160, 96), (104, 80), (120, 32), (40, 0)];
+
+/// One animation of the episode picture.
+#[derive(Drop, Clone, Copy)]
+pub struct WiAnim {
+    /// true: runs in a circle (episodes 1, 3); false: appears for a level (episode 2).
+    pub always: bool,
+    pub period: i32,
+    pub nanims: i32,
+    pub x: i32,
+    pub y: i32,
+    /// Episode 2: the next map (0-based) for which it appears.
+    pub level: i32,
+    pub pics: [usize; 3],
+    /// Picture shown, −1 invisible.
+    pub ctr: i32,
+    pub nexttic: i32,
+}
+
+#[derive(Drop)]
+pub struct Intermission {
+    /// Copy of the start values, with the corrections of WI_initVariables.
+    pub wbs: WbStart,
+    pub state: i32,
+    pub accelerate: bool,
+    /// Countdown of the map and end phases.
+    pub cnt: i32,
+    /// Intermission clock.
+    pub bcnt: i32,
+    pub me: usize,
+    pub cnt_kills: [i32; MAXPLAYERS],
+    pub cnt_items: [i32; MAXPLAYERS],
+    pub cnt_secret: [i32; MAXPLAYERS],
+    pub cnt_frags: [i32; MAXPLAYERS],
+    pub cnt_time: i32,
+    pub cnt_par: i32,
+    pub cnt_pause: i32,
+    pub sp_state: i32,
+    pub ng_state: i32,
+    pub dm_state: i32,
+    pub dm_frags: [[i32; MAXPLAYERS]; MAXPLAYERS],
+    pub dm_totals: [i32; MAXPLAYERS],
+    /// Frags shown in cooperative; kept from one intermission to the next (spec 10 §5.5).
+    pub dofrags: i32,
+    /// Pointer visible; kept from one intermission to the next (spec 10 §5.7).
+    pub snl_pointeron: bool,
+    /// Animations of the current episode.
+    pub anims: Vec<WiAnim>,
+    /// Ran out after the request for G_WorldDone.
+    pub done: bool,
+
+    // Graphics.
+    pub bg_maps: [usize; 3],
+    pub interpic: usize,
+    pub anim_pics: Vec<Vec<[usize; 3]>>,
+    pub yah: [usize; 2],
+    pub splat: usize,
+    pub entering: usize,
+    pub finished: usize,
+    pub kills: usize,
+    pub items: usize,
+    pub sp_secret: usize,
+    pub secret: usize,
+    pub frags: usize,
+    pub timepatch: usize,
+    pub par: usize,
+    pub sucks: usize,
+    pub colon: usize,
+    pub percent: usize,
+    pub minus: usize,
+    pub num: [usize; 10],
+    pub total: usize,
+    pub killers: usize,
+    pub victims: usize,
+    pub p: [usize; MAXPLAYERS],
+    pub star: usize,
+    pub bstar: usize,
+    /// Level names: Doom 1 by episode*9+map (4 episodes), Doom II 32 names.
+    pub lnames: Vec<usize>,
+    pub cnames: Vec<usize>,
+}
+
+fn pic_of(pics: &[[usize; 3]], k: usize) -> [usize; 3] {
+    match pics.get(k) {
+        Some(p) => *p,
+        None => [NOPATCH; 3],
+    }
+}
+
+fn two(n: i32) -> String {
+    if n < 10 { format!("0{}", n) } else { format!("{}", n) }
+}
+
+impl Intermission {
+    pub fn new(gfx: &mut Gfx, wad: &Wad, w: &World) -> Result<Intermission, String> {
+        let bg_maps = [gfx.load(wad, "WIMAP0"), gfx.load(wad, "WIMAP1"), gfx.load(wad, "WIMAP2")];
+        let interpic = gfx.load(wad, "INTERPIC");
+        // Animation pictures: wia<e><nn><pp>.
+        let counts: [(i32, i32); 3] = [(10, 3), (9, 3), (6, 3)];
+        let mut anim_pics: Vec<Vec<[usize; 3]>> = Vec::new();
+        let mut e: i32 = 0;
+        while e < 3 {
+            let (n, np) = match counts.get(game::wad::uidx(e)) { Some(c) => *c, None => (0, 0) };
+            let mut list: Vec<[usize; 3]> = Vec::new();
+            let mut a: i32 = 0;
+            while a < n {
+                let mut pics = [NOPATCH; 3];
+                let mut k: i32 = 0;
+                while k < np && k < 3 {
+                    let id = gfx.load(wad, &format!("WIA{}{}{}", e, two(a), two(k)));
+                    if let Some(slot) = pics.get_mut(game::wad::uidx(k)) {
+                        *slot = id;
+                    }
+                    k += 1;
+                }
+                list.push(pics);
+                a += 1;
+            }
+            anim_pics.push(list);
+            e += 1;
+        }
+        let mut num = [NOPATCH; 10];
+        let mut i: usize = 0;
+        while i < 10 {
+            num[i] = gfx.load(wad, &format!("WINUM{}", i));
+            i += 1;
+        }
+        let mut p = [NOPATCH; MAXPLAYERS];
+        let mut i: usize = 0;
+        while i < MAXPLAYERS {
+            p[i] = gfx.load(wad, &format!("STPB{}", i));
+            i += 1;
+        }
+        let mut lnames: Vec<usize> = Vec::new();
+        let mut cnames: Vec<usize> = Vec::new();
+        if w.gamemode == GameMode::Commercial {
+            let mut m: i32 = 0;
+            while m < 32 {
+                cnames.push(gfx.load(wad, &format!("CWILV{}", two(m))));
+                m += 1;
+            }
+        } else {
+            let mut e: i32 = 0;
+            while e < 4 {
+                let mut m: i32 = 0;
+                while m < 9 {
+                    lnames.push(gfx.load(wad, &format!("WILV{}{}", e, m)));
+                    m += 1;
+                }
+                e += 1;
+            }
+        }
+        let wiobj = gfx.load(wad, "WIOBJ");
+        let items = if wiobj != NOPATCH { wiobj } else { gfx.load(wad, "WIOSTI") };
+        Ok(Intermission {
+            wbs: w.wminfo,
+            state: WI_NOSTATE,
+            accelerate: false,
+            cnt: 0,
+            bcnt: 0,
+            me: 0,
+            cnt_kills: [0; MAXPLAYERS],
+            cnt_items: [0; MAXPLAYERS],
+            cnt_secret: [0; MAXPLAYERS],
+            cnt_frags: [0; MAXPLAYERS],
+            cnt_time: 0,
+            cnt_par: 0,
+            cnt_pause: 0,
+            sp_state: 0,
+            ng_state: 0,
+            dm_state: 0,
+            dm_frags: [[0; MAXPLAYERS]; MAXPLAYERS],
+            dm_totals: [0; MAXPLAYERS],
+            dofrags: 0,
+            snl_pointeron: false,
+            anims: Vec::new(),
+            done: true,
+            bg_maps,
+            interpic,
+            anim_pics,
+            yah: [gfx.load(wad, "WIURH0"), gfx.load(wad, "WIURH1")],
+            splat: gfx.load(wad, "WISPLAT"),
+            entering: gfx.load(wad, "WIENTER"),
+            finished: gfx.load(wad, "WIF"),
+            kills: gfx.load(wad, "WIOSTK"),
+            items,
+            sp_secret: gfx.load(wad, "WISCRT2"),
+            secret: gfx.load(wad, "WIOSTS"),
+            frags: gfx.load(wad, "WIFRGS"),
+            timepatch: gfx.load(wad, "WITIME"),
+            par: gfx.load(wad, "WIPAR"),
+            sucks: gfx.load(wad, "WISUCKS"),
+            colon: gfx.load(wad, "WICOLON"),
+            percent: gfx.load(wad, "WIPCNT"),
+            minus: gfx.load(wad, "WIMINUS"),
+            num,
+            total: gfx.load(wad, "WIMSTT"),
+            killers: gfx.load(wad, "WIKILRS"),
+            victims: gfx.load(wad, "WIVCTMS"),
+            p,
+            star: gfx.load(wad, "STFST01"),
+            bstar: gfx.load(wad, "STFDEAD0"),
+            lnames,
+            cnames,
+        })
+    }
+
+    fn commercial(w: &World) -> bool {
+        w.gamemode == GameMode::Commercial
+    }
+
+    /// Goal of a percentage: value × 100 ÷ total (total at least 1 by WI_initVariables).
+    fn pct(v: i32, max: i32) -> i32 {
+        if max == 0 { v.wrapping_mul(100) } else { v.wrapping_mul(100).wrapping_div(max) }
+    }
+
+    fn plyr_skills(&self, i: usize) -> i32 {
+        match self.wbs.plyr.get(i) {
+            Some(p) => Intermission::pct(p.skills, self.wbs.maxkills),
+            None => 0,
+        }
+    }
+
+    fn plyr_items(&self, i: usize) -> i32 {
+        match self.wbs.plyr.get(i) {
+            Some(p) => Intermission::pct(p.sitems, self.wbs.maxitems),
+            None => 0,
+        }
+    }
+
+    fn plyr_secret(&self, i: usize) -> i32 {
+        match self.wbs.plyr.get(i) {
+            Some(p) => Intermission::pct(p.ssecret, self.wbs.maxsecret),
+            None => 0,
+        }
+    }
+
+    fn plyr_frag(&self, i: usize, j: usize) -> i32 {
+        match self.wbs.plyr.get(i) {
+            Some(p) => match p.frags.get(j) {
+                Some(f) => *f,
+                None => 0,
+            },
+            None => 0,
+        }
+    }
+
+    /// Frags of player i on the others in the game minus those on the own self.
+    fn frag_sum(&self, w: &World, i: usize) -> i32 {
+        let mut frags: i32 = 0;
+        let mut j: usize = 0;
+        while j < MAXPLAYERS {
+            if w.playeringame[j] && j != i {
+                frags = frags.wrapping_add(self.plyr_frag(i, j));
+            }
+            j += 1;
+        }
+        frags.wrapping_sub(self.plyr_frag(i, i))
+    }
+
+    // ---- Animations.
+
+    fn init_animated_back(&mut self, w: &mut World) {
+        self.anims = Vec::new();
+        if Intermission::commercial(w) || self.wbs.epsd > 2 || self.wbs.epsd < 0 {
+            return;
+        }
+        let e = self.wbs.epsd as usize;
+        let pics: Vec<[usize; 3]> = match self.anim_pics.get(e) {
+            Some(l) => l.clone(),
+            None => Vec::new(),
+        };
+        let mut list: Vec<WiAnim> = Vec::new();
+        if e == 0 {
+            let mut k: usize = 0;
+            while k < 10 {
+                let (x, y) = EP1_ANIMS[k];
+                list.push(WiAnim { always: true, period: 11, nanims: 3, x, y, level: 0, pics: pic_of(&pics, k), ctr: -1, nexttic: 0 });
+                k += 1;
+            }
+        } else if e == 1 {
+            let mut k: usize = 0;
+            while k < 9 {
+                let (x, y, nanims, level, pics) = if k == 7 {
+                    (192, 144, 3, 8, pic_of(&pics, 7))
+                } else if k == 8 {
+                    (128, 136, 1, 8, pic_of(&pics, 4))
+                } else {
+                    (128, 136, 1, (k as i32) + 1, pic_of(&pics, k))
+                };
+                list.push(WiAnim { always: false, period: 11, nanims, x, y, level, pics, ctr: -1, nexttic: 0 });
+                k += 1;
+            }
+        } else {
+            let mut k: usize = 0;
+            while k < 6 {
+                let (x, y) = EP3_ANIMS[k];
+                let period = if k == 5 { 8 } else { 11 };
+                list.push(WiAnim { always: true, period, nanims: 3, x, y, level: 0, pics: pic_of(&pics, k), ctr: -1, nexttic: 0 });
+                k += 1;
+            }
+        }
+        // One display draw for each animation that runs in a circle, in order.
+        let mut k: usize = 0;
+        while k < list.len() {
+            let a = &mut list[k];
+            if a.always {
+                let r = w.m_random();
+                let period = if a.period > 0 { a.period } else { 1 };
+                a.nexttic = self.bcnt.wrapping_add(1).wrapping_add(r.wrapping_rem(period));
+            } else {
+                a.nexttic = self.bcnt.wrapping_add(1);
+            }
+            k += 1;
+        }
+        self.anims = list;
+    }
+
+    fn update_animated_back(&mut self, w: &World) {
+        if Intermission::commercial(w) || self.wbs.epsd > 2 {
+            return;
+        }
+        let bcnt = self.bcnt;
+        let statcount = self.state == WI_STATCOUNT;
+        let next = self.wbs.next;
+        let mut i: usize = 0;
+        while i < self.anims.len() {
+            let a = &mut self.anims[i];
+            if bcnt == a.nexttic {
+                if a.always {
+                    a.ctr = a.ctr.wrapping_add(1);
+                    if a.ctr >= a.nanims {
+                        a.ctr = 0;
+                    }
+                    a.nexttic = bcnt.wrapping_add(a.period);
+                } else if !(statcount && i == 7) && next == a.level {
+                    a.ctr = a.ctr.wrapping_add(1);
+                    if a.ctr == a.nanims {
+                        a.ctr = a.ctr.wrapping_sub(1);
+                    }
+                    a.nexttic = bcnt.wrapping_add(a.period);
+                }
+            }
+            i += 1;
+        }
+    }
+
+    // ---- Phases.
+
+    fn init_no_state(&mut self) {
+        self.state = WI_NOSTATE;
+        self.accelerate = false;
+        self.cnt = 10;
+    }
+
+    fn init_show_next_loc(&mut self, w: &mut World) {
+        self.state = WI_SHOWNEXTLOC;
+        self.accelerate = false;
+        self.cnt = 4 * TICRATE;
+        self.init_animated_back(w);
+    }
+
+    fn next_phase(&mut self, w: &mut World) {
+        if Intermission::commercial(w) {
+            self.init_no_state();
+        } else {
+            self.init_show_next_loc(w);
+        }
+    }
+
+    fn sound(w: &mut World, sfx: usize) {
+        start_sound(w, SoundOrigin::None, sfx);
+    }
+
+    fn update_stats(&mut self, w: &mut World) {
+        self.update_animated_back(w);
+        let me = self.me;
+        let time_goal = match self.wbs.plyr.get(me) {
+            Some(p) => p.stime.wrapping_div(TICRATE),
+            None => 0,
+        };
+        let par_goal = self.wbs.partime.wrapping_div(TICRATE);
+        if self.accelerate && self.sp_state != 10 {
+            self.accelerate = false;
+            self.cnt_kills[0] = self.plyr_skills(me);
+            self.cnt_items[0] = self.plyr_items(me);
+            self.cnt_secret[0] = self.plyr_secret(me);
+            self.cnt_time = time_goal;
+            self.cnt_par = par_goal;
+            Intermission::sound(w, SFX_BAREXP);
+            self.sp_state = 10;
+        }
+        let tick = (self.bcnt & 3) == 0;
+        if self.sp_state == 2 || self.sp_state == 4 || self.sp_state == 6 {
+            let goal = if self.sp_state == 2 {
+                self.plyr_skills(me)
+            } else if self.sp_state == 4 {
+                self.plyr_items(me)
+            } else {
+                self.plyr_secret(me)
+            };
+            let v = if self.sp_state == 2 {
+                &mut self.cnt_kills[0]
+            } else if self.sp_state == 4 {
+                &mut self.cnt_items[0]
+            } else {
+                &mut self.cnt_secret[0]
+            };
+            *v = v.wrapping_add(2);
+            let reached = *v >= goal;
+            if reached {
+                *v = goal;
+            }
+            if tick {
+                Intermission::sound(w, SFX_PISTOL);
+            }
+            if reached {
+                Intermission::sound(w, SFX_BAREXP);
+                self.sp_state = self.sp_state.wrapping_add(1);
+            }
+        } else if self.sp_state == 8 {
+            if tick {
+                Intermission::sound(w, SFX_PISTOL);
+            }
+            self.cnt_time = self.cnt_time.wrapping_add(3);
+            if self.cnt_time >= time_goal {
+                self.cnt_time = time_goal;
+            }
+            self.cnt_par = self.cnt_par.wrapping_add(3);
+            if self.cnt_par >= par_goal {
+                self.cnt_par = par_goal;
+                if self.cnt_time >= time_goal {
+                    Intermission::sound(w, SFX_BAREXP);
+                    self.sp_state = self.sp_state.wrapping_add(1);
+                }
+            }
+        } else if self.sp_state == 10 {
+            if self.accelerate {
+                Intermission::sound(w, SFX_SGCOCK);
+                self.next_phase(w);
+            }
+        } else if (self.sp_state & 1) != 0 {
+            self.cnt_pause = self.cnt_pause.wrapping_sub(1);
+            if self.cnt_pause == 0 {
+                self.sp_state = self.sp_state.wrapping_add(1);
+                self.cnt_pause = TICRATE;
+            }
+        }
+    }
+
+    fn update_netgame_stats(&mut self, w: &mut World) {
+        self.update_animated_back(w);
+        if self.accelerate && self.ng_state != 10 {
+            self.accelerate = false;
+            let mut i: usize = 0;
+            while i < MAXPLAYERS {
+                if w.playeringame[i] {
+                    self.cnt_kills[i] = self.plyr_skills(i);
+                    self.cnt_items[i] = self.plyr_items(i);
+                    self.cnt_secret[i] = self.plyr_secret(i);
+                    if self.dofrags != 0 {
+                        self.cnt_frags[i] = self.frag_sum(w, i);
+                    }
+                }
+                i += 1;
+            }
+            Intermission::sound(w, SFX_BAREXP);
+            self.ng_state = 10;
+        }
+        let tick = (self.bcnt & 3) == 0;
+        if self.ng_state == 2 || self.ng_state == 4 || self.ng_state == 6 {
+            if tick {
+                Intermission::sound(w, SFX_PISTOL);
+            }
+            let mut still = false;
+            let mut i: usize = 0;
+            while i < MAXPLAYERS {
+                if w.playeringame[i] {
+                    if self.ng_state == 2 {
+                        let goal = self.plyr_skills(i);
+                        self.cnt_kills[i] = self.cnt_kills[i].wrapping_add(2);
+                        if self.cnt_kills[i] >= goal {
+                            self.cnt_kills[i] = goal;
+                        } else {
+                            still = true;
+                        }
+                    } else if self.ng_state == 4 {
+                        let goal = self.plyr_items(i);
+                        self.cnt_items[i] = self.cnt_items[i].wrapping_add(2);
+                        if self.cnt_items[i] >= goal {
+                            self.cnt_items[i] = goal;
+                        } else {
+                            still = true;
+                        }
+                    } else {
+                        let goal = self.plyr_secret(i);
+                        self.cnt_secret[i] = self.cnt_secret[i].wrapping_add(2);
+                        if self.cnt_secret[i] >= goal {
+                            self.cnt_secret[i] = goal;
+                        } else {
+                            still = true;
+                        }
+                    }
+                }
+                i += 1;
+            }
+            if !still {
+                Intermission::sound(w, SFX_BAREXP);
+                if self.ng_state == 6 && self.dofrags == 0 {
+                    self.ng_state = 9;
+                } else {
+                    self.ng_state = self.ng_state.wrapping_add(1);
+                }
+            }
+        } else if self.ng_state == 8 {
+            if tick {
+                Intermission::sound(w, SFX_PISTOL);
+            }
+            let mut still = false;
+            let mut i: usize = 0;
+            while i < MAXPLAYERS {
+                if w.playeringame[i] {
+                    self.cnt_frags[i] = self.cnt_frags[i].wrapping_add(1);
+                    let fsum = self.frag_sum(w, i);
+                    if self.cnt_frags[i] >= fsum {
+                        self.cnt_frags[i] = fsum;
+                    } else {
+                        still = true;
+                    }
+                }
+                i += 1;
+            }
+            if !still {
+                Intermission::sound(w, SFX_PLDETH);
+                self.ng_state = self.ng_state.wrapping_add(1);
+            }
+        } else if self.ng_state == 10 {
+            if self.accelerate {
+                Intermission::sound(w, SFX_SGCOCK);
+                self.next_phase(w);
+            }
+        } else if (self.ng_state & 1) != 0 {
+            self.cnt_pause = self.cnt_pause.wrapping_sub(1);
+            if self.cnt_pause == 0 {
+                self.ng_state = self.ng_state.wrapping_add(1);
+                self.cnt_pause = TICRATE;
+            }
+        }
+    }
+
+    fn update_deathmatch_stats(&mut self, w: &mut World) {
+        self.update_animated_back(w);
+        if self.accelerate && self.dm_state != 4 {
+            self.accelerate = false;
+            let mut i: usize = 0;
+            while i < MAXPLAYERS {
+                if w.playeringame[i] {
+                    let mut j: usize = 0;
+                    while j < MAXPLAYERS {
+                        if w.playeringame[j] {
+                            self.dm_frags[i][j] = self.plyr_frag(i, j);
+                        }
+                        j += 1;
+                    }
+                    self.dm_totals[i] = self.frag_sum(w, i);
+                }
+                i += 1;
+            }
+            Intermission::sound(w, SFX_BAREXP);
+            self.dm_state = 4;
+        }
+        if self.dm_state == 2 {
+            if (self.bcnt & 3) == 0 {
+                Intermission::sound(w, SFX_PISTOL);
+            }
+            let mut still = false;
+            let mut i: usize = 0;
+            while i < MAXPLAYERS {
+                if w.playeringame[i] {
+                    let mut j: usize = 0;
+                    while j < MAXPLAYERS {
+                        let goal = self.plyr_frag(i, j);
+                        if w.playeringame[j] && self.dm_frags[i][j] != goal {
+                            let mut v = self.dm_frags[i][j];
+                            if goal < 0 {
+                                v = v.wrapping_sub(1);
+                            } else {
+                                v = v.wrapping_add(1);
+                            }
+                            if v > 99 {
+                                v = 99;
+                            }
+                            if v < -99 {
+                                v = -99;
+                            }
+                            self.dm_frags[i][j] = v;
+                            still = true;
+                        }
+                        j += 1;
+                    }
+                    let mut t = self.frag_sum(w, i);
+                    if t > 99 {
+                        t = 99;
+                    }
+                    if t < -99 {
+                        t = -99;
+                    }
+                    self.dm_totals[i] = t;
+                }
+                i += 1;
+            }
+            if !still {
+                Intermission::sound(w, SFX_BAREXP);
+                self.dm_state = self.dm_state.wrapping_add(1);
+            }
+        } else if self.dm_state == 4 {
+            if self.accelerate {
+                Intermission::sound(w, SFX_SLOP);
+                self.next_phase(w);
+            }
+        } else if (self.dm_state & 1) != 0 {
+            self.cnt_pause = self.cnt_pause.wrapping_sub(1);
+            if self.cnt_pause == 0 {
+                self.dm_state = self.dm_state.wrapping_add(1);
+                self.cnt_pause = TICRATE;
+            }
+        }
+    }
+
+    // ---- Drawing.
+
+    /// Right-aligned number ending at x (WI_drawNum). `digits` < 0: as many as needed.
+    /// Returns the new left edge.
+    fn draw_num(&self, gfx: &Gfx, scr: &mut [u8], x: i32, y: i32, n: i32, digits: i32) -> Result<i32, String> {
+        let fontwidth = gfx.width(self.num[0]);
+        let mut digits = digits;
+        if digits < 0 {
+            if n == 0 {
+                digits = 1;
+            } else {
+                digits = 0;
+                let mut temp = n;
+                while temp != 0 && digits < 12 {
+                    temp = temp.wrapping_div(10);
+                    digits += 1;
+                }
+            }
+        }
+        let neg = n < 0;
+        let mut n = if neg { n.wrapping_neg() } else { n };
+        if n == 1994 {
+            return Ok(0);
+        }
+        let mut x = x;
+        while digits > 0 {
+            digits -= 1;
+            x = x.wrapping_sub(fontwidth);
+            let d = n.wrapping_rem(10);
+            let d = if d < 0 { d.wrapping_neg() } else { d };
+            let id = match self.num.get(game::wad::uidx(d)) {
+                Some(i) => *i,
+                None => NOPATCH,
+            };
+            gfx.draw(scr, x, y, id)?;
+            n = n.wrapping_div(10);
+        }
+        if neg && gfx.exists(self.minus) {
+            x = x.wrapping_sub(8);
+            gfx.draw(scr, x, y, self.minus)?;
+        }
+        Ok(x)
+    }
+
+    fn draw_percent(&self, gfx: &Gfx, scr: &mut [u8], x: i32, y: i32, p: i32) -> Result<(), String> {
+        if p < 0 {
+            return Ok(());
+        }
+        gfx.draw(scr, x, y, self.percent)?;
+        self.draw_num(gfx, scr, x, y, p, -1)?;
+        Ok(())
+    }
+
+    fn draw_time(&self, gfx: &Gfx, scr: &mut [u8], x: i32, y: i32, t: i32) -> Result<(), String> {
+        if t < 0 {
+            return Ok(());
+        }
+        if t <= 61 * 59 {
+            let mut x = x;
+            let mut div: i32 = 1;
+            loop {
+                let n = t.wrapping_div(div).wrapping_rem(60);
+                x = self.draw_num(gfx, scr, x, y, n, 2)?.wrapping_sub(gfx.width(self.colon));
+                div = div.wrapping_mul(60);
+                if div == 60 || t.wrapping_div(div) != 0 {
+                    gfx.draw(scr, x, y, self.colon)?;
+                }
+                if t.wrapping_div(div) == 0 || div > 3600 {
+                    break;
+                }
+            }
+        } else {
+            gfx.draw(scr, x.wrapping_sub(gfx.width(self.sucks)), y, self.sucks)?;
+        }
+        Ok(())
+    }
+
+    /// Picture of a map's name, or NOPATCH (missing name graphic).
+    fn lname(&self, w: &World, map: i32) -> usize {
+        if Intermission::commercial(w) {
+            if map < 0 {
+                return NOPATCH;
+            }
+            match self.cnames.get(game::wad::uidx(map)) {
+                Some(i) => *i,
+                None => NOPATCH,
+            }
+        } else {
+            let k = self.wbs.epsd.wrapping_mul(9).wrapping_add(map);
+            if map < 0 || map > 8 || k < 0 {
+                return NOPATCH;
+            }
+            match self.lnames.get(game::wad::uidx(k)) {
+                Some(i) => *i,
+                None => NOPATCH,
+            }
+        }
+    }
+
+    fn centered(gfx: &Gfx, id: usize) -> i32 {
+        (SCREENWIDTH.wrapping_sub(gfx.width(id))) / 2
+    }
+
+    /// "Finished" (WI_drawLF).
+    fn draw_lf(&self, gfx: &Gfx, w: &World, scr: &mut [u8]) -> Result<(), String> {
+        let mut y: i32 = 2;
+        let last = self.wbs.last;
+        if !Intermission::commercial(w) || last < 32 {
+            let ln = self.lname(w, last);
+            if !gfx.exists(ln) {
+                return Err(format!("intermission: no name graphic for map {}", last.wrapping_add(1)));
+            }
+            gfx.draw(scr, Intermission::centered(gfx, ln), y, ln)?;
+            y = y.wrapping_add(gfx.height(ln).wrapping_mul(5) / 4);
+            gfx.draw(scr, Intermission::centered(gfx, self.finished), y, self.finished)?;
+        } else if last == 32 {
+            gfx.draw(scr, Intermission::centered(gfx, self.finished), y, self.finished)?;
+        } else {
+            return Err(format!("WI_drawLF: Bad map number {}", last));
+        }
+        Ok(())
+    }
+
+    /// "Entering" (WI_drawEL).
+    fn draw_el(&self, gfx: &Gfx, w: &World, scr: &mut [u8]) -> Result<(), String> {
+        let mut y: i32 = 2;
+        gfx.draw(scr, Intermission::centered(gfx, self.entering), y, self.entering)?;
+        let ln = self.lname(w, self.wbs.next);
+        if !gfx.exists(ln) {
+            return Err(format!("intermission: no name graphic for map {}", self.wbs.next.wrapping_add(1)));
+        }
+        y = y.wrapping_add(gfx.height(ln).wrapping_mul(5) / 4);
+        gfx.draw(scr, Intermission::centered(gfx, ln), y, ln)?;
+        Ok(())
+    }
+
+    fn draw_on_lnode(&self, gfx: &Gfx, scr: &mut [u8], n: i32, pics: &[usize]) -> Result<(), String> {
+        let e = self.wbs.epsd;
+        if e < 0 || e > 2 || n < 0 || n > 8 {
+            return Ok(());
+        }
+        let (x, y) = LNODES[e as usize][n as usize];
+        for id in pics.iter() {
+            if !gfx.exists(*id) {
+                break;
+            }
+            let left = x.wrapping_sub(gfx.leftoffset(*id));
+            let top = y.wrapping_sub(gfx.topoffset(*id));
+            let right = left.wrapping_add(gfx.width(*id));
+            let bottom = top.wrapping_add(gfx.height(*id));
+            if left >= 0 && right < SCREENWIDTH && top >= 0 && bottom < SCREENHEIGHT {
+                gfx.draw(scr, x, y, *id)?;
+                return Ok(());
+            }
+        }
+        Ok(())
+    }
+
+    fn slam_background(&self, gfx: &Gfx, w: &World, scr: &mut [u8]) -> Result<(), String> {
+        let bg = if Intermission::commercial(w) || self.wbs.epsd > 2 || self.wbs.epsd < 0 {
+            self.interpic
+        } else {
+            self.bg_maps[self.wbs.epsd as usize]
+        };
+        if !gfx.exists(bg) {
+            return Err(String::from("intermission: background graphic missing"));
+        }
+        gfx.draw(scr, 0, 0, bg)
+    }
+
+    fn draw_animated_back(&self, gfx: &Gfx, w: &World, scr: &mut [u8]) -> Result<(), String> {
+        if Intermission::commercial(w) || self.wbs.epsd > 2 {
+            return Ok(());
+        }
+        for a in self.anims.iter() {
+            if a.ctr >= 0 {
+                let id = match a.pics.get(a.ctr as usize) {
+                    Some(i) => *i,
+                    None => NOPATCH,
+                };
+                gfx.draw(scr, a.x, a.y, id)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn draw_show_next_loc(&self, gfx: &Gfx, w: &World, scr: &mut [u8]) -> Result<(), String> {
+        self.slam_background(gfx, w, scr)?;
+        self.draw_animated_back(gfx, w, scr)?;
+        if !Intermission::commercial(w) {
+            if self.wbs.epsd > 2 {
+                return self.draw_el(gfx, w, scr);
+            }
+            let last = if self.wbs.last == 8 { self.wbs.next.wrapping_sub(1) } else { self.wbs.last };
+            let mut i: i32 = 0;
+            while i <= last && i < 9 {
+                self.draw_on_lnode(gfx, scr, i, &[self.splat])?;
+                i += 1;
+            }
+            if self.wbs.didsecret {
+                self.draw_on_lnode(gfx, scr, 8, &[self.splat])?;
+            }
+            if self.snl_pointeron {
+                self.draw_on_lnode(gfx, scr, self.wbs.next, &self.yah)?;
+            }
+        }
+        if !Intermission::commercial(w) || self.wbs.next != 30 {
+            self.draw_el(gfx, w, scr)?;
+        }
+        Ok(())
+    }
+
+    fn draw_stats(&self, gfx: &Gfx, w: &World, scr: &mut [u8]) -> Result<(), String> {
+        let lh = gfx.height(self.num[0]).wrapping_mul(3) / 2;
+        self.slam_background(gfx, w, scr)?;
+        self.draw_animated_back(gfx, w, scr)?;
+        self.draw_lf(gfx, w, scr)?;
+        gfx.draw(scr, 50, 50, self.kills)?;
+        self.draw_percent(gfx, scr, 270, 50, self.cnt_kills[0])?;
+        gfx.draw(scr, 50, 50i32.wrapping_add(lh), self.items)?;
+        self.draw_percent(gfx, scr, 270, 50i32.wrapping_add(lh), self.cnt_items[0])?;
+        gfx.draw(scr, 50, 50i32.wrapping_add(lh.wrapping_mul(2)), self.sp_secret)?;
+        self.draw_percent(gfx, scr, 270, 50i32.wrapping_add(lh.wrapping_mul(2)), self.cnt_secret[0])?;
+        gfx.draw(scr, 16, 168, self.timepatch)?;
+        self.draw_time(gfx, scr, 144, 168, self.cnt_time)?;
+        if self.wbs.epsd < 3 {
+            gfx.draw(scr, 176, 168, self.par)?;
+            self.draw_time(gfx, scr, 304, 168, self.cnt_par)?;
+        }
+        Ok(())
+    }
+
+    fn draw_netgame_stats(&self, gfx: &Gfx, w: &World, scr: &mut [u8]) -> Result<(), String> {
+        let pwidth = gfx.width(self.percent);
+        self.slam_background(gfx, w, scr)?;
+        self.draw_animated_back(gfx, w, scr)?;
+        self.draw_lf(gfx, w, scr)?;
+        let statsx = 32i32.wrapping_add(gfx.width(self.star) / 2).wrapping_add(if self.dofrags == 0 { 32 } else { 0 });
+        gfx.draw(scr, statsx.wrapping_add(64).wrapping_sub(gfx.width(self.kills)), 50, self.kills)?;
+        gfx.draw(scr, statsx.wrapping_add(128).wrapping_sub(gfx.width(self.items)), 50, self.items)?;
+        gfx.draw(scr, statsx.wrapping_add(192).wrapping_sub(gfx.width(self.secret)), 50, self.secret)?;
+        if self.dofrags != 0 {
+            gfx.draw(scr, statsx.wrapping_add(256).wrapping_sub(gfx.width(self.frags)), 50, self.frags)?;
+        }
+        let mut y = 50i32.wrapping_add(gfx.height(self.kills));
+        let mut i: usize = 0;
+        while i < MAXPLAYERS {
+            if w.playeringame[i] {
+                let mut x = statsx;
+                let pid = self.p[i];
+                gfx.draw(scr, x.wrapping_sub(gfx.width(pid)), y, pid)?;
+                if i == self.me {
+                    gfx.draw(scr, x.wrapping_sub(gfx.width(pid)), y, self.star)?;
+                }
+                x = x.wrapping_add(64);
+                self.draw_percent(gfx, scr, x.wrapping_sub(pwidth), y.wrapping_add(10), self.cnt_kills[i])?;
+                x = x.wrapping_add(64);
+                self.draw_percent(gfx, scr, x.wrapping_sub(pwidth), y.wrapping_add(10), self.cnt_items[i])?;
+                x = x.wrapping_add(64);
+                self.draw_percent(gfx, scr, x.wrapping_sub(pwidth), y.wrapping_add(10), self.cnt_secret[i])?;
+                x = x.wrapping_add(64);
+                if self.dofrags != 0 {
+                    self.draw_num(gfx, scr, x, y.wrapping_add(10), self.cnt_frags[i], -1)?;
+                }
+                y = y.wrapping_add(33);
+            }
+            i += 1;
+        }
+        Ok(())
+    }
+
+    fn draw_deathmatch_stats(&self, gfx: &Gfx, w: &World, scr: &mut [u8]) -> Result<(), String> {
+        self.slam_background(gfx, w, scr)?;
+        self.draw_animated_back(gfx, w, scr)?;
+        self.draw_lf(gfx, w, scr)?;
+        gfx.draw(scr, 269i32.wrapping_sub(gfx.width(self.total) / 2), 45, self.total)?;
+        gfx.draw(scr, 10, 100, self.killers)?;
+        gfx.draw(scr, 5, 50, self.victims)?;
+        let mut x: i32 = 82;
+        let mut y: i32 = 68;
+        let mut i: usize = 0;
+        while i < MAXPLAYERS {
+            if w.playeringame[i] {
+                let pid = self.p[i];
+                let half = gfx.width(pid) / 2;
+                gfx.draw(scr, x.wrapping_sub(half), 35, pid)?;
+                gfx.draw(scr, 42i32.wrapping_sub(half), y, pid)?;
+                if i == self.me {
+                    gfx.draw(scr, x.wrapping_sub(half), 35, self.bstar)?;
+                    gfx.draw(scr, 42i32.wrapping_sub(half), y, self.star)?;
+                }
+            }
+            x = x.wrapping_add(40);
+            y = y.wrapping_add(33);
+            i += 1;
+        }
+        let nw = gfx.width(self.num[0]);
+        let mut y: i32 = 78;
+        let mut i: usize = 0;
+        while i < MAXPLAYERS {
+            let mut x: i32 = 82;
+            if w.playeringame[i] {
+                let mut j: usize = 0;
+                while j < MAXPLAYERS {
+                    if w.playeringame[j] {
+                        self.draw_num(gfx, scr, x.wrapping_add(nw), y, self.dm_frags[i][j], 2)?;
+                    }
+                    x = x.wrapping_add(40);
+                    j += 1;
+                }
+                self.draw_num(gfx, scr, 269i32.wrapping_add(nw), y, self.dm_totals[i], 2)?;
+            }
+            y = y.wrapping_add(33);
+            i += 1;
+        }
+        Ok(())
+    }
+
+    pub fn draw(&self, gfx: &Gfx, w: &World, scr: &mut [u8]) -> Result<(), String> {
+        if self.state == WI_STATCOUNT {
+            if w.deathmatch != 0 {
+                self.draw_deathmatch_stats(gfx, w, scr)
+            } else if w.netgame {
+                self.draw_netgame_stats(gfx, w, scr)
+            } else {
+                self.draw_stats(gfx, w, scr)
+            }
+        } else {
+            self.draw_show_next_loc(gfx, w, scr)
+        }
+    }
+}
+
+impl Ui {
+    /// Starts the intermission from `w.wminfo` (spec 01 §6.2, 10 §5).
+    pub fn wi_start(&mut self, w: &mut World) {
+        let wi = &mut self.wi;
+        wi.wbs = w.wminfo;
+        wi.accelerate = false;
+        wi.cnt = 0;
+        wi.bcnt = 0;
+        wi.done = false;
+        wi.me = game::wad::uidx(wi.wbs.pnum);
+        if wi.me >= MAXPLAYERS {
+            wi.me = 0;
+        }
+        if wi.wbs.maxkills == 0 {
+            wi.wbs.maxkills = 1;
+        }
+        if wi.wbs.maxitems == 0 {
+            wi.wbs.maxitems = 1;
+        }
+        if wi.wbs.maxsecret == 0 {
+            wi.wbs.maxsecret = 1;
+        }
+        // Before Ultimate Doom an episode above 3 counts as 3 less (spec 16 §16.6).
+        if (w.gameversion as i32) < (GameVersion::Ultimate as i32) && wi.wbs.epsd > 2 {
+            wi.wbs.epsd = wi.wbs.epsd.wrapping_sub(3);
+        }
+        wi.state = WI_STATCOUNT;
+        wi.cnt_pause = TICRATE;
+        if w.deathmatch != 0 {
+            wi.dm_state = 1;
+            let mut i: usize = 0;
+            while i < MAXPLAYERS {
+                if w.playeringame[i] {
+                    let mut j: usize = 0;
+                    while j < MAXPLAYERS {
+                        if w.playeringame[j] {
+                            wi.dm_frags[i][j] = 0;
+                        }
+                        j += 1;
+                    }
+                    wi.dm_totals[i] = 0;
+                }
+                i += 1;
+            }
+        } else if w.netgame {
+            wi.ng_state = 1;
+            let mut sum = wi.dofrags;
+            let mut i: usize = 0;
+            while i < MAXPLAYERS {
+                if w.playeringame[i] {
+                    wi.cnt_kills[i] = 0;
+                    wi.cnt_items[i] = 0;
+                    wi.cnt_secret[i] = 0;
+                    wi.cnt_frags[i] = 0;
+                    sum = sum.wrapping_add(wi.frag_sum(w, i));
+                }
+                i += 1;
+            }
+            wi.dofrags = if sum != 0 { 1 } else { 0 };
+        } else {
+            wi.sp_state = 1;
+            wi.cnt_kills[0] = -1;
+            wi.cnt_items[0] = -1;
+            wi.cnt_secret[0] = -1;
+            wi.cnt_time = -1;
+            wi.cnt_par = -1;
+        }
+        wi.init_animated_back(w);
+    }
+
+    /// One tic (spec 10 §5.2). At the end it queues `Request::WorldDone`.
+    pub fn wi_ticker(&mut self, w: &mut World) {
+        if self.wi.done {
+            return;
+        }
+        let wi = &mut self.wi;
+        wi.bcnt = wi.bcnt.wrapping_add(1);
+        if wi.bcnt == 1 {
+            let mus = if w.gamemode == GameMode::Commercial { MUS_DM2INT } else { MUS_INTER };
+            change_music(w, mus, true);
+        }
+        // Buttons: bit 128 is not looked at (spec 01 §2.4).
+        let mut p: usize = 0;
+        while p < MAXPLAYERS {
+            if w.playeringame[p] {
+                let pl = w.player_mut(p);
+                let b = pl.cmd.buttons;
+                if (b & BT_ATTACK) != 0 {
+                    if !pl.attackdown {
+                        wi.accelerate = true;
+                    }
+                    pl.attackdown = true;
+                } else {
+                    pl.attackdown = false;
+                }
+                if (b & BT_USE) != 0 {
+                    if !pl.usedown {
+                        wi.accelerate = true;
+                    }
+                    pl.usedown = true;
+                } else {
+                    pl.usedown = false;
+                }
+            }
+            p += 1;
+        }
+        if wi.state == WI_STATCOUNT {
+            if w.deathmatch != 0 {
+                wi.update_deathmatch_stats(w);
+            } else if w.netgame {
+                wi.update_netgame_stats(w);
+            } else {
+                wi.update_stats(w);
+            }
+        } else if wi.state == WI_SHOWNEXTLOC {
+            wi.update_animated_back(w);
+            wi.cnt = wi.cnt.wrapping_sub(1);
+            if wi.cnt == 0 || wi.accelerate {
+                wi.init_no_state();
+            } else {
+                wi.snl_pointeron = (wi.cnt & 31) < 20;
+            }
+        } else {
+            wi.update_animated_back(w);
+            wi.cnt = wi.cnt.wrapping_sub(1);
+            if wi.cnt == 0 {
+                wi.done = true;
+                self.requests.push(Request::WorldDone);
+            }
+        }
+    }
+
+    pub fn wi_drawer(&mut self, w: &World, scr: &mut [u8]) -> Result<(), String> {
+        if self.wi.state == WI_NOSTATE {
+            self.wi.snl_pointeron = true;
+        }
+        self.wi.draw(&self.gfx, w, scr)
+    }
+}

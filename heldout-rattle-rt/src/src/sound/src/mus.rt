@@ -1,0 +1,333 @@
+//! Music lumps in the MUS format and their conversion to MIDI (spec 11 §7, 13 #15).
+
+/// Event types of the score.
+pub const MUS_RELEASE: u8 = 0;
+pub const MUS_PLAY: u8 = 1;
+pub const MUS_BEND: u8 = 2;
+pub const MUS_SYSTEM: u8 = 3;
+pub const MUS_CONTROLLER: u8 = 4;
+pub const MUS_END: u8 = 6;
+
+/// One event of a score. `a`, `b` are the bytes that follow (see spec 11 §7.2): for "play note"
+/// `a` is the note and `b` the volume, or 255 without a volume byte.
+#[derive(Drop, Clone, Copy)]
+pub struct MusEvent {
+    pub kind: u8,
+    pub channel: u8,
+    pub a: u8,
+    pub b: u8,
+    /// Waiting time after the event, in 1/140 s.
+    pub delay: u32,
+}
+
+/// A checked score.
+#[derive(Drop)]
+pub struct MusScore {
+    pub instruments: Vec<u16>,
+    /// The events, the last being "end of score".
+    pub events: Vec<MusEvent>,
+}
+
+/// One MIDI message: status byte and up to two data bytes (`len` of them).
+#[derive(Drop, Clone, Copy, PartialEq, Eq)]
+pub struct MidiEvent {
+    pub status: u8,
+    pub data1: u8,
+    pub data2: u8,
+    pub len: u8,
+}
+
+/// MIDI controller numbers for MUS controllers 1 to 9.
+const CONTROLLERS: [u8; 10] = [0, 32, 1, 7, 10, 11, 91, 93, 64, 67];
+/// MIDI controller numbers for MUS system events 10 to 14.
+const SYSTEMS: [u8; 5] = [120, 123, 126, 127, 121];
+
+fn byte(d: &[u8], off: usize) -> Option<u8> {
+    match d.get(off) {
+        Some(v) => Some(*v),
+        None => None,
+    }
+}
+
+fn rd_u16(d: &[u8], off: usize) -> usize {
+    let lo = match d.get(off) {
+        Some(v) => *v as usize,
+        None => 0,
+    };
+    let hi = match d.get(off.wrapping_add(1)) {
+        Some(v) => *v as usize,
+        None => 0,
+    };
+    lo | (hi << 8)
+}
+
+/// Is this lump an ordinary MIDI file (spec 11 §7)?
+pub fn is_midi(d: &[u8]) -> bool {
+    d.len() >= 4 && d.len() < 98304 && d[0] == 77 && d[1] == 84 && d[2] == 104 && d[3] == 100
+}
+
+/// Reads and checks a MUS lump (spec 11 §7.1, §7.2). An invalid lump is an error as a whole.
+pub fn parse_mus(d: &[u8]) -> Result<MusScore, String> {
+    if d.len() < 16 {
+        return Err(String::from("MUS lump too short"));
+    }
+    let start = rd_u16(d, 6);
+    let k = rd_u16(d, 12);
+    let mut instruments = Vec::new();
+    let mut n: usize = 0;
+    while n < k {
+        let off = 16usize.wrapping_add(n.wrapping_mul(2));
+        instruments.push((rd_u16(d, off) & 0xffff) as u16);
+        n += 1;
+    }
+    let mut events = Vec::new();
+    let mut p: usize = start;
+    loop {
+        let head = match byte(d, p) {
+            Some(b) => b,
+            None => return Err(String::from("MUS score ends early")),
+        };
+        p = p.wrapping_add(1);
+        let kind = (head >> 4) & 7;
+        let channel = head & 15;
+        let mut a: u8 = 0;
+        let mut b: u8 = 0;
+        if kind == MUS_RELEASE {
+            a = match byte(d, p) {
+                Some(x) => x & 127,
+                None => return Err(String::from("MUS score ends early")),
+            };
+            p = p.wrapping_add(1);
+        } else if kind == MUS_PLAY {
+            let x = match byte(d, p) {
+                Some(x) => x,
+                None => return Err(String::from("MUS score ends early")),
+            };
+            p = p.wrapping_add(1);
+            a = x & 127;
+            b = 255;
+            if x >= 128 {
+                b = match byte(d, p) {
+                    Some(v) => v & 127,
+                    None => return Err(String::from("MUS score ends early")),
+                };
+                p = p.wrapping_add(1);
+            }
+        } else if kind == MUS_BEND {
+            a = match byte(d, p) {
+                Some(x) => x,
+                None => return Err(String::from("MUS score ends early")),
+            };
+            p = p.wrapping_add(1);
+        } else if kind == MUS_SYSTEM {
+            a = match byte(d, p) {
+                Some(x) => x,
+                None => return Err(String::from("MUS score ends early")),
+            };
+            p = p.wrapping_add(1);
+            if a < 10 || a > 14 {
+                return Err(String::from("MUS system event out of range"));
+            }
+        } else if kind == MUS_CONTROLLER {
+            a = match byte(d, p) {
+                Some(x) => x,
+                None => return Err(String::from("MUS score ends early")),
+            };
+            b = match byte(d, p.wrapping_add(1)) {
+                Some(x) => x,
+                None => return Err(String::from("MUS score ends early")),
+            };
+            p = p.wrapping_add(2);
+            if a > 9 {
+                return Err(String::from("MUS controller out of range"));
+            }
+        } else if kind == MUS_END {
+            events.push(MusEvent { kind, channel, a, b, delay: 0 });
+            return Ok(MusScore { instruments, events });
+        } else {
+            return Err(String::from("bad MUS event"));
+        }
+        let mut delay: u32 = 0;
+        if head >= 128 {
+            loop {
+                let t = match byte(d, p) {
+                    Some(x) => x,
+                    None => return Err(String::from("MUS score ends early")),
+                };
+                p = p.wrapping_add(1);
+                delay = delay.wrapping_mul(128).wrapping_add((t & 127) as u32);
+                if t < 128 {
+                    break;
+                }
+            }
+        }
+        events.push(MusEvent { kind, channel, a, b, delay });
+    }
+}
+
+/// The state of a conversion to MIDI: which MIDI channel each MUS channel has, and the last note
+/// volume of each MIDI channel (spec 11 §7.3).
+#[derive(Drop, Clone, Copy)]
+pub struct MidiConv {
+    /// MIDI channel of each MUS channel, or 255 before its first appearance.
+    pub map: [u8; 16],
+    /// Next MIDI channel to give out.
+    pub next: u8,
+    /// Last note volume per MIDI channel.
+    pub last_volume: [u8; 16],
+}
+
+impl MidiConv {
+    pub fn new() -> MidiConv {
+        MidiConv { map: [255; 16], next: 0, last_volume: [127; 16] }
+    }
+
+    /// A new track: channels are given out anew, note volumes carry over.
+    pub fn new_track(&mut self) {
+        self.map = [255; 16];
+        self.next = 0;
+    }
+
+    /// The MIDI channel of MUS channel `ch`. At its first appearance, "all notes off" goes to `out`.
+    fn channel(&mut self, ch: u8, out: &mut Vec<MidiEvent>) -> u8 {
+        if ch == 15 {
+            return 9;
+        }
+        let i = (ch & 15) as usize;
+        let m = self.map[i];
+        if m != 255 {
+            return m;
+        }
+        let mut c = self.next & 15;
+        if c == 9 {
+            c = 10;
+        }
+        self.next = (c + 1) & 15;
+        self.map[i] = c;
+        out.push(MidiEvent { status: 0xB0 | c, data1: 123, data2: 0, len: 2 });
+        c
+    }
+
+    /// The MIDI messages of one MUS event (none for "end of score").
+    pub fn convert(&mut self, e: &MusEvent, out: &mut Vec<MidiEvent>) {
+        if e.kind == MUS_END {
+            return;
+        }
+        let c = self.channel(e.channel, out) & 15;
+        let note = e.a & 127;
+        if e.kind == MUS_RELEASE {
+            out.push(MidiEvent { status: 0x80 | c, data1: note, data2: 0, len: 2 });
+        } else if e.kind == MUS_PLAY {
+            if e.b != 255 {
+                self.last_volume[c as usize] = e.b & 127;
+            }
+            let v = self.last_volume[c as usize];
+            out.push(MidiEvent { status: 0x90 | c, data1: note, data2: v, len: 2 });
+        } else if e.kind == MUS_BEND {
+            // Pitch wheel b × 64, as two 7-bit parts.
+            let lsb = (e.a & 1) << 6;
+            let msb = e.a >> 1;
+            out.push(MidiEvent { status: 0xE0 | c, data1: lsb, data2: msb, len: 2 });
+        } else if e.kind == MUS_SYSTEM {
+            let k = e.a.wrapping_sub(10) as usize;
+            if k < 5 {
+                out.push(MidiEvent { status: 0xB0 | c, data1: SYSTEMS[k], data2: 0, len: 2 });
+            }
+        } else if e.kind == MUS_CONTROLLER {
+            if e.a == 0 {
+                out.push(MidiEvent { status: 0xC0 | c, data1: e.b & 127, data2: 0, len: 1 });
+            } else if e.a <= 9 {
+                let v = if e.b > 127 { 127 } else { e.b };
+                out.push(MidiEvent { status: 0xB0 | c, data1: CONTROLLERS[e.a as usize], data2: v, len: 2 });
+            }
+        }
+    }
+}
+
+fn push_varlen(out: &mut Vec<u8>, v: u32) {
+    let mut parts: [u8; 5] = [0; 5];
+    let mut n: usize = 0;
+    let mut x = v;
+    while n < 5 {
+        parts[n] = (x & 127) as u8;
+        x = x >> 7;
+        n += 1;
+        if x == 0 {
+            break;
+        }
+    }
+    while n > 0 {
+        n -= 1;
+        let more: u8 = if n > 0 { 128 } else { 0 };
+        let part: u8 = match parts.get(n) {
+            Some(p) => *p,
+            None => 0,
+        };
+        out.push(part | more);
+    }
+}
+
+fn push_u32_be(out: &mut Vec<u8>, v: u32) {
+    out.push(((v >> 24) & 255) as u8);
+    out.push(((v >> 16) & 255) as u8);
+    out.push(((v >> 8) & 255) as u8);
+    out.push((v & 255) as u8);
+}
+
+/// The score as a standard MIDI file (format 0, 70 units per beat, 120 beats per minute), for a
+/// platform that plays MIDI files. The note volumes start from `conv` and are left in it.
+pub fn to_midi_file(score: &MusScore, conv: &mut MidiConv) -> Vec<u8> {
+    conv.new_track();
+    let mut track: Vec<u8> = Vec::new();
+    // Tempo: 500000 microseconds per beat.
+    track.push(0);
+    track.push(0xFF);
+    track.push(0x51);
+    track.push(3);
+    track.push(0x07);
+    track.push(0xA1);
+    track.push(0x20);
+    let mut wait: u32 = 0;
+    let mut msgs: Vec<MidiEvent> = Vec::new();
+    for e in score.events.iter() {
+        msgs.clear();
+        conv.convert(e, &mut msgs);
+        for m in msgs.iter() {
+            push_varlen(&mut track, wait);
+            wait = 0;
+            track.push(m.status);
+            track.push(m.data1);
+            if m.len > 1 {
+                track.push(m.data2);
+            }
+        }
+        wait = wait.wrapping_add(e.delay);
+    }
+    push_varlen(&mut track, wait);
+    track.push(0xFF);
+    track.push(0x2F);
+    track.push(0);
+    let mut out: Vec<u8> = Vec::new();
+    out.push(77);
+    out.push(84);
+    out.push(104);
+    out.push(100);
+    push_u32_be(&mut out, 6);
+    out.push(0);
+    out.push(0);
+    out.push(0);
+    out.push(1);
+    out.push(0);
+    out.push(70);
+    out.push(77);
+    out.push(84);
+    out.push(114);
+    out.push(107);
+    let tl = track.len();
+    let len32: u32 = if tl > 0xffff_ffff { 0xffff_ffff } else { tl as u32 };
+    push_u32_be(&mut out, len32);
+    for b in track.iter() {
+        out.push(*b);
+    }
+    out
+}

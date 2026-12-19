@@ -1,0 +1,79 @@
+//! Colors on the display (spec 09 §1.3) and picture files.
+
+/// The screen in colors: 3 bytes (red, green, blue) per pixel, through palette `palette` of
+/// `PLAYPAL` and the brightness curve `gamma`, with the lowest two bits cleared.
+pub fn palette_to_rgb(playpal: &[u8], palette: usize, gamma: &[u8; 256], screen: &[u8]) -> Vec<u8> {
+    let mut out: Vec<u8> = Vec::with_capacity(screen.len().wrapping_mul(3));
+    let base = palette.wrapping_mul(768);
+    for c in screen.iter() {
+        let mut k: usize = 0;
+        while k < 3 {
+            let i = base.wrapping_add((*c as usize).wrapping_mul(3)).wrapping_add(k);
+            let v = match playpal.get(i) {
+                Some(v) => *v,
+                None => 0,
+            };
+            out.push(gamma[v as usize] & 0xfc);
+            k += 1;
+        }
+    }
+    out
+}
+
+fn push16(v: &mut Vec<u8>, x: u32) {
+    v.push((x & 0xff) as u8);
+    v.push(((x >> 8) & 0xff) as u8);
+}
+
+fn push32(v: &mut Vec<u8>, x: u32) {
+    push16(v, x & 0xffff);
+    push16(v, x >> 16);
+}
+
+/// A 24-bit BMP file of an RGB picture (3 bytes per pixel, rows from the top).
+pub fn bmp_bytes(rgb: &[u8], width: usize, height: usize) -> Vec<u8> {
+    let w = width & 0xffff;
+    let h = height & 0xffff;
+    let rowbytes = (w * 3 + 3) & 0x3fffc;
+    let size = rowbytes * h;
+    let mut v: Vec<u8> = Vec::with_capacity(size + 54);
+    v.push(b'B');
+    v.push(b'M');
+    push32(&mut v, ((size + 54) & 0xffff_ffff) as u32);
+    push32(&mut v, 0);
+    push32(&mut v, 54);
+    push32(&mut v, 40);
+    push32(&mut v, w as u32);
+    push32(&mut v, h as u32);
+    push16(&mut v, 1);
+    push16(&mut v, 24);
+    push32(&mut v, 0);
+    push32(&mut v, (size & 0xffff_ffff) as u32);
+    push32(&mut v, 2835);
+    push32(&mut v, 2835);
+    push32(&mut v, 0);
+    push32(&mut v, 0);
+    let mut row = h;
+    while row > 0 {
+        row -= 1;
+        let mut x: usize = 0;
+        while x < w {
+            let i = row.wrapping_mul(w).wrapping_add(x).wrapping_mul(3);
+            let mut k: usize = 3;
+            while k > 0 {
+                k -= 1;
+                v.push(match rgb.get(i.wrapping_add(k)) {
+                    Some(b) => *b,
+                    None => 0,
+                });
+            }
+            x += 1;
+        }
+        let mut p = w * 3;
+        while p < rowbytes {
+            v.push(0);
+            p += 1;
+        }
+    }
+    v
+}

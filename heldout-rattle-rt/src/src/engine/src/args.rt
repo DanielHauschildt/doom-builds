@@ -1,0 +1,146 @@
+//! The command line (spec 01 §1.2): option lookup and files with options.
+
+use std::fs;
+
+/// The words of the command line, without the program name, with `@file` and `-response` expanded.
+#[derive(Drop)]
+pub struct Args {
+    pub words: Vec<String>,
+}
+
+fn lower(s: &str) -> String {
+    let mut o = String::new();
+    for c in s.chars() {
+        o.push(c.to_ascii_lowercase());
+    }
+    o
+}
+
+/// Splits the text of a response file into words: white space separates, double quotes group.
+fn split_words(text: &str, out: &mut Vec<String>) -> Result<(), String> {
+    let b = text.as_bytes();
+    let mut i: usize = 0;
+    while i < b.len() {
+        let c = b[i];
+        if c == b' ' || c == b'\t' || c == b'\n' || c == b'\r' {
+            i += 1;
+            continue;
+        }
+        let mut word: Vec<u8> = Vec::new();
+        if c == b'"' {
+            i += 1;
+            let mut closed = false;
+            while i < b.len() {
+                if b[i] == b'"' {
+                    closed = true;
+                    i += 1;
+                    break;
+                }
+                word.push(b[i]);
+                i += 1;
+            }
+            if !closed {
+                return Err(String::from("Quotes unclosed in response file"));
+            }
+        } else {
+            while i < b.len() && b[i] != b' ' && b[i] != b'\t' && b[i] != b'\n' && b[i] != b'\r' {
+                word.push(b[i]);
+                i += 1;
+            }
+        }
+        out.push(String::from_utf8_lossy(&word).into_owned());
+    }
+    Ok(())
+}
+
+impl Args {
+    /// Expands files with options (spec 01 §1.2). Fatal errors give Err.
+    #[unconfined]
+    pub fn new(raw: Vec<String>) -> Result<Args, String> {
+        let mut words: Vec<String> = Vec::new();
+        let mut i: usize = 0;
+        while i < raw.len() {
+            let w = raw[i].clone();
+            let file: Option<String> = if let Some(rest) = w.strip_prefix('@') {
+                Some(String::from(rest))
+            } else if lower(&w) == "-response" && i + 1 < raw.len() {
+                i += 1;
+                Some(raw[i].clone())
+            } else {
+                None
+            };
+            match file {
+                Some(f) => {
+                    let text = match fs::read(&f) {
+                        Ok(d) => String::from_utf8_lossy(&d).into_owned(),
+                        Err(_) => return Err(format!("No such response file: {}", f)),
+                    };
+                    split_words(&text, &mut words)?;
+                }
+                None => words.push(w),
+            }
+            i += 1;
+        }
+        if words.len() >= 99 {
+            return Err(String::from("Too many words in the command line"));
+        }
+        Ok(Args { words })
+    }
+
+    /// Place of the first occurrence of an option (names ignore case), if any.
+    pub fn check(&self, name: &str) -> Option<usize> {
+        let key = lower(name);
+        let mut i: usize = 0;
+        while i < self.words.len() {
+            if lower(&self.words[i]) == key {
+                return Some(i);
+            }
+            i += 1;
+        }
+        None
+    }
+
+    pub fn has(&self, name: &str) -> bool {
+        self.check(name).is_some()
+    }
+
+    /// The word after an option, if the option is there and something follows it.
+    pub fn value(&self, name: &str) -> Option<String> {
+        match self.check(name) {
+            Some(i) => match self.words.get(i.wrapping_add(1)) {
+                Some(v) => Some(v.clone()),
+                None => None,
+            },
+            None => None,
+        }
+    }
+
+    /// Words after an option up to the next one starting with `-`.
+    pub fn values(&self, name: &str) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        if let Some(i) = self.check(name) {
+            let mut j = i.wrapping_add(1);
+            while j < self.words.len() {
+                if self.words[j].starts_with('-') {
+                    break;
+                }
+                out.push(self.words[j].clone());
+                j += 1;
+            }
+        }
+        out
+    }
+}
+
+/// Reads a whole decimal number, as atoi: optional sign, digits; anything else stops (0 if none).
+pub fn atoi(s: &str) -> i32 {
+    game::tables::parse_int(s.trim_start().as_bytes())
+}
+
+/// Value of the first character as a digit (spec 01 §1.2 -skill, -episode, -warp).
+pub fn first_digit(s: &str) -> i32 {
+    match s.as_bytes().get(0) {
+        Some(c) => (*c as i32).wrapping_sub(48),
+        None => -48,
+    }
+}

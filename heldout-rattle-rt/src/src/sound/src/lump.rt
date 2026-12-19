@@ -1,0 +1,55 @@
+//! Sound lumps `DS…` (spec 11 §6.1, 13 #14).
+
+/// A sound lump, ready to play.
+#[derive(Drop)]
+pub struct SfxData {
+    /// The lump exists in the game files.
+    pub present: bool,
+    /// Samples per second (0 for an invalid or missing sound).
+    pub rate: u32,
+    /// The samples that are played: the stated ones without the first and last 16.
+    /// Empty for an invalid sound, which is silent.
+    pub samples: Vec<u8>,
+}
+
+fn rd_u16(d: &[u8], off: usize) -> u32 {
+    let lo = match d.get(off) {
+        Some(v) => *v as u32,
+        None => 0,
+    };
+    let hi = match d.get(off.wrapping_add(1)) {
+        Some(v) => *v as u32,
+        None => 0,
+    };
+    lo | (hi << 8)
+}
+
+impl SfxData {
+    /// A lump that isn't in the game files.
+    pub fn missing() -> SfxData {
+        SfxData { present: false, rate: 0, samples: Vec::new() }
+    }
+
+    /// Reads a sound lump. Invalid ones (spec 11 §6.1) give no samples.
+    pub fn parse(d: &[u8]) -> SfxData {
+        let invalid = SfxData { present: true, rate: 0, samples: Vec::new() };
+        if d.len() < 8 {
+            return invalid;
+        }
+        let format = rd_u16(d, 0);
+        let rate = rd_u16(d, 2);
+        let count = (rd_u16(d, 4) as u64) | ((rd_u16(d, 6) as u64) << 16);
+        if format != 3 || count <= 48 || count > (d.len() as u64) - 8 || rate == 0 {
+            return invalid;
+        }
+        // Here count <= len - 8, so 8 + count <= len.
+        let end: usize = 8 + (count as usize) - 16;
+        let mut samples = Vec::new();
+        let mut i: usize = 24;
+        while i < end && i < d.len() {
+            samples.push(d[i]);
+            i += 1;
+        }
+        SfxData { present: true, rate, samples }
+    }
+}

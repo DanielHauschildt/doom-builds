@@ -1,0 +1,283 @@
+//! Starting the program (spec 01 §1.1) and running tics.
+
+use crate::args::{atoi, first_digit, Args};
+use crate::input::InputState;
+use crate::startup;
+use crate::Engine;
+use game::level::GfxNames;
+use game::wad::Wad;
+use game::world::*;
+
+impl Engine {
+    /// Steps 1–5 of spec 01 §1.1. `raw` is the command line without the program name.
+    #[unconfined]
+    pub fn start(raw: Vec<String>) -> Result<Engine, String> {
+        let args = Args::new(raw)?;
+        let iwad = startup::find_iwad(&args)?;
+        let mut wad = Wad::new();
+        match wad.add_file(&iwad) {
+            Ok(true) => {}
+            Ok(false) => return Err(format!("Couldn't open {}", iwad)),
+            Err(e) => return Err(e),
+        }
+        let ident = startup::identify(&wad, &iwad, &args)?;
+        let mut tables = Tables::new();
+        startup::apply_patches(&wad, &ident, &args, &mut tables)?;
+        // Added files (spec 01 §1.4).
+        let files = args.values("-file");
+        if files.len() > 0 {
+            startup::check_added_files(&wad, &ident)?;
+            for f in files.iter() {
+                match wad.add_file(f) {
+                    Ok(_) => {}
+                    Err(e) => return Err(e),
+                }
+            }
+        }
+        // The recording named on the command line, loaded as an extra lump (spec 12 §3.1).
+        let mut demoname = String::new();
+        let mut singledemo = false;
+        let mut timingdemo = false;
+        let pd = args.value("-playdemo");
+        let td = args.value("-timedemo");
+        let dname = if pd.is_some() { pd.clone() } else { td.clone() };
+        if let Some(n) = dname {
+            let lower = n.to_ascii_lowercase();
+            let file = if lower.ends_with(".lmp") { n.clone() } else { format!("{}.lmp", n) };
+            let base = {
+                let b = file.rsplit('/').next().unwrap_or("");
+                String::from(b.split('.').next().unwrap_or(""))
+            };
+            match wad.add_file(&file) {
+                Ok(true) => demoname = base,
+                _ => demoname = n.clone(),
+            }
+            // Only -playdemo counts as "started with -playdemo" (spec 01 §2.2, §2.3, 12 §3.2):
+            // with -timedemo a key opens the menu as in the title loop.
+            singledemo = pd.is_some();
+            timingdemo = pd.is_none();
+        }
+        let gfx = GfxNames::load(&wad)?;
+        let mut w = World::new(tables);
+        w.gamemode = ident.mode;
+        w.gamemission = ident.mission;
+        w.gameversion = ident.version;
+        w.numtextures = gfx.num_textures();
+        w.numflats = gfx.num_flats();
+        w.firstflat = gfx.firstflat;
+        w.skyflatnum = gfx.flat_num(&wad, b"F_SKY1")?;
+        w.nomonsters = args.has("-nomonsters");
+        w.respawnparm = args.has("-respawn");
+        w.fastparm = args.has("-fast");
+        if args.has("-deathmatch") {
+            w.deathmatch = 1;
+        }
+        if args.has("-altdeath") {
+            w.deathmatch = if ident.version == GameVersion::V1_2 { 1 } else { 2 };
+        }
+        let mut forwardmove = [25, 50];
+        let mut sidemove = [24, 40];
+        if let Some(i) = args.check("-turbo") {
+            let mut scale = 200;
+            if let Some(v) = args.words.get(i.wrapping_add(1)) {
+                scale = atoi(v);
+            }
+            if scale < 10 {
+                scale = 10;
+            }
+            if scale > 400 {
+                scale = 400;
+            }
+            forwardmove = [25 * scale / 100, 50 * scale / 100];
+            sidemove = [24 * scale / 100, 40 * scale / 100];
+        }
+        let mut maxdemo: usize = 131072;
+        if let Some(v) = args.value("-maxdemo") {
+            // n × 1024 bytes (spec 12 §2); 0 or less leaves no space.
+            let n = atoi(&v);
+            maxdemo = if n > 0 { (n as usize).wrapping_mul(1024) } else { 0 };
+        }
+        let mut e = Engine {
+            w,
+            wad,
+            gfx,
+            args,
+            ident,
+            d_skill: 2,
+            d_episode: 1,
+            d_map: 1,
+            prev_skill: 0,
+            defdemoname: String::new(),
+            demobuffer: Vec::new(),
+            demo_p: 0,
+            demoname,
+            demo_maxsize: maxdemo,
+            singledemo,
+            timingdemo,
+            nodrawers: false,
+            netdemo: false,
+            solonet: false,
+            demostarttic: 0,
+            carry_turn: 0,
+            quit: None,
+            advancedemo: false,
+            demosequence: -1,
+            pagetic: 0,
+            pagename: String::new(),
+            savegameslot: 0,
+            savedescription: String::new(),
+            loadgame_slot: -1,
+            savedir: String::from("."),
+            forwardmove,
+            sidemove,
+            turbo_mark: [false; MAXPLAYERS],
+            netcmds: [TicCmd::empty(); MAXPLAYERS],
+            input: InputState::new(),
+            wipe_pending: true,
+            last_drawn_state: -1,
+            ui: None,
+            quit_wait: false,
+            settings: crate::config::Settings::defaults(String::from("default.cfg")),
+            rend: None,
+            disp: None,
+            view_request: None,
+            ticdup: 1,
+            dup_left: 0,
+            consist: vec![0i16; 512],
+        };
+        // Skill, episode and map are 0 until a game starts (a recording header written with
+        // -loadgame shows them so, spec 12 §2).
+        e.w.gameskill = 0;
+        e.w.gameepisode = 0;
+        e.w.gamemap = 0;
+        e.nodrawers = e.args.has("-nodraw");
+        if let Some(v) = e.args.value("-dup") {
+            let n = atoi(&v);
+            if n < 1 {
+                return Err(String::from("-dup must be at least 1"));
+            }
+            e.ticdup = n;
+        }
+        e.solonet = e.args.has("-solo-net");
+        e.netdemo = e.args.has("-netdemo");
+        if e.solonet {
+            e.w.netgame = true;
+        }
+        if let Some(d) = e.args.value("-savedir") {
+            e.savedir = d;
+        }
+        // Skill, episode, map (spec 01 §1.2).
+        let mut autostart = false;
+        let mut skill = 2;
+        let mut episode = 1;
+        let mut map = 1;
+        if let Some(v) = e.args.value("-skill") {
+            skill = first_digit(&v).wrapping_sub(1);
+            autostart = true;
+        }
+        if let Some(v) = e.args.value("-episode") {
+            episode = first_digit(&v);
+            map = 1;
+            autostart = true;
+        }
+        if let Some(i) = e.args.check("-warp") {
+            if let Some(v) = e.args.words.get(i.wrapping_add(1)) {
+                if e.w.gamemode == GameMode::Commercial {
+                    map = atoi(v);
+                } else {
+                    episode = first_digit(v);
+                    map = match e.args.words.get(i.wrapping_add(2)) {
+                        Some(m) if !m.starts_with('-') => first_digit(m),
+                        _ => 1,
+                    };
+                }
+                autostart = true;
+            }
+        }
+        if let Some(v) = e.args.value("-timer") {
+            if e.w.deathmatch != 0 {
+                e.w.timelimit = atoi(&v);
+            }
+        }
+        if e.args.has("-avg") && e.w.deathmatch != 0 {
+            e.w.timelimit = 20;
+        }
+        crate::hooks::startup_systems(&mut e)?;
+        // Step 5 of spec 01 §1.1.
+        let record = e.args.value("-record");
+        if let Some(r) = record.clone() {
+            e.demoname = format!("{}.lmp", r);
+            autostart = true;
+        }
+        if e.singledemo || e.timingdemo {
+            let n = e.demoname.clone();
+            e.defered_play_demo(&n);
+        } else if let Some(v) = e.args.value("-loadgame") {
+            e.loadgame_slot = first_digit(&v);
+            e.w.gameaction = GameAction::LoadGame;
+        } else if autostart || e.w.netgame {
+            e.init_new(skill, episode, map)?;
+        } else {
+            e.start_title();
+        }
+        if record.is_some() {
+            e.begin_recording();
+        }
+        Ok(e)
+    }
+
+    /// After the tics of a loop pass, before drawing (spec 11 §4): sounds follow their sources.
+    /// `us` is the time that passed, for the ends of sounds when there is no sound device.
+    pub fn after_tics(&mut self, us: u64) {
+        game::snd::sound_time(&mut self.w, us);
+        game::snd::update_sounds(&mut self.w);
+    }
+
+    /// Makes the local command for the coming tic (spec 01 §2.5) and runs one tic (§3.1).
+    #[unconfined]
+    pub fn run_tic(&mut self) -> Result<(), String> {
+        let cp = self.w.consoleplayer;
+        let shorttics = (self.w.demorecording && self.w.gameversion != GameVersion::V1_2) || self.args.has("-shorttics");
+        let fm = self.forwardmove;
+        let sm = self.sidemove;
+        let slot = self.savegameslot;
+        let mut carry = self.carry_turn;
+        let dup = if self.ticdup < 1 { 1 } else { self.ticdup };
+        // Spec 01 §3.5: the menu's animation moves on before the command is made.
+        if let Some(u) = self.ui.as_mut() {
+            u.m_ticker(&mut self.w);
+        }
+        if self.dup_left <= 0 {
+            // A new command (spec 01 §10.3: with -dup n it is used for n tics). It carries the
+            // check value stored for its command number (§10.4) and the next chat letter (§2.5 step 6).
+            let consistancy = self.consist_get(cp, self.w.gametic.wrapping_div(dup));
+            let mut cmd = crate::input::build_ticcmd(&mut self.input, &self.w, &fm, &sm, dup, shorttics, slot, &mut carry, consistancy);
+            if let Some(u) = self.ui.as_mut() {
+                cmd.chatchar = u.hu_dequeue_chat_char();
+            }
+            self.carry_turn = carry;
+            if cp < MAXPLAYERS {
+                self.netcmds[cp] = cmd;
+            }
+            self.dup_left = dup;
+        } else if cp < MAXPLAYERS {
+            let c = &mut self.netcmds[cp];
+            c.chatchar = 0;
+            if c.buttons & 128 != 0 {
+                c.buttons = 0;
+            }
+        }
+        self.dup_left = self.dup_left.wrapping_sub(1);
+        crate::requests::drain(self);
+        if let Err(m) = self.ticker() {
+            // A fatal error writes a recording that is being made (spec 12 §2).
+            if self.w.demorecording {
+                self.end_recording();
+            }
+            return Err(m);
+        }
+        crate::requests::drain(self);
+        self.w.gametic = self.w.gametic.wrapping_add(1);
+        Ok(())
+    }
+}

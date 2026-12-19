@@ -1,0 +1,106 @@
+//! Helpers of the UI test program: loading a game, writing pictures.
+
+use game::wad::Wad;
+use game::world::{GameMission, GameMode, Tables, World};
+use std::fs;
+
+/// Loads `~/spec/iwads/NAME` (freedoom1.wad or freedoom2.wad) into a Wad and a World with the
+/// patch applied. Doom II for freedoom2.
+pub fn load(name: &str) -> (Wad, World) {
+    let mut wad = Wad::new();
+    let path = format!("/home/doombuild111/spec/iwads/{}", name);
+    match wad.add_file(&path) {
+        Ok(_) => {}
+        Err(e) => panic!("{}", e),
+    }
+    let mut tables = Tables::new();
+    if wad.check_num_for_name("FREEDOOM").is_some() {
+        if let Some(i) = wad.check_num_for_name("DEHACKED") {
+            tables.apply_dehacked(wad.lump(i), false);
+        }
+    }
+    let mut w = World::new(tables);
+    if name == "freedoom2.wad" {
+        w.gamemode = GameMode::Commercial;
+        w.gamemission = GameMission::Doom2;
+    } else {
+        w.gamemode = GameMode::Retail;
+        w.gamemission = GameMission::Doom;
+    }
+    // Sound state (no output device), so that music changes find their lumps.
+    game::snd::snd_init(&mut w, &wad, false);
+    (wad, w)
+}
+
+/// Writes an 8-bit screen (320 × 200) as a BMP with palette 0 of PLAYPAL.
+pub fn write_bmp(wad: &Wad, scr: &[u8], path: &str) {
+    let pal = match wad.lump_by_name("PLAYPAL") {
+        Some(p) => p,
+        None => panic!("no PLAYPAL"),
+    };
+    let mut out: Vec<u8> = Vec::new();
+    let w: u32 = 320;
+    let h: u32 = 200;
+    let datasize: u32 = w * h;
+    let off: u32 = 14 + 40 + 1024;
+    let filesize: u32 = off + datasize;
+    out.push(b'B');
+    out.push(b'M');
+    push32(&mut out, filesize);
+    push32(&mut out, 0);
+    push32(&mut out, off);
+    push32(&mut out, 40);
+    push32(&mut out, w);
+    push32(&mut out, h);
+    out.push(1);
+    out.push(0);
+    out.push(8);
+    out.push(0);
+    push32(&mut out, 0);
+    push32(&mut out, datasize);
+    push32(&mut out, 2835);
+    push32(&mut out, 2835);
+    push32(&mut out, 256);
+    push32(&mut out, 0);
+    let mut i: usize = 0;
+    while i < 256 {
+        let r = if i * 3 < pal.len() { pal[i * 3] } else { 0 };
+        let g = if i * 3 + 1 < pal.len() { pal[i * 3 + 1] } else { 0 };
+        let b = if i * 3 + 2 < pal.len() { pal[i * 3 + 2] } else { 0 };
+        out.push(b);
+        out.push(g);
+        out.push(r);
+        out.push(0);
+        i += 1;
+    }
+    let mut y: usize = 200;
+    while y > 0 {
+        y -= 1;
+        let mut x: usize = 0;
+        while x < 320 {
+            let k = y * 320 + x;
+            out.push(if k < scr.len() { scr[k] } else { 0 });
+            x += 1;
+        }
+    }
+    match fs::write(path, &out) {
+        Ok(_) => {}
+        Err(_) => panic!("can't write bmp"),
+    }
+}
+
+fn push32(out: &mut Vec<u8>, v: u32) {
+    out.push((v & 255) as u8);
+    out.push(((v >> 8) & 255) as u8);
+    out.push(((v >> 16) & 255) as u8);
+    out.push(((v >> 24) & 255) as u8);
+}
+
+/// Fills a screen with one color, so that what is drawn can be seen.
+pub fn clear(scr: &mut Vec<u8>, c: u8) {
+    let mut i: usize = 0;
+    while i < scr.len() {
+        scr[i] = c;
+        i += 1;
+    }
+}

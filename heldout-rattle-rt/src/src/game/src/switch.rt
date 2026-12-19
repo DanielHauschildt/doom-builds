@@ -1,0 +1,212 @@
+//! Switches and using lines (spec chapter 08 §1.2, §10). OWNER: agent B.
+use crate::ceiling::*;
+use crate::doors::*;
+use crate::floor::*;
+use crate::level::GfxNames;
+use crate::plats::*;
+use crate::snd::{start_sound, SoundOrigin};
+use crate::spec::*;
+use crate::world::*;
+use info::sounds;
+
+pub const BUTTONTIME: i32 = 35;
+
+/// Reads the switch textures for the edition (spec 08 §10, 13 #10). Call once at program start,
+/// after the edition is known. A missing texture is a fatal error.
+pub fn p_init_switch_list(w: &mut World, gfx: &GfxNames) -> Result<(), String> {
+    let episode: i32 = match w.gamemode {
+        GameMode::Registered | GameMode::Retail => 2,
+        GameMode::Commercial => 3,
+        GameMode::Shareware => 1,
+    };
+    w.switchlist = Vec::new();
+    let mut i: usize = 0;
+    while i < info::misc::SWITCHES.len() {
+        let def = info::misc::SWITCHES[i];
+        if def.game <= episode {
+            let off = gfx.texture_num(def.off.as_bytes())?;
+            let on = gfx.texture_num(def.on.as_bytes())?;
+            w.switchlist.push(off);
+            w.switchlist.push(on);
+        }
+        i += 1;
+    }
+    Ok(())
+}
+
+/// Changes the switch texture of `line` (spec 08 §10). `use_again`: the switch returns.
+pub fn p_change_switch_texture(w: &mut World, line: u32, use_again: bool) {
+    if !use_again {
+        w.line_mut(line).special = 0;
+    }
+    let sd = w.line(line).sidenum[0];
+    if sd < 0 {
+        return;
+    }
+    let sdu = sd.cast_unsigned();
+    let top = w.side(sdu).toptexture;
+    let mid = w.side(sdu).midtexture;
+    let bot = w.side(sdu).bottomtexture;
+    // Exit switches would use `swtchx`, but the special is already 0 here (spec 08 §10).
+    let sfx = if w.line(line).special == 11 { sounds::SFX_SWTCHX } else { sounds::SFX_SWTCHN };
+    let mut i: usize = 0;
+    while i < w.switchlist.len() {
+        let t = w.switchlist[i];
+        let where_: i32 = if t == top {
+            0
+        } else if t == mid {
+            1
+        } else if t == bot {
+            2
+        } else {
+            -1
+        };
+        if where_ >= 0 {
+            // The sound comes from the sector stored in the first place (spec 08 §10).
+            let origin = match w.buttonlist.get(0) {
+                Some(b) => {
+                    if b.btimer != 0 { SoundOrigin::Sector(b.sector) } else { SoundOrigin::None }
+                }
+                None => SoundOrigin::None,
+            };
+            start_sound(w, origin, sfx);
+            let other = match w.switchlist.get(i ^ 1) {
+                Some(x) => *x,
+                None => t,
+            };
+            let s = w.side_mut(sdu);
+            if where_ == 0 {
+                s.toptexture = other;
+            } else if where_ == 1 {
+                s.midtexture = other;
+            } else {
+                s.bottomtexture = other;
+            }
+            if use_again {
+                p_start_button(w, line, where_, t, BUTTONTIME);
+            }
+            return;
+        }
+        i += 1;
+    }
+}
+
+/// Stores a switch that returns (spec 08 §10).
+fn p_start_button(w: &mut World, line: u32, where_: i32, texture: i32, time: i32) {
+    let mut i: usize = 0;
+    while i < w.buttonlist.len() {
+        if w.buttonlist[i].btimer != 0 && w.buttonlist[i].line == line {
+            return;
+        }
+        i += 1;
+    }
+    let front = w.line(line).frontsector;
+    i = 0;
+    while i < w.buttonlist.len() {
+        if w.buttonlist[i].btimer == 0 {
+            w.buttonlist[i] = Button { line, where_, btexture: texture, btimer: time, soundorg_x: 0, soundorg_y: 0, sector: front };
+            return;
+        }
+        i += 1;
+    }
+    panic!("P_StartButton: no button slots left!");
+}
+
+/// A player or monster uses line `line` from side `side` (spec 08 §1.2). Returns false if nothing happened.
+pub fn p_use_special_line(w: &mut World, thing: u32, line: u32, side: i32) -> bool {
+    let special = w.line(line).special;
+    if side != 0 {
+        return special == 124;
+    }
+    let player = w.mo(thing).player >= 0;
+    if !player {
+        if (w.line(line).flags & ML_SECRET) != 0 {
+            return false;
+        }
+        if !(special == 1 || special == 32 || special == 33 || special == 34) {
+            return false;
+        }
+    }
+    let tag = w.line(line).tag;
+    let r: Option<(bool, bool)> = match special {
+        1 | 26 | 27 | 28 | 31 | 32 | 33 | 34 | 117 | 118 => {
+            ev_vertical_door(w, line, thing);
+            None
+        }
+        // Switches (once).
+        7 => Some((ev_build_stairs(w, tag, false), false)),
+        9 => Some((ev_do_donut(w, tag), false)),
+        11 => {
+            p_change_switch_texture(w, line, false);
+            g_exit_level(w);
+            None
+        }
+        14 => Some((ev_do_plat(w, line, PLAT_RAISE_AND_CHANGE, 32), false)),
+        15 => Some((ev_do_plat(w, line, PLAT_RAISE_AND_CHANGE, 24), false)),
+        18 => Some((ev_do_floor(w, line, FLOOR_RAISE_TO_NEAREST), false)),
+        20 => Some((ev_do_plat(w, line, PLAT_RAISE_NEAREST_CHANGE, 0), false)),
+        21 => Some((ev_do_plat(w, line, PLAT_DOWN_WAIT_UP_STAY, 0), false)),
+        23 => Some((ev_do_floor(w, line, FLOOR_LOWER_TO_LOWEST), false)),
+        29 => Some((ev_do_door(w, tag, DOOR_NORMAL), false)),
+        41 => Some((ev_do_ceiling(w, tag, CEIL_LOWER_TO_FLOOR), false)),
+        71 => Some((ev_do_floor(w, line, FLOOR_TURBO_LOWER), false)),
+        49 => Some((ev_do_ceiling(w, tag, CEIL_CRUSH_RAISE), false)),
+        50 => Some((ev_do_door(w, tag, DOOR_CLOSE), false)),
+        51 => {
+            p_change_switch_texture(w, line, false);
+            g_secret_exit_level(w);
+            None
+        }
+        55 => Some((ev_do_floor(w, line, FLOOR_RAISE_CRUSH), false)),
+        101 => Some((ev_do_floor(w, line, FLOOR_RAISE), false)),
+        102 => Some((ev_do_floor(w, line, FLOOR_LOWER), false)),
+        103 => Some((ev_do_door(w, tag, DOOR_OPEN), false)),
+        111 => Some((ev_do_door(w, tag, DOOR_BLAZE_RAISE), false)),
+        112 => Some((ev_do_door(w, tag, DOOR_BLAZE_OPEN), false)),
+        113 => Some((ev_do_door(w, tag, DOOR_BLAZE_CLOSE), false)),
+        122 => Some((ev_do_plat(w, line, PLAT_BLAZE_DWUS, 0), false)),
+        127 => Some((ev_build_stairs(w, tag, true), false)),
+        131 => Some((ev_do_floor(w, line, FLOOR_RAISE_TURBO), false)),
+        133 | 135 | 137 => Some((ev_do_locked_door(w, line, DOOR_BLAZE_OPEN, thing), false)),
+        140 => Some((ev_do_floor(w, line, FLOOR_RAISE_512), false)),
+        // Buttons (again).
+        42 => Some((ev_do_door(w, tag, DOOR_CLOSE), true)),
+        43 => Some((ev_do_ceiling(w, tag, CEIL_LOWER_TO_FLOOR), true)),
+        45 => Some((ev_do_floor(w, line, FLOOR_LOWER), true)),
+        60 => Some((ev_do_floor(w, line, FLOOR_LOWER_TO_LOWEST), true)),
+        61 => Some((ev_do_door(w, tag, DOOR_OPEN), true)),
+        62 => Some((ev_do_plat(w, line, PLAT_DOWN_WAIT_UP_STAY, 1), true)),
+        63 => Some((ev_do_door(w, tag, DOOR_NORMAL), true)),
+        64 => Some((ev_do_floor(w, line, FLOOR_RAISE), true)),
+        66 => Some((ev_do_plat(w, line, PLAT_RAISE_AND_CHANGE, 24), true)),
+        67 => Some((ev_do_plat(w, line, PLAT_RAISE_AND_CHANGE, 32), true)),
+        65 => Some((ev_do_floor(w, line, FLOOR_RAISE_CRUSH), true)),
+        68 => Some((ev_do_plat(w, line, PLAT_RAISE_NEAREST_CHANGE, 0), true)),
+        69 => Some((ev_do_floor(w, line, FLOOR_RAISE_TO_NEAREST), true)),
+        70 => Some((ev_do_floor(w, line, FLOOR_TURBO_LOWER), true)),
+        114 => Some((ev_do_door(w, tag, DOOR_BLAZE_RAISE), true)),
+        115 => Some((ev_do_door(w, tag, DOOR_BLAZE_OPEN), true)),
+        116 => Some((ev_do_door(w, tag, DOOR_BLAZE_CLOSE), true)),
+        123 => Some((ev_do_plat(w, line, PLAT_BLAZE_DWUS, 0), true)),
+        132 => Some((ev_do_floor(w, line, FLOOR_RAISE_TURBO), true)),
+        99 | 134 | 136 => Some((ev_do_locked_door(w, line, DOOR_BLAZE_OPEN, thing), true)),
+        138 => {
+            crate::lights::ev_light_turn_on(w, tag, 255);
+            p_change_switch_texture(w, line, true);
+            None
+        }
+        139 => {
+            crate::lights::ev_light_turn_on(w, tag, 35);
+            p_change_switch_texture(w, line, true);
+            None
+        }
+        _ => None,
+    };
+    if let Some((started, use_again)) = r {
+        if started {
+            p_change_switch_texture(w, line, use_again);
+        }
+    }
+    true
+}
+

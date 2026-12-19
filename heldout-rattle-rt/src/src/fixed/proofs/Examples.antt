@@ -1,0 +1,67 @@
+-- Examples from the spec's text (chapter 02), as checks of the definitions in specs/.
+
+from std.Path use refl, ◌≡◌
+from Rattle.fixed.specs use
+    checked_quotient, fixed_product, fixed_quotient, highest, lowest, next_position, partial_index, size,
+    value_at, approx_distance
+from RattleIntegers.Integer use negsuc, pos
+from RattleGenerated.Prelude use None, Some
+
+-- 02 §1: the size of the lowest number is the lowest number.
+pub example-size-lowest : size lowest ≡ lowest
+example-size-lowest = refl
+
+-- 02 §2: raw −1 times raw 1 gives raw −1, not 0.
+pub example-product : fixed_product (negsuc 0) (pos 1) ≡ negsuc 0
+example-product = refl
+
+-- 02 §3, the table of unusual cases.
+pub example-quotient-b-zero : fixed_quotient (pos 7) (pos 0) ≡ highest
+example-quotient-b-zero = refl
+
+pub example-quotient-b-zero-negative : fixed_quotient (negsuc 6) (pos 0) ≡ lowest
+example-quotient-b-zero-negative = refl
+
+pub example-quotient-both-zero : fixed_quotient (pos 0) (pos 0) ≡ highest
+example-quotient-both-zero = refl
+
+pub example-quotient-a-zero : fixed_quotient (pos 0) (negsuc 4) ≡ pos 0
+example-quotient-a-zero = refl
+
+pub example-quotient-b-lowest : fixed_quotient (pos 3) lowest ≡ lowest
+example-quotient-b-lowest = refl
+
+pub example-quotient-b-lowest-negative : fixed_quotient (negsuc 3) lowest ≡ highest
+example-quotient-b-lowest-negative = refl
+
+pub example-quotient-fatal : checked_quotient lowest (pos 0) ≡ None
+example-quotient-fatal = refl
+
+-- lowest ÷ raw 1: step 2, −2⁴⁷ wraps to 0.
+pub example-quotient-wraps : fixed_quotient lowest (pos 1) ≡ pos 0
+example-quotient-wraps = refl
+
+-- 1.5 ÷ 0.5 = 3, and −1 ÷ 2 cut off toward zero.
+pub example-quotient-plain : fixed_quotient (pos 98304) (pos 32768) ≡ pos 196608
+example-quotient-plain = refl
+
+pub example-quotient-truncates : fixed_quotient (negsuc 0) (pos 131072) ≡ pos 0
+example-quotient-truncates = refl
+
+-- 02 §5: shorter side × 8 wraps from 8192 units (2²⁹ raw) upward.
+pub example-partial-close : partial_index 100 511 ≡ 2048
+example-partial-close = refl
+
+pub example-partial-wraps : partial_index 536870912 536870912 ≡ 0
+example-partial-wraps = refl
+
+-- 02 §6: 3 and −4 give 4 + 3 − 1 = 6.
+pub example-distance : approx_distance (pos 3) (negsuc 3) ≡ pos 6
+example-distance = refl
+
+-- 02 §9: from position 0 the first draw gives 8; 255 is followed by 0.
+pub example-first-draw : value_at (next_position 0) ≡ pos 8
+example-first-draw = refl
+
+pub example-wrap-position : next_position 255 ≡ 0
+example-wrap-position = refl

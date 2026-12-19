@@ -1,0 +1,1391 @@
+//! Monsters (spec chapter 06) and the actions of object states. OWNER: agent B.
+use crate::inter::p_damage_mobj;
+use crate::map::{p_aim_line_attack, p_check_position, p_line_attack, p_radius_attack, p_teleport_move, p_try_move};
+use crate::mobj::{p_remove_mobj, p_set_mobj_state, p_spawn_missile, p_spawn_mobj, p_spawn_puff};
+use crate::sight::p_check_sight;
+use crate::snd::{start_sound, SoundOrigin};
+use crate::spec::{idx32, mobj_sector};
+use crate::world::*;
+use fixed::{approx_distance, cos_angle, point_to_angle2, sin_angle, ANG180, ANG270, ANG90, FRACUNIT};
+use info::sounds::*;
+use info::things::*;
+use info::{Action, MobjInfo};
+
+pub const DI_NODIR: i32 = 8;
+const OPPOSITE: [i32; 9] = [4, 5, 6, 7, 0, 1, 2, 3, 8];
+const DIAGS: [i32; 4] = [3, 1, 5, 7];
+const XSPEED: [i32; 8] = [65536, 47000, 0, -47000, -65536, -47000, 0, 47000];
+const YSPEED: [i32; 8] = [0, 47000, 65536, 47000, 0, -47000, -65536, -47000];
+
+const SKULLSPEED: i32 = 20 * FRACUNIT;
+const FATSPREAD: u32 = 0x0800_0000;
+const TRACEANGLE: u32 = 0x0c00_0000;
+const FLOATSPEED: i32 = 4 * FRACUNIT;
+const SK_NIGHTMARE: i32 = 4;
+
+// ---------------------------------------------------------------------------------------------
+// Helpers.
+
+fn info_of(w: &World, mo: u32) -> MobjInfo {
+    *w.mobjinfo(w.mo(mo).kind)
+}
+
+fn target(w: &World, mo: u32) -> u32 {
+    w.mo(mo).target
+}
+
+fn set_state(w: &mut World, mo: u32, st: u16) -> bool {
+    p_set_mobj_state(w, mo, st as usize)
+}
+
+fn snd(w: &mut World, mo: u32, sfx: usize) {
+    start_sound(w, SoundOrigin::Mobj(mo), sfx);
+}
+
+/// Spread n (spec 00 §3): (first draw − second draw) × 2^n.
+fn spread(w: &mut World, n: u32) -> u32 {
+    let a = w.p_random();
+    let b = w.p_random();
+    a.wrapping_sub(b).wrapping_shl(n).cast_unsigned()
+}
+
+/// Roll s × k (spec 00 §3): one draw, remainder by s, plus 1, times k.
+fn roll(w: &mut World, s: i32, k: i32) -> i32 {
+    let r = w.p_random();
+    if s <= 0 {
+        return 0;
+    }
+    r.wrapping_rem(s).wrapping_add(1).wrapping_mul(k)
+}
+
+fn is_old(w: &World) -> bool {
+    (w.gameversion as i32) <= (GameVersion::V1_2 as i32)
+}
+
+fn fast(w: &World) -> bool {
+    w.gameskill == SK_NIGHTMARE || w.fastparm
+}
+
+fn sfx_of(x: u16) -> usize {
+    x as usize
+}
+
+/// Sets x and y momentum of `mo` from its angle and its type's speed.
+fn set_mom_from_angle(w: &mut World, mo: u32) {
+    let speed = info_of(w, mo).speed;
+    let m = w.mo_mut(mo);
+    m.momx = fixed::fixed_mul(speed, cos_angle(m.angle));
+    m.momy = fixed::fixed_mul(speed, sin_angle(m.angle));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Hearing a shot (spec 06 §1).
+
+fn recursive_sound(w: &mut World, sec: u32, soundblocks: i32) {
+    {
+        let s = w.sector(sec);
+        if s.validcount == w.validcount && s.soundtraversed <= soundblocks.wrapping_add(1) {
+            return;
+        }
+    }
+    let vc = w.validcount;
+    let tgt = w.noise_target;
+    {
+        let s = w.sector_mut(sec);
+        s.validcount = vc;
+        s.soundtraversed = soundblocks.wrapping_add(1);
+        s.soundtarget = tgt;
+    }
+    let cnt = w.sector(sec).line_count;
+    let mut i: u32 = 0;
+    while i < cnt {
+        let l = w.sector_line(sec, i);
+        i += 1;
+        let line = w.line(l).clone();
+        if (line.flags & ML_TWOSIDED) == 0 {
+            continue;
+        }
+        // The opening; the spreading of noise sets the last opening (spec 05 §0.2).
+        crate::maputl::p_line_opening(w, l);
+        if w.openrange <= 0 {
+            continue;
+        }
+        if line.backsector == NONE {
+            continue;
+        }
+        let other = if line.frontsector == sec { line.backsector } else { line.frontsector };
+        if (line.flags & ML_SOUNDBLOCK) != 0 {
+            if soundblocks == 0 {
+                recursive_sound(w, other, 1);
+            }
+        } else {
+            recursive_sound(w, other, soundblocks);
+        }
+    }
+}
+
+/// Noise of a shot (spec 06 §1).
+pub fn p_noise_alert(w: &mut World, target: u32, emitter: u32) {
+    w.noise_target = target;
+    w.validcount = w.validcount.wrapping_add(1);
+    let sec = mobj_sector(w, emitter);
+    recursive_sound(w, sec, 0);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Reach (spec 06 §3).
+
+fn p_check_melee_range(w: &mut World, actor: u32) -> bool {
+    let t = target(w, actor);
+    if t == NONE {
+        return false;
+    }
+    let dist = approx_distance(w.mo(t).x.wrapping_sub(w.mo(actor).x), w.mo(t).y.wrapping_sub(w.mo(actor).y));
+    let range = if is_old(w) {
+        MELEERANGE
+    } else {
+        MELEERANGE.wrapping_sub(20 * FRACUNIT).wrapping_add(info_of(w, t).radius)
+    };
+    if dist >= range {
+        return false;
+    }
+    p_check_sight(w, actor, t)
+}
+
+fn p_check_missile_range(w: &mut World, actor: u32) -> bool {
+    let t = target(w, actor);
+    if !p_check_sight(w, actor, t) {
+        return false;
+    }
+    if (w.mo(actor).flags & MF_JUSTHIT) != 0 {
+        w.mo_mut(actor).flags &= !MF_JUSTHIT;
+        return true;
+    }
+    if w.mo(actor).reactiontime != 0 {
+        return false;
+    }
+    let mut dist = approx_distance(w.mo(actor).x.wrapping_sub(w.mo(t).x), w.mo(actor).y.wrapping_sub(w.mo(t).y))
+        .wrapping_sub(64 * FRACUNIT);
+    if info_of(w, actor).meleestate == 0 {
+        dist = dist.wrapping_sub(128 * FRACUNIT);
+    }
+    dist = dist >> 16;
+    let kind = w.mo(actor).kind;
+    if kind == MT_ARCH_VILE && dist > 14 * 64 {
+        return false;
+    }
+    if kind == MT_REVENANT {
+        if dist < 196 {
+            return false;
+        }
+        dist = dist >> 1;
+    }
+    if kind == MT_CYBERDEMON || kind == MT_SPIDER_MASTERMIND || kind == MT_LOST_SOUL {
+        dist = dist >> 1;
+    }
+    if dist > 200 {
+        dist = 200;
+    }
+    if kind == MT_CYBERDEMON && dist > 160 {
+        dist = 160;
+    }
+    w.p_random() >= dist
+}
+
+// ---------------------------------------------------------------------------------------------
+// Walking (spec 06 §4).
+
+fn p_move(w: &mut World, actor: u32) -> bool {
+    let dir = w.mo(actor).movedir;
+    if dir == DI_NODIR {
+        return false;
+    }
+    if dir < 0 || dir >= 8 {
+        panic!("Weird actor->movedir!");
+    }
+    let d = dir.cast_unsigned() as usize;
+    let speed = info_of(w, actor).speed;
+    let tryx = w.mo(actor).x.wrapping_add(speed.wrapping_mul(XSPEED[d]));
+    let tryy = w.mo(actor).y.wrapping_add(speed.wrapping_mul(YSPEED[d]));
+    if !p_try_move(w, actor, tryx, tryy) {
+        if (w.mo(actor).flags & MF_FLOAT) != 0 && w.floatok {
+            let fz = w.tmfloorz;
+            let m = w.mo_mut(actor);
+            if m.z < fz {
+                m.z = m.z.wrapping_add(FLOATSPEED);
+            } else {
+                m.z = m.z.wrapping_sub(FLOATSPEED);
+            }
+            m.flags |= MF_INFLOAT;
+            return true;
+        }
+        if w.numspechit <= 0 {
+            return false;
+        }
+        w.mo_mut(actor).movedir = DI_NODIR;
+        let mut good = false;
+        while w.numspechit > 0 {
+            w.numspechit = w.numspechit.wrapping_sub(1);
+            let ld = match w.spechit.get(crate::wad::uidx(w.numspechit)) {
+                Some(l) => *l,
+                None => break,
+            };
+            if crate::switch::p_use_special_line(w, actor, ld, 0) {
+                good = true;
+            }
+        }
+        w.numspechit = -1;
+        return good;
+    }
+    let m = w.mo_mut(actor);
+    m.flags &= !MF_INFLOAT;
+    if (m.flags & MF_FLOAT) == 0 {
+        m.z = m.floorz;
+    }
+    true
+}
+
+fn p_try_walk(w: &mut World, actor: u32) -> bool {
+    if !p_move(w, actor) {
+        return false;
+    }
+    let r = w.p_random() & 15;
+    w.mo_mut(actor).movecount = r;
+    true
+}
+
+fn try_dir(w: &mut World, actor: u32, dir: i32) -> bool {
+    w.mo_mut(actor).movedir = dir;
+    p_try_walk(w, actor)
+}
+
+fn p_new_chase_dir(w: &mut World, actor: u32) {
+    let t = target(w, actor);
+    if t == NONE {
+        panic!("P_NewChaseDir: called with no target");
+    }
+    let olddir = w.mo(actor).movedir;
+    let turnaround = match OPPOSITE.get(crate::wad::uidx(olddir)) {
+        Some(x) => *x,
+        None => DI_NODIR,
+    };
+    let deltax = w.mo(t).x.wrapping_sub(w.mo(actor).x);
+    let deltay = w.mo(t).y.wrapping_sub(w.mo(actor).y);
+    let mut d1 = if deltax > 10 * FRACUNIT {
+        0
+    } else if deltax < -10 * FRACUNIT {
+        4
+    } else {
+        DI_NODIR
+    };
+    let mut d2 = if deltay < -10 * FRACUNIT {
+        6
+    } else if deltay > 10 * FRACUNIT {
+        2
+    } else {
+        DI_NODIR
+    };
+    // Diagonal.
+    if d1 != DI_NODIR && d2 != DI_NODIR {
+        let k: usize = (if deltay < 0 { 2 } else { 0 }) + (if deltax > 0 { 1 } else { 0 });
+        let dir = DIAGS[k & 3];
+        w.mo_mut(actor).movedir = dir;
+        if dir != turnaround && p_try_walk(w, actor) {
+            return;
+        }
+    }
+    // Straight.
+    let r = w.p_random();
+    if r > 200 || deltay.wrapping_abs() > deltax.wrapping_abs() {
+        let tdir = d1;
+        d1 = d2;
+        d2 = tdir;
+    }
+    if d1 == turnaround {
+        d1 = DI_NODIR;
+    }
+    if d2 == turnaround {
+        d2 = DI_NODIR;
+    }
+    if d1 != DI_NODIR && try_dir(w, actor, d1) {
+        return;
+    }
+    if d2 != DI_NODIR && try_dir(w, actor, d2) {
+        return;
+    }
+    // Old way.
+    if olddir != DI_NODIR && try_dir(w, actor, olddir) {
+        return;
+    }
+    // Any way.
+    if (w.p_random() & 1) != 0 {
+        let mut tdir: i32 = 0;
+        while tdir <= 7 {
+            if tdir != turnaround && try_dir(w, actor, tdir) {
+                return;
+            }
+            tdir += 1;
+        }
+    } else {
+        let mut tdir: i32 = 7;
+        while tdir >= 0 {
+            if tdir != turnaround && try_dir(w, actor, tdir) {
+                return;
+            }
+            tdir -= 1;
+        }
+    }
+    // Back.
+    if turnaround != DI_NODIR && try_dir(w, actor, turnaround) {
+        return;
+    }
+    w.mo_mut(actor).movedir = DI_NODIR;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Looking for players and waking (spec 06 §2).
+
+/// Looks for a player (spec 06 §2.1). `allaround`: also behind.
+pub fn p_look_for_players(w: &mut World, actor: u32, allaround: bool) -> bool {
+    let mut c: i32 = 0;
+    let mut guard: i32 = 0;
+    let stop = w.mo(actor).lastlook.wrapping_sub(1) & 3;
+    loop {
+        let ll = w.mo(actor).lastlook & 3;
+        let p = ll.cast_unsigned() as usize;
+        if p < MAXPLAYERS && w.playeringame[p] {
+            let examined = c;
+            c = c.wrapping_add(1);
+            if examined == 2 || ll == stop {
+                return false;
+            }
+            let pmo = w.players[p].mo;
+            let ok = w.players[p].health > 0 && pmo != NONE && p_check_sight(w, actor, pmo) && {
+                if allaround {
+                    true
+                } else {
+                    let an = point_to_angle2(w.mo(actor).x, w.mo(actor).y, w.mo(pmo).x, w.mo(pmo).y)
+                        .wrapping_sub(w.mo(actor).angle);
+                    if an > ANG90 && an < ANG270 {
+                        let dist = approx_distance(w.mo(pmo).x.wrapping_sub(w.mo(actor).x), w.mo(pmo).y.wrapping_sub(w.mo(actor).y));
+                        dist <= MELEERANGE
+                    } else {
+                        true
+                    }
+                }
+            };
+            if ok {
+                w.mo_mut(actor).target = pmo;
+                return true;
+            }
+        }
+        let m = w.mo_mut(actor);
+        m.lastlook = m.lastlook.wrapping_add(1) & 3;
+        guard = guard.wrapping_add(1);
+        if guard > 1000 {
+            // Only without any player in the game (the original would hang).
+            return false;
+        }
+    }
+}
+
+fn see_sound(w: &mut World, actor: u32) {
+    let info = info_of(w, actor);
+    if info.seesound == 0 {
+        return;
+    }
+    let s = sfx_of(info.seesound);
+    let sound = if s == SFX_POSIT1 || s == SFX_POSIT2 || s == SFX_POSIT3 {
+        SFX_POSIT1.wrapping_add(crate::wad::uidx(w.p_random() % 3))
+    } else if s == SFX_BGSIT1 || s == SFX_BGSIT2 {
+        SFX_BGSIT1.wrapping_add(crate::wad::uidx(w.p_random() % 2))
+    } else {
+        s
+    };
+    let kind = w.mo(actor).kind;
+    if kind == MT_SPIDER_MASTERMIND || kind == MT_CYBERDEMON {
+        start_sound(w, SoundOrigin::None, sound);
+    } else {
+        snd(w, actor, sound);
+    }
+}
+
+fn a_look(w: &mut World, actor: u32) {
+    w.mo_mut(actor).threshold = 0;
+    let sec = mobj_sector(w, actor);
+    let targ = w.sector(sec).soundtarget;
+    let mut seen = false;
+    if targ != NONE && (w.mo(targ).flags & MF_SHOOTABLE) != 0 {
+        w.mo_mut(actor).target = targ;
+        if (w.mo(actor).flags & MF_AMBUSH) != 0 {
+            if p_check_sight(w, actor, targ) {
+                seen = true;
+            }
+        } else {
+            seen = true;
+        }
+    }
+    if !seen && !p_look_for_players(w, actor, false) {
+        return;
+    }
+    see_sound(w, actor);
+    let st = info_of(w, actor).seestate;
+    set_state(w, actor, st);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Chasing (spec 06 §5).
+
+fn a_chase(w: &mut World, actor: u32) {
+    {
+        let m = w.mo_mut(actor);
+        if m.reactiontime != 0 {
+            m.reactiontime = m.reactiontime.wrapping_sub(1);
+        }
+    }
+    if w.mo(actor).threshold != 0 {
+        let t = target(w, actor);
+        if !is_old(w) && (t == NONE || w.mo(t).health <= 0) {
+            w.mo_mut(actor).threshold = 0;
+        } else {
+            let m = w.mo_mut(actor);
+            m.threshold = m.threshold.wrapping_sub(1);
+        }
+    }
+    {
+        let m = w.mo_mut(actor);
+        if m.movedir < 8 && m.movedir >= 0 {
+            m.angle &= 7u32 << 29;
+            let delta = m.angle.wrapping_sub(m.movedir.cast_unsigned() << 29).cast_signed();
+            if delta > 0 {
+                m.angle = m.angle.wrapping_sub(ANG90 / 2);
+            } else if delta < 0 {
+                m.angle = m.angle.wrapping_add(ANG90 / 2);
+            }
+        }
+    }
+    let t = target(w, actor);
+    if t == NONE || (w.mo(t).flags & MF_SHOOTABLE) == 0 {
+        if p_look_for_players(w, actor, true) {
+            return;
+        }
+        let st = info_of(w, actor).spawnstate;
+        set_state(w, actor, st);
+        return;
+    }
+    if (w.mo(actor).flags & MF_JUSTATTACKED) != 0 {
+        w.mo_mut(actor).flags &= !MF_JUSTATTACKED;
+        if !fast(w) {
+            p_new_chase_dir(w, actor);
+        }
+        return;
+    }
+    let info = info_of(w, actor);
+    if info.meleestate != 0 && p_check_melee_range(w, actor) {
+        if info.attacksound != 0 {
+            snd(w, actor, sfx_of(info.attacksound));
+        }
+        set_state(w, actor, info.meleestate);
+        return;
+    }
+    if info.missilestate != 0 {
+        if (fast(w) || w.mo(actor).movecount == 0) && p_check_missile_range(w, actor) {
+            set_state(w, actor, info.missilestate);
+            w.mo_mut(actor).flags |= MF_JUSTATTACKED;
+            return;
+        }
+    }
+    if w.netgame && w.mo(actor).threshold == 0 {
+        let t2 = target(w, actor);
+        if !p_check_sight(w, actor, t2) && p_look_for_players(w, actor, true) {
+            return;
+        }
+    }
+    let mc = w.mo(actor).movecount.wrapping_sub(1);
+    w.mo_mut(actor).movecount = mc;
+    if mc < 0 || !p_move(w, actor) {
+        p_new_chase_dir(w, actor);
+    }
+    if info.activesound != 0 && w.p_random() < 3 {
+        snd(w, actor, sfx_of(info.activesound));
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Attacks (spec 06 §6).
+
+fn a_face_target(w: &mut World, actor: u32) {
+    let t = target(w, actor);
+    if t == NONE {
+        return;
+    }
+    w.mo_mut(actor).flags &= !MF_AMBUSH;
+    let an = point_to_angle2(w.mo(actor).x, w.mo(actor).y, w.mo(t).x, w.mo(t).y);
+    w.mo_mut(actor).angle = an;
+    if (w.mo(t).flags & MF_SHADOW) != 0 {
+        let s = spread(w, 21);
+        let m = w.mo_mut(actor);
+        m.angle = m.angle.wrapping_add(s);
+    }
+}
+
+fn bullet(w: &mut World, actor: u32, bangle: u32, slope: i32) {
+    let angle = bangle.wrapping_add(spread(w, 20));
+    let damage = roll(w, 5, 3);
+    p_line_attack(w, actor, angle, MISSILERANGE, slope, damage);
+}
+
+fn a_pos_attack(w: &mut World, actor: u32) {
+    if target(w, actor) == NONE {
+        return;
+    }
+    a_face_target(w, actor);
+    let angle = w.mo(actor).angle;
+    let slope = p_aim_line_attack(w, actor, angle, MISSILERANGE);
+    snd(w, actor, SFX_PISTOL);
+    bullet(w, actor, angle, slope);
+}
+
+fn a_spos_attack(w: &mut World, actor: u32) {
+    if target(w, actor) == NONE {
+        return;
+    }
+    snd(w, actor, SFX_SHOTGN);
+    a_face_target(w, actor);
+    let bangle = w.mo(actor).angle;
+    let slope = p_aim_line_attack(w, actor, bangle, MISSILERANGE);
+    let mut i = 0;
+    while i < 3 {
+        bullet(w, actor, bangle, slope);
+        i += 1;
+    }
+}
+
+fn a_cpos_attack(w: &mut World, actor: u32) {
+    if target(w, actor) == NONE {
+        return;
+    }
+    snd(w, actor, SFX_SHOTGN);
+    a_face_target(w, actor);
+    let bangle = w.mo(actor).angle;
+    let slope = p_aim_line_attack(w, actor, bangle, MISSILERANGE);
+    bullet(w, actor, bangle, slope);
+}
+
+fn a_refire(w: &mut World, actor: u32, chance: i32) {
+    a_face_target(w, actor);
+    if w.p_random() < chance {
+        return;
+    }
+    let t = target(w, actor);
+    if t == NONE || w.mo(t).health <= 0 || !p_check_sight(w, actor, t) {
+        let st = info_of(w, actor).seestate;
+        set_state(w, actor, st);
+    }
+}
+
+fn a_bspi_attack(w: &mut World, actor: u32) {
+    let t = target(w, actor);
+    if t == NONE {
+        return;
+    }
+    a_face_target(w, actor);
+    p_spawn_missile(w, actor, t, MT_ARACHNOTRON_SHOT);
+}
+
+fn melee_hit(w: &mut World, actor: u32, sides: i32, mult: i32) {
+    let damage = roll(w, sides, mult);
+    let t = target(w, actor);
+    p_damage_mobj(w, t, actor, actor, damage);
+}
+
+fn a_troop_attack(w: &mut World, actor: u32) {
+    let t = target(w, actor);
+    if t == NONE {
+        return;
+    }
+    a_face_target(w, actor);
+    if p_check_melee_range(w, actor) {
+        snd(w, actor, SFX_CLAW);
+        melee_hit(w, actor, 8, 3);
+        return;
+    }
+    p_spawn_missile(w, actor, t, MT_IMP_SHOT);
+}
+
+fn a_sarg_attack(w: &mut World, actor: u32) {
+    if target(w, actor) == NONE {
+        return;
+    }
+    a_face_target(w, actor);
+    if !is_old(w) {
+        if p_check_melee_range(w, actor) {
+            melee_hit(w, actor, 10, 4);
+        }
+    } else {
+        let damage = roll(w, 10, 4);
+        let an = w.mo(actor).angle;
+        p_line_attack(w, actor, an, MELEERANGE, 0, damage);
+    }
+}
+
+fn a_head_attack(w: &mut World, actor: u32) {
+    let t = target(w, actor);
+    if t == NONE {
+        return;
+    }
+    a_face_target(w, actor);
+    if p_check_melee_range(w, actor) {
+        melee_hit(w, actor, 6, 10);
+        return;
+    }
+    p_spawn_missile(w, actor, t, MT_CACODEMON_SHOT);
+}
+
+fn a_cyber_attack(w: &mut World, actor: u32) {
+    let t = target(w, actor);
+    if t == NONE {
+        return;
+    }
+    a_face_target(w, actor);
+    p_spawn_missile(w, actor, t, MT_ROCKET);
+}
+
+fn a_bruis_attack(w: &mut World, actor: u32) {
+    let t = target(w, actor);
+    if t == NONE {
+        return;
+    }
+    if p_check_melee_range(w, actor) {
+        snd(w, actor, SFX_CLAW);
+        melee_hit(w, actor, 8, 10);
+        return;
+    }
+    p_spawn_missile(w, actor, t, MT_BARON_SHOT);
+}
+
+fn a_skel_missile(w: &mut World, actor: u32) {
+    let t = target(w, actor);
+    if t == NONE {
+        return;
+    }
+    a_face_target(w, actor);
+    {
+        let m = w.mo_mut(actor);
+        m.z = m.z.wrapping_add(16 * FRACUNIT);
+    }
+    let mo = p_spawn_missile(w, actor, t, MT_REVENANT_MISSILE);
+    {
+        let m = w.mo_mut(actor);
+        m.z = m.z.wrapping_sub(16 * FRACUNIT);
+    }
+    if mo == NONE {
+        return;
+    }
+    let m = w.mo_mut(mo);
+    m.x = m.x.wrapping_add(m.momx);
+    m.y = m.y.wrapping_add(m.momy);
+    m.tracer = t;
+}
+
+fn a_tracer(w: &mut World, actor: u32) {
+    if (w.gametic & 3) != 0 {
+        return;
+    }
+    let (x, y, z, momx, momy) = {
+        let m = w.mo(actor);
+        (m.x, m.y, m.z, m.momx, m.momy)
+    };
+    p_spawn_puff(w, x, y, z);
+    let th = p_spawn_mobj(w, x.wrapping_sub(momx), y.wrapping_sub(momy), z, MT_SMOKE);
+    if th != NONE {
+        w.mo_mut(th).momz = FRACUNIT;
+        let r = w.p_random() & 3;
+        let m = w.mo_mut(th);
+        m.tics = m.tics.wrapping_sub(r);
+        if m.tics < 1 {
+            m.tics = 1;
+        }
+    }
+    let dest = w.mo(actor).tracer;
+    if dest == NONE || w.mo(dest).health <= 0 {
+        return;
+    }
+    let exact = point_to_angle2(x, y, w.mo(dest).x, w.mo(dest).y);
+    {
+        let m = w.mo_mut(actor);
+        if exact != m.angle {
+            if exact.wrapping_sub(m.angle) > 0x8000_0000 {
+                m.angle = m.angle.wrapping_sub(TRACEANGLE);
+                if exact.wrapping_sub(m.angle) < 0x8000_0000 {
+                    m.angle = exact;
+                }
+            } else {
+                m.angle = m.angle.wrapping_add(TRACEANGLE);
+                if exact.wrapping_sub(m.angle) > 0x8000_0000 {
+                    m.angle = exact;
+                }
+            }
+        }
+    }
+    set_mom_from_angle(w, actor);
+    let speed = info_of(w, actor).speed;
+    let mut dist = approx_distance(w.mo(dest).x.wrapping_sub(x), w.mo(dest).y.wrapping_sub(y));
+    if speed != 0 {
+        dist = dist.wrapping_div(speed);
+    }
+    if dist < 1 {
+        dist = 1;
+    }
+    let slope = w.mo(dest).z.wrapping_add(40 * FRACUNIT).wrapping_sub(z).wrapping_div(dist);
+    let m = w.mo_mut(actor);
+    if slope < m.momz {
+        m.momz = m.momz.wrapping_sub(FRACUNIT / 8);
+    } else {
+        m.momz = m.momz.wrapping_add(FRACUNIT / 8);
+    }
+}
+
+fn a_skel_whoosh(w: &mut World, actor: u32) {
+    if target(w, actor) == NONE {
+        return;
+    }
+    a_face_target(w, actor);
+    snd(w, actor, SFX_SKESWG);
+}
+
+fn a_skel_fist(w: &mut World, actor: u32) {
+    if target(w, actor) == NONE {
+        return;
+    }
+    a_face_target(w, actor);
+    if p_check_melee_range(w, actor) {
+        let damage = roll(w, 10, 6);
+        snd(w, actor, SFX_SKEPCH);
+        let t = target(w, actor);
+        p_damage_mobj(w, t, actor, actor, damage);
+    }
+}
+
+// ---- Mancubus (§6.5).
+
+fn a_fat_raise(w: &mut World, actor: u32) {
+    a_face_target(w, actor);
+    snd(w, actor, SFX_MANATK);
+}
+
+/// Turns shot `mo` by `turn` and sets its x and y momentum from the new angle.
+fn turn_shot(w: &mut World, mo: u32, turn: u32) {
+    if mo == NONE {
+        return;
+    }
+    {
+        let m = w.mo_mut(mo);
+        m.angle = m.angle.wrapping_add(turn);
+    }
+    set_mom_from_angle(w, mo);
+}
+
+fn a_fat_attack(w: &mut World, actor: u32, volley: i32) {
+    a_face_target(w, actor);
+    let t = target(w, actor);
+    if volley == 1 {
+        let m = w.mo_mut(actor);
+        m.angle = m.angle.wrapping_add(FATSPREAD);
+        p_spawn_missile(w, actor, t, MT_MANCUBUS_SHOT);
+        let mo = p_spawn_missile(w, actor, t, MT_MANCUBUS_SHOT);
+        turn_shot(w, mo, FATSPREAD);
+    } else if volley == 2 {
+        let m = w.mo_mut(actor);
+        m.angle = m.angle.wrapping_sub(FATSPREAD);
+        p_spawn_missile(w, actor, t, MT_MANCUBUS_SHOT);
+        let mo = p_spawn_missile(w, actor, t, MT_MANCUBUS_SHOT);
+        turn_shot(w, mo, 0u32.wrapping_sub(FATSPREAD.wrapping_mul(2)));
+    } else {
+        let mo = p_spawn_missile(w, actor, t, MT_MANCUBUS_SHOT);
+        turn_shot(w, mo, 0u32.wrapping_sub(FATSPREAD / 2));
+        let mo2 = p_spawn_missile(w, actor, t, MT_MANCUBUS_SHOT);
+        turn_shot(w, mo2, FATSPREAD / 2);
+    }
+}
+
+// ---- Arch-vile (§6.6).
+
+fn pit_vile_check(w: &mut World, thing: u32) -> bool {
+    let m = w.mo(thing).clone();
+    if (m.flags & MF_CORPSE) == 0 {
+        return true;
+    }
+    if m.tics != -1 {
+        return true;
+    }
+    let info = info_of(w, thing);
+    if info.raisestate == 0 {
+        return true;
+    }
+    let maxdist = info.radius.wrapping_add(w.mobjinfo(MT_ARCH_VILE).radius);
+    if m.x.wrapping_sub(w.vile_tryx).wrapping_abs() > maxdist || m.y.wrapping_sub(w.vile_tryy).wrapping_abs() > maxdist {
+        return true;
+    }
+    w.vile_corpsehit = thing;
+    {
+        let c = w.mo_mut(thing);
+        c.momx = 0;
+        c.momy = 0;
+        c.height = c.height.wrapping_shl(2);
+    }
+    let check = p_check_position(w, thing, m.x, m.y);
+    {
+        let c = w.mo_mut(thing);
+        c.height = c.height >> 2;
+    }
+    !check
+}
+
+fn a_vile_chase(w: &mut World, actor: u32) {
+    let dir = w.mo(actor).movedir;
+    if dir != DI_NODIR && dir >= 0 && dir < 8 {
+        let d = dir.cast_unsigned() as usize;
+        let speed = info_of(w, actor).speed;
+        w.vile_tryx = w.mo(actor).x.wrapping_add(speed.wrapping_mul(XSPEED[d]));
+        w.vile_tryy = w.mo(actor).y.wrapping_add(speed.wrapping_mul(YSPEED[d]));
+        let xl = w.vile_tryx.wrapping_sub(w.bmaporgx).wrapping_sub(MAXRADIUS * 2) >> MAPBLOCKSHIFT;
+        let xh = w.vile_tryx.wrapping_sub(w.bmaporgx).wrapping_add(MAXRADIUS * 2) >> MAPBLOCKSHIFT;
+        let yl = w.vile_tryy.wrapping_sub(w.bmaporgy).wrapping_sub(MAXRADIUS * 2) >> MAPBLOCKSHIFT;
+        let yh = w.vile_tryy.wrapping_sub(w.bmaporgy).wrapping_add(MAXRADIUS * 2) >> MAPBLOCKSHIFT;
+        let mut bx = xl;
+        while bx <= xh {
+            let mut by = yl;
+            while by <= yh {
+                if !crate::maputl::p_block_things_iterator(w, bx, by, pit_vile_check) {
+                    let corpse = w.vile_corpsehit;
+                    raise_corpse(w, actor, corpse);
+                    return;
+                }
+                by = by.wrapping_add(1);
+            }
+            bx = bx.wrapping_add(1);
+        }
+    }
+    a_chase(w, actor);
+}
+
+fn raise_corpse(w: &mut World, actor: u32, corpse: u32) {
+    let temp = target(w, actor);
+    w.mo_mut(actor).target = corpse;
+    a_face_target(w, actor);
+    w.mo_mut(actor).target = temp;
+    p_set_mobj_state(w, actor, info::states::S_ARCH_VILE_HEAL_1);
+    snd(w, corpse, SFX_SLOP);
+    let info = info_of(w, corpse);
+    set_state(w, corpse, info.raisestate);
+    let c = w.mo_mut(corpse);
+    c.height = c.height.wrapping_shl(2);
+    c.flags = info.flags;
+    c.health = info.spawnhealth;
+    c.target = NONE;
+}
+
+fn a_fire(w: &mut World, actor: u32) {
+    let dest = w.mo(actor).tracer;
+    if dest == NONE {
+        return;
+    }
+    let vile = target(w, actor);
+    if vile == NONE || !p_check_sight(w, vile, dest) {
+        return;
+    }
+    let (dx, dy, dz, da) = {
+        let d = w.mo(dest);
+        (d.x, d.y, d.z, d.angle)
+    };
+    crate::maputl::p_unset_thing_position(w, actor);
+    {
+        let m = w.mo_mut(actor);
+        m.x = dx.wrapping_add(fixed::fixed_mul(24 * FRACUNIT, cos_angle(da)));
+        m.y = dy.wrapping_add(fixed::fixed_mul(24 * FRACUNIT, sin_angle(da)));
+        m.z = dz;
+    }
+    crate::maputl::p_set_thing_position(w, actor);
+}
+
+fn a_vile_target(w: &mut World, actor: u32) {
+    let t = target(w, actor);
+    if t == NONE {
+        return;
+    }
+    a_face_target(w, actor);
+    let (tx, tz) = (w.mo(t).x, w.mo(t).z);
+    // The original's mistake: y = the target's x (spec 06 §6.6).
+    let fog = p_spawn_mobj(w, tx, tx, tz, MT_ARCH_VILE_FIRE);
+    w.mo_mut(actor).tracer = fog;
+    if fog == NONE {
+        return;
+    }
+    {
+        let f = w.mo_mut(fog);
+        f.target = actor;
+        f.tracer = t;
+    }
+    a_fire(w, fog);
+}
+
+fn a_vile_attack(w: &mut World, actor: u32) {
+    let t = target(w, actor);
+    if t == NONE {
+        return;
+    }
+    a_face_target(w, actor);
+    if !p_check_sight(w, actor, t) {
+        return;
+    }
+    snd(w, actor, SFX_BAREXP);
+    p_damage_mobj(w, t, actor, actor, 20);
+    let mass = info_of(w, t).mass;
+    if mass != 0 {
+        w.mo_mut(t).momz = (1000 * FRACUNIT).wrapping_div(mass);
+    }
+    let an = w.mo(actor).angle;
+    let fire = w.mo(actor).tracer;
+    if fire == NONE {
+        return;
+    }
+    let (tx, ty) = (w.mo(t).x, w.mo(t).y);
+    {
+        let f = w.mo_mut(fire);
+        f.x = tx.wrapping_sub(fixed::fixed_mul(24 * FRACUNIT, cos_angle(an)));
+        f.y = ty.wrapping_sub(fixed::fixed_mul(24 * FRACUNIT, sin_angle(an)));
+    }
+    p_radius_attack(w, fire, actor, 70);
+}
+
+// ---- Lost soul and pain elemental (§6.7, §6.8).
+
+fn a_skull_attack(w: &mut World, actor: u32) {
+    let dest = target(w, actor);
+    if dest == NONE {
+        return;
+    }
+    w.mo_mut(actor).flags |= MF_SKULLFLY;
+    let snd_atk = sfx_of(info_of(w, actor).attacksound);
+    snd(w, actor, snd_atk);
+    a_face_target(w, actor);
+    {
+        let m = w.mo_mut(actor);
+        m.momx = fixed::fixed_mul(SKULLSPEED, cos_angle(m.angle));
+        m.momy = fixed::fixed_mul(SKULLSPEED, sin_angle(m.angle));
+    }
+    let mut dist = approx_distance(w.mo(dest).x.wrapping_sub(w.mo(actor).x), w.mo(dest).y.wrapping_sub(w.mo(actor).y));
+    dist = dist.wrapping_div(SKULLSPEED);
+    if dist < 1 {
+        dist = 1;
+    }
+    let mid = w.mo(dest).z.wrapping_add(w.mo(dest).height >> 1);
+    let z = w.mo(actor).z;
+    w.mo_mut(actor).momz = mid.wrapping_sub(z).wrapping_div(dist);
+}
+
+fn a_pain_shoot_skull(w: &mut World, actor: u32, angle: u32) {
+    let mut count: i32 = 0;
+    let mut k: usize = 0;
+    while k < w.thinkers.len() {
+        if let Thinker::Mobj(m) = w.thinkers[k] {
+            if !w.mo(m).removed && w.mo(m).kind == MT_LOST_SOUL {
+                count = count.wrapping_add(1);
+            }
+        }
+        k += 1;
+    }
+    if count > 20 {
+        return;
+    }
+    let r = info_of(w, actor).radius.wrapping_add(w.mobjinfo(MT_LOST_SOUL).radius);
+    let prestep = (4 * FRACUNIT).wrapping_add(r.wrapping_mul(3).wrapping_div(2));
+    let x = w.mo(actor).x.wrapping_add(fixed::fixed_mul(prestep, cos_angle(angle)));
+    let y = w.mo(actor).y.wrapping_add(fixed::fixed_mul(prestep, sin_angle(angle)));
+    let z = w.mo(actor).z.wrapping_add(8 * FRACUNIT);
+    let newmobj = p_spawn_mobj(w, x, y, z, MT_LOST_SOUL);
+    if newmobj == NONE {
+        return;
+    }
+    let (nx, ny) = (w.mo(newmobj).x, w.mo(newmobj).y);
+    if !p_try_move(w, newmobj, nx, ny) {
+        p_damage_mobj(w, newmobj, actor, actor, 10000);
+        return;
+    }
+    let t = target(w, actor);
+    w.mo_mut(newmobj).target = t;
+    a_skull_attack(w, newmobj);
+}
+
+fn a_pain_attack(w: &mut World, actor: u32) {
+    if target(w, actor) == NONE {
+        return;
+    }
+    a_face_target(w, actor);
+    let an = w.mo(actor).angle;
+    a_pain_shoot_skull(w, actor, an);
+}
+
+fn a_pain_die(w: &mut World, actor: u32) {
+    a_fall(w, actor);
+    let an = w.mo(actor).angle;
+    a_pain_shoot_skull(w, actor, an.wrapping_add(ANG90));
+    a_pain_shoot_skull(w, actor, an.wrapping_add(ANG180));
+    a_pain_shoot_skull(w, actor, an.wrapping_add(ANG270));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Pain and death (spec 06 §7).
+
+fn a_scream(w: &mut World, actor: u32) {
+    let ds = sfx_of(info_of(w, actor).deathsound);
+    if ds == 0 {
+        return;
+    }
+    let sound = if ds == SFX_PODTH1 || ds == SFX_PODTH2 || ds == SFX_PODTH3 {
+        SFX_PODTH1.wrapping_add(crate::wad::uidx(w.p_random() % 3))
+    } else if ds == SFX_BGDTH1 || ds == SFX_BGDTH2 {
+        SFX_BGDTH1.wrapping_add(crate::wad::uidx(w.p_random() % 2))
+    } else {
+        ds
+    };
+    let kind = w.mo(actor).kind;
+    if kind == MT_SPIDER_MASTERMIND || kind == MT_CYBERDEMON {
+        start_sound(w, SoundOrigin::None, sound);
+    } else {
+        snd(w, actor, sound);
+    }
+}
+
+fn a_xscream(w: &mut World, actor: u32) {
+    snd(w, actor, SFX_SLOP);
+}
+
+fn a_pain(w: &mut World, actor: u32) {
+    let ps = sfx_of(info_of(w, actor).painsound);
+    if ps != 0 {
+        snd(w, actor, ps);
+    }
+}
+
+fn a_fall(w: &mut World, actor: u32) {
+    w.mo_mut(actor).flags &= !MF_SOLID;
+}
+
+fn a_explode(w: &mut World, actor: u32) {
+    let t = target(w, actor);
+    p_radius_attack(w, actor, t, 128);
+}
+
+fn a_player_scream(w: &mut World, actor: u32) {
+    let sound = if w.gamemode == GameMode::Commercial && w.mo(actor).health < -50 { SFX_PDIEHI } else { SFX_PLDETH };
+    snd(w, actor, sound);
+}
+
+/// Does another object of the same type as `mo` still have health?
+fn other_alive(w: &World, mo: u32) -> bool {
+    let kind = w.mo(mo).kind;
+    let mut k: usize = 0;
+    while k < w.thinkers.len() {
+        if let Thinker::Mobj(m) = w.thinkers[k] {
+            if m != mo && !w.mo(m).removed && w.mo(m).kind == kind && w.mo(m).health > 0 {
+                return true;
+            }
+        }
+        k += 1;
+    }
+    false
+}
+
+/// The last boss of a level (spec 06 §7.1, 16 §16.5.2).
+fn a_boss_death(w: &mut World, mo: u32) {
+    let kind = w.mo(mo).kind;
+    let map = w.gamemap;
+    let ep = w.gameepisode;
+    if w.gamemode == GameMode::Commercial {
+        if map != 7 {
+            return;
+        }
+        if kind != MT_MANCUBUS && kind != MT_ARACHNOTRON {
+            return;
+        }
+    } else if (w.gameversion as i32) < (GameVersion::Ultimate as i32) {
+        if map != 8 {
+            return;
+        }
+        if kind == MT_BARON && ep != 1 {
+            return;
+        }
+    } else {
+        let ok = match ep {
+            1 => map == 8 && kind == MT_BARON,
+            2 => map == 8 && kind == MT_CYBERDEMON,
+            3 => map == 8 && kind == MT_SPIDER_MASTERMIND,
+            4 => (map == 6 && kind == MT_CYBERDEMON) || (map == 8 && kind == MT_SPIDER_MASTERMIND),
+            _ => map == 8,
+        };
+        if !ok {
+            return;
+        }
+    }
+    let mut alive = false;
+    let mut i: usize = 0;
+    while i < MAXPLAYERS {
+        if w.playeringame[i] && w.players[i].health > 0 {
+            alive = true;
+        }
+        i += 1;
+    }
+    if !alive {
+        return;
+    }
+    if other_alive(w, mo) {
+        return;
+    }
+    if w.gamemode == GameMode::Commercial {
+        if map == 7 {
+            if kind == MT_MANCUBUS {
+                crate::floor::ev_do_floor_tag(w, NONE, 666, crate::floor::FLOOR_LOWER_TO_LOWEST);
+                return;
+            }
+            if kind == MT_ARACHNOTRON {
+                crate::floor::ev_do_floor_tag(w, NONE, 667, crate::floor::FLOOR_RAISE_TO_TEXTURE);
+                return;
+            }
+        }
+    } else if ep == 1 {
+        crate::floor::ev_do_floor_tag(w, NONE, 666, crate::floor::FLOOR_LOWER_TO_LOWEST);
+        return;
+    } else if ep == 4 {
+        if map == 6 {
+            crate::doors::ev_do_door(w, 666, crate::doors::DOOR_BLAZE_OPEN);
+            return;
+        }
+        if map == 8 {
+            crate::floor::ev_do_floor_tag(w, NONE, 666, crate::floor::FLOOR_LOWER_TO_LOWEST);
+            return;
+        }
+    }
+    crate::spec::g_exit_level(w);
+}
+
+fn a_keen_die(w: &mut World, mo: u32) {
+    a_fall(w, mo);
+    if other_alive(w, mo) {
+        return;
+    }
+    crate::doors::ev_do_door(w, 666, crate::doors::DOOR_OPEN);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Icon of Sin (spec 06 §8).
+
+fn a_brain_awake(w: &mut World, _mo: u32) {
+    w.braintargets = Vec::new();
+    w.braintargeton = 0;
+    let mut k: usize = 0;
+    while k < w.thinkers.len() {
+        if let Thinker::Mobj(m) = w.thinkers[k] {
+            if !w.mo(m).removed && w.mo(m).kind == MT_CUBE_TARGET {
+                w.braintargets.push(m);
+            }
+        }
+        k += 1;
+    }
+    start_sound(w, SoundOrigin::None, SFX_BOSSIT);
+}
+
+fn brain_explosion(w: &mut World, x: i32, y: i32) {
+    let z = w.p_random().wrapping_mul(2 * FRACUNIT).wrapping_add(128);
+    let th = p_spawn_mobj(w, x, y, z, MT_ROCKET);
+    if th == NONE {
+        return;
+    }
+    let mz = w.p_random().wrapping_mul(512);
+    w.mo_mut(th).momz = mz;
+    p_set_mobj_state(w, th, info::states::S_ICON_EXPLOSION_1);
+    let r = w.p_random() & 7;
+    let m = w.mo_mut(th);
+    m.tics = m.tics.wrapping_sub(r);
+    if m.tics < 1 {
+        m.tics = 1;
+    }
+}
+
+fn a_brain_scream(w: &mut World, mo: u32) {
+    let (mx, my) = (w.mo(mo).x, w.mo(mo).y);
+    let y = my.wrapping_sub(320 * FRACUNIT);
+    let mut k: i32 = 0;
+    while k < 65 {
+        let x = mx.wrapping_sub(196 * FRACUNIT).wrapping_add(k.wrapping_mul(8 * FRACUNIT));
+        brain_explosion(w, x, y);
+        k += 1;
+    }
+    start_sound(w, SoundOrigin::None, SFX_BOSDTH);
+}
+
+fn a_brain_explode(w: &mut World, mo: u32) {
+    let d = spread(w, 11);
+    let x = w.mo(mo).x.wrapping_add(d.cast_signed());
+    let y = w.mo(mo).y;
+    brain_explosion(w, x, y);
+}
+
+fn a_brain_spit(w: &mut World, mo: u32) {
+    // Without target spots the spitter does nothing at all, not even the flip (spec 06 §8, 13 #24;
+    // the original crashes after the flip, so no recording can tell).
+    let n = w.braintargets.len();
+    if n == 0 {
+        return;
+    }
+    w.brain_easy ^= 1;
+    if w.gameskill <= 1 && w.brain_easy == 0 {
+        return;
+    }
+    let slot = crate::wad::uidx(w.braintargeton);
+    let targ = match w.braintargets.get(slot) {
+        Some(t) => *t,
+        None => w.braintargets[0],
+    };
+    w.braintargeton = idx32(slot.wrapping_add(1) % n).cast_signed();
+    let newmobj = p_spawn_missile(w, mo, targ, MT_SPAWN_CUBE);
+    if newmobj != NONE {
+        w.mo_mut(newmobj).target = targ;
+        let dy = w.mo(targ).y.wrapping_sub(w.mo(mo).y);
+        let momy = w.mo(newmobj).momy;
+        let tics = w.state(w.mo(newmobj).state).tics;
+        if momy != 0 && tics != 0 {
+            w.mo_mut(newmobj).reactiontime = dy.wrapping_div(momy).wrapping_div(tics);
+        }
+    }
+    start_sound(w, SoundOrigin::None, SFX_BOSPIT);
+}
+
+fn a_spawn_fly(w: &mut World, mo: u32) {
+    let rt = w.mo(mo).reactiontime.wrapping_sub(1);
+    w.mo_mut(mo).reactiontime = rt;
+    if rt != 0 {
+        return;
+    }
+    let targ = target(w, mo);
+    let (tx, ty, tz) = if targ == NONE { (0, 0, 0) } else { (w.mo(targ).x, w.mo(targ).y, w.mo(targ).z) };
+    let fog = p_spawn_mobj(w, tx, ty, tz, MT_SPAWN_FIRE);
+    snd(w, fog, SFX_TELEPT);
+    let r = w.p_random();
+    let kind = if r < 50 {
+        MT_IMP
+    } else if r < 90 {
+        MT_DEMON
+    } else if r < 120 {
+        MT_SPECTRE
+    } else if r < 130 {
+        MT_PAIN_ELEMENTAL
+    } else if r < 160 {
+        MT_CACODEMON
+    } else if r < 162 {
+        MT_ARCH_VILE
+    } else if r < 172 {
+        MT_REVENANT
+    } else if r < 192 {
+        MT_ARACHNOTRON
+    } else if r < 222 {
+        MT_MANCUBUS
+    } else if r < 246 {
+        MT_HELL_KNIGHT
+    } else {
+        MT_BARON
+    };
+    let newmobj = p_spawn_mobj(w, tx, ty, tz, kind);
+    if newmobj != NONE {
+        if p_look_for_players(w, newmobj, true) {
+            let st = info_of(w, newmobj).seestate;
+            set_state(w, newmobj, st);
+        }
+        let (nx, ny) = (w.mo(newmobj).x, w.mo(newmobj).y);
+        p_teleport_move(w, newmobj, nx, ny);
+    }
+    p_remove_mobj(w, mo);
+}
+
+// ---------------------------------------------------------------------------------------------
+// The dispatcher.
+
+/// Runs the action of an object's state (every action that appears in object states, chapter 06 §12,
+/// 07 §10, 04). Called by p_set_mobj_state.
+pub fn mobj_action(w: &mut World, mo: u32, action: Action) {
+    match action {
+        Action::LookForATarget => a_look(w, mo),
+        Action::Chase => a_chase(w, mo),
+        Action::ChaseWithHoofStep => {
+            snd(w, mo, SFX_HOOF);
+            a_chase(w, mo);
+        }
+        Action::ChaseWithMetalStep => {
+            snd(w, mo, SFX_METAL);
+            a_chase(w, mo);
+        }
+        Action::ChaseWithArachnotronStep => {
+            snd(w, mo, SFX_BSPWLK);
+            a_chase(w, mo);
+        }
+        Action::FaceTarget => a_face_target(w, mo),
+        Action::ZombiemanShot => a_pos_attack(w, mo),
+        Action::ShotgunGuyShot => a_spos_attack(w, mo),
+        Action::ChaingunnerShot => a_cpos_attack(w, mo),
+        Action::ChaingunnerKeepsFiring => a_refire(w, mo, 40),
+        Action::MastermindKeepsFiring => a_refire(w, mo, 10),
+        Action::ImpAttack => a_troop_attack(w, mo),
+        Action::DemonBite => a_sarg_attack(w, mo),
+        Action::CacodemonAttack => a_head_attack(w, mo),
+        Action::BaronAttack => a_bruis_attack(w, mo),
+        Action::CyberdemonRocket => a_cyber_attack(w, mo),
+        Action::ArachnotronShot => a_bspi_attack(w, mo),
+        Action::RevenantSwing => a_skel_whoosh(w, mo),
+        Action::RevenantPunch => a_skel_fist(w, mo),
+        Action::RevenantLaunch => a_skel_missile(w, mo),
+        Action::Homing => a_tracer(w, mo),
+        Action::MancubusReady => a_fat_raise(w, mo),
+        Action::MancubusVolley1 => a_fat_attack(w, mo, 1),
+        Action::MancubusVolley2 => a_fat_attack(w, mo, 2),
+        Action::MancubusVolley3 => a_fat_attack(w, mo, 3),
+        Action::ArchVileChase => a_vile_chase(w, mo),
+        Action::ArchVileStart => snd(w, mo, SFX_VILATK),
+        Action::ArchVileMark => a_vile_target(w, mo),
+        Action::ArchVileBlast => a_vile_attack(w, mo),
+        Action::FireFollows => a_fire(w, mo),
+        Action::FireFollowsWithCrackle => {
+            snd(w, mo, SFX_FLAME);
+            a_fire(w, mo);
+        }
+        Action::FireStarts => {
+            snd(w, mo, SFX_FLAMST);
+            a_fire(w, mo);
+        }
+        Action::LostSoulCharge => a_skull_attack(w, mo),
+        Action::PainElementalAttack => a_pain_attack(w, mo),
+        Action::PainElementalDeath => a_pain_die(w, mo),
+        Action::PainSound => a_pain(w, mo),
+        Action::BecomePassable => a_fall(w, mo),
+        Action::DeathCry => a_scream(w, mo),
+        Action::GibSound => a_xscream(w, mo),
+        Action::PlayerDeathCry => a_player_scream(w, mo),
+        Action::Explode => a_explode(w, mo),
+        Action::LastBoss => a_boss_death(w, mo),
+        Action::LastKeen => a_keen_die(w, mo),
+        Action::IconWakes => a_brain_awake(w, mo),
+        Action::IconPain => start_sound(w, SoundOrigin::None, SFX_BOSPN),
+        Action::IconDeathExplosions => a_brain_scream(w, mo),
+        Action::IconEndsLevel => crate::spec::g_exit_level(w),
+        Action::IconExplosionAgain => a_brain_explode(w, mo),
+        Action::SpitCube => a_brain_spit(w, mo),
+        Action::CubeFlies => a_spawn_fly(w, mo),
+        Action::CubeFliesWithSound => {
+            snd(w, mo, SFX_BOSCUB);
+            a_spawn_fly(w, mo);
+        }
+        Action::BFGRays => crate::pspr::a_bfg_spray(w, mo),
+        // Weapon picture actions (chapter 07) do nothing on an object.
+        _ => {}
+    }
+}

@@ -1,0 +1,105 @@
+//! Recognizing cheat codes (spec 01 §9.1, 15 §5). The effects are in `st.rt` (and `am.rt` for iddt).
+
+use game::tables::{CHEAT_CLEV, CHEAT_DEFS, CHEAT_MUS, NUMCHEATS};
+use game::world::World;
+
+/// One cheat's key sequence and progress.
+#[derive(Drop)]
+pub struct CheatSeq {
+    pub seq: Vec<u8>,
+    /// Keys taken after the sequence (2 for idmus and idclev).
+    pub nparams: usize,
+    /// Letters matched so far.
+    pub pos: usize,
+    /// Keys taken after the sequence so far.
+    pub got: usize,
+    pub params: [u8; 2],
+    /// A two-key cheat whose patched code is shorter than the original never works (spec 15 §5).
+    pub disabled: bool,
+}
+
+impl CheatSeq {
+    /// Offers a key going down. True when the cheat is complete (then its progress starts again).
+    pub fn check(&mut self, key: i32) -> bool {
+        if self.disabled {
+            return false;
+        }
+        let n = self.seq.len();
+        if self.pos < n {
+            let want = match self.seq.get(self.pos) {
+                Some(c) => *c as i32,
+                None => -1,
+            };
+            if want == key {
+                self.pos += 1;
+            } else {
+                self.pos = 0;
+                return false;
+            }
+            if self.pos < n {
+                return false;
+            }
+            if self.nparams == 0 {
+                self.pos = 0;
+                return true;
+            }
+            return false;
+        }
+        if self.got < 2 {
+            self.params[self.got] = (key & 255) as u8;
+        }
+        if self.got < 100 {
+            self.got += 1;
+        }
+        if self.got >= self.nparams {
+            self.pos = 0;
+            self.got = 0;
+            return true;
+        }
+        false
+    }
+}
+
+/// All cheats, by `game::tables::CHEAT_*`.
+#[derive(Drop)]
+pub struct Cheats {
+    pub seqs: Vec<CheatSeq>,
+}
+
+impl Cheats {
+    pub fn new(w: &World) -> Cheats {
+        let mut seqs: Vec<CheatSeq> = Vec::new();
+        let mut i: usize = 0;
+        while i < NUMCHEATS {
+            let mut seq: Vec<u8> = Vec::new();
+            if let Some(s) = w.tables.cheats.get(i) {
+                seq.extend_from_slice(s);
+            }
+            let nparams: usize = if i == CHEAT_MUS || i == CHEAT_CLEV { 2 } else { 0 };
+            let orig_len = match CHEAT_DEFS.get(i) {
+                Some(d) => d.1.len(),
+                None => 0,
+            };
+            let disabled = nparams > 0 && seq.len() < orig_len;
+            seqs.push(CheatSeq { seq, nparams, pos: 0, got: 0, params: [0; 2], disabled });
+            i += 1;
+        }
+        Cheats { seqs }
+    }
+
+    /// Offers `key` to cheat `which`. True when it is complete.
+    pub fn check(&mut self, which: usize, key: i32) -> bool {
+        match self.seqs.get_mut(which) {
+            Some(c) => c.check(key),
+            None => false,
+        }
+    }
+
+    /// The two keys after a two-key cheat.
+    pub fn params(&self, which: usize) -> [u8; 2] {
+        match self.seqs.get(which) {
+            Some(c) => c.params,
+            None => [0; 2],
+        }
+    }
+}

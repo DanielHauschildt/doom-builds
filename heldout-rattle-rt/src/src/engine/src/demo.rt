@@ -1,0 +1,263 @@
+//! Recordings (spec chapter 12 §1–§3, 16 §16.5.18).
+
+use crate::startup::version_rank;
+use crate::Engine;
+use game::world::*;
+
+/// Version number that recordings of a version carry (spec 16 §16.1).
+pub fn version_number(v: GameVersion) -> i32 {
+    match v {
+        GameVersion::V1_2 => 0,
+        GameVersion::V1_5 => 109,
+        GameVersion::V1_666 => 106,
+        GameVersion::V1_7 => 107,
+        GameVersion::V1_8 => 108,
+        _ => 109,
+    }
+}
+
+#[unconfined]
+fn write_file(path: &str, data: &[u8]) -> bool {
+    std::fs::write(path, data).is_ok()
+}
+
+/// A file given to -playdemo is added as one lump named after the file (spec 03, W_AddFile):
+/// the name without folders and extension.
+pub fn lump_name_of(name: &str) -> String {
+    let base = match name.rfind('/') {
+        Some(i) => &name[i + 1..],
+        None => name,
+    };
+    let stem = match base.find('.') {
+        Some(i) => &base[..i],
+        None => base,
+    };
+    String::from(stem)
+}
+
+impl Engine {
+    /// Playing a recording becomes the pending change (spec 12 §3.1).
+    pub fn defered_play_demo(&mut self, name: &str) {
+        self.defdemoname = String::from(name);
+        self.w.gameaction = GameAction::PlayDemo;
+    }
+
+    pub fn do_play_demo(&mut self) -> Result<(), String> {
+        self.w.gameaction = GameAction::Nothing;
+        let lumpname = lump_name_of(&self.defdemoname);
+        let lump = match self.wad.check_num_for_name(&lumpname) {
+            Some(i) => i,
+            None => return Err(format!("W_GetNumForName: {} not found!", self.defdemoname)),
+        };
+        let mut buf: Vec<u8> = Vec::new();
+        buf.extend_from_slice(self.wad.lump(lump));
+        let b0 = game::wad::rd_u8(&buf, 0) as i32;
+        let v = self.w.gameversion;
+        let mut p: usize = 0;
+        let (skill, episode, map);
+        if b0 <= 4 && v == GameVersion::V1_2 {
+            skill = b0;
+            episode = game::wad::rd_u8(&buf, 1) as i32;
+            map = game::wad::rd_u8(&buf, 2) as i32;
+            self.w.deathmatch = 0;
+            self.w.respawnparm = false;
+            self.w.fastparm = false;
+            self.w.nomonsters = false;
+            self.w.consoleplayer = 0;
+            p = 3;
+        } else {
+            let want = version_number(v);
+            let ok = b0 > 4 && (b0 == want || (v == GameVersion::V1_2 && b0 == 109));
+            if !ok {
+                return Err(format!(
+                    "Demo is from a different game version!\n(read {}, should be {})",
+                    b0, want
+                ));
+            }
+            skill = game::wad::rd_u8(&buf, 1) as i32;
+            episode = game::wad::rd_u8(&buf, 2) as i32;
+            map = game::wad::rd_u8(&buf, 3) as i32;
+            self.w.deathmatch = game::wad::rd_u8(&buf, 4) as i32;
+            self.w.respawnparm = game::wad::rd_u8(&buf, 5) != 0;
+            self.w.fastparm = game::wad::rd_u8(&buf, 6) != 0;
+            self.w.nomonsters = game::wad::rd_u8(&buf, 7) != 0;
+            self.w.consoleplayer = (game::wad::rd_u8(&buf, 8) & 3) as usize;
+            p = 9;
+        }
+        let mut i: usize = 0;
+        while i < MAXPLAYERS {
+            self.w.playeringame[i] = game::wad::rd_u8(&buf, p) != 0;
+            p = p.wrapping_add(1);
+            i += 1;
+        }
+        if self.w.playeringame[1] || self.solonet || self.netdemo {
+            self.w.netgame = true;
+            self.netdemo = true;
+        }
+        self.demobuffer = buf;
+        self.demo_p = p;
+        self.init_new(skill, episode, map)?;
+        self.w.usergame = false;
+        self.w.demoplayback = true;
+        self.demostarttic = self.w.gametic;
+        Ok(())
+    }
+
+    /// Reads player `i`'s command from the recording (spec 12 §1.2, §3.2).
+    #[unconfined]
+    pub fn read_demo_ticcmd(&mut self, i: usize) {
+        let b = game::wad::rd_u8(&self.demobuffer, self.demo_p);
+        if b == 0x80 || self.demo_p >= self.demobuffer.len() {
+            self.check_demo_status();
+            return;
+        }
+        let d = &self.demobuffer;
+        let fm = game::wad::rd_u8(d, self.demo_p).cast_signed();
+        let sm = game::wad::rd_u8(d, self.demo_p + 1).cast_signed();
+        let at = game::wad::rd_u8(d, self.demo_p + 2) as u16;
+        let bt = game::wad::rd_u8(d, self.demo_p + 3);
+        let cmd = &mut self.w.player_mut(i).cmd;
+        cmd.forwardmove = fm;
+        cmd.sidemove = sm;
+        cmd.angleturn = (at << 8).cast_signed();
+        cmd.buttons = bt;
+        self.demo_p += 4;
+    }
+
+    /// Starts recording (spec 12 §2): the header.
+    pub fn begin_recording(&mut self) {
+        let mut d: Vec<u8> = Vec::new();
+        let v = self.w.gameversion;
+        let s = |x: i32| fixed::u8_of(x);
+        if v == GameVersion::V1_2 {
+            d.push(s(self.w.gameskill));
+            d.push(s(self.w.gameepisode));
+            d.push(s(self.w.gamemap));
+        } else {
+            d.push(s(version_number(v)));
+            d.push(s(self.w.gameskill));
+            d.push(s(self.w.gameepisode));
+            d.push(s(self.w.gamemap));
+            d.push(s(self.w.deathmatch));
+            d.push(if self.w.respawnparm { 1 } else { 0 });
+            d.push(if self.w.fastparm { 1 } else { 0 });
+            d.push(if self.w.nomonsters { 1 } else { 0 });
+            d.push(s(fixed::i32_of(self.w.consoleplayer)));
+        }
+        let mut i: usize = 0;
+        while i < MAXPLAYERS {
+            d.push(if self.w.playeringame[i] { 1 } else { 0 });
+            i += 1;
+        }
+        self.demobuffer = d;
+        self.w.demorecording = true;
+    }
+
+    /// Writes player `i`'s command (spec 12 §2), then reads it back as a playback would.
+    #[unconfined]
+    pub fn write_demo_ticcmd(&mut self, i: usize) {
+        let q = self.input.controls.key_demo_quit;
+        let cmd = self.w.player(i).cmd;
+        // Ends if q is held, the forward value is the end mark, or the command would start less
+        // than 16 bytes before the end of the space (spec 12 §2).
+        if self.input.key(q) || cmd.forwardmove == -128 || self.demobuffer.len().wrapping_add(16) > self.demo_maxsize {
+            self.check_demo_status();
+            return;
+        }
+        self.demobuffer.push(cmd.forwardmove.cast_unsigned());
+        self.demobuffer.push(cmd.sidemove.cast_unsigned());
+        let at = cmd.angleturn as i32;
+        self.demobuffer.push(fixed::u8_of((at.wrapping_add(128)) >> 8));
+        self.demobuffer.push(cmd.buttons);
+        let c = &mut self.w.player_mut(i).cmd;
+        c.angleturn = fixed::i16_of(((at.wrapping_add(128)) >> 8) << 8);
+    }
+
+    /// The end of a recording or playback (spec 12 §2, §3.3). Returns true if one ended.
+    #[unconfined]
+    pub fn check_demo_status(&mut self) -> bool {
+        if self.timingdemo {
+            let msg = format!("timed {} gametics in %REALTICS% realtics", self.w.gametic);
+            self.request_quit(0, msg);
+            return true;
+        }
+        if self.w.demoplayback {
+            if self.singledemo {
+                self.request_quit(0, String::new());
+                return true;
+            }
+            self.w.demoplayback = false;
+            self.netdemo = false;
+            self.w.netgame = false;
+            self.w.deathmatch = 0;
+            self.w.playeringame[1] = false;
+            self.w.playeringame[2] = false;
+            self.w.playeringame[3] = false;
+            self.w.respawnparm = false;
+            self.w.fastparm = false;
+            self.w.nomonsters = false;
+            self.w.consoleplayer = 0;
+            self.advancedemo = true;
+            return true;
+        }
+        if self.w.demorecording {
+            self.end_recording();
+            return true;
+        }
+        false
+    }
+
+    /// Adds the end mark, writes the recording and ends the program (spec 12 §2).
+    #[unconfined]
+    pub fn end_recording(&mut self) {
+        self.demobuffer.push(0x80);
+        self.w.demorecording = false;
+        if !write_file(&self.demoname, &self.demobuffer) {
+            let msg = format!("Couldn't write demo {}", self.demoname);
+            self.request_quit(1, msg);
+            return;
+        }
+        let msg = format!("Demo {} recorded", self.demoname);
+        self.request_quit(0, msg);
+    }
+
+    /// The check value stored for player `p` and command number `n` (spec 01 §10.4).
+    pub fn consist_get(&self, p: usize, n: i32) -> i16 {
+        let k = p.wrapping_mul(128).wrapping_add(((n & 127) as u32) as usize);
+        match self.consist.get(k) {
+            Some(v) => *v,
+            None => 0,
+        }
+    }
+
+    /// Checks and stores the check value of player `p` (spec 01 §10.4). Err on a mismatch.
+    pub fn consist_check(&mut self, p: usize) -> Result<(), String> {
+        let dup = if self.ticdup < 1 { 1 } else { self.ticdup };
+        let gt = self.w.gametic;
+        if gt.wrapping_rem(dup) != 0 {
+            return Ok(());
+        }
+        let n = gt.wrapping_div(dup);
+        let have = self.w.player(p).cmd.consistancy;
+        let stored = self.consist_get(p, n);
+        if gt > 128 && have != stored {
+            return Err(format!("consistency failure ({} should be {})", have, stored));
+        }
+        let mo = self.w.player(p).mo;
+        let v: i32 = if mo != NONE { self.w.mo(mo).x & 255 } else { self.w.display_rng.index as i32 };
+        let k = p.wrapping_mul(128).wrapping_add(((n & 127) as u32) as usize);
+        if let Some(c) = self.consist.get_mut(k) {
+            *c = fixed::i16_of(v);
+        }
+        Ok(())
+    }
+
+    /// 35ths of a second since the recording's level was loaded (spec 12 §3.3).
+    pub fn realtics(&self) -> i32 {
+        self.w.gametic.wrapping_sub(self.demostarttic)
+    }
+
+    pub fn ultimate_or_later(&self) -> bool {
+        version_rank(self.w.gameversion) >= version_rank(GameVersion::Ultimate)
+    }
+}

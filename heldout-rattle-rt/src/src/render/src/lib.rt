@@ -1,0 +1,421 @@
+//! The 3D picture (spec chapter 09): graphics data, the view, walls, floors and ceilings, sky,
+//! objects, walls with holes, the weapon, shadows, player colors and the view border.
+//! The screen melt (09 §14.2) belongs to the UI crate.
+//!
+//! Use per picture (spec 01 D_Display order): `begin_display()` first (a pending view size takes
+//! effect; if it returns true, treat the picture as the first after a size change: call
+//! `fill_back_screen` and force the border). When the level phase starts, call `fill_back_screen`.
+//! Then `render_player_view`, and later `update_view_border(screen, force)` (spec 09 §14.1).
+//! Every `Err` is a fatal error of the original.
+
+#![targets("x86_64-linux")]
+
+pub mod bsp;
+pub mod border;
+pub mod data;
+pub mod draw;
+pub mod image;
+pub mod planes;
+pub mod segs;
+pub mod things;
+pub mod view;
+
+use data::{SpriteDef, Texture};
+use game::level::GfxNames;
+use game::wad::Wad;
+use game::world::{World, ML_MAPPED, NONE};
+
+pub use image::{bmp_bytes, palette_to_rgb};
+
+pub const SCREENWIDTH: i32 = 320;
+pub const SCREENHEIGHT: i32 = 200;
+pub const SBARHEIGHT: i32 = 32;
+/// Limits of spec 09 §15.
+pub const MAXDRAWSEGS: usize = 256;
+pub const MAXVISSPRITES: usize = 128;
+pub const MAXVISPLANES: usize = 128;
+pub const MAXOPENINGS: usize = 20480;
+pub const MAXSEGS: usize = 32;
+
+/// Where the clipping values of a stretch come from (spec 09 §9.1).
+#[derive(Drop, Clone, Copy, PartialEq, Eq)]
+pub enum Clip {
+    Nothing,
+    /// The view height in every column.
+    ScreenHeight,
+    /// −1 in every column.
+    NegOne,
+    /// Column x is `openings[base + x]`.
+    Open(i32),
+}
+
+/// A stretch of a wall piece (spec 09 §5.1, §9).
+#[derive(Drop, Clone, Copy)]
+pub struct DrawSeg {
+    pub curline: u32,
+    pub x1: i32,
+    pub x2: i32,
+    pub scale1: i32,
+    pub scale2: i32,
+    pub scalestep: i32,
+    /// 1 below, 2 above, 3 both.
+    pub silhouette: i32,
+    pub bsilheight: i32,
+    pub tsilheight: i32,
+    pub sprtopclip: Clip,
+    pub sprbottomclip: Clip,
+    pub maskedtexturecol: Clip,
+}
+
+/// A surface (spec 09 §6.1). `top` and `bottom` are bytes, indexed by column + 1.
+#[derive(Drop, Clone)]
+pub struct Visplane {
+    pub height: i32,
+    pub picnum: i32,
+    pub lightlevel: i32,
+    pub minx: i32,
+    pub maxx: i32,
+    pub top: Vec<u8>,
+    pub bottom: Vec<u8>,
+}
+
+/// An object or weapon to draw (spec 09 §8).
+#[derive(Drop, Clone, Copy)]
+pub struct VisSprite {
+    pub x1: i32,
+    pub x2: i32,
+    pub gx: i32,
+    pub gy: i32,
+    pub gz: i32,
+    pub gzt: i32,
+    pub startfrac: i32,
+    pub scale: i32,
+    pub xiscale: i32,
+    pub texturemid: i32,
+    /// Lump number of the picture.
+    pub patch: u32,
+    /// Light table, or −1 for a shadow.
+    pub colormap: i32,
+    pub mobjflags: u32,
+}
+
+/// The size of the view and the numbers derived from it (spec 09 §2).
+#[derive(Drop, Clone, Copy)]
+pub struct View {
+    /// Width V in screen pixels.
+    pub scaledviewwidth: i32,
+    /// W, number of view columns.
+    pub viewwidth: i32,
+    /// H.
+    pub viewheight: i32,
+    /// 0 high detail, 1 low detail.
+    pub detailshift: i32,
+    pub centerx: i32,
+    pub centery: i32,
+    pub centerxfrac: i32,
+    pub centeryfrac: i32,
+    pub projection: i32,
+    pub viewwindowx: i32,
+    pub viewwindowy: i32,
+    pub pspritescale: i32,
+    pub pspriteiscale: i32,
+}
+
+/// The renderer: graphics data, tables for the view size, and the state of the picture being drawn.
+#[derive(Drop)]
+pub struct Renderer {
+    // ---- Graphics data (R_InitData).
+    /// Copy of every lump's data.
+    pub lumps: Vec<Vec<u8>>,
+    /// Upper-case names of the lumps.
+    pub lump_names: Vec<[u8; 8]>,
+    pub textures: Vec<Texture>,
+    pub sprites: Vec<SpriteDef>,
+    /// 34 light tables of 256 bytes.
+    pub colormaps: Vec<u8>,
+    pub firstflat: i32,
+    /// Messages written while loading (spec 03 §4.2, "column without a patch").
+    pub warnings: Vec<String>,
+
+    // ---- View size (spec 09 §2).
+    pub setblocks: i32,
+    pub setdetail: i32,
+    pub setsizeneeded: bool,
+    pub view: View,
+    /// X(i) for i in 0..4096 (spec 09 §3.1).
+    pub viewangletox: Vec<i32>,
+    /// A(x) for x in 0..=W.
+    pub xtoviewangle: Vec<u32>,
+    pub clipangle: u32,
+    pub yslope: Vec<i32>,
+    pub distscale: Vec<i32>,
+    /// Light tables for walls and objects, 16 × 48, and for floors, 16 × 128.
+    pub scalelight: Vec<i32>,
+    pub zlight: Vec<i32>,
+
+    // ---- The view border (spec 09 §14.1).
+    pub backscreen: Vec<u8>,
+    pub borderdrawcount: i32,
+
+    // ---- The picture being drawn.
+    pub viewx: i32,
+    pub viewy: i32,
+    pub viewz: i32,
+    pub viewangle: u32,
+    pub viewsin: i32,
+    pub viewcos: i32,
+    pub extralight: i32,
+    /// Light table of the player, or −1.
+    pub fixedcolormap: i32,
+    pub skyflatnum: i32,
+    pub skytexture: i32,
+    pub framecount: u32,
+    pub sector_frame: Vec<u32>,
+    pub solidsegs: Vec<(i32, i32)>,
+    pub newend: usize,
+    pub drawsegs: Vec<DrawSeg>,
+    pub openings: Vec<i16>,
+    pub floorclip: Vec<i16>,
+    pub ceilingclip: Vec<i16>,
+    pub visplanes: Vec<Visplane>,
+    pub lastvisplane: usize,
+    pub floorplane: usize,
+    pub ceilingplane: usize,
+    pub vissprites: Vec<VisSprite>,
+    pub spritelights: i32,
+    pub frontsector: u32,
+    pub backsector: u32,
+    pub curline: u32,
+    pub rw_angle1: u32,
+    pub basexscale: i32,
+    pub baseyscale: i32,
+    pub spanstart: Vec<i32>,
+    pub clipbot: Vec<i16>,
+    pub cliptop: Vec<i16>,
+    /// Lines that got the flag *seen* in this picture.
+    pub mapped_lines: Vec<u32>,
+    /// Step of the shadow pattern (spec 09 §12.1); never reset.
+    pub fuzzpos: usize,
+    /// Added to the view angle: 0, or 90° / 270° for the side screens of `-left` / `-right`
+    /// (spec 09 §3). The weapon isn't drawn then.
+    pub viewangleoffset: u32,
+}
+
+/// A length as i32 (saturating).
+pub fn ilen(n: usize) -> i32 {
+    if n > 0x7fff_ffff { 0x7fff_ffff } else { n as i32 }
+}
+
+impl Renderer {
+    /// R_Init: graphics data and tables. The view size starts at 9 with high detail and takes effect
+    /// at the first picture.
+    pub fn new(wad: &Wad, gfx: &GfxNames) -> Result<Renderer, String> {
+        let mut warnings: Vec<String> = Vec::new();
+        let mut lumps: Vec<Vec<u8>> = Vec::with_capacity(wad.lumps.len());
+        let mut lump_names: Vec<[u8; 8]> = Vec::with_capacity(wad.lumps.len());
+        for l in wad.lumps.iter() {
+            lumps.push(l.data.clone());
+            lump_names.push(game::wad::name8(&l.name));
+        }
+        let textures = data::load_textures(wad, &lumps, &mut warnings)?;
+        let sprites = data::load_sprites(wad)?;
+        let colormaps = data::load_colormaps(wad)?;
+        let mut r = Renderer {
+            lumps,
+            lump_names,
+            textures,
+            sprites,
+            colormaps,
+            firstflat: gfx.firstflat,
+            warnings,
+            setblocks: 9,
+            setdetail: 0,
+            setsizeneeded: true,
+            view: View {
+                scaledviewwidth: 0,
+                viewwidth: 0,
+                viewheight: 0,
+                detailshift: 0,
+                centerx: 0,
+                centery: 0,
+                centerxfrac: 0,
+                centeryfrac: 0,
+                projection: 0,
+                viewwindowx: 0,
+                viewwindowy: 0,
+                pspritescale: 0,
+                pspriteiscale: 0,
+            },
+            viewangletox: vec![0; 4096],
+            xtoviewangle: vec![0; 321],
+            clipangle: 0,
+            yslope: vec![0; 200],
+            distscale: vec![0; 320],
+            scalelight: vec![0; 16 * 48],
+            zlight: vec![0; 16 * 128],
+            backscreen: vec![0; 64000],
+            borderdrawcount: 0,
+            viewx: 0,
+            viewy: 0,
+            viewz: 0,
+            viewangle: 0,
+            viewsin: 0,
+            viewcos: 0,
+            extralight: 0,
+            fixedcolormap: -1,
+            skyflatnum: 0,
+            skytexture: 0,
+            framecount: 0,
+            sector_frame: Vec::new(),
+            solidsegs: vec![(0, 0); 512],
+            newend: 0,
+            drawsegs: Vec::new(),
+            openings: Vec::new(),
+            floorclip: vec![0; 320],
+            ceilingclip: vec![0; 320],
+            visplanes: Vec::new(),
+            lastvisplane: 0,
+            floorplane: usize::MAX,
+            ceilingplane: usize::MAX,
+            vissprites: Vec::new(),
+            spritelights: 0,
+            frontsector: NONE,
+            backsector: NONE,
+            curline: 0,
+            rw_angle1: 0,
+            basexscale: 0,
+            baseyscale: 0,
+            spanstart: vec![0; 256],
+            clipbot: vec![0; 320],
+            cliptop: vec![0; 320],
+            mapped_lines: Vec::new(),
+            fuzzpos: 0,
+            viewangleoffset: 0,
+        };
+        r.init_light_tables();
+        Ok(r)
+    }
+
+    /// Texture number for a name (spec 03 §4.3): `-` is 0, otherwise the first texture with the name.
+    pub fn check_texture_num(&self, name: &str) -> Option<i32> {
+        let b = name.as_bytes();
+        if b.len() > 0 && b[0] == b'-' {
+            return Some(0);
+        }
+        let key = game::wad::name8(b);
+        let mut i: usize = 0;
+        while i < self.textures.len() {
+            if self.textures[i].name == key {
+                return Some(ilen(i));
+            }
+            i += 1;
+        }
+        None
+    }
+
+    /// R_TextureNumForName: an unknown name is a fatal error.
+    pub fn texture_num(&self, name: &str) -> Result<i32, String> {
+        match self.check_texture_num(name) {
+            Some(n) => Ok(n),
+            None => Err(format!("R_TextureNumForName: {} not found", name)),
+        }
+    }
+
+    /// Number of view columns and rows, and the top left corner of the view on the screen.
+    pub fn view_rect(&self) -> (i32, i32, i32, i32) {
+        (self.view.viewwindowx, self.view.viewwindowy, self.view.scaledviewwidth, self.view.viewheight)
+    }
+
+    /// Draws the 3D view of player `player` into `screen` (320 × 200, row-major), steps 2 to 6 of
+    /// spec 09 §13. A pending change of the view size takes effect first. Lines that were drawn get
+    /// the flag *seen*. An `Err` is a fatal error.
+    pub fn render_player_view(&mut self, w: &mut World, player: usize, screen: &mut [u8]) -> Result<(), String> {
+        if self.setsizeneeded {
+            self.execute_set_view_size();
+        }
+        if screen.len() < 64000 {
+            return Err(String::from("render_player_view: screen too small"));
+        }
+        self.mapped_lines.clear();
+        let res = self.render_view(w, player, screen);
+        let mut i: usize = 0;
+        while i < self.mapped_lines.len() {
+            let l = self.mapped_lines[i];
+            if let Some(line) = w.lines.get_mut(l as usize) {
+                line.flags = line.flags | ML_MAPPED;
+            }
+            i += 1;
+        }
+        res
+    }
+
+    fn render_view(&mut self, w: &World, player: usize, screen: &mut [u8]) -> Result<(), String> {
+        self.setup_frame(w, player)?;
+        self.clear_clip_segs();
+        self.drawsegs.clear();
+        self.openings.clear();
+        self.clear_planes();
+        self.vissprites.clear();
+        if w.nodes.len() == 0 {
+            self.subsector(w, screen, 0)?;
+        } else {
+            let root = ilen(w.nodes.len()).wrapping_sub(1).cast_unsigned();
+            self.render_bsp_node(w, screen, root)?;
+        }
+        if self.openings.len() > MAXOPENINGS {
+            return Err(format!("R_DrawPlanes: opening overflow ({})", self.openings.len()));
+        }
+        self.draw_planes(w, screen)?;
+        self.draw_masked(w, player, screen)?;
+        Ok(())
+    }
+
+    /// R_SetupFrame (spec 09 §3).
+    fn setup_frame(&mut self, w: &World, player: usize) -> Result<(), String> {
+        let p = w.player(player);
+        if p.mo == NONE {
+            return Err(String::from("render_player_view: player has no body"));
+        }
+        let mo = w.mo(p.mo);
+        self.viewx = mo.x;
+        self.viewy = mo.y;
+        self.viewangle = mo.angle.wrapping_add(self.viewangleoffset);
+        self.extralight = p.extralight;
+        self.viewz = p.viewz;
+        self.viewsin = fixed::sin_angle(self.viewangle);
+        self.viewcos = fixed::cos_angle(self.viewangle);
+        self.fixedcolormap = if p.fixedcolormap != 0 { p.fixedcolormap } else { -1 };
+        self.skyflatnum = w.skyflatnum;
+        self.skytexture = w.skytexture;
+        self.framecount = self.framecount.wrapping_add(1);
+        if self.sector_frame.len() != w.sectors.len() {
+            self.sector_frame = vec![0; w.sectors.len()];
+        }
+        if self.framecount == 0 {
+            // After a wrap, no sector may count as already visited.
+            let mut i: usize = 0;
+            while i < self.sector_frame.len() {
+                self.sector_frame[i] = u32::MAX;
+                i += 1;
+            }
+        }
+        Ok(())
+    }
+
+    /// Light table number for a light step row and an index (fixed table if the player has one).
+    pub fn scale_light(&self, row: i32, index: u32) -> i32 {
+        if self.fixedcolormap >= 0 {
+            return self.fixedcolormap;
+        }
+        let mut i = index;
+        if i >= 48 {
+            i = 47;
+        }
+        let r = if row < 0 { 0 } else if row > 15 { 15 } else { row };
+        let k = (r as usize).wrapping_mul(48).wrapping_add(i as usize);
+        match self.scalelight.get(k) {
+            Some(v) => *v,
+            None => 0,
+        }
+    }
+}

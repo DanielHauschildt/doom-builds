@@ -1,0 +1,312 @@
+//! The settings file (spec 01 §8).
+
+use crate::input::scancode_to_key;
+
+/// Names and default values. Keys are stored as keyboard numbers (scan codes), texts in quotes.
+#[derive(Drop, Clone)]
+pub struct Setting {
+    pub name: &'static str,
+    pub value: i32,
+    pub text: Option<String>,
+}
+
+#[derive(Drop)]
+pub struct Settings {
+    pub list: Vec<Setting>,
+    pub path: String,
+}
+
+const DEFAULTS: [(&str, i32); 47] = [
+    ("mouse_sensitivity", 5),
+    ("sfx_volume", 8),
+    ("music_volume", 8),
+    ("show_messages", 1),
+    ("key_right", 77),
+    ("key_left", 75),
+    ("key_up", 72),
+    ("key_down", 80),
+    ("key_strafeleft", 51),
+    ("key_straferight", 52),
+    ("key_fire", 29),
+    ("key_use", 57),
+    ("key_strafe", 56),
+    ("key_speed", 54),
+    ("use_mouse", 1),
+    ("mouseb_fire", 0),
+    ("mouseb_strafe", 1),
+    ("mouseb_forward", 2),
+    ("use_joystick", 0),
+    ("joyb_fire", 0),
+    ("joyb_strafe", 1),
+    ("joyb_use", 3),
+    ("joyb_speed", 2),
+    ("screenblocks", 9),
+    ("detaillevel", 0),
+    ("snd_channels", 8),
+    ("usegamma", 0),
+    ("mouseb_speed", 3),
+    ("mouseb_strafeleft", -1),
+    ("mouseb_straferight", -1),
+    ("mouseb_turnleft", -1),
+    ("mouseb_turnright", -1),
+    ("mouseb_backward", -1),
+    ("mouseb_use", -1),
+    ("mouseb_prevweapon", -1),
+    ("mouseb_nextweapon", -1),
+    ("joyb_strafeleft", -1),
+    ("joyb_straferight", -1),
+    ("joyb_prevweapon", -1),
+    ("joyb_nextweapon", -1),
+    ("dclick_use", 1),
+    ("key_pause", 69),
+    ("key_spy", 88),
+    ("key_demo_quit", 16),
+    ("key_prevweapon", -1),
+    ("key_nextweapon", -1),
+    ("key_weapon1", 2),
+];
+
+const CHATMACROS: [&str; 10] = [
+    "No",
+    "I'm ready to kick butt!",
+    "I'm OK.",
+    "I'm not looking too good!",
+    "Help!",
+    "You suck!",
+    "Next time, scumbag...",
+    "Come here!",
+    "I'll take care of it.",
+    "Yes",
+];
+
+const CHATNAMES: [&str; 10] =
+    ["chatmacro0", "chatmacro1", "chatmacro2", "chatmacro3", "chatmacro4", "chatmacro5", "chatmacro6", "chatmacro7", "chatmacro8", "chatmacro9"];
+
+const WEAPONKEYS: [(&str, i32); 7] =
+    [("key_weapon2", 3), ("key_weapon3", 4), ("key_weapon4", 5), ("key_weapon5", 6), ("key_weapon6", 7), ("key_weapon7", 8), ("key_weapon8", 9)];
+
+/// Reads a number: decimal, hexadecimal after 0x, octal after a leading 0.
+fn parse_number(s: &str) -> Option<i32> {
+    let b = s.as_bytes();
+    let (neg, start) = if b.len() > 0 && b[0] == b'-' { (true, 1) } else { (false, 0) };
+    let mut i = start;
+    let mut base: i32 = 10;
+    if i + 1 < b.len() && b[i] == b'0' && (b[i + 1] == b'x' || b[i + 1] == b'X') {
+        base = 16;
+        i += 2;
+    } else if i < b.len() && b[i] == b'0' {
+        base = 8;
+    }
+    let mut v: i32 = 0;
+    let mut any = false;
+    while i < b.len() {
+        let c = b[i];
+        let d = if c >= b'0' && c <= b'9' {
+            (c - b'0') as i32
+        } else if c >= b'a' && c <= b'f' {
+            (c - b'a') as i32 + 10
+        } else if c >= b'A' && c <= b'F' {
+            (c - b'A') as i32 + 10
+        } else {
+            break;
+        };
+        if d >= base {
+            break;
+        }
+        v = v.wrapping_mul(base).wrapping_add(d);
+        any = true;
+        i += 1;
+    }
+    if !any {
+        return None;
+    }
+    Some(if neg { v.wrapping_neg() } else { v })
+}
+
+impl Settings {
+    pub fn defaults(path: String) -> Settings {
+        let mut list: Vec<Setting> = Vec::new();
+        for d in DEFAULTS.iter() {
+            list.push(Setting { name: d.0, value: d.1, text: None });
+        }
+        for d in WEAPONKEYS.iter() {
+            list.push(Setting { name: d.0, value: d.1, text: None });
+        }
+        let mut k: usize = 0;
+        while k < 10 {
+            list.push(Setting { name: CHATNAMES[k], value: 0, text: Some(String::from(CHATMACROS[k])) });
+            k += 1;
+        }
+        Settings { list, path }
+    }
+
+    pub fn get(&self, name: &str) -> i32 {
+        for s in self.list.iter() {
+            if s.name == name {
+                return s.value;
+            }
+        }
+        0
+    }
+
+    /// A key setting as a key code (-1 for none).
+    pub fn key(&self, name: &str) -> i32 {
+        scancode_to_key(self.get(name))
+    }
+
+    pub fn set(&mut self, name: &str, v: i32) {
+        for s in self.list.iter_mut() {
+            if s.name == name {
+                s.value = v;
+            }
+        }
+    }
+
+    pub fn text(&self, name: &str) -> String {
+        for s in self.list.iter() {
+            if s.name == name {
+                if let Some(t) = &s.text {
+                    return t.clone();
+                }
+            }
+        }
+        String::new()
+    }
+
+    /// Reads the file (a missing file is no error).
+    #[unconfined]
+    pub fn load(&mut self) {
+        let data = match std::fs::read(&self.path) {
+            Ok(d) => d,
+            Err(_) => return,
+        };
+        let text = String::from_utf8_lossy(&data).into_owned();
+        for line in text.lines() {
+            let t = line.trim_start();
+            let mut parts = t.splitn(2, |c: char| c == ' ' || c == '\t');
+            let name = match parts.next() {
+                Some(n) => n,
+                None => continue,
+            };
+            let rest = match parts.next() {
+                // Characters at the end that can't be printed are removed (spec 01 §8.1).
+                Some(r) => r.trim_end_matches(|c: char| c < ' ' || c > '~').trim(),
+                None => continue,
+            };
+            if rest.len() == 0 {
+                continue;
+            }
+            for s in self.list.iter_mut() {
+                if s.name == name {
+                    if s.text.is_some() {
+                        let v = rest.trim_matches('"');
+                        s.text = Some(String::from(v));
+                    } else if let Some(n) = parse_number(rest) {
+                        s.value = n;
+                    }
+                }
+            }
+        }
+    }
+
+    /// Writes the file: name, spaces up to column 30, value.
+    #[unconfined]
+    pub fn save(&self) {
+        let mut out = String::new();
+        for s in self.list.iter() {
+            out.push_str(s.name);
+            let mut n = s.name.len();
+            loop {
+                out.push(' ');
+                n = n.wrapping_add(1);
+                if n >= 30 {
+                    break;
+                }
+            }
+            match &s.text {
+                Some(t) => {
+                    out.push('"');
+                    out.push_str(t);
+                    out.push('"');
+                }
+                None => out.push_str(&format!("{}", s.value)),
+            }
+            out.push('\n');
+        }
+        let _ = std::fs::write(&self.path, out.as_bytes());
+    }
+}
+
+pub fn chat_name(k: usize) -> &'static str {
+    match CHATNAMES.get(k) {
+        Some(n) => n,
+        None => "",
+    }
+}
+
+/// The controls of the settings file (spec 01 §8.2).
+pub fn apply_controls(st: &Settings, c: &mut crate::input::Controls) {
+    c.key_right = st.key("key_right");
+    c.key_left = st.key("key_left");
+    c.key_up = st.key("key_up");
+    c.key_down = st.key("key_down");
+    c.key_strafeleft = st.key("key_strafeleft");
+    c.key_straferight = st.key("key_straferight");
+    c.key_fire = st.key("key_fire");
+    c.key_use = st.key("key_use");
+    c.key_strafe = st.key("key_strafe");
+    c.key_speed = st.key("key_speed");
+    c.key_pause = st.key("key_pause");
+    c.key_spy = st.key("key_spy");
+    c.key_demo_quit = st.key("key_demo_quit");
+    c.key_prevweapon = st.key("key_prevweapon");
+    c.key_nextweapon = st.key("key_nextweapon");
+    c.key_weapon[0] = st.key("key_weapon1");
+    let mut k = 0usize;
+    while k < 7 {
+        c.key_weapon[k + 1] = st.key(WEAPONKEYS[k].0);
+        k += 1;
+    }
+    c.mouseb_fire = st.get("mouseb_fire");
+    c.mouseb_strafe = st.get("mouseb_strafe");
+    c.mouseb_forward = st.get("mouseb_forward");
+    c.mouseb_backward = st.get("mouseb_backward");
+    c.mouseb_use = st.get("mouseb_use");
+    c.mouseb_speed = st.get("mouseb_speed");
+    c.joyb_fire = st.get("joyb_fire");
+    c.joyb_strafe = st.get("joyb_strafe");
+    c.joyb_use = st.get("joyb_use");
+    c.joyb_speed = st.get("joyb_speed");
+    c.mouseb_turnleft = st.get("mouseb_turnleft");
+    c.mouseb_turnright = st.get("mouseb_turnright");
+    c.mouseb_strafeleft = st.get("mouseb_strafeleft");
+    c.mouseb_straferight = st.get("mouseb_straferight");
+    c.mouseb_prevweapon = st.get("mouseb_prevweapon");
+    c.mouseb_nextweapon = st.get("mouseb_nextweapon");
+    c.joyb_strafeleft = st.get("joyb_strafeleft");
+    c.joyb_straferight = st.get("joyb_straferight");
+    c.joyb_prevweapon = st.get("joyb_prevweapon");
+    c.joyb_nextweapon = st.get("joyb_nextweapon");
+    c.mouse_sensitivity = st.get("mouse_sensitivity");
+    c.dclick_use = st.get("dclick_use") != 0;
+    c.use_mouse = st.get("use_mouse") != 0;
+}
+
+impl crate::Engine {
+    /// Writes the settings file when the program ends normally (spec 01 §8.1), with the values
+    /// the menu may have changed.
+    #[unconfined]
+    pub fn save_settings(&mut self) {
+        if let Some(u) = self.ui.as_ref() {
+            let st = &mut self.settings;
+            st.set("screenblocks", u.screenblocks);
+            st.set("detaillevel", u.detail);
+            st.set("show_messages", if u.show_messages { 1 } else { 0 });
+            st.set("usegamma", u.usegamma);
+            st.set("mouse_sensitivity", u.mouse_sensitivity);
+            st.set("sfx_volume", u.sfx_volume);
+            st.set("music_volume", u.music_volume);
+        }
+        self.settings.save();
+    }
+}

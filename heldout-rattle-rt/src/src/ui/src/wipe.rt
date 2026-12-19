@@ -1,0 +1,125 @@
+//! Screen melt (spec 10 §7, 09 §14.2).
+//!
+//! Engine order for a picture that begins with a melt:
+//! 1. `ui.wipe_start_screen(scr)` keeps the picture as it is now (the old one);
+//! 2. draw the new picture completely, with pause graphic and menu;
+//! 3. `ui.wipe_end_screen(w, scr)` keeps the new picture, makes the 320 display draws and puts the
+//!    old picture back on the screen;
+//! 4. repeat: `done = ui.wipe_do(scr, tics)` with the tics of real time passed (at least 1), then
+//!    draw the menu (`m_drawer`) and show the screen; stop after the first showing with `done`.
+
+use crate::video::SCREENSIZE;
+use crate::Ui;
+use game::world::World;
+
+const STRIPS: usize = 160;
+
+#[derive(Drop)]
+pub struct Wipe {
+    pub start: Vec<u8>,
+    pub end: Vec<u8>,
+    /// Offset of each strip; 320 are made, the first 160 are used.
+    pub y: Vec<i32>,
+}
+
+impl Wipe {
+    pub fn new() -> Wipe {
+        Wipe { start: Vec::new(), end: Vec::new(), y: Vec::new() }
+    }
+}
+
+fn copy_screen(src: &[u8], dst: &mut Vec<u8>) {
+    dst.clear();
+    let mut i: usize = 0;
+    while i < SCREENSIZE {
+        dst.push(if i < src.len() { src[i] } else { 0 });
+        i += 1;
+    }
+}
+
+impl Ui {
+    /// Keeps the picture as it is now as the old picture of the melt.
+    pub fn wipe_start_screen(&mut self, scr: &[u8]) {
+        copy_screen(scr, &mut self.wipe.start);
+    }
+
+    /// Keeps the newly drawn picture, makes the 320 display draws of the start (they must be made
+    /// whenever a melt begins), and shows the old picture again.
+    pub fn wipe_end_screen(&mut self, w: &mut World, scr: &mut [u8]) {
+        copy_screen(scr, &mut self.wipe.end);
+        let mut i: usize = 0;
+        while i < scr.len() && i < self.wipe.start.len() {
+            scr[i] = self.wipe.start[i];
+            i += 1;
+        }
+        self.wipe.y.clear();
+        let mut v: i32 = 0i32.wrapping_sub(w.m_random() % 16);
+        self.wipe.y.push(v);
+        let mut k: usize = 1;
+        while k < 320 {
+            let r = (w.m_random() % 3) - 1;
+            v = v.wrapping_add(r);
+            if v > 0 {
+                v = 0;
+            } else if v == -16 {
+                v = -15;
+            }
+            self.wipe.y.push(v);
+            k += 1;
+        }
+    }
+
+    /// Makes `ticks` steps (at least one) and draws the melt into `scr`. True when the melt is over
+    /// (no strip was below 200 in any step).
+    pub fn wipe_do(&mut self, scr: &mut [u8], ticks: i32) -> bool {
+        let mut done = true;
+        let mut n = if ticks < 1 { 1 } else { ticks };
+        while n > 0 {
+            let mut i: usize = 0;
+            while i < STRIPS && i < self.wipe.y.len() {
+                let y = self.wipe.y[i];
+                if y < 0 {
+                    self.wipe.y[i] = y + 1;
+                    done = false;
+                } else if y < 200 {
+                    let mut dy = if y < 16 { y + 1 } else { 8 };
+                    if y + dy >= 200 {
+                        dy = 200 - y;
+                    }
+                    self.wipe.y[i] = y + dy;
+                    done = false;
+                }
+                i += 1;
+            }
+            n -= 1;
+        }
+        // Each strip: rows 0..v-1 of the new picture, below them the old one moved down by v.
+        let mut i: usize = 0;
+        while i < STRIPS && i < self.wipe.y.len() {
+            let mut v = self.wipe.y[i];
+            if v < 0 {
+                v = 0;
+            }
+            let mut row: i32 = 0;
+            while row < 200 {
+                let mut x: usize = 2 * i;
+                while x < 2 * i + 2 {
+                    let d = game::wad::uidx(row).wrapping_mul(320).wrapping_add(x);
+                    let px = if row < v {
+                        if d < self.wipe.end.len() { self.wipe.end[d] } else { 0 }
+                    } else {
+                        let s = game::wad::uidx(row.wrapping_sub(v)).wrapping_mul(320).wrapping_add(x);
+                        if s < self.wipe.start.len() { self.wipe.start[s] } else { 0 }
+                    };
+                    if d < scr.len() {
+                        scr[d] = px;
+                    }
+                    x += 1;
+                }
+                row += 1;
+            }
+            i += 1;
+        }
+        done
+    }
+}

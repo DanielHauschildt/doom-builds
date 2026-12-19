@@ -1,0 +1,198 @@
+//! Ceilings and crushers (spec chapter 08 §7). OWNER: agent B.
+use crate::snd::{start_sound, SoundOrigin};
+use crate::spec::*;
+use crate::world::*;
+use fixed::FRACUNIT;
+use info::sounds;
+
+// Ceiling types (spec 08 §7.1).
+pub const CEIL_LOWER_TO_FLOOR: i32 = 0;
+pub const CEIL_RAISE_TO_HIGHEST: i32 = 1;
+pub const CEIL_LOWER_AND_CRUSH: i32 = 2;
+pub const CEIL_CRUSH_RAISE: i32 = 3;
+pub const CEIL_FAST_CRUSH_RAISE: i32 = 4;
+pub const CEIL_SILENT_CRUSH_RAISE: i32 = 5;
+
+pub const CEILSPEED: i32 = FRACUNIT;
+
+fn ceiling_mut(w: &mut World, n: u32) -> &mut Ceiling {
+    match w.ceilings.get_mut(n as usize) {
+        Some(c) => c,
+        None => panic!("bad ceiling number"),
+    }
+}
+
+/// Enters ceiling `n` in the first free place of the list (spec 08 §7.3); nothing if the list is full.
+pub fn p_add_active_ceiling(w: &mut World, n: u32) {
+    let mut i: usize = 0;
+    while i < w.activeceilings.len() {
+        if w.activeceilings[i] == NONE {
+            w.activeceilings[i] = n;
+            return;
+        }
+        i += 1;
+    }
+}
+
+/// Ends ceiling `n` if it is listed (spec 08 §7.3).
+fn p_remove_active_ceiling(w: &mut World, n: u32) {
+    let mut i: usize = 0;
+    while i < w.activeceilings.len() {
+        if w.activeceilings[i] == n {
+            w.activeceilings[i] = NONE;
+            let sec = ceiling_mut(w, n).sector;
+            detach(w, sec);
+            ceiling_mut(w, n).removed = true;
+            return;
+        }
+        i += 1;
+    }
+}
+
+/// A ceiling's turn (spec 08 §7.2).
+pub fn t_move_ceiling(w: &mut World, n: u32) {
+    let c = match w.ceilings.get(n as usize) {
+        Some(c) => c.clone(),
+        None => return,
+    };
+    if c.removed || c.paused {
+        return;
+    }
+    let sec = c.sector;
+    if c.direction == 1 {
+        let res = t_move_plane(w, sec, c.speed, c.topheight, 0, true, 1);
+        if (w.leveltime & 7) == 0 && c.kind != CEIL_SILENT_CRUSH_RAISE {
+            start_sound(w, SoundOrigin::Sector(sec), sounds::SFX_STNMOV);
+        }
+        if res == MoveResult::PastDest {
+            if c.kind == CEIL_RAISE_TO_HIGHEST {
+                p_remove_active_ceiling(w, n);
+            } else if c.kind == CEIL_SILENT_CRUSH_RAISE {
+                start_sound(w, SoundOrigin::Sector(sec), sounds::SFX_PSTOP);
+                ceiling_mut(w, n).direction = -1;
+            } else if c.kind == CEIL_FAST_CRUSH_RAISE || c.kind == CEIL_CRUSH_RAISE {
+                ceiling_mut(w, n).direction = -1;
+            }
+        }
+    } else if c.direction == -1 {
+        let res = t_move_plane(w, sec, c.speed, c.bottomheight, c.crush, true, -1);
+        if (w.leveltime & 7) == 0 && c.kind != CEIL_SILENT_CRUSH_RAISE {
+            start_sound(w, SoundOrigin::Sector(sec), sounds::SFX_STNMOV);
+        }
+        if res == MoveResult::PastDest {
+            if c.kind == CEIL_SILENT_CRUSH_RAISE {
+                start_sound(w, SoundOrigin::Sector(sec), sounds::SFX_PSTOP);
+                let cm = ceiling_mut(w, n);
+                cm.speed = CEILSPEED;
+                cm.direction = 1;
+            } else if c.kind == CEIL_CRUSH_RAISE {
+                let cm = ceiling_mut(w, n);
+                cm.speed = CEILSPEED;
+                cm.direction = 1;
+            } else if c.kind == CEIL_FAST_CRUSH_RAISE {
+                ceiling_mut(w, n).direction = 1;
+            } else if c.kind == CEIL_LOWER_AND_CRUSH || c.kind == CEIL_LOWER_TO_FLOOR {
+                p_remove_active_ceiling(w, n);
+            }
+        } else if res == MoveResult::Crushed {
+            if c.kind == CEIL_SILENT_CRUSH_RAISE || c.kind == CEIL_CRUSH_RAISE || c.kind == CEIL_LOWER_AND_CRUSH {
+                ceiling_mut(w, n).speed = CEILSPEED / 8;
+            }
+        }
+    }
+}
+
+/// Starts ceilings of `kind` in the tagged sectors (spec 08 §7.1, §7.3).
+pub fn ev_do_ceiling(w: &mut World, tag: i32, kind: i32) -> bool {
+    if kind == CEIL_FAST_CRUSH_RAISE || kind == CEIL_SILENT_CRUSH_RAISE || kind == CEIL_CRUSH_RAISE {
+        p_activate_in_stasis_ceiling(w, tag);
+    }
+    let mut rtn = false;
+    let mut s = p_find_sector_from_tag(w, tag, NONE);
+    while s != NONE {
+        if !has_mover(w, s) {
+            rtn = true;
+            let n = idx32(w.ceilings.len());
+            let floorh = w.sector(s).floorheight;
+            let ceilh = w.sector(s).ceilingheight;
+            let stag = w.sector(s).tag;
+            let mut c = Ceiling {
+                kind,
+                sector: s,
+                bottomheight: 0,
+                topheight: 0,
+                speed: 0,
+                crush: 0,
+                direction: 0,
+                tag: stag,
+                olddirection: 0,
+                paused: false,
+                removed: false,
+            };
+            if kind == CEIL_FAST_CRUSH_RAISE {
+                c.crush = 1;
+                c.topheight = ceilh;
+                c.bottomheight = floorh.wrapping_add(8 * FRACUNIT);
+                c.direction = -1;
+                c.speed = CEILSPEED * 2;
+            } else if kind == CEIL_SILENT_CRUSH_RAISE || kind == CEIL_CRUSH_RAISE || kind == CEIL_LOWER_AND_CRUSH || kind == CEIL_LOWER_TO_FLOOR {
+                if kind == CEIL_SILENT_CRUSH_RAISE || kind == CEIL_CRUSH_RAISE {
+                    c.crush = 1;
+                    c.topheight = ceilh;
+                }
+                c.bottomheight = floorh;
+                if kind != CEIL_LOWER_TO_FLOOR {
+                    c.bottomheight = floorh.wrapping_add(8 * FRACUNIT);
+                }
+                c.direction = -1;
+                c.speed = CEILSPEED;
+            } else if kind == CEIL_RAISE_TO_HIGHEST {
+                c.topheight = p_find_highest_ceiling_surrounding(w, s);
+                c.direction = 1;
+                c.speed = CEILSPEED;
+            }
+            w.ceilings.push(c);
+            crate::tick::add_thinker(w, Thinker::Ceiling(n));
+            attach(w, s, Thinker::Ceiling(n));
+            p_add_active_ceiling(w, n);
+        }
+        s = p_find_sector_from_tag(w, tag, s);
+    }
+    rtn
+}
+
+/// Resume: paused listed ceilings with this tag get their direction back (spec 08 §7.3).
+pub fn p_activate_in_stasis_ceiling(w: &mut World, tag: i32) {
+    let mut i: usize = 0;
+    while i < w.activeceilings.len() {
+        let n = w.activeceilings[i];
+        if n != NONE {
+            let c = ceiling_mut(w, n);
+            if c.tag == tag && c.direction == 0 {
+                c.direction = c.olddirection;
+                c.paused = false;
+            }
+        }
+        i += 1;
+    }
+}
+
+/// Pause (57, 74): spec 08 §7.3.
+pub fn ev_ceiling_crush_stop(w: &mut World, tag: i32) -> bool {
+    let mut rtn = false;
+    let mut i: usize = 0;
+    while i < w.activeceilings.len() {
+        let n = w.activeceilings[i];
+        if n != NONE {
+            let c = ceiling_mut(w, n);
+            if c.tag == tag && c.direction != 0 {
+                c.olddirection = c.direction;
+                c.paused = true;
+                c.direction = 0;
+                rtn = true;
+            }
+        }
+        i += 1;
+    }
+    rtn
+}

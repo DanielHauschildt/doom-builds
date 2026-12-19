@@ -1,0 +1,461 @@
+//! Input state and making a command (spec 01 §2).
+
+use game::world::*;
+
+// Key codes of the original program.
+pub const KEY_RIGHTARROW: i32 = 0xae;
+pub const KEY_LEFTARROW: i32 = 0xac;
+pub const KEY_UPARROW: i32 = 0xad;
+pub const KEY_DOWNARROW: i32 = 0xaf;
+pub const KEY_ESCAPE: i32 = 27;
+pub const KEY_ENTER: i32 = 13;
+pub const KEY_TAB: i32 = 9;
+pub const KEY_F1: i32 = 0x80 + 0x3b;
+pub const KEY_F12: i32 = 0x80 + 0x58;
+pub const KEY_BACKSPACE: i32 = 127;
+pub const KEY_PAUSE: i32 = 0xff;
+pub const KEY_RSHIFT: i32 = 0x80 + 0x36;
+pub const KEY_RCTRL: i32 = 0x80 + 0x1d;
+pub const KEY_RALT: i32 = 0x80 + 0x38;
+
+/// Key code for a keyboard number (scan code) of the settings file (spec 01 §8.1); -1 for none.
+pub fn scancode_to_key(sc: i32) -> i32 {
+    const TABLE: [i32; 128] = [
+        -1, 27, 49, 50, 51, 52, 53, 54, 55, 56, 57, 48, 45, 61, 127, 9, // 0-15
+        113, 119, 101, 114, 116, 121, 117, 105, 111, 112, 91, 93, 13, 0x80 + 0x1d, 97, 115, // 16-31
+        100, 102, 103, 104, 106, 107, 108, 59, 39, 96, 0x80 + 0x36, 92, 122, 120, 99, 118, // 32-47
+        98, 110, 109, 44, 46, 47, 0x80 + 0x36, 42, 0x80 + 0x38, 32, 0xba, 0x80 + 0x3b, 0x80 + 0x3c, 0x80 + 0x3d, 0x80 + 0x3e, 0x80 + 0x3f, // 48-63
+        0x80 + 0x40, 0x80 + 0x41, 0x80 + 0x42, 0x80 + 0x43, 0x80 + 0x44, 0xff, 0xc6, 0xc7, 0xad, 0xc9, 45, 0xac, 0xcc, 0xae, 43, 0xcf, // 64-79
+        0xaf, 0xd1, 0xd2, 0xd3, -1, -1, -1, 0x80 + 0x57, 0x80 + 0x58, -1, -1, -1, -1, -1, -1, -1, // 80-95
+        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, // 96-111
+        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 0x80 + 0x5c, -1, // 112-127
+    ];
+    if sc < 0 || sc > 127 {
+        return -1;
+    }
+    match TABLE.get(sc as usize) {
+        Some(k) => *k,
+        None => -1,
+    }
+}
+
+/// Controls (spec 01 §8.2) as key codes.
+#[derive(Drop, Clone)]
+pub struct Controls {
+    pub key_right: i32,
+    pub key_left: i32,
+    pub key_up: i32,
+    pub key_down: i32,
+    pub key_strafeleft: i32,
+    pub key_straferight: i32,
+    pub key_fire: i32,
+    pub key_use: i32,
+    pub key_strafe: i32,
+    pub key_speed: i32,
+    pub key_pause: i32,
+    pub key_spy: i32,
+    pub key_demo_quit: i32,
+    pub key_weapon: [i32; 8],
+    pub key_prevweapon: i32,
+    pub key_nextweapon: i32,
+    pub mouseb_fire: i32,
+    pub mouseb_strafe: i32,
+    pub mouseb_forward: i32,
+    pub mouseb_backward: i32,
+    pub mouseb_use: i32,
+    pub mouseb_speed: i32,
+    pub joyb_fire: i32,
+    pub joyb_strafe: i32,
+    pub joyb_use: i32,
+    pub joyb_speed: i32,
+    pub mouseb_turnleft: i32,
+    pub mouseb_turnright: i32,
+    pub mouseb_strafeleft: i32,
+    pub mouseb_straferight: i32,
+    pub mouseb_prevweapon: i32,
+    pub mouseb_nextweapon: i32,
+    pub joyb_strafeleft: i32,
+    pub joyb_straferight: i32,
+    pub joyb_prevweapon: i32,
+    pub joyb_nextweapon: i32,
+    pub mouse_sensitivity: i32,
+    pub dclick_use: bool,
+    pub use_mouse: bool,
+}
+
+impl Controls {
+    pub fn defaults() -> Controls {
+        Controls {
+            key_right: KEY_RIGHTARROW,
+            key_left: KEY_LEFTARROW,
+            key_up: KEY_UPARROW,
+            key_down: KEY_DOWNARROW,
+            key_strafeleft: 44,
+            key_straferight: 46,
+            key_fire: KEY_RCTRL,
+            key_use: 32,
+            key_strafe: KEY_RALT,
+            key_speed: KEY_RSHIFT,
+            key_pause: KEY_PAUSE,
+            key_spy: KEY_F12,
+            key_demo_quit: 113,
+            key_weapon: [49, 50, 51, 52, 53, 54, 55, 56],
+            key_prevweapon: -1,
+            key_nextweapon: -1,
+            mouseb_fire: 0,
+            mouseb_strafe: 1,
+            mouseb_forward: 2,
+            mouseb_backward: -1,
+            mouseb_use: -1,
+            mouseb_speed: 3,
+            joyb_fire: 0,
+            joyb_strafe: 1,
+            joyb_use: 3,
+            joyb_speed: 2,
+            mouseb_turnleft: -1,
+            mouseb_turnright: -1,
+            mouseb_strafeleft: -1,
+            mouseb_straferight: -1,
+            mouseb_prevweapon: -1,
+            mouseb_nextweapon: -1,
+            joyb_strafeleft: -1,
+            joyb_straferight: -1,
+            joyb_prevweapon: -1,
+            joyb_nextweapon: -1,
+            mouse_sensitivity: 5,
+            dclick_use: true,
+            use_mouse: true,
+        }
+    }
+}
+
+/// Keys and buttons held, and what waits for the next command.
+#[derive(Drop, Clone)]
+pub struct InputState {
+    pub keydown: [bool; 256],
+    pub mousebuttons: [bool; 8],
+    pub joybuttons: [bool; 8],
+    pub mousex: i32,
+    pub mousey: i32,
+    pub joyxmove: i32,
+    pub joyymove: i32,
+    pub turnheld: i32,
+    pub sendpause: bool,
+    pub sendsave: bool,
+    pub next_weapon: i32,
+    pub dclicktime: i32,
+    pub dclickstate: bool,
+    pub dclicks: i32,
+    pub dclicktime2: i32,
+    pub dclickstate2: bool,
+    pub dclicks2: i32,
+    pub chatchars: Vec<u8>,
+    pub controls: Controls,
+}
+
+impl InputState {
+    pub fn new() -> InputState {
+        InputState {
+            keydown: [false; 256],
+            mousebuttons: [false; 8],
+            joybuttons: [false; 8],
+            mousex: 0,
+            mousey: 0,
+            joyxmove: 0,
+            joyymove: 0,
+            turnheld: 0,
+            sendpause: false,
+            sendsave: false,
+            next_weapon: 0,
+            dclicktime: 0,
+            dclickstate: false,
+            dclicks: 0,
+            dclicktime2: 0,
+            dclickstate2: false,
+            dclicks2: 0,
+            chatchars: Vec::new(),
+            controls: Controls::defaults(),
+        }
+    }
+
+    pub fn key(&self, k: i32) -> bool {
+        if k < 0 || k > 255 {
+            return false;
+        }
+        match self.keydown.get(k as usize) {
+            Some(b) => *b,
+            None => false,
+        }
+    }
+
+    pub fn mb(&self, b: i32) -> bool {
+        if b < 0 {
+            return false;
+        }
+        match self.mousebuttons.get(b as usize) {
+            Some(x) => *x,
+            None => false,
+        }
+    }
+
+    pub fn jb(&self, b: i32) -> bool {
+        if b < 0 {
+            return false;
+        }
+        match self.joybuttons.get(b as usize) {
+            Some(x) => *x,
+            None => false,
+        }
+    }
+
+    /// All keys and buttons released, movement dropped (spec 01 §4.2 step 5).
+    pub fn clear(&mut self) {
+        self.keydown = [false; 256];
+        self.mousebuttons = [false; 8];
+        self.joybuttons = [false; 8];
+        self.mousex = 0;
+        self.mousey = 0;
+        self.joyxmove = 0;
+        self.joyymove = 0;
+        self.sendpause = false;
+        self.sendsave = false;
+    }
+}
+
+const ANGLETURN: [i32; 3] = [640, 1280, 320];
+
+/// Order for next/previous weapon (spec 01 §2.6).
+const WEAPON_ORDER: [usize; 9] = [WP_FIST, WP_CHAINSAW, WP_PISTOL, WP_SHOTGUN, WP_SUPERSHOTGUN, WP_CHAINGUN, WP_MISSILE, WP_PLASMA, WP_BFG];
+
+fn weapon_selectable(w: &World, p: &Player, wp: usize) -> bool {
+    if wp == WP_SUPERSHOTGUN && w.gamemode != GameMode::Commercial {
+        return false;
+    }
+    if (wp == WP_PLASMA || wp == WP_BFG) && w.gamemode == GameMode::Shareware {
+        return false;
+    }
+    if wp == WP_FIST && p.weaponowned[WP_CHAINSAW] && p.powers[PW_STRENGTH] == 0 {
+        return false;
+    }
+    match p.weaponowned.get(wp) {
+        Some(o) => *o,
+        None => false,
+    }
+}
+
+/// Number for the command after next/previous weapon (spec 01 §2.6).
+fn next_weapon(w: &World, dir: i32) -> i32 {
+    let p = w.player(w.consoleplayer);
+    let start = if p.pendingweapon == WP_NOCHANGE { p.readyweapon } else { p.pendingweapon };
+    let mut i: usize = 0;
+    while i < 9 && WEAPON_ORDER[i] != start {
+        i += 1;
+    }
+    if i >= 9 {
+        i = 0;
+    }
+    let first = i;
+    loop {
+        i = if dir > 0 { i.wrapping_add(1) % 9 } else { i.wrapping_add(8) % 9 };
+        if i == first || weapon_selectable(w, p, WEAPON_ORDER[i]) {
+            break;
+        }
+    }
+    let wp = WEAPON_ORDER[i];
+    if wp == WP_CHAINSAW {
+        0
+    } else if wp == WP_SUPERSHOTGUN {
+        2
+    } else {
+        wp as i32
+    }
+}
+
+/// Makes the local player's command (spec 01 §2.5).
+pub fn build_ticcmd(
+    inp: &mut InputState,
+    w: &World,
+    forwardmove: &[i32; 2],
+    sidemove: &[i32; 2],
+    ticdup: i32,
+    shorttics: bool,
+    saveslot: i32,
+    carry: &mut i32,
+    consistancy: i16,
+) -> TicCmd {
+    let mut cmd = TicCmd::empty();
+    cmd.consistancy = consistancy;
+    let c = inp.controls.clone();
+    let strafe = inp.key(c.key_strafe) || inp.mb(c.mouseb_strafe) || inp.jb(c.joyb_strafe);
+    let speed: usize = if inp.key(c.key_speed) || inp.jb(c.joyb_speed) || inp.mb(c.mouseb_speed) || c.joyb_speed >= 20 { 1 } else { 0 };
+    let mut forward: i32 = 0;
+    let mut side: i32 = 0;
+    let mut turn: i32 = 0;
+    // Turn and strafe controls: a key, or the extra mouse and joystick buttons (spec 01 §8.2).
+    let right = inp.key(c.key_right) || inp.mb(c.mouseb_turnright);
+    let left = inp.key(c.key_left) || inp.mb(c.mouseb_turnleft);
+    let sright = inp.key(c.key_straferight) || inp.mb(c.mouseb_straferight) || inp.jb(c.joyb_straferight);
+    let sleft = inp.key(c.key_strafeleft) || inp.mb(c.mouseb_strafeleft) || inp.jb(c.joyb_strafeleft);
+    if inp.joyxmove < 0 || inp.joyxmove > 0 || right || left {
+        inp.turnheld = inp.turnheld.wrapping_add(ticdup);
+    } else {
+        inp.turnheld = 0;
+    }
+    let tspeed: usize = if inp.turnheld < 6 { 2 } else { speed };
+    if strafe {
+        if right {
+            side = side.wrapping_add(sidemove[speed]);
+        }
+        if left {
+            side = side.wrapping_sub(sidemove[speed]);
+        }
+        if inp.joyxmove > 0 {
+            side = side.wrapping_add(sidemove[speed]);
+        }
+        if inp.joyxmove < 0 {
+            side = side.wrapping_sub(sidemove[speed]);
+        }
+    } else {
+        if right {
+            turn = turn.wrapping_sub(ANGLETURN[tspeed]);
+        }
+        if left {
+            turn = turn.wrapping_add(ANGLETURN[tspeed]);
+        }
+        if inp.joyxmove > 0 {
+            turn = turn.wrapping_sub(ANGLETURN[tspeed]);
+        }
+        if inp.joyxmove < 0 {
+            turn = turn.wrapping_add(ANGLETURN[tspeed]);
+        }
+    }
+    if inp.key(c.key_up) {
+        forward = forward.wrapping_add(forwardmove[speed]);
+    }
+    if inp.key(c.key_down) {
+        forward = forward.wrapping_sub(forwardmove[speed]);
+    }
+    if inp.joyymove < 0 {
+        forward = forward.wrapping_add(forwardmove[speed]);
+    }
+    if inp.joyymove > 0 {
+        forward = forward.wrapping_sub(forwardmove[speed]);
+    }
+    if sright {
+        side = side.wrapping_add(sidemove[speed]);
+    }
+    if sleft {
+        side = side.wrapping_sub(sidemove[speed]);
+    }
+    if inp.chatchars.len() > 0 {
+        cmd.chatchar = inp.chatchars.remove(0);
+    }
+    if inp.key(c.key_fire) || inp.mb(c.mouseb_fire) || inp.jb(c.joyb_fire) {
+        cmd.buttons |= BT_ATTACK;
+    }
+    if inp.key(c.key_use) || inp.jb(c.joyb_use) || inp.mb(c.mouseb_use) {
+        cmd.buttons |= BT_USE;
+        inp.dclicks = 0;
+    }
+    if inp.next_weapon != 0 && w.gamestate == GameState::Level {
+        let n = next_weapon(w, inp.next_weapon);
+        cmd.buttons |= BT_CHANGE;
+        cmd.buttons |= fixed::u8_of(n << 3);
+    } else {
+        let mut i: usize = 0;
+        while i < 8 {
+            if inp.key(c.key_weapon[i]) {
+                cmd.buttons |= BT_CHANGE;
+                cmd.buttons |= fixed::u8_of((i as i32) << 3);
+                break;
+            }
+            i += 1;
+        }
+    }
+    inp.next_weapon = 0;
+    if inp.mb(c.mouseb_forward) {
+        forward = forward.wrapping_add(forwardmove[speed]);
+    }
+    if inp.mb(c.mouseb_backward) {
+        forward = forward.wrapping_sub(forwardmove[speed]);
+    }
+    if c.dclick_use {
+        // Forward button.
+        let bstrafe = inp.mb(c.mouseb_forward);
+        if bstrafe != inp.dclickstate && inp.dclicktime > 1 {
+            inp.dclickstate = bstrafe;
+            if inp.dclickstate {
+                inp.dclicks = inp.dclicks.wrapping_add(1);
+            }
+            if inp.dclicks == 2 {
+                cmd.buttons |= BT_USE;
+                inp.dclicks = 0;
+            } else {
+                inp.dclicktime = 0;
+            }
+        } else {
+            inp.dclicktime = inp.dclicktime.wrapping_add(ticdup);
+            if inp.dclicktime > 20 {
+                inp.dclicks = 0;
+                inp.dclickstate = false;
+            }
+        }
+        // Strafe button.
+        let b2 = inp.mb(c.mouseb_strafe) || inp.jb(c.joyb_strafe);
+        if b2 != inp.dclickstate2 && inp.dclicktime2 > 1 {
+            inp.dclickstate2 = b2;
+            if inp.dclickstate2 {
+                inp.dclicks2 = inp.dclicks2.wrapping_add(1);
+            }
+            if inp.dclicks2 == 2 {
+                cmd.buttons |= BT_USE;
+                inp.dclicks2 = 0;
+            } else {
+                inp.dclicktime2 = 0;
+            }
+        } else {
+            inp.dclicktime2 = inp.dclicktime2.wrapping_add(ticdup);
+            if inp.dclicktime2 > 20 {
+                inp.dclicks2 = 0;
+                inp.dclickstate2 = false;
+            }
+        }
+    }
+    forward = forward.wrapping_add(inp.mousey);
+    if strafe {
+        side = side.wrapping_add(inp.mousex.wrapping_mul(2));
+    } else {
+        turn = turn.wrapping_sub(inp.mousex.wrapping_mul(8));
+    }
+    inp.mousex = 0;
+    inp.mousey = 0;
+    let maxplmove = forwardmove[1];
+    if forward > maxplmove {
+        forward = maxplmove;
+    } else if forward < maxplmove.wrapping_neg() {
+        forward = maxplmove.wrapping_neg();
+    }
+    if side > maxplmove {
+        side = maxplmove;
+    } else if side < maxplmove.wrapping_neg() {
+        side = maxplmove.wrapping_neg();
+    }
+    cmd.forwardmove = fixed::i8_of(forward);
+    cmd.sidemove = fixed::i8_of(side);
+    cmd.angleturn = fixed::i16_of(turn);
+    if inp.sendpause {
+        inp.sendpause = false;
+        cmd.buttons = BT_SPECIAL | BTS_PAUSE;
+    }
+    if inp.sendsave {
+        inp.sendsave = false;
+        cmd.buttons = BT_SPECIAL | BTS_SAVEGAME | (fixed::u8_of(saveslot << 2) & BTS_SAVEMASK);
+    }
+    if shorttics {
+        let desired = (cmd.angleturn as i32).wrapping_add(*carry);
+        let rounded = fixed::i16_of(desired.wrapping_add(128) & 0xff00);
+        *carry = fixed::i16_of(desired.wrapping_sub(rounded as i32)) as i32;
+        cmd.angleturn = rounded;
+    }
+    cmd
+}

@@ -1,0 +1,524 @@
+//! Loading a map's geometry (spec chapter 03 §2), texture and flat numbers (§4.3, §4.4).
+//! Placing things and starting specials is done by `setup.rt`.
+
+use crate::wad::{name8, name8s, rd_i16, rd_i32, rd_u16u, uidx, Wad};
+use fixed::{i32_of, u32_of};
+use crate::world::*;
+use fixed::{fixed_div, FRACBITS, MAXINT, MININT};
+
+/// Names of the wall textures (TEXTURE1, then TEXTURE2) and the flat range. Computed once at start.
+#[derive(Drop)]
+pub struct GfxNames {
+    pub texture_names: Vec<[u8; 8]>,
+    /// Lump number of the first flat (after F_START), and of F_END.
+    pub firstflat: i32,
+    pub lastflat_end: i32,
+}
+
+impl GfxNames {
+    /// Reads the names of all textures (spec 03 §4.2, §4.3) and the flat range (§1.3, §4.4).
+    pub fn load(wad: &Wad) -> Result<GfxNames, String> {
+        let mut names: Vec<[u8; 8]> = Vec::new();
+        let tex1 = wad.check_num_for_name("TEXTURE1");
+        let tex2 = wad.check_num_for_name("TEXTURE2");
+        let mut lists: Vec<usize> = Vec::new();
+        match tex1 {
+            Some(i) => lists.push(i),
+            None => return Err(String::from("W_GetNumForName: TEXTURE1 not found!")),
+        }
+        if let Some(i) = tex2 {
+            lists.push(i);
+        }
+        for li in lists.iter() {
+            let d = wad.lump(*li);
+            let n = rd_i32(d, 0);
+            let mut i: i32 = 0;
+            while i < n {
+                let off = rd_i32(d, uidx(i).wrapping_mul(4).wrapping_add(4));
+                if uidx(off) > d.len() {
+                    return Err(String::from("R_InitTextures: bad texture directory"));
+                }
+                let mut nm = [0u8; 8];
+                let mut k: usize = 0;
+                while k < 8 {
+                    nm[k] = crate::wad::rd_u8(d, uidx(off).wrapping_add(k));
+                    k += 1;
+                }
+                names.push(name8(&nm));
+                i = i.wrapping_add(1);
+            }
+        }
+        let fstart = match wad.check_num_for_name("F_START") {
+            Some(i) => i32_of(i),
+            None => return Err(String::from("W_GetNumForName: F_START not found!")),
+        };
+        let fend = match wad.check_num_for_name("F_END") {
+            Some(i) => i32_of(i),
+            None => return Err(String::from("W_GetNumForName: F_END not found!")),
+        };
+        Ok(GfxNames { texture_names: names, firstflat: fstart.wrapping_add(1), lastflat_end: fend })
+    }
+
+    pub fn num_textures(&self) -> i32 {
+        i32_of(self.texture_names.len())
+    }
+
+    pub fn num_flats(&self) -> i32 {
+        self.lastflat_end.wrapping_sub(self.firstflat)
+    }
+
+    /// Texture number for a name, or None if unknown. `-` gives 0 (spec 03 §4.3).
+    pub fn check_texture_num(&self, name: &[u8]) -> Option<i32> {
+        if name.len() > 0 && name[0] == b'-' {
+            return Some(0);
+        }
+        let key = name8(name);
+        let mut i: usize = 0;
+        while i < self.texture_names.len() {
+            if self.texture_names[i] == key {
+                return Some(i32_of(i));
+            }
+            i += 1;
+        }
+        None
+    }
+
+    pub fn texture_num(&self, name: &[u8]) -> Result<i32, String> {
+        match self.check_texture_num(name) {
+            Some(n) => Ok(n),
+            None => Err(format!("R_TextureNumForName: {} not found", crate::wad::name_str(&name8(name)))),
+        }
+    }
+
+    /// Flat number for a name: the last lump with the name, minus the first flat (spec 03 §4.4).
+    pub fn flat_num(&self, wad: &Wad, name: &[u8]) -> Result<i32, String> {
+        let key = name8(name);
+        match wad.find8(&key) {
+            Some(i) => Ok(i32_of(i).wrapping_sub(self.firstflat)),
+            None => Err(format!("R_FlatNumForName: {} not found", crate::wad::name_str(&key))),
+        }
+    }
+}
+
+fn slice8(d: &[u8], off: usize) -> [u8; 8] {
+    let mut nm = [0u8; 8];
+    let mut k: usize = 0;
+    while k < 8 {
+        nm[k] = crate::wad::rd_u8(d, off.wrapping_add(k));
+        k += 1;
+    }
+    nm
+}
+
+pub fn empty_sector() -> Sector {
+    Sector {
+        floorheight: 0,
+        ceilingheight: 0,
+        floorpic: 0,
+        ceilingpic: 0,
+        lightlevel: 0,
+        special: 0,
+        tag: 0,
+        soundtraversed: 0,
+        soundtarget: NONE,
+        blockbox: [0; 4],
+        soundorg_x: 0,
+        soundorg_y: 0,
+        validcount: 0,
+        thinglist: NONE,
+        specialdata: NONE,
+        first_line: 0,
+        line_count: 0,
+    }
+}
+
+/// Map name for episode and map (spec 01 §4.2).
+pub fn map_name(w: &World, episode: i32, map: i32) -> String {
+    if w.gamemode == GameMode::Commercial {
+        if map < 10 { format!("MAP0{}", map) } else { format!("MAP{}", map) }
+    } else {
+        format!("E{}M{}", episode, map)
+    }
+}
+
+/// Loads the geometry of the map whose name lump is `lumpnum` into `w` (spec 03 §2): points,
+/// sectors, sides, lines, subsectors, splits, wall pieces, sight table and blockmap, and builds
+/// the sector line lists, centers and block ranges. Objects and movers must already be gone.
+pub fn load_map_geometry(w: &mut World, wad: &Wad, gfx: &GfxNames, lumpnum: usize) -> Result<(), String> {
+    let lp = |k: usize| lumpnum.wrapping_add(k);
+
+    // Blockmap (§2.10).
+    {
+        let d = wad.lump(lp(10));
+        let count = d.len() / 2;
+        let mut bm: Vec<i32> = Vec::with_capacity(count);
+        let mut i: usize = 0;
+        while i < count {
+            bm.push(rd_i16(d, i.wrapping_mul(2)));
+            i += 1;
+        }
+        let g = |v: &Vec<i32>, k: usize| -> i32 {
+            match v.get(k) {
+                Some(x) => *x,
+                None => 0,
+            }
+        };
+        w.bmaporgx = g(&bm, 0).wrapping_shl(FRACBITS as u32);
+        w.bmaporgy = g(&bm, 1).wrapping_shl(FRACBITS as u32);
+        w.bmapwidth = g(&bm, 2);
+        w.bmapheight = g(&bm, 3);
+        w.blockmap = bm;
+        let n = uidx(w.bmapwidth.wrapping_mul(w.bmapheight));
+        w.blocklinks = vec![NONE; n];
+    }
+
+    // Points (§2.4).
+    {
+        let d = wad.lump(lp(4));
+        let n = d.len() / 4;
+        let mut v: Vec<Vertex> = Vec::with_capacity(n);
+        let mut i: usize = 0;
+        while i < n {
+            let o = i.wrapping_mul(4);
+            v.push(Vertex { x: rd_i16(d, o).wrapping_shl(16), y: rd_i16(d, o.wrapping_add(2)).wrapping_shl(16) });
+            i += 1;
+        }
+        w.vertexes = v;
+    }
+
+    // Sectors (§2.8).
+    {
+        let d = wad.lump(lp(8));
+        let n = d.len() / 26;
+        let mut v: Vec<Sector> = Vec::with_capacity(n);
+        let mut i: usize = 0;
+        while i < n {
+            let o = i.wrapping_mul(26);
+            let mut s = empty_sector();
+            s.floorheight = rd_i16(d, o).wrapping_shl(16);
+            s.ceilingheight = rd_i16(d, o.wrapping_add(2)).wrapping_shl(16);
+            s.floorpic = gfx.flat_num(wad, &slice8(d, o.wrapping_add(4)))?;
+            s.ceilingpic = gfx.flat_num(wad, &slice8(d, o.wrapping_add(12)))?;
+            s.lightlevel = rd_i16(d, o.wrapping_add(20));
+            s.special = rd_i16(d, o.wrapping_add(22));
+            s.tag = rd_i16(d, o.wrapping_add(24));
+            v.push(s);
+            i += 1;
+        }
+        w.sectors = v;
+    }
+
+    // Sides (§2.3).
+    {
+        let d = wad.lump(lp(3));
+        let n = d.len() / 30;
+        let mut v: Vec<Side> = Vec::with_capacity(n);
+        let mut i: usize = 0;
+        while i < n {
+            let o = i.wrapping_mul(30);
+            v.push(Side {
+                textureoffset: rd_i16(d, o).wrapping_shl(16),
+                rowoffset: rd_i16(d, o.wrapping_add(2)).wrapping_shl(16),
+                toptexture: gfx.texture_num(&slice8(d, o.wrapping_add(4)))?,
+                bottomtexture: gfx.texture_num(&slice8(d, o.wrapping_add(12)))?,
+                midtexture: gfx.texture_num(&slice8(d, o.wrapping_add(20)))?,
+                sector: rd_i16(d, o.wrapping_add(28)).cast_unsigned(),
+            });
+            i += 1;
+        }
+        w.sides = v;
+    }
+
+    // Lines (§2.2).
+    {
+        let d = wad.lump(lp(2));
+        let n = d.len() / 14;
+        let mut v: Vec<Line> = Vec::with_capacity(n);
+        let mut i: usize = 0;
+        while i < n {
+            let o = i.wrapping_mul(14);
+            let v1 = rd_u16u(d, o);
+            let v2 = rd_u16u(d, o.wrapping_add(2));
+            let (x1, y1) = vtx(w, v1);
+            let (x2, y2) = vtx(w, v2);
+            let dx = x2.wrapping_sub(x1);
+            let dy = y2.wrapping_sub(y1);
+            let slopetype = if dx == 0 {
+                ST_VERTICAL
+            } else if dy == 0 {
+                ST_HORIZONTAL
+            } else if fixed_div(dy, dx) > 0 {
+                ST_POSITIVE
+            } else {
+                ST_NEGATIVE
+            };
+            let mut bbox = [0i32; 4];
+            if x1 < x2 {
+                bbox[BOXLEFT] = x1;
+                bbox[BOXRIGHT] = x2;
+            } else {
+                bbox[BOXLEFT] = x2;
+                bbox[BOXRIGHT] = x1;
+            }
+            if y1 < y2 {
+                bbox[BOXBOTTOM] = y1;
+                bbox[BOXTOP] = y2;
+            } else {
+                bbox[BOXBOTTOM] = y2;
+                bbox[BOXTOP] = y1;
+            }
+            let s0 = rd_i16(d, o.wrapping_add(10));
+            let s1 = rd_i16(d, o.wrapping_add(12));
+            let front = side_sector(w, s0);
+            if front == NONE {
+                return Err(String::from("P_LoadLineDefs: line without a front sector"));
+            }
+            let back = side_sector(w, s1);
+            v.push(Line {
+                v1,
+                v2,
+                dx,
+                dy,
+                flags: rd_i16(d, o.wrapping_add(4)),
+                special: rd_i16(d, o.wrapping_add(6)),
+                tag: rd_i16(d, o.wrapping_add(8)),
+                sidenum: [s0, s1],
+                bbox,
+                slopetype,
+                frontsector: front,
+                backsector: back,
+                validcount: 0,
+            });
+            i += 1;
+        }
+        w.lines = v;
+    }
+
+    // Subsectors (§2.6).
+    {
+        let d = wad.lump(lp(6));
+        let n = d.len() / 4;
+        let mut v: Vec<Subsector> = Vec::with_capacity(n);
+        let mut i: usize = 0;
+        while i < n {
+            let o = i.wrapping_mul(4);
+            v.push(Subsector { sector: NONE, numlines: rd_u16u(d, o), firstline: rd_u16u(d, o.wrapping_add(2)) });
+            i += 1;
+        }
+        w.subsectors = v;
+    }
+
+    // Splits (§2.7).
+    {
+        let d = wad.lump(lp(7));
+        let n = d.len() / 28;
+        let mut v: Vec<Node> = Vec::with_capacity(n);
+        let mut i: usize = 0;
+        while i < n {
+            let o = i.wrapping_mul(28);
+            let r = |k: usize| rd_i16(d, o.wrapping_add(k)).wrapping_shl(16);
+            v.push(Node {
+                x: r(0),
+                y: r(2),
+                dx: r(4),
+                dy: r(6),
+                bbox: [[r(8), r(10), r(12), r(14)], [r(16), r(18), r(20), r(22)]],
+                children: [rd_u16u(d, o.wrapping_add(24)), rd_u16u(d, o.wrapping_add(26))],
+            });
+            i += 1;
+        }
+        w.nodes = v;
+    }
+
+    // Wall pieces (§2.5).
+    {
+        let d = wad.lump(lp(5));
+        let n = d.len() / 12;
+        let mut v: Vec<Seg> = Vec::with_capacity(n);
+        let mut i: usize = 0;
+        while i < n {
+            let o = i.wrapping_mul(12);
+            let linedef = rd_u16u(d, o.wrapping_add(6));
+            let side = rd_i16(d, o.wrapping_add(8));
+            let (flags, sn0, sn1) = match w.lines.get(linedef as usize) {
+                Some(l) => (l.flags, l.sidenum[0], l.sidenum[1]),
+                None => return Err(String::from("P_LoadSegs: bad line")),
+            };
+            let (sd, other) = if side == 0 { (sn0, sn1) } else { (sn1, sn0) };
+            let front = side_sector(w, sd);
+            if front == NONE {
+                return Err(String::from("P_LoadSegs: wall piece without a side"));
+            }
+            let back = if flags & ML_TWOSIDED != 0 {
+                let b = side_sector(w, other);
+                if b == NONE { BOGUS_SECTOR } else { b }
+            } else {
+                NONE
+            };
+            v.push(Seg {
+                v1: rd_u16u(d, o),
+                v2: rd_u16u(d, o.wrapping_add(2)),
+                angle: (rd_i16(d, o.wrapping_add(4)).wrapping_shl(16)).cast_unsigned(),
+                linedef,
+                sidedef: sd.cast_unsigned(),
+                offset: rd_i16(d, o.wrapping_add(10)).wrapping_shl(16),
+                frontsector: front,
+                backsector: back,
+            });
+            i += 1;
+        }
+        w.segs = v;
+    }
+
+    // Subsector sectors (§2.6).
+    let mut i: usize = 0;
+    while i < w.subsectors.len() {
+        let first = w.subsectors[i].firstline as usize;
+        let sec = match w.segs.get(first) {
+            Some(s) => s.frontsector,
+            None => return Err(String::from("P_GroupLines: subsector without wall pieces")),
+        };
+        w.subsectors[i].sector = sec;
+        i += 1;
+    }
+
+    group_lines(w);
+
+    // Sight table (§2.9), padded as described there.
+    {
+        let d = wad.lump(lp(9));
+        let ns = w.sectors.len();
+        let need = (ns.wrapping_mul(ns).wrapping_add(7)) / 8;
+        let mut r: Vec<u8> = Vec::with_capacity(need.wrapping_add(16));
+        r.extend_from_slice(d);
+        if r.len() < need {
+            let total = u32_of(w.line_list.len()).wrapping_mul(4).wrapping_add(24);
+            let pad: [u32; 4] = [total, 0, 50, 0x001d4a11];
+            let mut k: usize = 0;
+            while r.len() < need {
+                let word = pad.get(k / 4).copied().unwrap_or(0);
+                let byte = word.wrapping_shr(u32_of(k % 4).wrapping_mul(8)) & 0xff;
+                r.push(fixed::u8_of(byte.cast_signed()));
+                k = k.wrapping_add(1);
+            }
+        }
+        w.rejectmatrix = r;
+    }
+    Ok(())
+}
+
+fn vtx(w: &World, i: u32) -> (i32, i32) {
+    match w.vertexes.get(i as usize) {
+        Some(v) => (v.x, v.y),
+        None => (0, 0),
+    }
+}
+
+fn side_sector(w: &World, side: i32) -> u32 {
+    if side < 0 {
+        return NONE;
+    }
+    match w.sides.get(side as usize) {
+        Some(s) => s.sector,
+        None => NONE,
+    }
+}
+
+fn add_to_box(b: &mut [i32; 4], x: i32, y: i32) {
+    if x < b[BOXLEFT] {
+        b[BOXLEFT] = x;
+    } else if x > b[BOXRIGHT] {
+        b[BOXRIGHT] = x;
+    }
+    if y < b[BOXBOTTOM] {
+        b[BOXBOTTOM] = y;
+    } else if y > b[BOXTOP] {
+        b[BOXTOP] = y;
+    }
+}
+
+/// Sector line lists, centers and block ranges (spec 03 §2.8).
+fn group_lines(w: &mut World) {
+    let ns = w.sectors.len();
+    let mut list: Vec<u32> = Vec::new();
+    let mut s: usize = 0;
+    while s < ns {
+        let first = u32_of(list.len());
+        let mut bbox: [i32; 4] = [MININT, MAXINT, MAXINT, MININT];
+        let mut j: usize = 0;
+        while j < w.lines.len() {
+            let (f, b, v1, v2) = {
+                let l = &w.lines[j];
+                (l.frontsector, l.backsector, l.v1, l.v2)
+            };
+            if f as usize == s || b as usize == s {
+                list.push(u32_of(j));
+                let (x1, y1) = vtx(w, v1);
+                add_to_box(&mut bbox, x1, y1);
+                let (x2, y2) = vtx(w, v2);
+                add_to_box(&mut bbox, x2, y2);
+            }
+            j += 1;
+        }
+        let count = u32_of(list.len()).wrapping_sub(first);
+        let orgx = w.bmaporgx;
+        let orgy = w.bmaporgy;
+        let bw = w.bmapwidth;
+        let bh = w.bmapheight;
+        let sec = match w.sectors.get_mut(s) {
+            Some(x) => x,
+            None => break,
+        };
+        sec.first_line = first;
+        sec.line_count = count;
+        if count == 0 {
+            sec.soundorg_x = 0;
+            sec.soundorg_y = 0;
+        } else {
+            sec.soundorg_x = bbox[BOXRIGHT].wrapping_add(bbox[BOXLEFT]).wrapping_div(2);
+            sec.soundorg_y = bbox[BOXTOP].wrapping_add(bbox[BOXBOTTOM]).wrapping_div(2);
+        }
+        let mut block = bbox[BOXTOP].wrapping_sub(orgy).wrapping_add(MAXRADIUS) >> MAPBLOCKSHIFT;
+        if block >= bh {
+            block = bh.wrapping_sub(1);
+        }
+        sec.blockbox[BOXTOP] = block;
+        block = bbox[BOXBOTTOM].wrapping_sub(orgy).wrapping_sub(MAXRADIUS) >> MAPBLOCKSHIFT;
+        if block < 0 {
+            block = 0;
+        }
+        sec.blockbox[BOXBOTTOM] = block;
+        block = bbox[BOXRIGHT].wrapping_sub(orgx).wrapping_add(MAXRADIUS) >> MAPBLOCKSHIFT;
+        if block >= bw {
+            block = bw.wrapping_sub(1);
+        }
+        sec.blockbox[BOXRIGHT] = block;
+        block = bbox[BOXLEFT].wrapping_sub(orgx).wrapping_sub(MAXRADIUS) >> MAPBLOCKSHIFT;
+        if block < 0 {
+            block = 0;
+        }
+        sec.blockbox[BOXLEFT] = block;
+        s += 1;
+    }
+    w.line_list = list;
+}
+
+/// Reads the things of the map (spec 03 §2.1).
+pub fn load_things(wad: &Wad, lumpnum: usize) -> Vec<MapThing> {
+    let d = wad.lump(lumpnum.wrapping_add(1));
+    let n = d.len() / 10;
+    let mut v: Vec<MapThing> = Vec::with_capacity(n);
+    let mut i: usize = 0;
+    while i < n {
+        let o = i.wrapping_mul(10);
+        let r = |k: usize| -> i16 { crate::wad::rd_s16(d, o.wrapping_add(k)) };
+        v.push(MapThing { x: r(0), y: r(2), angle: r(4), kind: r(6), options: r(8) });
+        i += 1;
+    }
+    v
+}
+
+/// Unused helper kept for name lookups of single names.
+pub fn name_of(s: &str) -> [u8; 8] {
+    name8s(s)
+}

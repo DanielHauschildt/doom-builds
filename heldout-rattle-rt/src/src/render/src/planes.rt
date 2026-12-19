@@ -1,0 +1,309 @@
+//! Floors, ceilings and sky (spec 09 §6): surfaces, runs, flats.
+
+use crate::draw::{draw_column, draw_span, ColParams, ColSrc};
+use crate::{Renderer, Visplane, MAXVISPLANES};
+use fixed::{cos_angle, fixed_div, fixed_mul, sin_angle, ANG90};
+use game::wad::uidx;
+use game::world::World;
+
+impl Renderer {
+    /// R_ClearPlanes.
+    pub fn clear_planes(&mut self) {
+        let vw = self.view.viewwidth;
+        let vh = self.view.viewheight;
+        let mut i: usize = 0;
+        while i < self.floorclip.len() && i < self.ceilingclip.len() {
+            if crate::ilen(i) < vw {
+                self.floorclip[i] = (vh & 0x7fff) as i16;
+                self.ceilingclip[i] = -1;
+            }
+            i += 1;
+        }
+        self.lastvisplane = 0;
+        let angle = self.viewangle.wrapping_sub(ANG90);
+        self.basexscale = fixed_div(cos_angle(angle), self.view.centerxfrac);
+        self.baseyscale = fixed_div(sin_angle(angle), self.view.centerxfrac).wrapping_neg();
+    }
+
+    fn new_plane(&mut self, height: i32, picnum: i32, lightlevel: i32, minx: i32, maxx: i32) -> Result<usize, String> {
+        if self.lastvisplane >= MAXVISPLANES {
+            return Err(String::from("R_FindPlane: no more visplanes"));
+        }
+        let k = self.lastvisplane;
+        while self.visplanes.len() <= k {
+            self.visplanes.push(Visplane {
+                height: 0,
+                picnum: 0,
+                lightlevel: 0,
+                minx: 0,
+                maxx: 0,
+                top: vec![0xff; 322],
+                bottom: vec![0; 322],
+            });
+        }
+        let pl = &mut self.visplanes[k];
+        pl.height = height;
+        pl.picnum = picnum;
+        pl.lightlevel = lightlevel;
+        pl.minx = minx;
+        pl.maxx = maxx;
+        let mut i: usize = 0;
+        while i < pl.top.len() {
+            pl.top[i] = 0xff;
+            i += 1;
+        }
+        self.lastvisplane = k + 1;
+        Ok(k)
+    }
+
+    /// R_FindPlane: the first surface with the same height, flat and light (sky: all the same).
+    pub fn find_plane(&mut self, height0: i32, picnum: i32, lightlevel0: i32) -> Result<usize, String> {
+        let (height, lightlevel) = if picnum == self.skyflatnum { (0, 0) } else { (height0, lightlevel0) };
+        let mut i: usize = 0;
+        while i < self.lastvisplane && i < self.visplanes.len() {
+            let p = &self.visplanes[i];
+            if p.height == height && p.picnum == picnum && p.lightlevel == lightlevel {
+                return Ok(i);
+            }
+            i += 1;
+        }
+        self.new_plane(height, picnum, lightlevel, 320, -1)
+    }
+
+    /// R_CheckPlane: a new surface if the old one has rows in any column of start..stop.
+    pub fn check_plane(&mut self, pl: usize, start: i32, stop: i32) -> Result<usize, String> {
+        let (minx, maxx, height, picnum, light) = match self.visplanes.get(pl) {
+            Some(p) => (p.minx, p.maxx, p.height, p.picnum, p.lightlevel),
+            None => return Ok(pl),
+        };
+        let (intrl, unionl) = if start < minx { (minx, start) } else { (start, minx) };
+        let (intrh, unionh) = if stop > maxx { (maxx, stop) } else { (stop, maxx) };
+        let mut x = intrl;
+        let mut used = false;
+        while x <= intrh {
+            if self.plane_top(pl, x) != 0xff {
+                used = true;
+                break;
+            }
+            x = x.wrapping_add(1);
+        }
+        if !used {
+            if let Some(p) = self.visplanes.get_mut(pl) {
+                p.minx = unionl;
+                p.maxx = unionh;
+            }
+            return Ok(pl);
+        }
+        self.new_plane(height, picnum, light, start, stop)
+    }
+
+    pub fn plane_top(&self, pl: usize, x: i32) -> u8 {
+        match self.visplanes.get(pl) {
+            Some(p) => match p.top.get(uidx(x.wrapping_add(1))) {
+                Some(v) => *v,
+                None => 0xff,
+            },
+            None => 0xff,
+        }
+    }
+
+    pub fn plane_bottom(&self, pl: usize, x: i32) -> u8 {
+        match self.visplanes.get(pl) {
+            Some(p) => match p.bottom.get(uidx(x.wrapping_add(1))) {
+                Some(v) => *v,
+                None => 0,
+            },
+            None => 0,
+        }
+    }
+
+    /// Rows top..bottom of column x (stored as bytes, as in the original).
+    pub fn set_plane_rows(&mut self, pl: usize, x: i32, top: i32, bottom: i32) {
+        if x < -1 {
+            return;
+        }
+        if let Some(p) = self.visplanes.get_mut(pl) {
+            let i = uidx(x.wrapping_add(1));
+            if i < p.top.len() && i < p.bottom.len() {
+                p.top[i] = (top & 0xff) as u8;
+                p.bottom[i] = (bottom & 0xff) as u8;
+            }
+        }
+    }
+
+    /// R_DrawPlanes: all surfaces in the order of creation.
+    pub fn draw_planes(&mut self, w: &World, screen: &mut [u8]) -> Result<(), String> {
+        let mut i: usize = 0;
+        while i < self.lastvisplane && i < self.visplanes.len() {
+            let (minx, maxx, picnum) = {
+                let p = &self.visplanes[i];
+                (p.minx, p.maxx, p.picnum)
+            };
+            if minx <= maxx {
+                if picnum == self.skyflatnum {
+                    self.draw_sky(i, screen)?;
+                } else {
+                    self.draw_flat_plane(w, i, screen)?;
+                }
+            }
+            i += 1;
+        }
+        Ok(())
+    }
+
+    fn draw_sky(&self, pl: usize, screen: &mut [u8]) -> Result<(), String> {
+        let p = match self.visplanes.get(pl) {
+            Some(p) => p,
+            None => return Ok(()),
+        };
+        let tex = match self.textures.get(uidx(self.skytexture)) {
+            Some(t) => t,
+            None => return Ok(()),
+        };
+        let iscale = if self.view.detailshift != 0 { self.view.pspriteiscale >> 1 } else { self.view.pspriteiscale };
+        let mut x = p.minx;
+        while x <= p.maxx {
+            let yl = self.plane_top(pl, x) as i32;
+            let yh = self.plane_bottom(pl, x) as i32;
+            if yl <= yh {
+                let angle = self.viewangle.wrapping_add(self.x_to_angle(x)) >> 22;
+                let col = (angle as i32) & tex.widthmask;
+                let start = uidx(col).wrapping_mul(128);
+                let src: &[u8] = if start < tex.wallcols.len() { &tex.wallcols[start..] } else { &[] };
+                let prm = ColParams { x, yl, yh, colormap: 0, texturemid: 100 << 16, iscale, translation: 0 };
+                draw_column(&self.view, &self.colormaps, screen, ColSrc { data: src, base: 0 }, prm)?;
+            }
+            x = x.wrapping_add(1);
+        }
+        Ok(())
+    }
+
+    fn draw_flat_plane(&mut self, w: &World, pl: usize, screen: &mut [u8]) -> Result<(), String> {
+        let (minx, maxx, height, picnum, lightlevel) = match self.visplanes.get(pl) {
+            Some(p) => (p.minx, p.maxx, p.height, p.picnum, p.lightlevel),
+            None => return Ok(()),
+        };
+        let trans = if picnum >= 0 {
+            match w.flattranslation.get(uidx(picnum)) {
+                Some(t) => *t,
+                None => picnum,
+            }
+        } else {
+            picnum
+        };
+        let lumpnum = self.firstflat.wrapping_add(trans);
+        let planeheight = height.wrapping_sub(self.viewz).wrapping_abs();
+        let mut light = (lightlevel >> 4).wrapping_add(self.extralight);
+        if light >= 16 {
+            light = 15;
+        }
+        if light < 0 {
+            light = 0;
+        }
+        // Pads left and right of the surface.
+        if let Some(p) = self.visplanes.get_mut(pl) {
+            let a = uidx(maxx.wrapping_add(2));
+            if a < p.top.len() {
+                p.top[a] = 0xff;
+            }
+            let b = uidx(minx);
+            if minx >= 0 && b < p.top.len() {
+                p.top[b] = 0xff;
+            }
+        }
+        let stop = maxx.wrapping_add(1);
+        let mut x = minx;
+        while x <= stop {
+            let t1 = self.plane_top(pl, x.wrapping_sub(1)) as i32;
+            let b1 = self.plane_bottom(pl, x.wrapping_sub(1)) as i32;
+            let t2 = self.plane_top(pl, x) as i32;
+            let b2 = self.plane_bottom(pl, x) as i32;
+            self.make_spans(screen, x, t1, b1, t2, b2, lumpnum, planeheight, light)?;
+            x = x.wrapping_add(1);
+        }
+        Ok(())
+    }
+
+    /// R_MakeSpans.
+    fn make_spans(&mut self, screen: &mut [u8], x: i32, t1_0: i32, b1_0: i32, t2_0: i32, b2_0: i32, lumpnum: i32, planeheight: i32, light: i32) -> Result<(), String> {
+        let mut t1 = t1_0;
+        let mut b1 = b1_0;
+        let mut t2 = t2_0;
+        let mut b2 = b2_0;
+        while t1 < t2 && t1 <= b1 {
+            let s = self.span_start(t1);
+            self.map_plane(screen, t1, s, x.wrapping_sub(1), lumpnum, planeheight, light)?;
+            t1 += 1;
+        }
+        while b1 > b2 && b1 >= t1 {
+            let s = self.span_start(b1);
+            self.map_plane(screen, b1, s, x.wrapping_sub(1), lumpnum, planeheight, light)?;
+            b1 -= 1;
+        }
+        while t2 < t1 && t2 <= b2 {
+            self.set_span_start(t2, x);
+            t2 += 1;
+        }
+        while b2 > b1 && b2 >= t2 {
+            self.set_span_start(b2, x);
+            b2 -= 1;
+        }
+        Ok(())
+    }
+
+    fn span_start(&self, y: i32) -> i32 {
+        match self.spanstart.get(uidx(y)) {
+            Some(v) => *v,
+            None => 0,
+        }
+    }
+
+    fn set_span_start(&mut self, y: i32, x: i32) {
+        if y >= 0 {
+            if let Some(v) = self.spanstart.get_mut(uidx(y)) {
+                *v = x;
+            }
+        }
+    }
+
+    /// R_MapPlane: one run (spec 09 §6.2).
+    fn map_plane(&self, screen: &mut [u8], y: i32, x1: i32, x2: i32, lumpnum: i32, planeheight: i32, light: i32) -> Result<(), String> {
+        let ys = match self.yslope.get(uidx(y)) {
+            Some(v) => *v,
+            None => 0,
+        };
+        let distance = fixed_mul(planeheight, ys);
+        let xstep = fixed_mul(distance, self.basexscale);
+        let ystep = fixed_mul(distance, self.baseyscale);
+        let dsc = match self.distscale.get(uidx(x1)) {
+            Some(v) => *v,
+            None => 0,
+        };
+        let length = fixed_mul(distance, dsc);
+        let angle = self.viewangle.wrapping_add(self.x_to_angle(x1));
+        let xfrac = self.viewx.wrapping_add(fixed_mul(cos_angle(angle), length));
+        let yfrac = self.viewy.wrapping_neg().wrapping_sub(fixed_mul(sin_angle(angle), length));
+        let colormap = if self.fixedcolormap >= 0 {
+            self.fixedcolormap
+        } else {
+            let mut index = distance.cast_unsigned() >> 20;
+            if index >= 128 {
+                index = 127;
+            }
+            let k = uidx(light).wrapping_mul(128).wrapping_add(index as usize);
+            match self.zlight.get(k) {
+                Some(v) => *v,
+                None => 0,
+            }
+        };
+        let flat: &[u8] = if lumpnum >= 0 {
+            match self.lumps.get(uidx(lumpnum)) {
+                Some(d) => d,
+                None => &[],
+            }
+        } else {
+            &[]
+        };
+        draw_span(&self.view, &self.colormaps, screen, flat, colormap, y, x1, x2, xfrac, yfrac, xstep, ystep)
+    }
+}

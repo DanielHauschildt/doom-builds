@@ -1,0 +1,683 @@
+//! Items, damage and death (spec chapter 07 §4-§7). OWNER: agent A.
+use crate::maputl::*;
+use crate::snd::{start_sound, SoundOrigin};
+use crate::world::*;
+use fixed::{cos_angle, fixed_mul, point_to_angle2, sin_angle, ANG180, FRACUNIT};
+use info::sounds::{SFX_GETPOW, SFX_ITEMUP, SFX_WPNUP};
+use info::sprites::*;
+use info::texts::*;
+use info::things::{MT_ARCH_VILE, MT_CHAINGUNNER, MT_CHAINGUN_PICKUP, MT_CLIP, MT_LOST_SOUL, MT_SHOTGUN_GUY, MT_SHOTGUN_PICKUP, MT_SS_SOLDIER, MT_ZOMBIEMAN};
+
+/// One load of each ammo (spec 07 §0.2).
+pub const CLIPAMMO: [i32; NUMAMMO] = [10, 4, 20, 1];
+/// Starting maximums (spec 07 §0.2).
+pub const MAXAMMO: [i32; NUMAMMO] = [200, 50, 300, 50];
+const BONUSADD: i32 = 6;
+const BASETHRESHOLD: i32 = 100;
+
+fn ammo_index(ammo: i32) -> Option<usize> {
+    if ammo >= 0 && ammo < NUMAMMO as i32 {
+        return Some(ammo as usize);
+    }
+    None
+}
+
+fn weapon_ammo(w: &World, weapon: usize) -> i32 {
+    match w.tables.weaponinfo.get(weapon) {
+        Some(wi) => wi.ammo,
+        None => AM_NOAMMO as i32,
+    }
+}
+
+/// Gives `num` loads of ammo, 0 for half a load (spec 07 §4.1). True on success.
+pub fn p_give_ammo(w: &mut World, p: usize, ammo: i32, num: i32) -> bool {
+    if ammo == AM_NOAMMO as i32 {
+        return false;
+    }
+    if ammo < 0 || ammo >= NUMAMMO as i32 {
+        panic!("P_GiveAmmo: bad type");
+    }
+    let a = ammo as usize;
+    let skill = w.gameskill;
+    let pl = w.player_mut(p);
+    if pl.ammo[a] == pl.maxammo[a] {
+        return false;
+    }
+    let mut n = if num != 0 { num.wrapping_mul(CLIPAMMO[a]) } else { CLIPAMMO[a] / 2 };
+    if skill == 0 || skill == 4 {
+        n = n.wrapping_shl(1);
+    }
+    let old = pl.ammo[a];
+    pl.ammo[a] = pl.ammo[a].wrapping_add(n);
+    if pl.ammo[a] > pl.maxammo[a] {
+        pl.ammo[a] = pl.maxammo[a];
+    }
+    if old != 0 {
+        return true;
+    }
+    let rw = pl.readyweapon;
+    if a == AM_CLIP {
+        if rw == WP_FIST {
+            pl.pendingweapon = if pl.weaponowned[WP_CHAINGUN] { WP_CHAINGUN } else { WP_PISTOL };
+        }
+    } else if a == AM_SHELL {
+        if (rw == WP_FIST || rw == WP_PISTOL) && pl.weaponowned[WP_SHOTGUN] {
+            pl.pendingweapon = WP_SHOTGUN;
+        }
+    } else if a == AM_CELL {
+        if (rw == WP_FIST || rw == WP_PISTOL) && pl.weaponowned[WP_PLASMA] {
+            pl.pendingweapon = WP_PLASMA;
+        }
+    } else if a == AM_MISL {
+        if rw == WP_FIST && pl.weaponowned[WP_MISSILE] {
+            pl.pendingweapon = WP_MISSILE;
+        }
+    }
+    true
+}
+
+/// Gives a weapon (spec 07 §4.2). True on success.
+pub fn p_give_weapon(w: &mut World, p: usize, weapon: usize, dropped: bool) -> bool {
+    if weapon >= NUMWEAPONS {
+        return false;
+    }
+    let ammo = weapon_ammo(w, weapon);
+    if w.netgame && w.deathmatch != 2 && !dropped {
+        if w.player(p).weaponowned[weapon] {
+            return false;
+        }
+        {
+            let pl = w.player_mut(p);
+            pl.bonuscount = pl.bonuscount.wrapping_add(BONUSADD);
+            pl.weaponowned[weapon] = true;
+        }
+        let loads = if w.deathmatch != 0 { 5 } else { 2 };
+        p_give_ammo(w, p, ammo, loads);
+        w.player_mut(p).pendingweapon = weapon;
+        if p == w.consoleplayer {
+            start_sound(w, SoundOrigin::None, SFX_WPNUP);
+        }
+        return false;
+    }
+    let gaveammo = if ammo != AM_NOAMMO as i32 { p_give_ammo(w, p, ammo, if dropped { 1 } else { 2 }) } else { false };
+    let pl = w.player_mut(p);
+    let gaveweapon = if pl.weaponowned[weapon] {
+        false
+    } else {
+        pl.weaponowned[weapon] = true;
+        pl.pendingweapon = weapon;
+        true
+    };
+    gaveweapon || gaveammo
+}
+
+/// Health (spec 07 §4.3). True on success.
+pub fn p_give_body(w: &mut World, p: usize, num: i32) -> bool {
+    let h = {
+        let pl = w.player_mut(p);
+        if pl.health >= 100 {
+            return false;
+        }
+        pl.health = pl.health.wrapping_add(num);
+        if pl.health > 100 {
+            pl.health = 100;
+        }
+        pl.health
+    };
+    let mo = w.player(p).mo;
+    if mo != NONE {
+        w.mo_mut(mo).health = h;
+    }
+    true
+}
+
+/// Armor of a class (spec 07 §4.3). True on success.
+pub fn p_give_armor(w: &mut World, p: usize, armortype: i32) -> bool {
+    let hits = armortype.wrapping_mul(100);
+    let pl = w.player_mut(p);
+    if pl.armorpoints >= hits {
+        return false;
+    }
+    pl.armortype = armortype;
+    pl.armorpoints = hits;
+    true
+}
+
+/// A key (spec 07 §4.3).
+pub fn p_give_card(w: &mut World, p: usize, card: usize) {
+    let pl = w.player_mut(p);
+    if card >= NUMCARDS || pl.cards[card] {
+        return;
+    }
+    pl.bonuscount = BONUSADD;
+    pl.cards[card] = true;
+}
+
+/// A power (spec 07 §4.3). True on success.
+pub fn p_give_power(w: &mut World, p: usize, power: usize) -> bool {
+    if power >= NUMPOWERS {
+        return false;
+    }
+    if power == PW_INVULNERABILITY {
+        w.player_mut(p).powers[power] = 30 * 35;
+        return true;
+    }
+    if power == PW_INVISIBILITY {
+        w.player_mut(p).powers[power] = 60 * 35;
+        let mo = w.player(p).mo;
+        if mo != NONE {
+            w.mo_mut(mo).flags |= MF_SHADOW;
+        }
+        return true;
+    }
+    if power == PW_INFRARED {
+        w.player_mut(p).powers[power] = 120 * 35;
+        return true;
+    }
+    if power == PW_IRONFEET {
+        w.player_mut(p).powers[power] = 60 * 35;
+        return true;
+    }
+    if power == PW_STRENGTH {
+        p_give_body(w, p, 100);
+        w.player_mut(p).powers[power] = 1;
+        return true;
+    }
+    if w.player(p).powers[power] != 0 {
+        return false;
+    }
+    w.player_mut(p).powers[power] = 1;
+    true
+}
+
+fn set_message(w: &mut World, p: usize, text: usize) {
+    let s = String::from(w.text(text));
+    w.player_mut(p).message = Some(s);
+}
+
+/// Gives a key, with the message if new. Returns true if the rest of §5.1 follows.
+fn touch_key(w: &mut World, p: usize, card: usize, text: usize) -> bool {
+    if card >= NUMCARDS {
+        return false;
+    }
+    if !w.player(p).cards[card] {
+        set_message(w, p, text);
+    }
+    p_give_card(w, p, card);
+    !w.netgame
+}
+
+/// An object that picks up items touches one (spec 07 §5).
+pub fn p_touch_special_thing(w: &mut World, special: u32, toucher: u32) {
+    let (sz, sprite, sflags) = {
+        let m = w.mo(special);
+        (m.z, m.sprite, m.flags)
+    };
+    let (tz, th, thealth, tplayer) = {
+        let m = w.mo(toucher);
+        (m.z, m.height, m.health, m.player)
+    };
+    let delta = sz.wrapping_sub(tz);
+    if delta > th || delta < -8 * FRACUNIT {
+        return;
+    }
+    let mut sound = SFX_ITEMUP;
+    if thealth <= 0 {
+        return;
+    }
+    if tplayer < 0 || tplayer as usize >= MAXPLAYERS {
+        return;
+    }
+    let p = tplayer as usize;
+    let dropped = sflags & MF_DROPPED != 0;
+    let spr = if sprite >= 0 { sprite as usize } else { usize::MAX };
+    if spr == SPR_ARM1 {
+        if !p_give_armor(w, p, 1) {
+            return;
+        }
+        set_message(w, p, T_PICKUP_GREEN_ARMOR);
+    } else if spr == SPR_ARM2 {
+        if !p_give_armor(w, p, 2) {
+            return;
+        }
+        set_message(w, p, T_PICKUP_BLUE_ARMOR);
+    } else if spr == SPR_BON1 {
+        let h = {
+            let pl = w.player_mut(p);
+            pl.health = pl.health.wrapping_add(1);
+            if pl.health > 200 {
+                pl.health = 200;
+            }
+            pl.health
+        };
+        set_body_health(w, p, h);
+        set_message(w, p, T_PICKUP_HEALTH_BONUS);
+    } else if spr == SPR_BON2 {
+        {
+            let pl = w.player_mut(p);
+            pl.armorpoints = pl.armorpoints.wrapping_add(1);
+            if pl.armorpoints > 200 {
+                pl.armorpoints = 200;
+            }
+            if pl.armortype == 0 {
+                pl.armortype = 1;
+            }
+        }
+        set_message(w, p, T_PICKUP_ARMOR_BONUS);
+    } else if spr == SPR_SOUL {
+        let h = {
+            let pl = w.player_mut(p);
+            pl.health = pl.health.wrapping_add(100);
+            if pl.health > 200 {
+                pl.health = 200;
+            }
+            pl.health
+        };
+        set_body_health(w, p, h);
+        set_message(w, p, T_PICKUP_SOULSPHERE);
+        sound = SFX_GETPOW;
+    } else if spr == SPR_MEGA {
+        if w.gamemode != GameMode::Commercial {
+            return;
+        }
+        w.player_mut(p).health = 200;
+        set_body_health(w, p, 200);
+        p_give_armor(w, p, 2);
+        set_message(w, p, T_PICKUP_MEGASPHERE);
+        sound = SFX_GETPOW;
+    } else if spr == SPR_BKEY {
+        if !touch_key(w, p, IT_BLUECARD, T_PICKUP_BLUE_KEYCARD) {
+            return;
+        }
+    } else if spr == SPR_YKEY {
+        if !touch_key(w, p, IT_YELLOWCARD, T_PICKUP_YELLOW_KEYCARD) {
+            return;
+        }
+    } else if spr == SPR_RKEY {
+        if !touch_key(w, p, IT_REDCARD, T_PICKUP_RED_KEYCARD) {
+            return;
+        }
+    } else if spr == SPR_BSKU {
+        if !touch_key(w, p, IT_BLUESKULL, T_PICKUP_BLUE_SKULL_KEY) {
+            return;
+        }
+    } else if spr == SPR_YSKU {
+        if !touch_key(w, p, IT_YELLOWSKULL, T_PICKUP_YELLOW_SKULL_KEY) {
+            return;
+        }
+    } else if spr == SPR_RSKU {
+        if !touch_key(w, p, IT_REDSKULL, T_PICKUP_RED_SKULL_KEY) {
+            return;
+        }
+    } else if spr == SPR_STIM {
+        if !p_give_body(w, p, 10) {
+            return;
+        }
+        set_message(w, p, T_PICKUP_STIMPACK);
+    } else if spr == SPR_MEDI {
+        if !p_give_body(w, p, 25) {
+            return;
+        }
+        if w.player(p).health < 25 {
+            set_message(w, p, T_PICKUP_MEDIKIT_WHEN_BADLY_HURT);
+        } else {
+            set_message(w, p, T_PICKUP_MEDIKIT);
+        }
+    } else if spr == SPR_PINV {
+        if !p_give_power(w, p, PW_INVULNERABILITY) {
+            return;
+        }
+        set_message(w, p, T_PICKUP_INVULNERABILITY);
+        sound = SFX_GETPOW;
+    } else if spr == SPR_PSTR {
+        if !p_give_power(w, p, PW_STRENGTH) {
+            return;
+        }
+        set_message(w, p, T_PICKUP_BERSERK_PACK);
+        let pl = w.player_mut(p);
+        if pl.readyweapon != WP_FIST {
+            pl.pendingweapon = WP_FIST;
+        }
+        sound = SFX_GETPOW;
+    } else if spr == SPR_PINS {
+        if !p_give_power(w, p, PW_INVISIBILITY) {
+            return;
+        }
+        set_message(w, p, T_PICKUP_PARTIAL_INVISIBILITY);
+        sound = SFX_GETPOW;
+    } else if spr == SPR_SUIT {
+        if !p_give_power(w, p, PW_IRONFEET) {
+            return;
+        }
+        set_message(w, p, T_PICKUP_RADIATION_SUIT);
+        sound = SFX_GETPOW;
+    } else if spr == SPR_PMAP {
+        if !p_give_power(w, p, PW_ALLMAP) {
+            return;
+        }
+        set_message(w, p, T_PICKUP_COMPUTER_MAP);
+        sound = SFX_GETPOW;
+    } else if spr == SPR_PVIS {
+        if !p_give_power(w, p, PW_INFRARED) {
+            return;
+        }
+        set_message(w, p, T_PICKUP_LIGHT_VISOR);
+        sound = SFX_GETPOW;
+    } else if spr == SPR_CLIP {
+        if !p_give_ammo(w, p, AM_CLIP as i32, if dropped { 0 } else { 1 }) {
+            return;
+        }
+        set_message(w, p, T_PICKUP_CLIP);
+    } else if spr == SPR_AMMO {
+        if !p_give_ammo(w, p, AM_CLIP as i32, 5) {
+            return;
+        }
+        set_message(w, p, T_PICKUP_BOX_OF_BULLETS);
+    } else if spr == SPR_ROCK {
+        if !p_give_ammo(w, p, AM_MISL as i32, 1) {
+            return;
+        }
+        set_message(w, p, T_PICKUP_ROCKET);
+    } else if spr == SPR_BROK {
+        if !p_give_ammo(w, p, AM_MISL as i32, 5) {
+            return;
+        }
+        set_message(w, p, T_PICKUP_BOX_OF_ROCKETS);
+    } else if spr == SPR_CELL {
+        if !p_give_ammo(w, p, AM_CELL as i32, 1) {
+            return;
+        }
+        set_message(w, p, T_PICKUP_ENERGY_CELL);
+    } else if spr == SPR_CELP {
+        if !p_give_ammo(w, p, AM_CELL as i32, 5) {
+            return;
+        }
+        set_message(w, p, T_PICKUP_CELL_PACK);
+    } else if spr == SPR_SHEL {
+        if !p_give_ammo(w, p, AM_SHELL as i32, 1) {
+            return;
+        }
+        set_message(w, p, T_PICKUP_SHELLS);
+    } else if spr == SPR_SBOX {
+        if !p_give_ammo(w, p, AM_SHELL as i32, 5) {
+            return;
+        }
+        set_message(w, p, T_PICKUP_BOX_OF_SHELLS);
+    } else if spr == SPR_BPAK {
+        {
+            let pl = w.player_mut(p);
+            if !pl.backpack {
+                let mut i: usize = 0;
+                while i < NUMAMMO {
+                    pl.maxammo[i] = pl.maxammo[i].wrapping_mul(2);
+                    i += 1;
+                }
+                pl.backpack = true;
+            }
+        }
+        let mut i: i32 = 0;
+        while i < NUMAMMO as i32 {
+            p_give_ammo(w, p, i, 1);
+            i += 1;
+        }
+        set_message(w, p, T_PICKUP_BACKPACK);
+    } else if spr == SPR_BFUG {
+        if !p_give_weapon(w, p, WP_BFG, false) {
+            return;
+        }
+        set_message(w, p, T_PICKUP_BFG);
+        sound = SFX_WPNUP;
+    } else if spr == SPR_MGUN {
+        if !p_give_weapon(w, p, WP_CHAINGUN, dropped) {
+            return;
+        }
+        set_message(w, p, T_PICKUP_CHAINGUN);
+        sound = SFX_WPNUP;
+    } else if spr == SPR_CSAW {
+        if !p_give_weapon(w, p, WP_CHAINSAW, false) {
+            return;
+        }
+        set_message(w, p, T_PICKUP_CHAINSAW);
+        sound = SFX_WPNUP;
+    } else if spr == SPR_LAUN {
+        if !p_give_weapon(w, p, WP_MISSILE, false) {
+            return;
+        }
+        set_message(w, p, T_PICKUP_ROCKET_LAUNCHER);
+        sound = SFX_WPNUP;
+    } else if spr == SPR_PLAS {
+        if !p_give_weapon(w, p, WP_PLASMA, false) {
+            return;
+        }
+        set_message(w, p, T_PICKUP_PLASMA_RIFLE);
+        sound = SFX_WPNUP;
+    } else if spr == SPR_SHOT {
+        if !p_give_weapon(w, p, WP_SHOTGUN, dropped) {
+            return;
+        }
+        set_message(w, p, T_PICKUP_SHOTGUN);
+        sound = SFX_WPNUP;
+    } else if spr == SPR_SGN2 {
+        if !p_give_weapon(w, p, WP_SUPERSHOTGUN, dropped) {
+            return;
+        }
+        set_message(w, p, T_PICKUP_SUPER_SHOTGUN);
+        sound = SFX_WPNUP;
+    } else {
+        panic!("P_SpecialThing: Unknown gettable thing");
+    }
+    if sound == SFX_GETPOW && w.gameversion == GameVersion::V1_2 {
+        sound = SFX_ITEMUP;
+    }
+    if sflags & MF_COUNTITEM != 0 {
+        let pl = w.player_mut(p);
+        pl.itemcount = pl.itemcount.wrapping_add(1);
+    }
+    crate::mobj::p_remove_mobj(w, special);
+    {
+        let pl = w.player_mut(p);
+        pl.bonuscount = pl.bonuscount.wrapping_add(BONUSADD);
+    }
+    if p == w.consoleplayer {
+        start_sound(w, SoundOrigin::None, sound);
+    }
+}
+
+fn set_body_health(w: &mut World, p: usize, h: i32) {
+    let mo = w.player(p).mo;
+    if mo != NONE {
+        w.mo_mut(mo).health = h;
+    }
+}
+
+/// Death (spec 07 §7). `source` is the attacker, or NONE.
+pub fn p_kill_mobj(w: &mut World, source: u32, target: u32) {
+    {
+        let m = w.mo_mut(target);
+        m.flags &= !(MF_SHOOTABLE | MF_FLOAT | MF_SKULLFLY);
+        if m.kind != MT_LOST_SOUL {
+            m.flags &= !MF_NOGRAVITY;
+        }
+        m.flags |= MF_CORPSE | MF_DROPOFF;
+        m.height >>= 2;
+    }
+    let (tflags, tplayer, tkind) = {
+        let m = w.mo(target);
+        (m.flags, m.player, m.kind)
+    };
+    let splayer = if source != NONE { w.mo(source).player } else { -1 };
+    if splayer >= 0 && (splayer as usize) < MAXPLAYERS {
+        let sp = splayer as usize;
+        if tflags & MF_COUNTKILL != 0 {
+            let pl = w.player_mut(sp);
+            pl.killcount = pl.killcount.wrapping_add(1);
+        }
+        if tplayer >= 0 && (tplayer as usize) < MAXPLAYERS {
+            let pl = w.player_mut(sp);
+            let t = tplayer as usize;
+            pl.frags[t] = pl.frags[t].wrapping_add(1);
+        }
+    } else if !w.netgame && tflags & MF_COUNTKILL != 0 {
+        let pl = w.player_mut(0);
+        pl.killcount = pl.killcount.wrapping_add(1);
+    }
+    if tplayer >= 0 && (tplayer as usize) < MAXPLAYERS {
+        let t = tplayer as usize;
+        if source == NONE {
+            let pl = w.player_mut(t);
+            pl.frags[t] = pl.frags[t].wrapping_add(1);
+        }
+        w.mo_mut(target).flags &= !MF_SOLID;
+        w.player_mut(t).playerstate = PST_DEAD;
+        crate::pspr::p_drop_weapon(w, t);
+        if t == w.consoleplayer && w.automapactive {
+            w.sig_am_stop = true;
+        }
+    }
+    let info = *w.mobjinfo(tkind);
+    let health = w.mo(target).health;
+    if health < info.spawnhealth.wrapping_neg() && info.xdeathstate != 0 {
+        crate::mobj::p_set_mobj_state(w, target, info.xdeathstate as usize);
+    } else {
+        crate::mobj::p_set_mobj_state(w, target, info.deathstate as usize);
+    }
+    let r = w.p_random() & 3;
+    {
+        let m = w.mo_mut(target);
+        m.tics = m.tics.wrapping_sub(r);
+        if m.tics < 1 {
+            m.tics = 1;
+        }
+    }
+    if w.gameversion == GameVersion::Chex {
+        return;
+    }
+    let item = if tkind == MT_SS_SOLDIER || tkind == MT_ZOMBIEMAN {
+        MT_CLIP
+    } else if tkind == MT_SHOTGUN_GUY {
+        MT_SHOTGUN_PICKUP
+    } else if tkind == MT_CHAINGUNNER {
+        MT_CHAINGUN_PICKUP
+    } else {
+        return;
+    };
+    let (x, y) = {
+        let m = w.mo(target);
+        (m.x, m.y)
+    };
+    let mo = crate::mobj::p_spawn_mobj(w, x, y, ONFLOORZ, item);
+    w.mo_mut(mo).flags |= MF_DROPPED;
+}
+
+/// Damage (spec 07 §6). inflictor and source may be NONE.
+pub fn p_damage_mobj(w: &mut World, target: u32, inflictor: u32, source: u32, damage: i32) {
+    let mut damage = damage;
+    let (flags, health) = {
+        let m = w.mo(target);
+        (m.flags, m.health)
+    };
+    if flags & MF_SHOOTABLE == 0 {
+        return;
+    }
+    if health <= 0 {
+        return;
+    }
+    if flags & MF_SKULLFLY != 0 {
+        let m = w.mo_mut(target);
+        m.momx = 0;
+        m.momy = 0;
+        m.momz = 0;
+    }
+    let tplayer = w.mo(target).player;
+    let player: Option<usize> = if tplayer >= 0 && (tplayer as usize) < MAXPLAYERS { Some(tplayer as usize) } else { None };
+    if player.is_some() && w.gameskill == 0 {
+        damage >>= 1;
+    }
+    // Push (spec 07 §6.1).
+    let saw = if source != NONE {
+        let sp = w.mo(source).player;
+        sp >= 0 && (sp as usize) < MAXPLAYERS && w.players[sp as usize].readyweapon == WP_CHAINSAW
+    } else {
+        false
+    };
+    if inflictor != NONE && flags & MF_NOCLIP == 0 && !saw {
+        let (ix, iy, iz) = {
+            let m = w.mo(inflictor);
+            (m.x, m.y, m.z)
+        };
+        let (tx, ty, tz, th, tkind) = {
+            let m = w.mo(target);
+            (m.x, m.y, m.z, m.health, m.kind)
+        };
+        let mut ang = point_to_angle2(ix, iy, tx, ty);
+        let mass = w.mobjinfo(tkind).mass;
+        let prod = damage.wrapping_mul(FRACUNIT >> 3).wrapping_mul(100);
+        let mut thrust = if mass != 0 { prod.wrapping_div(mass) } else { 0 };
+        if damage < 40 && damage > th && tz.wrapping_sub(iz) > 64 * FRACUNIT {
+            if w.p_random() & 1 != 0 {
+                ang = ang.wrapping_add(ANG180);
+                thrust = thrust.wrapping_mul(4);
+            }
+        }
+        let m = w.mo_mut(target);
+        m.momx = m.momx.wrapping_add(fixed_mul(thrust, cos_angle(ang)));
+        m.momy = m.momy.wrapping_add(fixed_mul(thrust, sin_angle(ang)));
+    }
+    if let Some(p) = player {
+        let sec = mobj_sector(w, target);
+        let th = w.mo(target).health;
+        if w.sector(sec).special == 11 && damage >= th {
+            damage = th.wrapping_sub(1);
+        }
+        let pl = w.player_mut(p);
+        if damage < 1000 && (pl.cheats & CF_GODMODE != 0 || pl.powers[PW_INVULNERABILITY] != 0) {
+            return;
+        }
+        if pl.armortype != 0 {
+            let mut saved = if pl.armortype == 1 { damage.wrapping_div(3) } else { damage.wrapping_div(2) };
+            if pl.armorpoints <= saved {
+                saved = pl.armorpoints;
+                pl.armortype = 0;
+            }
+            pl.armorpoints = pl.armorpoints.wrapping_sub(saved);
+            damage = damage.wrapping_sub(saved);
+        }
+        pl.health = pl.health.wrapping_sub(damage);
+        if pl.health < 0 {
+            pl.health = 0;
+        }
+        pl.attacker = source;
+        pl.damagecount = pl.damagecount.wrapping_add(damage);
+        if pl.damagecount > 100 {
+            pl.damagecount = 100;
+        }
+    }
+    let nh = {
+        let m = w.mo_mut(target);
+        m.health = m.health.wrapping_sub(damage);
+        m.health
+    };
+    if nh <= 0 {
+        p_kill_mobj(w, source, target);
+        return;
+    }
+    let kind = w.mo(target).kind;
+    let info = *w.mobjinfo(kind);
+    let r = w.p_random();
+    if r < info.painchance && w.mo(target).flags & MF_SKULLFLY == 0 {
+        w.mo_mut(target).flags |= MF_JUSTHIT;
+        crate::mobj::p_set_mobj_state(w, target, info.painstate as usize);
+    }
+    w.mo_mut(target).reactiontime = 0;
+    let threshold = w.mo(target).threshold;
+    if (threshold == 0 || kind == MT_ARCH_VILE) && source != NONE && (source != target || w.gameversion == GameVersion::V1_2) && w.mo(source).kind != MT_ARCH_VILE {
+        {
+            let m = w.mo_mut(target);
+            m.target = source;
+            m.threshold = BASETHRESHOLD;
+        }
+        if w.mo(target).state == info.spawnstate as usize && info.seestate != 0 {
+            crate::mobj::p_set_mobj_state(w, target, info.seestate as usize);
+        }
+    }
+}

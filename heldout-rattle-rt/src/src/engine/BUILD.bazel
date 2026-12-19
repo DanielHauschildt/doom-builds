@@ -1,0 +1,7 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "engine",
+    deps = ["@rattle//library/std", "//src/fixed", "//src/info", "//src/sound", "//src/game", "//src/render", "//src/ui"],
+    visibility = ["//visibility:public"],
+)

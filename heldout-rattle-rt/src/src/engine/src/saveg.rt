@@ -1,0 +1,848 @@
+//! Saved games (spec chapter 12 §4–§6).
+
+use crate::Engine;
+use game::wad::{rd_i16, rd_i32, rd_u8};
+use game::world::*;
+
+const SAVEGAMESIZE: usize = 0x2c000;
+
+#[derive(Drop)]
+struct Out {
+    d: Vec<u8>,
+}
+
+impl Out {
+    fn b(&mut self, v: u8) {
+        self.d.push(v);
+    }
+    fn i16(&mut self, v: i32) {
+        self.d.push(fixed::u8_of(v));
+        self.d.push(fixed::u8_of(v >> 8));
+    }
+    fn i32(&mut self, v: i32) {
+        self.d.push(fixed::u8_of(v));
+        self.d.push(fixed::u8_of(v >> 8));
+        self.d.push(fixed::u8_of(v >> 16));
+        self.d.push(fixed::u8_of(v >> 24));
+    }
+    fn u32(&mut self, v: u32) {
+        self.i32(v.cast_signed());
+    }
+    fn bool(&mut self, v: bool) {
+        self.i32(if v { 1 } else { 0 });
+    }
+    fn pad(&mut self) {
+        while self.d.len() % 4 != 0 {
+            self.d.push(0);
+        }
+    }
+    fn zeros(&mut self, n: usize) {
+        let mut i: usize = 0;
+        while i < n {
+            self.d.push(0);
+            i += 1;
+        }
+    }
+}
+
+#[derive(Drop)]
+struct In<'a> {
+    d: &'a [u8],
+    p: usize,
+}
+
+impl<'a> In<'a> {
+    fn b(&mut self) -> u8 {
+        let v = rd_u8(self.d, self.p);
+        self.p = self.p.wrapping_add(1);
+        v
+    }
+    fn i16(&mut self) -> i32 {
+        let v = rd_i16(self.d, self.p);
+        self.p = self.p.wrapping_add(2);
+        v
+    }
+    fn i32(&mut self) -> i32 {
+        let v = rd_i32(self.d, self.p);
+        self.p = self.p.wrapping_add(4);
+        v
+    }
+    fn u32(&mut self) -> u32 {
+        self.i32().cast_unsigned()
+    }
+    fn bool(&mut self) -> bool {
+        self.i32() != 0
+    }
+    fn pad(&mut self) {
+        while self.p % 4 != 0 {
+            self.p = self.p.wrapping_add(1);
+        }
+    }
+    fn skip(&mut self, n: usize) {
+        self.p = self.p.wrapping_add(n);
+    }
+}
+
+fn state_number(s: usize) -> i32 {
+    fixed::i32_of(s)
+}
+
+fn write_player(o: &mut Out, p: &Player) {
+    o.pad();
+    let start = o.d.len();
+    o.i32(0);
+    o.i32(p.playerstate);
+    o.b(p.cmd.forwardmove.cast_unsigned());
+    o.b(p.cmd.sidemove.cast_unsigned());
+    o.i16(p.cmd.angleturn as i32);
+    o.i16(p.cmd.consistancy as i32);
+    o.b(p.cmd.chatchar);
+    o.b(p.cmd.buttons);
+    o.i32(p.viewz);
+    o.i32(p.viewheight);
+    o.i32(p.deltaviewheight);
+    o.i32(p.bob);
+    o.i32(p.health);
+    o.i32(p.armorpoints);
+    o.i32(p.armortype);
+    for v in p.powers.iter() {
+        o.i32(*v);
+    }
+    for v in p.cards.iter() {
+        o.bool(*v);
+    }
+    o.bool(p.backpack);
+    for v in p.frags.iter() {
+        o.i32(*v);
+    }
+    o.i32(fixed::i32_of(p.readyweapon));
+    o.i32(fixed::i32_of(p.pendingweapon));
+    for v in p.weaponowned.iter() {
+        o.bool(*v);
+    }
+    for v in p.ammo.iter() {
+        o.i32(*v);
+    }
+    for v in p.maxammo.iter() {
+        o.i32(*v);
+    }
+    o.bool(p.attackdown);
+    o.bool(p.usedown);
+    o.i32(p.cheats);
+    o.i32(p.refire);
+    o.i32(p.killcount);
+    o.i32(p.itemcount);
+    o.i32(p.secretcount);
+    o.i32(0);
+    o.i32(p.damagecount);
+    o.i32(p.bonuscount);
+    o.i32(0);
+    o.i32(p.extralight);
+    o.i32(p.fixedcolormap);
+    o.i32(p.colormap);
+    for ps in p.psprites.iter() {
+        o.i32(state_number(ps.state));
+        o.i32(ps.tics);
+        o.i32(ps.sx);
+        o.i32(ps.sy);
+    }
+    o.bool(p.didsecret);
+    let _ = start;
+}
+
+fn read_player(i: &mut In, p: &mut Player) {
+    i.pad();
+    i.skip(4);
+    p.mo = NONE;
+    p.playerstate = i.i32();
+    p.cmd.forwardmove = i.b().cast_signed();
+    p.cmd.sidemove = i.b().cast_signed();
+    p.cmd.angleturn = fixed::i16_of(i.i16());
+    p.cmd.consistancy = fixed::i16_of(i.i16());
+    p.cmd.chatchar = i.b();
+    p.cmd.buttons = i.b();
+    p.viewz = i.i32();
+    p.viewheight = i.i32();
+    p.deltaviewheight = i.i32();
+    p.bob = i.i32();
+    p.health = i.i32();
+    p.armorpoints = i.i32();
+    p.armortype = i.i32();
+    let mut k: usize = 0;
+    while k < NUMPOWERS {
+        p.powers[k] = i.i32();
+        k += 1;
+    }
+    let mut k: usize = 0;
+    while k < NUMCARDS {
+        p.cards[k] = i.bool();
+        k += 1;
+    }
+    p.backpack = i.bool();
+    let mut k: usize = 0;
+    while k < MAXPLAYERS {
+        p.frags[k] = i.i32();
+        k += 1;
+    }
+    p.readyweapon = fixed::idx(i.i32());
+    p.pendingweapon = fixed::idx(i.i32());
+    let mut k: usize = 0;
+    while k < NUMWEAPONS {
+        p.weaponowned[k] = i.bool();
+        k += 1;
+    }
+    let mut k: usize = 0;
+    while k < NUMAMMO {
+        p.ammo[k] = i.i32();
+        k += 1;
+    }
+    let mut k: usize = 0;
+    while k < NUMAMMO {
+        p.maxammo[k] = i.i32();
+        k += 1;
+    }
+    p.attackdown = i.bool();
+    p.usedown = i.bool();
+    p.cheats = i.i32();
+    p.refire = i.i32();
+    p.killcount = i.i32();
+    p.itemcount = i.i32();
+    p.secretcount = i.i32();
+    i.skip(4);
+    p.message = None;
+    p.damagecount = i.i32();
+    p.bonuscount = i.i32();
+    i.skip(4);
+    p.attacker = NONE;
+    p.extralight = i.i32();
+    p.fixedcolormap = i.i32();
+    p.colormap = i.i32();
+    let mut k: usize = 0;
+    while k < 2 {
+        let st = i.i32();
+        p.psprites[k].state = if st < 0 { 0 } else { fixed::idx(st) };
+        p.psprites[k].tics = i.i32();
+        p.psprites[k].sx = i.i32();
+        p.psprites[k].sy = i.i32();
+        k += 1;
+    }
+    p.didsecret = i.bool();
+}
+
+fn write_mobj(o: &mut Out, m: &Mobj) {
+    o.b(1);
+    o.pad();
+    o.zeros(12);
+    o.i32(m.x);
+    o.i32(m.y);
+    o.i32(m.z);
+    o.zeros(8);
+    o.u32(m.angle);
+    o.i32(m.sprite);
+    o.i32(m.frame);
+    o.zeros(20);
+    o.i32(m.radius);
+    o.i32(m.height);
+    o.i32(m.momx);
+    o.i32(m.momy);
+    o.i32(m.momz);
+    o.i32(0);
+    o.i32(fixed::i32_of(m.kind));
+    o.i32(0);
+    o.i32(m.tics);
+    o.i32(state_number(m.state));
+    o.u32(m.flags);
+    o.i32(m.health);
+    o.i32(m.movedir);
+    o.i32(m.movecount);
+    o.i32(0);
+    o.i32(m.reactiontime);
+    o.i32(m.threshold);
+    o.i32(if m.player >= 0 { m.player.wrapping_add(1) } else { 0 });
+    o.i32(m.lastlook);
+    o.i16(m.spawnpoint.x as i32);
+    o.i16(m.spawnpoint.y as i32);
+    o.i16(m.spawnpoint.angle as i32);
+    o.i16(m.spawnpoint.kind as i32);
+    o.i16(m.spawnpoint.options as i32);
+    o.i32(0);
+}
+
+impl Engine {
+    /// The bytes of a saved game of the current level (spec 12 §5).
+    pub fn archive(&self) -> Vec<u8> {
+        let w = &self.w;
+        let mut o = Out { d: Vec::new() };
+        let desc = self.savedescription.as_bytes();
+        let mut k: usize = 0;
+        while k < 24 {
+            o.b(if k < desc.len() { desc[k] } else { 0 });
+            k += 1;
+        }
+        let ver = b"version 109";
+        let mut k: usize = 0;
+        while k < 16 {
+            o.b(if k < ver.len() { ver[k] } else { 0 });
+            k += 1;
+        }
+        o.b(fixed::u8_of(w.gameskill));
+        o.b(fixed::u8_of(w.gameepisode));
+        o.b(fixed::u8_of(w.gamemap));
+        let mut k: usize = 0;
+        while k < MAXPLAYERS {
+            o.b(if w.playeringame[k] { 1 } else { 0 });
+            k += 1;
+        }
+        o.b(fixed::u8_of(w.leveltime >> 16));
+        o.b(fixed::u8_of(w.leveltime >> 8));
+        o.b(fixed::u8_of(w.leveltime));
+        // Players.
+        let mut k: usize = 0;
+        while k < MAXPLAYERS {
+            if w.playeringame[k] {
+                write_player(&mut o, &w.players[k]);
+            }
+            k += 1;
+        }
+        // Map.
+        for s in w.sectors.iter() {
+            o.i16(s.floorheight >> 16);
+            o.i16(s.ceilingheight >> 16);
+            o.i16(s.floorpic);
+            o.i16(s.ceilingpic);
+            o.i16(s.lightlevel);
+            o.i16(s.special);
+            o.i16(s.tag);
+        }
+        for l in w.lines.iter() {
+            o.i16(l.flags);
+            o.i16(l.special);
+            o.i16(l.tag);
+            let mut j: usize = 0;
+            while j < 2 {
+                let sn = l.sidenum[j];
+                if sn >= 0 {
+                    if let Some(sd) = w.sides.get(sn as usize) {
+                        o.i16(sd.textureoffset >> 16);
+                        o.i16(sd.rowoffset >> 16);
+                        o.i16(sd.toptexture);
+                        o.i16(sd.bottomtexture);
+                        o.i16(sd.midtexture);
+                    }
+                }
+                j += 1;
+            }
+        }
+        // Objects.
+        for t in w.thinkers.iter() {
+            if let Thinker::Mobj(n) = t {
+                if let Some(m) = w.mobjs.get(*n as usize) {
+                    if !m.removed {
+                        write_mobj(&mut o, m);
+                    }
+                }
+            }
+        }
+        o.b(0);
+        // Movers.
+        for t in w.thinkers.iter() {
+            match t {
+                Thinker::Ceiling(n) => {
+                    if let Some(c) = w.ceilings.get(*n as usize) {
+                        if !c.removed {
+                            o.b(0);
+                            o.pad();
+                            o.zeros(8);
+                            o.i32(if c.paused { 0 } else { 1 });
+                            o.i32(c.kind);
+                            o.u32(c.sector);
+                            o.i32(c.bottomheight);
+                            o.i32(c.topheight);
+                            o.i32(c.speed);
+                            o.i32(c.crush);
+                            o.i32(c.direction);
+                            o.i32(c.tag);
+                            o.i32(c.olddirection);
+                        }
+                    }
+                }
+                Thinker::Door(n) => {
+                    if let Some(c) = w.doors.get(*n as usize) {
+                        if !c.removed {
+                            o.b(1);
+                            o.pad();
+                            o.zeros(8);
+                            o.i32(1);
+                            o.i32(c.kind);
+                            o.u32(c.sector);
+                            o.i32(c.topheight);
+                            o.i32(c.speed);
+                            o.i32(c.direction);
+                            o.i32(c.topwait);
+                            o.i32(c.topcountdown);
+                        }
+                    }
+                }
+                Thinker::Floor(n) => {
+                    if let Some(c) = w.floors.get(*n as usize) {
+                        if !c.removed {
+                            o.b(2);
+                            o.pad();
+                            o.zeros(8);
+                            o.i32(1);
+                            o.i32(c.kind);
+                            o.i32(c.crush);
+                            o.u32(c.sector);
+                            o.i32(c.direction);
+                            o.i32(c.newspecial);
+                            o.i16(c.texture);
+                            o.i32(c.floordestheight);
+                            o.i32(c.speed);
+                        }
+                    }
+                }
+                Thinker::Plat(n) => {
+                    if let Some(c) = w.plats.get(*n as usize) {
+                        if !c.removed && !c.paused {
+                            o.b(3);
+                            o.pad();
+                            o.zeros(8);
+                            o.i32(1);
+                            o.u32(c.sector);
+                            o.i32(c.speed);
+                            o.i32(c.low);
+                            o.i32(c.high);
+                            o.i32(c.wait);
+                            o.i32(c.count);
+                            o.i32(c.status);
+                            o.i32(c.oldstatus);
+                            o.i32(c.crush);
+                            o.i32(c.tag);
+                            o.i32(c.kind);
+                        }
+                    }
+                }
+                Thinker::Flash(n) => {
+                    if let Some(c) = w.flashes.get(*n as usize) {
+                        if !c.removed {
+                            o.b(4);
+                            o.pad();
+                            o.zeros(8);
+                            o.i32(1);
+                            o.u32(c.sector);
+                            o.i32(c.count);
+                            o.i32(c.maxlight);
+                            o.i32(c.minlight);
+                            o.i32(c.maxtime);
+                            o.i32(c.mintime);
+                        }
+                    }
+                }
+                Thinker::Strobe(n) => {
+                    if let Some(c) = w.strobes.get(*n as usize) {
+                        if !c.removed {
+                            o.b(5);
+                            o.pad();
+                            o.zeros(8);
+                            o.i32(1);
+                            o.u32(c.sector);
+                            o.i32(c.count);
+                            o.i32(c.minlight);
+                            o.i32(c.maxlight);
+                            o.i32(c.darktime);
+                            o.i32(c.brighttime);
+                        }
+                    }
+                }
+                Thinker::Glow(n) => {
+                    if let Some(c) = w.glows.get(*n as usize) {
+                        if !c.removed {
+                            o.b(6);
+                            o.pad();
+                            o.zeros(8);
+                            o.i32(1);
+                            o.u32(c.sector);
+                            o.i32(c.minlight);
+                            o.i32(c.maxlight);
+                            o.i32(c.direction);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        o.b(7);
+        o.b(0x1d);
+        o.d
+    }
+
+    /// File name of a slot (spec 12 §4.1).
+    pub fn savegame_name(&self, slot: i32) -> String {
+        format!("{}/doomsav{}.dsg", self.savedir, slot)
+    }
+
+    /// Writes the saved game (spec 12 §4.2 steps 3–5).
+    #[unconfined]
+    pub fn do_save_game(&mut self) -> Result<(), String> {
+        let data = self.archive();
+        if data.len() > SAVEGAMESIZE {
+            return Err(String::from("Savegame buffer overrun"));
+        }
+        let name = self.savegame_name(self.savegameslot);
+        let _ = std::fs::write(&name, &data);
+        self.savedescription = String::new();
+        let t = self.text(info::texts::T_GAME_SAVED);
+        let cp = self.w.consoleplayer;
+        self.w.player_mut(cp).message = Some(t);
+        Ok(())
+    }
+
+    /// Loads the saved game of `self.loadgame_slot` (spec 12 §6).
+    #[unconfined]
+    pub fn do_load_game(&mut self) -> Result<(), String> {
+        let name = self.savegame_name(self.loadgame_slot);
+        let data = match std::fs::read(&name) {
+            Ok(d) => d,
+            Err(_) => return Err(format!("Couldn't read file {}", name)),
+        };
+        self.unarchive(&data)
+    }
+
+    pub fn unarchive(&mut self, data: &[u8]) -> Result<(), String> {
+        let mut i = In { d: data, p: 24 };
+        // The version text is compared as text, up to its ending zero (spec 12 §6.1 step 2).
+        let ver = b"version 109";
+        let mut k: usize = 0;
+        while k <= ver.len() {
+            let want = if k < ver.len() { ver[k] } else { 0 };
+            if rd_u8(data, 24 + k) != want {
+                return Ok(());
+            }
+            k += 1;
+        }
+        i.skip(16);
+        let skill = i.b() as i32;
+        let episode = i.b() as i32;
+        let map = i.b() as i32;
+        let mut k: usize = 0;
+        while k < MAXPLAYERS {
+            self.w.playeringame[k] = i.b() != 0;
+            k += 1;
+        }
+        // The skill of the file is already in force (spec 12 §6.2).
+        self.w.gameskill = skill;
+        self.prev_skill = skill;
+        self.init_new(skill, episode, map)?;
+        let a = i.b() as i32;
+        let b = i.b() as i32;
+        let c = i.b() as i32;
+        self.w.leveltime = (a << 16) | (b << 8) | c;
+        let mut k: usize = 0;
+        while k < MAXPLAYERS {
+            if self.w.playeringame[k] {
+                read_player(&mut i, &mut self.w.players[k]);
+            }
+            k += 1;
+        }
+        // Map.
+        let mut s: usize = 0;
+        while s < self.w.sectors.len() {
+            let fh = i.i16();
+            let ch = i.i16();
+            let fp = i.i16();
+            let cpic = i.i16();
+            let ll = i.i16();
+            let sp = i.i16();
+            let tg = i.i16();
+            let sec = &mut self.w.sectors[s];
+            sec.floorheight = fh.wrapping_shl(16);
+            sec.ceilingheight = ch.wrapping_shl(16);
+            sec.floorpic = fp;
+            sec.ceilingpic = cpic;
+            sec.lightlevel = ll;
+            sec.special = sp;
+            sec.tag = tg;
+            sec.specialdata = NONE;
+            sec.soundtarget = NONE;
+            sec.soundtraversed = 0;
+            s += 1;
+        }
+        let mut l: usize = 0;
+        while l < self.w.lines.len() {
+            let fl = i.i16();
+            let spc = i.i16();
+            let tg = i.i16();
+            let sides = {
+                let line = &mut self.w.lines[l];
+                line.flags = fl;
+                line.special = spc;
+                line.tag = tg;
+                line.sidenum
+            };
+            let mut j: usize = 0;
+            while j < 2 {
+                let sn = sides[j];
+                if sn >= 0 {
+                    let to = i.i16();
+                    let ro = i.i16();
+                    let tt = i.i16();
+                    let bt = i.i16();
+                    let mt = i.i16();
+                    if let Some(sd) = self.w.sides.get_mut(sn as usize) {
+                        sd.textureoffset = to.wrapping_shl(16);
+                        sd.rowoffset = ro.wrapping_shl(16);
+                        sd.toptexture = tt;
+                        sd.bottomtexture = bt;
+                        sd.midtexture = mt;
+                    }
+                }
+                j += 1;
+            }
+            l += 1;
+        }
+        // Remove all objects and movers of the fresh level (spec 12 §6.1 step 8).
+        let old: Vec<Thinker> = self.w.thinkers.clone();
+        for t in old.iter() {
+            match t {
+                Thinker::Mobj(n) => {
+                    let removed = self.w.mo(*n).removed;
+                    if !removed {
+                        game::mobj::p_remove_mobj(&mut self.w, *n);
+                    }
+                }
+                _ => {}
+            }
+        }
+        self.w.thinkers = Vec::new();
+        self.w.activeceilings = Vec::new();
+        self.w.activeplats = Vec::new();
+        // Objects.
+        loop {
+            let kind = i.b();
+            if kind == 0 {
+                break;
+            }
+            if kind != 1 {
+                return Err(format!("Unknown tclass {} in savegame", kind));
+            }
+            i.pad();
+            i.skip(12);
+            let x = i.i32();
+            let y = i.i32();
+            let z = i.i32();
+            i.skip(8);
+            let angle = i.u32();
+            let sprite = i.i32();
+            let frame = i.i32();
+            i.skip(20);
+            let radius = i.i32();
+            let height = i.i32();
+            let momx = i.i32();
+            let momy = i.i32();
+            let momz = i.i32();
+            i.skip(4);
+            let mkind = fixed::idx(i.i32());
+            i.skip(4);
+            let tics = i.i32();
+            let state = fixed::idx(i.i32());
+            let flags = i.u32();
+            let health = i.i32();
+            let movedir = i.i32();
+            let movecount = i.i32();
+            i.skip(4);
+            let reactiontime = i.i32();
+            let threshold = i.i32();
+            let player = i.i32();
+            let lastlook = i.i32();
+            let sx = fixed::i16_of(i.i16());
+            let sy = fixed::i16_of(i.i16());
+            let sa = fixed::i16_of(i.i16());
+            let sk = fixed::i16_of(i.i16());
+            let so = fixed::i16_of(i.i16());
+            i.skip(4);
+            let m = Mobj {
+                x,
+                y,
+                z,
+                snext: NONE,
+                sprev: NONE,
+                bnext: NONE,
+                bprev: NONE,
+                angle,
+                sprite,
+                frame,
+                subsector: NONE,
+                floorz: 0,
+                ceilingz: 0,
+                radius,
+                height,
+                momx,
+                momy,
+                momz,
+                validcount: 0,
+                kind: mkind,
+                tics,
+                state,
+                flags,
+                health,
+                movedir,
+                movecount,
+                target: NONE,
+                reactiontime,
+                threshold,
+                player: player.wrapping_sub(1),
+                lastlook,
+                spawnpoint: MapThing { x: sx, y: sy, angle: sa, kind: sk, options: so },
+                tracer: NONE,
+                removed: false,
+            };
+            let id = fixed::u32_of(self.w.mobjs.len());
+            self.w.mobjs.push(m);
+            game::maputl::p_set_thing_position(&mut self.w, id);
+            let ss = game::maputl::r_point_in_subsector(&self.w, x, y);
+            let sec = match self.w.subsectors.get(ss as usize) {
+                Some(s) => s.sector,
+                None => 0,
+            };
+            let (fz, cz) = {
+                let s = self.w.sector(sec);
+                (s.floorheight, s.ceilingheight)
+            };
+            let mm = self.w.mo_mut(id);
+            mm.floorz = fz;
+            mm.ceilingz = cz;
+            self.w.thinkers.push(Thinker::Mobj(id));
+            if player > 0 && player <= 4 {
+                let p = (player - 1) as usize;
+                self.w.players[p].mo = id;
+            }
+        }
+        // Movers.
+        loop {
+            let kind = i.b();
+            if kind == 7 {
+                break;
+            }
+            i.pad();
+            i.skip(8);
+            let active = i.i32() != 0;
+            match kind {
+                0 => {
+                    let c = Ceiling {
+                        kind: i.i32(),
+                        sector: i.u32(),
+                        bottomheight: i.i32(),
+                        topheight: i.i32(),
+                        speed: i.i32(),
+                        crush: i.i32(),
+                        direction: i.i32(),
+                        tag: i.i32(),
+                        olddirection: i.i32(),
+                        paused: !active,
+                        removed: false,
+                    };
+                    let sec = c.sector;
+                    let n = fixed::u32_of(self.w.ceilings.len());
+                    self.w.ceilings.push(c);
+                    self.w.sector_mut(sec).specialdata = n;
+                    self.w.activeceilings.push(n);
+                    self.w.thinkers.push(Thinker::Ceiling(n));
+                }
+                1 => {
+                    let c = Door {
+                        kind: i.i32(),
+                        sector: i.u32(),
+                        topheight: i.i32(),
+                        speed: i.i32(),
+                        direction: i.i32(),
+                        topwait: i.i32(),
+                        topcountdown: i.i32(),
+                        removed: false,
+                    };
+                    let sec = c.sector;
+                    let n = fixed::u32_of(self.w.doors.len());
+                    self.w.doors.push(c);
+                    self.w.sector_mut(sec).specialdata = n;
+                    self.w.thinkers.push(Thinker::Door(n));
+                }
+                2 => {
+                    let kind2 = i.i32();
+                    let crush = i.i32();
+                    let sector = i.u32();
+                    let direction = i.i32();
+                    let newspecial = i.i32();
+                    let texture = i.i16();
+                    let dest = i.i32();
+                    let speed = i.i32();
+                    let c = Floor { kind: kind2, crush, sector, direction, newspecial, texture, floordestheight: dest, speed, removed: false };
+                    let n = fixed::u32_of(self.w.floors.len());
+                    self.w.floors.push(c);
+                    self.w.sector_mut(sector).specialdata = n;
+                    self.w.thinkers.push(Thinker::Floor(n));
+                }
+                3 => {
+                    let c = Plat {
+                        sector: i.u32(),
+                        speed: i.i32(),
+                        low: i.i32(),
+                        high: i.i32(),
+                        wait: i.i32(),
+                        count: i.i32(),
+                        status: i.i32(),
+                        oldstatus: i.i32(),
+                        crush: i.i32(),
+                        tag: i.i32(),
+                        kind: i.i32(),
+                        paused: !active,
+                        removed: false,
+                    };
+                    let sec = c.sector;
+                    let n = fixed::u32_of(self.w.plats.len());
+                    self.w.plats.push(c);
+                    self.w.sector_mut(sec).specialdata = n;
+                    self.w.activeplats.push(n);
+                    self.w.thinkers.push(Thinker::Plat(n));
+                }
+                4 => {
+                    let c = LightFlash {
+                        sector: i.u32(),
+                        count: i.i32(),
+                        maxlight: i.i32(),
+                        minlight: i.i32(),
+                        maxtime: i.i32(),
+                        mintime: i.i32(),
+                        removed: false,
+                    };
+                    let n = fixed::u32_of(self.w.flashes.len());
+                    self.w.flashes.push(c);
+                    self.w.thinkers.push(Thinker::Flash(n));
+                }
+                5 => {
+                    let c = Strobe {
+                        sector: i.u32(),
+                        count: i.i32(),
+                        minlight: i.i32(),
+                        maxlight: i.i32(),
+                        darktime: i.i32(),
+                        brighttime: i.i32(),
+                        removed: false,
+                    };
+                    let n = fixed::u32_of(self.w.strobes.len());
+                    self.w.strobes.push(c);
+                    self.w.thinkers.push(Thinker::Strobe(n));
+                }
+                6 => {
+                    let c = Glow { sector: i.u32(), minlight: i.i32(), maxlight: i.i32(), direction: i.i32(), removed: false };
+                    let n = fixed::u32_of(self.w.glows.len());
+                    self.w.glows.push(c);
+                    self.w.thinkers.push(Thinker::Glow(n));
+                }
+                _ => return Err(format!("P_UnarchiveSpecials:Unknown tclass {} in savegame", kind)),
+            }
+        }
+        if i.b() != 0x1d {
+            return Err(String::from("Bad savegame"));
+        }
+        Ok(())
+    }
+}

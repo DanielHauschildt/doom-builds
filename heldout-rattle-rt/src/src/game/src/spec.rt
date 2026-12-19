@@ -1,0 +1,806 @@
+//! Line and sector specials, animations, level timer (spec chapter 08). OWNER: agent B.
+//! Also the shared sector helpers (§0.2), moving a plane (§5.1) and the attached mover (§0.3).
+use crate::level::GfxNames;
+use crate::snd::{start_sound, SoundOrigin};
+use crate::wad::{rd_i16, rd_i32, uidx, Wad};
+use crate::world::*;
+use fixed::{FRACUNIT, MAXINT};
+use info::sounds;
+
+// ---------------------------------------------------------------------------------------------
+// Small helpers.
+
+/// A list position as a 32-bit number (lists stay far below 2^28 entries).
+pub fn idx32(n: usize) -> u32 {
+    if n < 0x1000_0000 {
+        n as u32
+    } else {
+        panic!("too many entries")
+    }
+}
+
+/// Sector of an object's center.
+pub fn mobj_sector(w: &World, mo: u32) -> u32 {
+    let ss = w.mo(mo).subsector;
+    match w.subsectors.get(ss as usize) {
+        Some(s) => s.sector,
+        None => panic!("bad subsector number"),
+    }
+}
+
+/// Sector of side `sidenum` (a line's side number), or NONE for -1.
+pub fn side_sector(w: &World, sidenum: i32) -> u32 {
+    if sidenum < 0 {
+        return NONE;
+    }
+    w.side(sidenum.cast_unsigned()).sector
+}
+
+/// Spec 13 #32 aside, lines of sector `s` are positions 0 .. line_count.
+pub fn sector_line_count(w: &World, s: u32) -> u32 {
+    w.sector(s).line_count
+}
+
+// ---------------------------------------------------------------------------------------------
+// Attached movers (spec 08 §0.3). `Sector::specialdata` holds NONE or a code: kind << 28 | number.
+
+pub const SD_DOOR: u32 = 1;
+pub const SD_FLOOR: u32 = 2;
+pub const SD_CEILING: u32 = 3;
+pub const SD_PLAT: u32 = 4;
+
+/// The value of `Sector::specialdata` for an attached mover (also used when loading saved games).
+pub fn attach_code(t: Thinker) -> u32 {
+    match t {
+        Thinker::Door(n) => (SD_DOOR << 28) | (n & 0x0fff_ffff),
+        Thinker::Floor(n) => (SD_FLOOR << 28) | (n & 0x0fff_ffff),
+        Thinker::Ceiling(n) => (SD_CEILING << 28) | (n & 0x0fff_ffff),
+        Thinker::Plat(n) => (SD_PLAT << 28) | (n & 0x0fff_ffff),
+        _ => NONE,
+    }
+}
+
+/// Attaches mover `t` to sector `s`.
+pub fn attach(w: &mut World, s: u32, t: Thinker) {
+    w.sector_mut(s).specialdata = attach_code(t);
+}
+
+/// Ends the attachment of sector `s`.
+pub fn detach(w: &mut World, s: u32) {
+    w.sector_mut(s).specialdata = NONE;
+}
+
+pub fn has_mover(w: &World, s: u32) -> bool {
+    w.sector(s).specialdata != NONE
+}
+
+// ---------------------------------------------------------------------------------------------
+// Heights taken from the neighbors (spec 08 §0.2).
+
+/// The neighbor across line `line` of sector `sec`, or NONE (spec 08 §0.1).
+pub fn get_next_sector(w: &World, line: u32, sec: u32) -> u32 {
+    let l = w.line(line);
+    if (l.flags & ML_TWOSIDED) == 0 {
+        return NONE;
+    }
+    if l.frontsector == sec {
+        return l.backsector;
+    }
+    l.frontsector
+}
+
+pub fn p_find_lowest_floor_surrounding(w: &World, sec: u32) -> i32 {
+    let mut floor = w.sector(sec).floorheight;
+    let n = sector_line_count(w, sec);
+    let mut i: u32 = 0;
+    while i < n {
+        let other = get_next_sector(w, w.sector_line(sec, i), sec);
+        if other != NONE {
+            let h = w.sector(other).floorheight;
+            if h < floor {
+                floor = h;
+            }
+        }
+        i += 1;
+    }
+    floor
+}
+
+pub fn p_find_highest_floor_surrounding(w: &World, sec: u32) -> i32 {
+    let mut floor: i32 = -500 * FRACUNIT;
+    let n = sector_line_count(w, sec);
+    let mut i: u32 = 0;
+    while i < n {
+        let other = get_next_sector(w, w.sector_line(sec, i), sec);
+        if other != NONE {
+            let h = w.sector(other).floorheight;
+            if h > floor {
+                floor = h;
+            }
+        }
+        i += 1;
+    }
+    floor
+}
+
+/// Next higher floor with the overflow emulation of spec 08 §0.2 / 13 #9.
+pub fn p_find_next_highest_floor(w: &World, sec: u32, currentheight: i32) -> i32 {
+    let mut height = currentheight;
+    let mut list: Vec<i32> = Vec::new();
+    let n = sector_line_count(w, sec);
+    let mut i: u32 = 0;
+    while i < n {
+        let other = get_next_sector(w, w.sector_line(sec, i), sec);
+        if other != NONE {
+            let h = w.sector(other).floorheight;
+            if h > height {
+                if list.len() == 21 {
+                    height = h;
+                } else if list.len() >= 22 {
+                    panic!("Sector with more than 22 adjoining sectors. Vanilla will crash here");
+                }
+                list.push(h);
+            }
+        }
+        i += 1;
+    }
+    if list.len() == 0 {
+        if (w.gameversion as i32) <= (GameVersion::V1_2 as i32) {
+            return 0;
+        }
+        return currentheight;
+    }
+    let mut min = list[0];
+    let mut k: usize = 1;
+    while k < list.len() {
+        if list[k] < min {
+            min = list[k];
+        }
+        k += 1;
+    }
+    min
+}
+
+pub fn p_find_lowest_ceiling_surrounding(w: &World, sec: u32) -> i32 {
+    let mut height: i32 = MAXINT;
+    let n = sector_line_count(w, sec);
+    let mut i: u32 = 0;
+    while i < n {
+        let other = get_next_sector(w, w.sector_line(sec, i), sec);
+        if other != NONE {
+            let h = w.sector(other).ceilingheight;
+            if h < height {
+                height = h;
+            }
+        }
+        i += 1;
+    }
+    height
+}
+
+pub fn p_find_highest_ceiling_surrounding(w: &World, sec: u32) -> i32 {
+    let mut height: i32 = 0;
+    let n = sector_line_count(w, sec);
+    let mut i: u32 = 0;
+    while i < n {
+        let other = get_next_sector(w, w.sector_line(sec, i), sec);
+        if other != NONE {
+            let h = w.sector(other).ceilingheight;
+            if h > height {
+                height = h;
+            }
+        }
+        i += 1;
+    }
+    height
+}
+
+/// Darkest light: the lowest of `max` and the neighbors' lights.
+pub fn p_find_min_surrounding_light(w: &World, sec: u32, max: i32) -> i32 {
+    let mut min = max;
+    let n = sector_line_count(w, sec);
+    let mut i: u32 = 0;
+    while i < n {
+        let other = get_next_sector(w, w.sector_line(sec, i), sec);
+        if other != NONE {
+            let l = w.sector(other).lightlevel;
+            if l < min {
+                min = l;
+            }
+        }
+        i += 1;
+    }
+    min
+}
+
+/// The next sector after `start` (or from the first, if `start` is NONE) whose tag is `tag`; NONE if none.
+pub fn p_find_sector_from_tag(w: &World, tag: i32, start: u32) -> u32 {
+    let mut i: usize = if start == NONE { 0 } else { (start as usize).wrapping_add(1) };
+    while i < w.sectors.len() {
+        if w.sectors[i].tag == tag {
+            return idx32(i);
+        }
+        i += 1;
+    }
+    NONE
+}
+
+// ---------------------------------------------------------------------------------------------
+// Moving a floor or ceiling (spec 08 §5.1).
+
+#[derive(Drop, Clone, Copy, PartialEq, Eq)]
+pub enum MoveResult {
+    Moved,
+    Crushed,
+    PastDest,
+}
+
+fn set_plane(w: &mut World, sector: u32, ceiling: bool, h: i32) {
+    let s = w.sector_mut(sector);
+    if ceiling {
+        s.ceilingheight = h;
+    } else {
+        s.floorheight = h;
+    }
+}
+
+fn plane(w: &World, sector: u32, ceiling: bool) -> i32 {
+    let s = w.sector(sector);
+    if ceiling { s.ceilingheight } else { s.floorheight }
+}
+
+/// Moves the floor (`ceiling` false) or ceiling of `sector` by `speed` toward `dest` in `direction` (1 up,
+/// -1 down) with crushing value `crush`.
+pub fn t_move_plane(w: &mut World, sector: u32, speed: i32, dest: i32, crush: i32, ceiling: bool, direction: i32) -> MoveResult {
+    let crunch = crush != 0;
+    let lastpos = plane(w, sector, ceiling);
+    if direction == -1 {
+        if lastpos.wrapping_sub(speed) < dest {
+            set_plane(w, sector, ceiling, dest);
+            if crate::map::p_change_sector(w, sector, crunch) {
+                set_plane(w, sector, ceiling, lastpos);
+                crate::map::p_change_sector(w, sector, crunch);
+            }
+            return MoveResult::PastDest;
+        }
+        set_plane(w, sector, ceiling, lastpos.wrapping_sub(speed));
+        if crate::map::p_change_sector(w, sector, crunch) {
+            if ceiling && crush == 1 {
+                return MoveResult::Crushed;
+            }
+            set_plane(w, sector, ceiling, lastpos);
+            crate::map::p_change_sector(w, sector, crunch);
+            return MoveResult::Crushed;
+        }
+    } else if direction == 1 {
+        if lastpos.wrapping_add(speed) > dest {
+            set_plane(w, sector, ceiling, dest);
+            if crate::map::p_change_sector(w, sector, crunch) {
+                set_plane(w, sector, ceiling, lastpos);
+                crate::map::p_change_sector(w, sector, crunch);
+            }
+            return MoveResult::PastDest;
+        }
+        set_plane(w, sector, ceiling, lastpos.wrapping_add(speed));
+        let flag = crate::map::p_change_sector(w, sector, crunch);
+        if flag && !ceiling {
+            if crush == 1 {
+                return MoveResult::Crushed;
+            }
+            set_plane(w, sector, ceiling, lastpos);
+            crate::map::p_change_sector(w, sector, crunch);
+            return MoveResult::Crushed;
+        }
+    }
+    MoveResult::Moved
+}
+
+// ---------------------------------------------------------------------------------------------
+// Exits (spec 08 §2.5, 01 §6.1).
+
+pub fn g_exit_level(w: &mut World) {
+    w.secretexit = false;
+    w.gameaction = GameAction::Completed;
+}
+
+pub fn g_secret_exit_level(w: &mut World) {
+    w.secretexit = true;
+    w.gameaction = GameAction::Completed;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Crossing and shooting lines (spec 08 §1.1, §1.3, §2).
+
+fn is_player(w: &World, mo: u32) -> bool {
+    w.mo(mo).player >= 0
+}
+
+/// An object crossed special line `line` from side `side` (spec 08 §1.1).
+pub fn p_cross_special_line(w: &mut World, line: u32, side: i32, thing: u32) {
+    use crate::ceiling::*;
+    use crate::doors::*;
+    use crate::floor::*;
+    use crate::plats::*;
+    let special = w.line(line).special;
+    let tag = w.line(line).tag;
+    let player = is_player(w, thing);
+    if (w.gameversion as i32) <= (GameVersion::V1_2 as i32) {
+        if special > 98 && special != 104 {
+            return;
+        }
+    } else if !player {
+        let k = w.mo(thing).kind;
+        if k == info::things::MT_ROCKET
+            || k == info::things::MT_PLASMA_SHOT
+            || k == info::things::MT_BFG_SHOT
+            || k == info::things::MT_IMP_SHOT
+            || k == info::things::MT_CACODEMON_SHOT
+            || k == info::things::MT_BARON_SHOT
+        {
+            return;
+        }
+    }
+    if !player {
+        let ok = special == 39 || special == 97 || special == 125 || special == 126 || special == 4 || special == 10 || special == 88;
+        if !ok {
+            return;
+        }
+    }
+    let mut once = true;
+    match special {
+        2 => { ev_do_door(w, tag, DOOR_OPEN); }
+        3 => { ev_do_door(w, tag, DOOR_CLOSE); }
+        4 => { ev_do_door(w, tag, DOOR_NORMAL); }
+        5 => { ev_do_floor(w, line, FLOOR_RAISE); }
+        6 => { ev_do_ceiling(w, tag, CEIL_FAST_CRUSH_RAISE); }
+        8 => { ev_build_stairs(w, tag, false); }
+        10 => { ev_do_plat(w, line, PLAT_DOWN_WAIT_UP_STAY, 0); }
+        12 => { crate::lights::ev_light_turn_on(w, tag, 0); }
+        13 => { crate::lights::ev_light_turn_on(w, tag, 255); }
+        16 => { ev_do_door(w, tag, DOOR_CLOSE30_THEN_OPEN); }
+        17 => { crate::lights::ev_start_light_strobing(w, tag); }
+        19 => { ev_do_floor(w, line, FLOOR_LOWER); }
+        22 => { ev_do_plat(w, line, PLAT_RAISE_NEAREST_CHANGE, 0); }
+        25 => { ev_do_ceiling(w, tag, CEIL_CRUSH_RAISE); }
+        30 => { ev_do_floor(w, line, FLOOR_RAISE_TO_TEXTURE); }
+        35 => { crate::lights::ev_light_turn_on(w, tag, 35); }
+        36 => { ev_do_floor(w, line, FLOOR_TURBO_LOWER); }
+        37 => { ev_do_floor(w, line, FLOOR_LOWER_AND_CHANGE); }
+        38 => { ev_do_floor(w, line, FLOOR_LOWER_TO_LOWEST); }
+        39 => { crate::telept::ev_teleport(w, line, side, thing); }
+        40 => {
+            ev_do_ceiling(w, tag, CEIL_RAISE_TO_HIGHEST);
+            ev_do_floor(w, line, FLOOR_LOWER_TO_LOWEST);
+        }
+        44 => { ev_do_ceiling(w, tag, CEIL_LOWER_AND_CRUSH); }
+        52 => {
+            g_exit_level(w);
+            once = false;
+        }
+        53 => { ev_do_plat(w, line, PLAT_PERPETUAL, 0); }
+        54 => { ev_stop_plat(w, tag); }
+        56 => { ev_do_floor(w, line, FLOOR_RAISE_CRUSH); }
+        57 => { ev_ceiling_crush_stop(w, tag); }
+        58 => { ev_do_floor(w, line, FLOOR_RAISE_24); }
+        59 => { ev_do_floor(w, line, FLOOR_RAISE_24_CHANGE); }
+        104 => { crate::lights::ev_turn_tag_lights_off(w, tag); }
+        108 => { ev_do_door(w, tag, DOOR_BLAZE_RAISE); }
+        109 => { ev_do_door(w, tag, DOOR_BLAZE_OPEN); }
+        100 => { ev_build_stairs(w, tag, true); }
+        110 => { ev_do_door(w, tag, DOOR_BLAZE_CLOSE); }
+        119 => { ev_do_floor(w, line, FLOOR_RAISE_TO_NEAREST); }
+        121 => { ev_do_plat(w, line, PLAT_BLAZE_DWUS, 0); }
+        124 => {
+            g_secret_exit_level(w);
+            once = false;
+        }
+        125 => {
+            if !player {
+                crate::telept::ev_teleport(w, line, side, thing);
+            } else {
+                once = false;
+            }
+        }
+        130 => { ev_do_floor(w, line, FLOOR_RAISE_TURBO); }
+        141 => { ev_do_ceiling(w, tag, CEIL_SILENT_CRUSH_RAISE); }
+        // Again.
+        72 | 73 | 74 | 75 | 76 | 77 | 79 | 80 | 81 | 82 | 83 | 84 | 86 | 87 | 88 | 89 | 90 | 91 | 92 | 93 | 94 | 95 | 96
+        | 97 | 98 | 105 | 106 | 107 | 120 | 126 | 128 | 129 => {
+            once = false;
+            cross_again(w, line, special, tag, side, thing, player);
+        }
+        _ => {
+            once = false;
+        }
+    }
+    if once {
+        w.line_mut(line).special = 0;
+    }
+}
+
+fn cross_again(w: &mut World, line: u32, special: i32, tag: i32, side: i32, thing: u32, player: bool) {
+    use crate::ceiling::*;
+    use crate::doors::*;
+    use crate::floor::*;
+    use crate::plats::*;
+    match special {
+        72 => { ev_do_ceiling(w, tag, CEIL_LOWER_AND_CRUSH); }
+        73 => { ev_do_ceiling(w, tag, CEIL_CRUSH_RAISE); }
+        74 => { ev_ceiling_crush_stop(w, tag); }
+        75 => { ev_do_door(w, tag, DOOR_CLOSE); }
+        76 => { ev_do_door(w, tag, DOOR_CLOSE30_THEN_OPEN); }
+        77 => { ev_do_ceiling(w, tag, CEIL_FAST_CRUSH_RAISE); }
+        79 => { crate::lights::ev_light_turn_on(w, tag, 35); }
+        80 => { crate::lights::ev_light_turn_on(w, tag, 0); }
+        81 => { crate::lights::ev_light_turn_on(w, tag, 255); }
+        82 => { ev_do_floor(w, line, FLOOR_LOWER_TO_LOWEST); }
+        83 => { ev_do_floor(w, line, FLOOR_LOWER); }
+        84 => { ev_do_floor(w, line, FLOOR_LOWER_AND_CHANGE); }
+        86 => { ev_do_door(w, tag, DOOR_OPEN); }
+        87 => { ev_do_plat(w, line, PLAT_PERPETUAL, 0); }
+        88 => { ev_do_plat(w, line, PLAT_DOWN_WAIT_UP_STAY, 0); }
+        89 => { ev_stop_plat(w, tag); }
+        90 => { ev_do_door(w, tag, DOOR_NORMAL); }
+        91 => { ev_do_floor(w, line, FLOOR_RAISE); }
+        92 => { ev_do_floor(w, line, FLOOR_RAISE_24); }
+        93 => { ev_do_floor(w, line, FLOOR_RAISE_24_CHANGE); }
+        94 => { ev_do_floor(w, line, FLOOR_RAISE_CRUSH); }
+        95 => { ev_do_plat(w, line, PLAT_RAISE_NEAREST_CHANGE, 0); }
+        96 => { ev_do_floor(w, line, FLOOR_RAISE_TO_TEXTURE); }
+        97 => { crate::telept::ev_teleport(w, line, side, thing); }
+        98 => { ev_do_floor(w, line, FLOOR_TURBO_LOWER); }
+        105 => { ev_do_door(w, tag, DOOR_BLAZE_RAISE); }
+        106 => { ev_do_door(w, tag, DOOR_BLAZE_OPEN); }
+        107 => { ev_do_door(w, tag, DOOR_BLAZE_CLOSE); }
+        120 => { ev_do_plat(w, line, PLAT_BLAZE_DWUS, 0); }
+        126 => {
+            if !player {
+                crate::telept::ev_teleport(w, line, side, thing);
+            }
+        }
+        128 => { ev_do_floor(w, line, FLOOR_RAISE_TO_NEAREST); }
+        129 => { ev_do_floor(w, line, FLOOR_RAISE_TURBO); }
+        _ => {}
+    }
+}
+
+/// A shot hit special line `line` (spec 08 §1.3).
+pub fn p_shoot_special_line(w: &mut World, thing: u32, line: u32) {
+    let special = w.line(line).special;
+    if !is_player(w, thing) && special != 46 {
+        return;
+    }
+    let tag = w.line(line).tag;
+    match special {
+        24 => {
+            crate::floor::ev_do_floor(w, line, crate::floor::FLOOR_RAISE);
+            crate::switch::p_change_switch_texture(w, line, false);
+        }
+        46 => {
+            crate::doors::ev_do_door(w, tag, crate::doors::DOOR_OPEN);
+            crate::switch::p_change_switch_texture(w, line, true);
+        }
+        47 => {
+            crate::plats::ev_do_plat(w, line, crate::plats::PLAT_RAISE_NEAREST_CHANGE, 0);
+            crate::switch::p_change_switch_texture(w, line, false);
+        }
+        _ => {}
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Standing in a special sector (spec 08 §3.2).
+
+/// A player stands in a special sector (spec 08 §3.2).
+pub fn p_player_in_special_sector(w: &mut World, player: usize) {
+    let mo = w.player(player).mo;
+    if mo == NONE {
+        return;
+    }
+    let sec = mobj_sector(w, mo);
+    if w.mo(mo).z != w.sector(sec).floorheight {
+        return;
+    }
+    let special = w.sector(sec).special;
+    if special == 0 {
+        return;
+    }
+    let tic32 = (w.leveltime & 0x1f) == 0;
+    match special {
+        5 => {
+            if w.player(player).powers[PW_IRONFEET] == 0 && tic32 {
+                crate::inter::p_damage_mobj(w, mo, NONE, NONE, 10);
+            }
+        }
+        7 => {
+            if w.player(player).powers[PW_IRONFEET] == 0 && tic32 {
+                crate::inter::p_damage_mobj(w, mo, NONE, NONE, 5);
+            }
+        }
+        4 | 16 => {
+            let hurt = if w.player(player).powers[PW_IRONFEET] == 0 { true } else { w.p_random() < 5 };
+            if hurt && tic32 {
+                crate::inter::p_damage_mobj(w, mo, NONE, NONE, 20);
+            }
+        }
+        9 => {
+            let p = w.player_mut(player);
+            p.secretcount = p.secretcount.wrapping_add(1);
+            w.sector_mut(sec).special = 0;
+        }
+        11 => {
+            let p = w.player_mut(player);
+            p.cheats = p.cheats & !CF_GODMODE;
+            if tic32 {
+                crate::inter::p_damage_mobj(w, mo, NONE, NONE, 20);
+            }
+            if w.player(player).health <= 10 {
+                g_exit_level(w);
+            }
+        }
+        _ => {
+            panic!("P_PlayerInSpecialSector: unknown special {}", special);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// End of a tic (spec 08 §1 step 3, §10, §11).
+
+/// End of tic: level timer, animations, scrolling walls, switches (spec 08 §1 step 3).
+pub fn p_update_specials(w: &mut World) {
+    // Level timer.
+    if w.leveltimer {
+        w.leveltimecount = w.leveltimecount.wrapping_sub(1);
+        if w.leveltimecount == 0 {
+            g_exit_level(w);
+        }
+    }
+    // Animated textures and flats.
+    let mut a: usize = 0;
+    while a < w.anims.len() {
+        let anim = w.anims[a];
+        if anim.speed != 0 && anim.numpics > 0 {
+            let t = w.leveltime.wrapping_div(anim.speed);
+            let mut i = anim.basepic;
+            let end = anim.basepic.wrapping_add(anim.numpics);
+            while i < end {
+                let pic = anim.basepic.wrapping_add(t.wrapping_add(i).wrapping_rem(anim.numpics));
+                if anim.istexture {
+                    if let Some(x) = w.texturetranslation.get_mut(uidx(i)) {
+                        *x = pic;
+                    }
+                } else if let Some(x) = w.flattranslation.get_mut(uidx(i)) {
+                    *x = pic;
+                }
+                i = i.wrapping_add(1);
+            }
+        }
+        a += 1;
+    }
+    // Scrolling walls.
+    let mut k: usize = 0;
+    while k < w.linespeciallist.len() {
+        let l = w.linespeciallist[k];
+        if w.line(l).special == 48 {
+            let sd = w.line(l).sidenum[0];
+            if sd >= 0 {
+                let s = w.side_mut(sd.cast_unsigned());
+                s.textureoffset = s.textureoffset.wrapping_add(FRACUNIT);
+            }
+        }
+        k += 1;
+    }
+    // Switches that return.
+    let mut b: usize = 0;
+    while b < w.buttonlist.len() {
+        if w.buttonlist[b].btimer != 0 {
+            w.buttonlist[b].btimer = w.buttonlist[b].btimer.wrapping_sub(1);
+            if w.buttonlist[b].btimer == 0 {
+                let bt = w.buttonlist[b];
+                let sd = w.line(bt.line).sidenum[0];
+                if sd >= 0 {
+                    let s = w.side_mut(sd.cast_unsigned());
+                    if bt.where_ == 0 {
+                        s.toptexture = bt.btexture;
+                    } else if bt.where_ == 1 {
+                        s.midtexture = bt.btexture;
+                    } else if bt.where_ == 2 {
+                        s.bottomtexture = bt.btexture;
+                    }
+                }
+                start_sound(w, SoundOrigin::Button(idx32(b)), sounds::SFX_SWTCHN);
+                if let Some(x) = w.buttonlist.get_mut(b) {
+                    *x = Button::empty();
+                }
+            }
+        }
+        b += 1;
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Start of a level (spec 08 §12).
+
+/// Start of level: sector and line specials (spec 08 §12).
+pub fn p_spawn_specials(w: &mut World) {
+    // Level timer.
+    w.leveltimer = false;
+    if w.deathmatch != 0 && w.timelimit > 0 {
+        w.leveltimer = true;
+        w.leveltimecount = w.timelimit.wrapping_mul(2100);
+    }
+    // Sectors.
+    let mut i: usize = 0;
+    while i < w.sectors.len() {
+        let s = idx32(i);
+        let special = w.sectors[i].special;
+        match special {
+            1 => crate::lights::p_spawn_light_flash(w, s),
+            2 => crate::lights::p_spawn_strobe_flash(w, s, crate::lights::FASTDARK, false),
+            3 => crate::lights::p_spawn_strobe_flash(w, s, crate::lights::SLOWDARK, false),
+            4 => {
+                crate::lights::p_spawn_strobe_flash(w, s, crate::lights::FASTDARK, false);
+                w.sector_mut(s).special = 4;
+            }
+            8 => crate::lights::p_spawn_glowing_light(w, s),
+            9 => {
+                w.totalsecret = w.totalsecret.wrapping_add(1);
+            }
+            10 => crate::doors::p_spawn_door_close_in_30(w, s),
+            12 => crate::lights::p_spawn_strobe_flash(w, s, crate::lights::SLOWDARK, true),
+            13 => crate::lights::p_spawn_strobe_flash(w, s, crate::lights::FASTDARK, true),
+            14 => crate::doors::p_spawn_door_raise_in_5_mins(w, s),
+            17 => {
+                if (w.gameversion as i32) > (GameVersion::V1_2 as i32) {
+                    crate::lights::p_spawn_fire_flicker(w, s);
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    // Scrolling walls.
+    let limit: usize = if (w.gameversion as i32) <= (GameVersion::V1_2 as i32) { 66 } else { 64 };
+    w.linespeciallist = Vec::new();
+    let mut l: usize = 0;
+    while l < w.lines.len() {
+        if w.lines[l].special == 48 {
+            if w.linespeciallist.len() >= limit {
+                panic!("Too many scrolling wall linedefs! (Vanilla limit is 64)");
+            }
+            w.linespeciallist.push(idx32(l));
+        }
+        l += 1;
+    }
+    // Lists of ceilings and lifts, places of returning switches.
+    w.activeceilings = vec![NONE; MAXCEILINGS];
+    w.activeplats = vec![NONE; MAXPLATS];
+    w.buttonlist = Vec::new();
+    let mut b: usize = 0;
+    while b < MAXBUTTONS {
+        w.buttonlist.push(Button::empty());
+        b += 1;
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Movers' turns.
+
+/// A mover's turn. Called by the thinker loop for every mover thinker that isn't removed.
+pub fn run_mover(w: &mut World, t: Thinker) {
+    match t {
+        Thinker::Mobj(_) => {}
+        Thinker::Door(n) => crate::doors::t_vertical_door(w, n),
+        Thinker::Floor(n) => crate::floor::t_move_floor(w, n),
+        Thinker::Ceiling(n) => {
+            let paused = match w.ceilings.get(n as usize) {
+                Some(c) => c.paused || c.removed,
+                None => true,
+            };
+            if !paused {
+                crate::ceiling::t_move_ceiling(w, n);
+            }
+        }
+        Thinker::Plat(n) => {
+            let paused = match w.plats.get(n as usize) {
+                Some(p) => p.paused || p.removed,
+                None => true,
+            };
+            if !paused {
+                crate::plats::t_plat_raise(w, n);
+            }
+        }
+        Thinker::Flash(n) => crate::lights::t_light_flash(w, n),
+        Thinker::Strobe(n) => crate::lights::t_strobe_flash(w, n),
+        Thinker::Glow(n) => crate::lights::t_glow(w, n),
+        Thinker::Fire(n) => crate::lights::t_fire_flicker(w, n),
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Animated textures and flats (spec 08 §11.1), once at program start.
+
+/// Height of every wall texture (TEXTURE1, then TEXTURE2), raw, in the order of `GfxNames`.
+fn texture_heights(wad: &Wad) -> Vec<i32> {
+    let mut v: Vec<i32> = Vec::new();
+    let mut lists: Vec<usize> = Vec::new();
+    if let Some(i) = wad.check_num_for_name("TEXTURE1") {
+        lists.push(i);
+    }
+    if let Some(i) = wad.check_num_for_name("TEXTURE2") {
+        lists.push(i);
+    }
+    let mut li: usize = 0;
+    while li < lists.len() {
+        let d = wad.lump(lists[li]);
+        let n = rd_i32(d, 0);
+        let mut i: i32 = 0;
+        while i < n {
+            let off = rd_i32(d, uidx(i).wrapping_mul(4).wrapping_add(4));
+            let h = rd_i16(d, uidx(off).wrapping_add(14));
+            v.push(h.wrapping_shl(16));
+            i = i.wrapping_add(1);
+        }
+        li += 1;
+    }
+    v
+}
+
+/// Reads the animation cycles (spec 08 §11.1), fills the identity translations and the texture heights.
+/// Call once at program start (needs the game files).
+pub fn p_init_pic_anims(w: &mut World, wad: &Wad, gfx: &GfxNames) -> Result<(), String> {
+    let nt = gfx.num_textures();
+    let nf = gfx.num_flats();
+    w.texturetranslation = Vec::new();
+    let mut i: i32 = 0;
+    while i <= nt {
+        w.texturetranslation.push(i);
+        i = i.wrapping_add(1);
+    }
+    w.flattranslation = Vec::new();
+    i = 0;
+    while i <= nf {
+        w.flattranslation.push(i);
+        i = i.wrapping_add(1);
+    }
+    w.textureheight = texture_heights(wad);
+    w.anims = Vec::new();
+    let mut k: usize = 0;
+    while k < info::misc::ANIMDEFS.len() {
+        let def = info::misc::ANIMDEFS[k];
+        k += 1;
+        let (basepic, picnum) = if def.is_texture {
+            if gfx.check_texture_num(def.first.as_bytes()).is_none() {
+                continue;
+            }
+            (gfx.texture_num(def.first.as_bytes())?, gfx.texture_num(def.last.as_bytes())?)
+        } else {
+            if wad.check_num_for_name(def.first).is_none() {
+                continue;
+            }
+            (gfx.flat_num(wad, def.first.as_bytes())?, gfx.flat_num(wad, def.last.as_bytes())?)
+        };
+        let numpics = picnum.wrapping_sub(basepic).wrapping_add(1);
+        if numpics < 2 {
+            return Err(format!("P_InitPicAnims: bad cycle from {} to {}", def.first, def.last));
+        }
+        w.anims.push(Anim { istexture: def.is_texture, picnum, basepic, numpics, speed: def.speed });
+    }
+    Ok(())
+}
+
+/// Whether mover `t` has ended (objects: whether removed).
+pub fn thinker_removed(w: &World, t: Thinker) -> bool {
+    match t {
+        Thinker::Mobj(n) => w.mo(n).removed,
+        Thinker::Door(n) => match w.doors.get(n as usize) { Some(x) => x.removed, None => true },
+        Thinker::Floor(n) => match w.floors.get(n as usize) { Some(x) => x.removed, None => true },
+        Thinker::Ceiling(n) => match w.ceilings.get(n as usize) { Some(x) => x.removed, None => true },
+        Thinker::Plat(n) => match w.plats.get(n as usize) { Some(x) => x.removed, None => true },
+        Thinker::Flash(n) => match w.flashes.get(n as usize) { Some(x) => x.removed, None => true },
+        Thinker::Strobe(n) => match w.strobes.get(n as usize) { Some(x) => x.removed, None => true },
+        Thinker::Glow(n) => match w.glows.get(n as usize) { Some(x) => x.removed, None => true },
+        Thinker::Fire(n) => match w.fires.get(n as usize) { Some(x) => x.removed, None => true },
+    }
+}

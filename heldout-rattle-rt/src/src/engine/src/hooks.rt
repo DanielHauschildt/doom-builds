@@ -1,0 +1,187 @@
+//! Calls into the other parts of the program (level start, status bar, intermission, finale,
+//! sound). Kept in one place so that the game loop reads like chapter 01.
+
+use crate::Engine;
+use game::world::*;
+
+/// Chapter 03 §3: loads and fills the level (all steps except sound, which `level_sound` does).
+pub fn setup_level(e: &mut Engine) -> Result<(), String> {
+    let ep = e.w.gameepisode;
+    let map = e.w.gamemap;
+    game::setup::p_setup_level(&mut e.w, &e.wad, &e.gfx, ep, map)?;
+    after_play(e);
+    Ok(())
+}
+
+/// Chapter 03 §3 step 3: all sounds stop and the level's music is chosen.
+pub fn level_sound(e: &mut Engine) {
+    game::snd::level_start(&mut e.w);
+}
+
+/// Rebirth in a network game (chapter 04 §7.2, 7.3).
+pub fn net_reborn(e: &mut Engine, p: usize) {
+    if let Err(m) = game::setup::g_do_reborn(&mut e.w, p) {
+        e.request_quit(1, m);
+    }
+    after_play(e);
+}
+
+/// Starting values of a player (chapter 04 §7.4).
+pub fn player_reborn(e: &mut Engine, p: usize) {
+    game::setup::g_player_reborn(&mut e.w, p);
+}
+
+/// Signals of the game rules to the interface: the local body was created, or the map must close.
+pub fn after_play(e: &mut Engine) {
+    if e.w.sig_player_spawned {
+        e.w.sig_player_spawned = false;
+        if let Some(u) = e.ui.as_mut() {
+            u.st_start(&mut e.w);
+            u.hu_start(&mut e.w);
+        }
+    }
+    if e.w.sig_am_stop {
+        e.w.sig_am_stop = false;
+        automap_stop(e);
+    }
+}
+
+/// The level's tic (chapter 04 §1.1).
+pub fn level_ticker(e: &mut Engine) {
+    game::tick::p_ticker(&mut e.w);
+    after_play(e);
+}
+
+/// Status bar, automap and messages tickers (chapter 10).
+pub fn level_ui_tickers(e: &mut Engine) {
+    if let Some(u) = e.ui.as_mut() {
+        u.st_ticker(&mut e.w);
+        if e.w.automapactive {
+            u.am_ticker(&mut e.w);
+        }
+        u.hu_ticker(&mut e.w);
+    }
+    after_play(e);
+}
+
+pub fn automap_stop(e: &mut Engine) {
+    match e.ui.as_mut() {
+        Some(u) => u.am_stop(&mut e.w),
+        None => e.w.automapactive = false,
+    }
+}
+
+pub fn intermission_start(e: &mut Engine) {
+    if let Some(u) = e.ui.as_mut() {
+        u.st_stop();
+        u.wi_start(&mut e.w);
+    }
+}
+
+#[unconfined]
+pub fn intermission_ticker(e: &mut Engine) {
+    if let Some(u) = e.ui.as_mut() {
+        u.wi_ticker(&mut e.w);
+    }
+    crate::requests::drain(e);
+}
+
+pub fn finale_start(e: &mut Engine) {
+    match e.ui.as_mut() {
+        Some(u) => u.f_start_finale(&mut e.w),
+        None => {
+            e.w.gameaction = GameAction::Nothing;
+            e.w.gamestate = GameState::Finale;
+            e.w.viewactive = false;
+            e.w.automapactive = false;
+        }
+    }
+}
+
+#[unconfined]
+pub fn finale_ticker(e: &mut Engine) {
+    if let Some(u) = e.ui.as_mut() {
+        u.f_ticker(&mut e.w);
+    }
+    crate::requests::drain(e);
+}
+
+pub fn pause_music(e: &mut Engine, pause: bool) {
+    if pause {
+        game::snd::pause_music(&mut e.w);
+    } else {
+        game::snd::resume_music(&mut e.w);
+    }
+}
+
+pub fn change_music_by_name(e: &mut Engine, music: usize) {
+    game::snd::change_music(&mut e.w, music, true);
+}
+
+#[unconfined]
+pub fn save_game(e: &mut Engine) -> Result<(), String> {
+    e.do_save_game()
+}
+
+#[unconfined]
+pub fn load_game(e: &mut Engine) -> Result<(), String> {
+    e.do_load_game()?;
+    after_play(e);
+    Ok(())
+}
+
+/// Starts the parts of the program that need the game files (picture, interface, sound).
+#[unconfined]
+pub fn startup_systems(e: &mut Engine) -> Result<(), String> {
+    let sfx_device = !e.nodrawers && !e.args.has("-nosound") && !e.args.has("-nosfx");
+    game::snd::snd_init(&mut e.w, &e.wad, sfx_device);
+    game::spec::p_init_pic_anims(&mut e.w, &e.wad, &e.gfx)?;
+    game::switch::p_init_switch_list(&mut e.w, &e.gfx)?;
+    let path = e.args.value("-config").unwrap_or(String::from("default.cfg"));
+    e.settings = crate::config::Settings::defaults(path);
+    e.settings.load();
+    crate::config::apply_controls(&e.settings, &mut e.input.controls);
+    let mut u = ui::Ui::new(&e.wad, &e.w)?;
+    {
+        let st = &e.settings;
+        u.screenblocks = st.get("screenblocks");
+        u.detail = st.get("detaillevel");
+        u.show_messages = st.get("show_messages") != 0;
+        u.usegamma = st.get("usegamma");
+        u.mouse_sensitivity = st.get("mouse_sensitivity");
+        u.sfx_volume = st.get("sfx_volume");
+        u.music_volume = st.get("music_volume");
+        let mut macros: Vec<String> = Vec::new();
+        let mut k = 0usize;
+        while k < 10 {
+            macros.push(st.text(crate::config::chat_name(k)));
+            k += 1;
+        }
+        u.chat_macros = macros;
+        let n = st.get("snd_channels");
+        e.w.snd.set_channels(if n < 1 { 1 } else { n as usize });
+        game::snd::set_sfx_volume(&mut e.w, u.sfx_volume);
+        game::snd::set_music_volume(&mut e.w, u.music_volume);
+    }
+    u.devparm = e.args.has("-devparm");
+    u.singledemo = e.singledemo;
+    if !e.nodrawers {
+        let mut r = render::Renderer::new(&e.wad, &e.gfx)?;
+        r.set_view_size(u.screenblocks, u.detail);
+        // 09 §3: -left / -right look 90° to the side.
+        if e.args.has("-left") {
+            r.viewangleoffset = fixed::ANG90;
+        }
+        if e.args.has("-right") {
+            r.viewangleoffset = fixed::ANG270;
+        }
+        let playpal = match e.wad.lump_by_name("PLAYPAL") {
+            Some(l) => l.to_vec(),
+            None => return Err(String::from("W_GetNumForName: PLAYPAL not found!")),
+        };
+        e.rend = Some(r);
+        e.disp = Some(crate::display::Display::new(playpal));
+    }
+    e.ui = Some(u);
+    Ok(())
+}

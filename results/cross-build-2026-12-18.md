@@ -131,3 +131,33 @@ The Rattle build (`heldout-rattle`, engine name "Hellgate") was built in a sandb
     engine's rule, not the Rattle compiler.
   - The likely cause is the plane height used for this floor (spec 09, visplanes and spans), for example while a
     floor near the view height moves. It is not pinned down yet.
+
+## Addendum 2026-12-19: eighth build, plain Rattle with proofs (`heldout-rattle-rt`)
+
+**The build**
+- The engine is "Rattlebones", about 31,400 lines of plain Rattle, all `.rt` files: no `.rs` files and no Rust dialect.
+- It ran in a sandbox with offline Bazel (`/opt/rattle-full`) from 20:15 to 22:00, about $87 in total ($79.54 for
+  the resumed process, $7.69 for the first).
+- **Not zero-shot.** At 20:34, at the user's request, the session was resumed with a message to use parallel
+  sub-agents. The first process kept running for a while next to the resumed one, then noticed this and stopped
+  itself. Its one commit was kept.
+
+**Proofs**
+- `bazel --batch build //src/fixed //src/info //src/sound //src/game //src/render //src/ui //src/engine //src/headless`
+  passes again on the host (2 min): every crate except the SDL layer is proved, with no `proved = False`, no
+  unproved modules and no axioms.
+- `//src/fixed` has functional contracts from chapter 02: fixed-point multiply and divide, the partial angle,
+  the approximate distance, and the random sequence.
+- The pictures below come from the proved binary, `bazel-bin/src/headless/headless`.
+
+**End state** (`-trace`): equal to the majority.
+- freedoom2: health 0, kills 33, items 22, position (1468, −316).
+- freedoom1: health 0, kills 86, items 18, position (−1548, −1503).
+
+**Pictures:** identical (0 %) to rust, fast and fortran at every sampled tic of both demos.
+- That includes freedoom1 tic 5000, where the first Rattle build (`.rs`) differs by 5.9 %.
+- It differs from prolog by 1.416 % (the bevel) and from fast-relaxed by 0.01–0.12 %, like the majority.
+- The ±1-tic pictures differ by 27–60 %, so the alignment is right.
+
+So a fifth build, written in a different way (proved plain Rattle), agrees exactly with the majority. That is more
+evidence that the spec pins these rules down.

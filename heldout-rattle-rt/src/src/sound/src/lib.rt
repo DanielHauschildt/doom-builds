@@ -1,0 +1,196 @@
+//! Sound effects and music (spec chapter 11). Doesn't know the game's objects: the game hands in
+//! positions, the listener and the display random sequence.
+//!
+//! What the engine calls (through `game::snd`, which fills in positions from the `World`):
+//! - `SoundState::start_sound` when a sound starts (§3), `stop_origin` when a source's sound stops,
+//!   `stop_all` when a level is loaded (§4);
+//! - `update` once per displayed picture, after the tics and before drawing (§4, spec 01 §3.5 step 3);
+//! - `advance_time` with the time that passes (headless: 1/35 s per tic), or `mix` on a platform with
+//!   audio, which advances the time by what it renders. Sounds end when their time is over (§4).
+//! - Music: `change_music`, `pause_music`, `resume_music`, `music_tick` (gives MIDI events).
+
+#![targets("x86_64-linux")]
+
+pub mod channels;
+pub mod lump;
+pub mod mix;
+pub mod mus;
+pub mod music;
+
+pub use channels::Channel;
+pub use lump::SfxData;
+pub use mus::{MidiEvent, MusEvent, MusScore};
+pub use music::MusicState;
+
+/// No object (same as the game's `NONE`).
+pub const NONE: u32 = u32::MAX;
+
+/// Number of channels at the start (`snd_channels`, spec 11 §1).
+pub const DEFAULT_CHANNELS: usize = 8;
+/// Only the first 16 channels can be heard.
+pub const AUDIBLE_CHANNELS: usize = 16;
+
+/// Where a sound comes from. The game supplies the positions.
+#[derive(Drop, Clone, Copy, PartialEq, Eq)]
+pub enum SoundOrigin {
+    /// No position: full volume, center.
+    None,
+    /// An object, by number.
+    Mobj(u32),
+    /// The center of a sector, by number.
+    Sector(u32),
+    /// A switch that returns (spec 13 #29), by slot.
+    Button(u32),
+}
+
+/// The listener: the local player's body (`mo`, or `NONE` if there is none), its position and angle.
+#[derive(Drop, Clone, Copy)]
+pub struct Listener {
+    pub mo: u32,
+    pub x: i32,
+    pub y: i32,
+    pub angle: u32,
+}
+
+impl Listener {
+    /// No body: every sound is heard at full volume in the center.
+    pub fn nobody() -> Listener {
+        Listener { mo: NONE, x: 0, y: 0, angle: 0 }
+    }
+}
+
+/// All sound and music state.
+#[derive(Drop)]
+pub struct SoundState {
+    /// Menu setting 0 to 15 (8 at first). The volume used is this × 8 (spec 11 §1).
+    pub sfx_volume: i32,
+    /// Menu setting 0 to 15 (8 at first).
+    pub music_volume: i32,
+    /// `snd_pitchshift`: vary the pitch (off at first, spec 11 §3.1).
+    pub pitchshift: bool,
+    /// Sound output is on (missing lumps are then a fatal error, spec 11 §6.1).
+    pub sfx_device: bool,
+    /// Music is played by FM synthesis (`intro` becomes `introa`, spec 11 §5.1).
+    pub opl_music: bool,
+    /// The channels (`snd_channels` of them).
+    pub channels: Vec<Channel>,
+    /// The sound lumps by sound number (`info::sounds::SFX`).
+    pub sfx: Vec<SfxData>,
+    /// Music lumps by music number, empty if missing.
+    pub music_lumps: Vec<Vec<u8>>,
+    pub music_present: Vec<bool>,
+    pub music: MusicState,
+}
+
+impl SoundState {
+    pub fn new() -> SoundState {
+        let mut channels = Vec::new();
+        let mut i: usize = 0;
+        while i < DEFAULT_CHANNELS {
+            channels.push(Channel::free());
+            i += 1;
+        }
+        let mut sfx = Vec::new();
+        let mut k: usize = 0;
+        while k < info::sounds::NUMSFX {
+            sfx.push(SfxData::missing());
+            k += 1;
+        }
+        let mut music_lumps = Vec::new();
+        let mut music_present = Vec::new();
+        let mut m: usize = 0;
+        while m < info::sounds::NUMMUSIC {
+            music_lumps.push(Vec::new());
+            music_present.push(false);
+            m += 1;
+        }
+        SoundState {
+            sfx_volume: 8,
+            music_volume: 8,
+            pitchshift: false,
+            sfx_device: true,
+            opl_music: false,
+            channels,
+            sfx,
+            music_lumps,
+            music_present,
+            music: MusicState::new(),
+        }
+    }
+
+    /// Sets the number of channels (`snd_channels`); all sounds stop.
+    pub fn set_channels(&mut self, n: usize) {
+        let mut channels = Vec::new();
+        let mut i: usize = 0;
+        while i < n {
+            channels.push(Channel::free());
+            i += 1;
+        }
+        self.channels = channels;
+    }
+
+    /// Stores the lump of sound `sfx` (`None` = missing from the game files).
+    pub fn set_sfx_lump(&mut self, sfx: usize, data: Option<&[u8]>) {
+        let d = match data {
+            Some(bytes) => SfxData::parse(bytes),
+            None => SfxData::missing(),
+        };
+        if let Some(slot) = self.sfx.get_mut(sfx) {
+            *slot = d;
+        }
+    }
+
+    /// Stores the lump of music `music` (`None` = missing).
+    pub fn set_music_lump(&mut self, music: usize, data: Option<&[u8]>) {
+        let (present, bytes) = match data {
+            Some(b) => (true, copy_bytes(b)),
+            None => (false, Vec::new()),
+        };
+        if let Some(slot) = self.music_lumps.get_mut(music) {
+            *slot = bytes;
+        }
+        if let Some(p) = self.music_present.get_mut(music) {
+            *p = present;
+        }
+    }
+
+    /// The sound volume in use: setting × 8 (spec 11 §1). Outside 0 to 127 is a fatal error.
+    pub fn sfx_vol(&self) -> i32 {
+        let v = self.sfx_volume.wrapping_mul(8);
+        if v < 0 || v > 127 {
+            panic!("Attempt to set sfx volume");
+        }
+        v
+    }
+
+    /// The music volume in use: setting × 8. Outside 0 to 127 is a fatal error.
+    pub fn music_vol(&self) -> i32 {
+        let v = self.music_volume.wrapping_mul(8);
+        if v < 0 || v > 127 {
+            panic!("Attempt to set music volume");
+        }
+        v
+    }
+
+    /// Sets the sound setting (0 to 15).
+    pub fn set_sfx_volume(&mut self, setting: i32) {
+        self.sfx_volume = setting;
+        let _ = self.sfx_vol();
+    }
+
+    /// Sets the music setting (0 to 15).
+    pub fn set_music_volume(&mut self, setting: i32) {
+        self.music_volume = setting;
+        let v = self.music_vol();
+        self.music.volume_changed(v);
+    }
+}
+
+/// A copy of a byte slice.
+pub fn copy_bytes(b: &[u8]) -> Vec<u8> {
+    let mut v = Vec::new();
+    for x in b.iter() {
+        v.push(*x);
+    }
+    v
+}

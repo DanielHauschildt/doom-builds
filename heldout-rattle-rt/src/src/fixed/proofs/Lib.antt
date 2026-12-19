@@ -1,0 +1,37 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from RattleIntegers.Integer use floor_div, modulo, negative_part, positive_part, ℤ
+from RattleIntegers.Proofs.Modulo use floor_div-modulo, modulo_of_congruent
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.fixed.crate.needs use low32-returns-goal
+from native.Bits use bit_and-two-pow-sub-one
+from RattleGenerated.Prelude use bit_and
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+pub mod Examples
+
+-- Reducing modulo 2⁶⁴ and then modulo 2³² is reducing modulo 2³².
+pub modulo_64_32 : (a : ℤ) → modulo a 18446744073709551616 % 4294967296 ≡ modulo a 4294967296
+modulo_64_32 a =
+    let whole = floor_div-modulo 18446744073709551616 omega a in
+    sym (modulo_of_congruent 4294967296 omega a (modulo a 18446744073709551616)
+      (positive_part (floor_div a 18446744073709551616) * 4294967296)
+      (negative_part (floor_div a 18446744073709551616) * 4294967296)
+      (omega whole))
+
+-- The lowest 32 bits of the 64-bit pattern of `a` are `a` modulo 2³².
+pub low_bits_of_64 : (a : ℤ) (c : ℕ) → c ≡ modulo a 18446744073709551616
+    → bit_and c 4294967295 ≡ modulo a 4294967296
+low_bits_of_64 a c is =
+    ap (λ n. bit_and n 4294967295) is ∙ bit_and-two-pow-sub-one 32 (modulo a 18446744073709551616)
+      ∙ modulo_64_32 a
+
+pub ruleset default_tactic = (auto)
+
+pub low32-returns {𝓁} : low32-returns-goal {𝓁}
+low32-returns known =
+    let low = low_bits_of_64 known.args.x known.cast_unsigned.result known.cast_unsigned.ensures.value in
+    grind_qf (low, known.bits.is, known.low.is, known.cast_signed.ensures.value)
+

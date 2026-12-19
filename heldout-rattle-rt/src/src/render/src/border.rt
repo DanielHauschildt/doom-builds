@@ -1,0 +1,212 @@
+//! The view border (spec 09 §14.1) and drawing a flat picture on the screen (§1.2).
+
+use crate::data::byte_at;
+use crate::{Renderer, SBARHEIGHT, SCREENHEIGHT, SCREENWIDTH};
+use game::wad::{rd_i16, rd_i32, uidx};
+
+/// V_DrawPatch (spec 09 §1.2): a picture at x, y on a 320 × 200 screen. A picture that doesn't lie
+/// entirely on the screen is a fatal error.
+pub fn draw_patch(screen: &mut [u8], pic: &[u8], x0: i32, y0: i32) -> Result<(), String> {
+    let width = rd_i16(pic, 0);
+    let height = rd_i16(pic, 2);
+    let x = x0.wrapping_sub(rd_i16(pic, 4));
+    let y = y0.wrapping_sub(rd_i16(pic, 6));
+    if x < 0 || x.wrapping_add(width) > SCREENWIDTH || y < 0 || y.wrapping_add(height) > SCREENHEIGHT {
+        return Err(format!("Bad V_DrawPatch: {}, {}", x0, y0));
+    }
+    let mut col: i32 = 0;
+    while col < width {
+        let mut pos = rd_i32(pic, uidx(col).wrapping_mul(4).wrapping_add(8)) as i64;
+        let mut guard: i32 = 0;
+        while guard < 1024 && pos >= 0 && pos < pic.len() as i64 {
+            guard += 1;
+            let top = byte_at(pic, pos);
+            if top == 0xff {
+                break;
+            }
+            let len = byte_at(pic, pos.wrapping_add(1)) as i32;
+            let mut k: i32 = 0;
+            while k < len {
+                let row = y.wrapping_add(top as i32).wrapping_add(k);
+                let idx = (row as i64).wrapping_mul(SCREENWIDTH as i64).wrapping_add(x.wrapping_add(col) as i64);
+                if idx >= 0 {
+                    if let Some(p) = screen.get_mut(idx as usize) {
+                        *p = byte_at(pic, pos.wrapping_add(3).wrapping_add(k as i64));
+                    }
+                }
+                k += 1;
+            }
+            pos = pos.wrapping_add(len as i64).wrapping_add(4);
+        }
+        col += 1;
+    }
+    Ok(())
+}
+
+impl Renderer {
+    fn pic_data(&self, pics: &Vec<usize>, k: usize) -> &[u8] {
+        match pics.get(k) {
+            Some(i) => match self.lumps.get(*i) {
+                Some(d) => d,
+                None => &[],
+            },
+            None => &[],
+        }
+    }
+
+    fn lump_by_name(&self, wad_names: &[[u8; 8]], name: &str) -> Option<usize> {
+        let key = game::wad::name8s(name);
+        let mut i = wad_names.len();
+        while i > 0 {
+            i -= 1;
+            if let Some(n) = wad_names.get(i) {
+                if *n == key {
+                    return Some(i);
+                }
+            }
+        }
+        None
+    }
+
+    /// R_FillBackScreen: the pattern and frame behind a small view, for the current view size.
+    /// `commercial` chooses `GRNROCK` (Doom II) over `FLOOR7_2`. Call it when the level phase
+    /// starts and after a change of the view size.
+    pub fn fill_back_screen(&mut self, commercial: bool) -> Result<(), String> {
+        let v = self.view;
+        if v.scaledviewwidth == SCREENWIDTH {
+            return Ok(());
+        }
+        let flatname = if commercial { "GRNROCK" } else { "FLOOR7_2" };
+        let flat = match self.lump_by_name(&self.lump_names, flatname) {
+            Some(i) => i,
+            None => return Err(format!("W_GetNumForName: {} not found!", flatname)),
+        };
+        let mut back: Vec<u8> = vec![0; 64000];
+        {
+            let src: &[u8] = match self.lumps.get(flat) {
+                Some(d) => d,
+                None => &[],
+            };
+            let mut y: usize = 0;
+            while y < (SCREENHEIGHT - SBARHEIGHT) as usize {
+                let mut x: usize = 0;
+                while x < 320 {
+                    let i = y * 320 + x;
+                    if i < back.len() {
+                        back[i] = byte_at(src, (((y & 63) << 6) | (x & 63)) as i64);
+                    }
+                    x += 1;
+                }
+                y += 1;
+            }
+        }
+        let l = v.viewwindowx;
+        let t = v.viewwindowy;
+        let sw = v.scaledviewwidth;
+        let h = v.viewheight;
+        let names = ["BRDR_T", "BRDR_B", "BRDR_L", "BRDR_R", "BRDR_TL", "BRDR_TR", "BRDR_BL", "BRDR_BR"];
+        let mut pics: Vec<usize> = Vec::new();
+        for n in names.iter() {
+            match self.lump_by_name(&self.lump_names, n) {
+                Some(i) => pics.push(i),
+                None => return Err(format!("W_GetNumForName: {} not found!", n)),
+            }
+        }
+        let mut x: i32 = 0;
+        while x >= 0 && x < sw {
+            draw_patch(&mut back, self.pic_data(&pics, 0), l.wrapping_add(x), t.wrapping_sub(8))?;
+            x = x.wrapping_add(8);
+        }
+        x = 0;
+        while x >= 0 && x < sw {
+            draw_patch(&mut back, self.pic_data(&pics, 1), l.wrapping_add(x), t.wrapping_add(h))?;
+            x = x.wrapping_add(8);
+        }
+        let mut y: i32 = 0;
+        while y >= 0 && y < h {
+            draw_patch(&mut back, self.pic_data(&pics, 2), l.wrapping_sub(8), t.wrapping_add(y))?;
+            y = y.wrapping_add(8);
+        }
+        y = 0;
+        while y >= 0 && y < h {
+            draw_patch(&mut back, self.pic_data(&pics, 3), l.wrapping_add(sw), t.wrapping_add(y))?;
+            y = y.wrapping_add(8);
+        }
+        draw_patch(&mut back, self.pic_data(&pics, 4), l.wrapping_sub(8), t.wrapping_sub(8))?;
+        draw_patch(&mut back, self.pic_data(&pics, 5), l.wrapping_add(sw), t.wrapping_sub(8))?;
+        draw_patch(&mut back, self.pic_data(&pics, 6), l.wrapping_sub(8), t.wrapping_add(h))?;
+        draw_patch(&mut back, self.pic_data(&pics, 7), l.wrapping_add(sw), t.wrapping_add(h))?;
+        self.backscreen = back;
+        Ok(())
+    }
+
+    /// R_DrawViewBorder: rows 0 to 167 outside the view, from the background.
+    pub fn draw_view_border(&self, screen: &mut [u8]) {
+        let v = self.view;
+        if v.scaledviewwidth == SCREENWIDTH {
+            return;
+        }
+        let mut y: i32 = 0;
+        while y < SCREENHEIGHT - SBARHEIGHT {
+            let inside_rows = y >= v.viewwindowy && y < v.viewwindowy.wrapping_add(v.viewheight);
+            let mut x: i32 = 0;
+            while x < SCREENWIDTH {
+                let inside = inside_rows && x >= v.viewwindowx && x < v.viewwindowx.wrapping_add(v.scaledviewwidth);
+                if !inside {
+                    let i = uidx(y).wrapping_mul(320).wrapping_add(uidx(x));
+                    if i < screen.len() && i < self.backscreen.len() {
+                        screen[i] = self.backscreen[i];
+                    }
+                }
+                x += 1;
+            }
+            y += 1;
+        }
+    }
+
+    /// The border counter of spec 09 §14.1, for a picture of the level with the automap closed.
+    /// `force` is true if the menu is open or was open at the previous picture, if the mark
+    /// "automap hides the view" was set at the previous picture, or if this is the first picture of
+    /// the level phase or after a change of the view size or detail.
+    pub fn update_view_border(&mut self, screen: &mut [u8], force: bool) {
+        if self.view.scaledviewwidth == SCREENWIDTH {
+            return;
+        }
+        if force {
+            self.borderdrawcount = 3;
+        }
+        if self.borderdrawcount > 0 {
+            self.draw_view_border(screen);
+            self.borderdrawcount -= 1;
+        }
+    }
+}
+
+impl Renderer {
+    /// R_VideoErase: copies `count` pixels from position `ofs` of the background behind the view
+    /// border onto the screen (used where chapter 10 restores the border behind a message line).
+    pub fn video_erase(&self, screen: &mut [u8], ofs: usize, count: usize) {
+        let mut i: usize = 0;
+        while i < count {
+            let k = ofs.wrapping_add(i);
+            if k < screen.len() && k < self.backscreen.len() {
+                screen[k] = self.backscreen[k];
+            }
+            i += 1;
+        }
+    }
+}
+
+/// The dots of `-devparm` (spec 09 §1.3): in row 199, columns 0, 4, … 76, the first `tics` (at most
+/// 20) get color 255 and the others color 0.
+pub fn draw_devparm_dots(screen: &mut [u8], tics: i32) {
+    let n: usize = if tics > 20 { 20 } else { uidx(tics) };
+    let mut i: usize = 0;
+    while i < 20 {
+        let k = 199 * 320 + i * 4;
+        if k < screen.len() {
+            screen[k] = if i < n { 255 } else { 0 };
+        }
+        i += 1;
+    }
+}

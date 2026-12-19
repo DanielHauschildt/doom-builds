@@ -1,0 +1,172 @@
+//! Status bar, messages, cheats and melt test: writes /tmp/ui_st_*.bmp.
+
+use game::world::*;
+use ui::{Event, Request, Ui, KEY_ENTER};
+
+fn body(x: i32, y: i32, angle: u32) -> Mobj {
+    Mobj {
+        x, y, z: 0, snext: NONE, sprev: NONE, bnext: NONE, bprev: NONE, angle, sprite: 0, frame: 0,
+        subsector: 0, floorz: 0, ceilingz: 0, radius: 16 * 65536, height: 56 * 65536, momx: 0, momy: 0,
+        momz: 0, validcount: 0, kind: 0, tics: -1, state: 0, flags: 0, health: 100, movedir: 0,
+        movecount: 0, target: NONE, reactiontime: 0, threshold: 0, player: 0, lastlook: 0,
+        spawnpoint: MapThing::empty(), tracer: NONE, removed: false,
+    }
+}
+
+fn typ(ui: &mut Ui, w: &mut World, s: &str) {
+    for b in s.as_bytes().iter() {
+        ui.st_responder(w, &Event::KeyDown(*b as i32));
+    }
+}
+
+fn draw(ui: &mut Ui, w: &World, scr: &mut Vec<u8>) {
+    match ui.st_drawer(w, scr, false, false) {
+        Ok(()) => {}
+        Err(e) => println!("st_drawer: {}", e),
+    }
+    match ui.hu_drawer(w, scr) {
+        Ok(()) => {}
+        Err(e) => println!("hu_drawer: {}", e),
+    }
+}
+
+fn reqs(ui: &mut Ui) {
+    for r in ui.requests.iter() {
+        match r {
+            Request::NewGame { skill, episode, map } => println!("  request NewGame skill {} episode {} map {}", skill, episode, map),
+            _ => println!("  request (other)"),
+        }
+    }
+    ui.requests.clear();
+}
+
+pub fn run() {
+    let (wad, mut w) = crate::common::load("freedoom1.wad");
+    let mut ui = match Ui::new(&wad, &w) {
+        Ok(u) => u,
+        Err(e) => {
+            println!("Ui::new: {}", e);
+            return;
+        }
+    };
+    w.gamestate = GameState::Level;
+    w.gameepisode = 1;
+    w.gamemap = 3;
+    w.mobjs.push(body(0, 0, 0));
+    w.mobjs.push(body(100 * 65536, 100 * 65536, 0));
+    {
+        let p = w.player_mut(0);
+        p.mo = 0;
+        p.health = 75;
+        p.armorpoints = 50;
+        p.armortype = 1;
+        p.readyweapon = WP_PISTOL;
+        p.weaponowned[WP_FIST] = true;
+        p.weaponowned[WP_PISTOL] = true;
+        p.weaponowned[WP_SHOTGUN] = true;
+        p.ammo = [42, 8, 0, 3];
+        p.maxammo = [200, 50, 300, 50];
+        p.cards[IT_BLUECARD] = true;
+        p.cards[IT_REDSKULL] = true;
+    }
+    let mut scr = ui::video::new_screen();
+    match ui.d_page_drawer(&mut scr, "TITLEPIC") {
+        Ok(()) => {}
+        Err(e) => println!("{}", e),
+    }
+    ui.st_start(&mut w);
+    ui.hu_start(&mut w);
+    ui.st_ticker(&mut w);
+    ui.hu_ticker(&mut w);
+    w.player_mut(0).message = Some(String::from("Picked up a shotgun."));
+    ui.st_ticker(&mut w);
+    ui.hu_ticker(&mut w);
+    draw(&mut ui, &w, &mut scr);
+    println!("palette change {:?}", ui.palette_change);
+    crate::common::write_bmp(&wad, &scr, "/tmp/ui_st_1.bmp");
+
+    // Damage from an attacker at 45 degrees to the left: turned face, red palette.
+    w.player_mut(0).damagecount = 20;
+    w.player_mut(0).attacker = 1;
+    w.player_mut(0).health = 35;
+    w.player_mut(0).ammo[0] = 7;
+    ui.st_ticker(&mut w);
+    ui.hu_ticker(&mut w);
+    draw(&mut ui, &w, &mut scr);
+    println!("face {} rank {} palette change {:?}", ui.st.faceindex, ui.st.priority, ui.palette_change);
+    crate::common::write_bmp(&wad, &scr, "/tmp/ui_st_2.bmp");
+
+    // Cheats.
+    w.player_mut(0).damagecount = 0;
+    typ(&mut ui, &mut w, "iddqd");
+    println!("god cheats {} health {} msg {:?}", w.player(0).cheats, w.player(0).health, w.player(0).message);
+    typ(&mut ui, &mut w, "idkfa");
+    println!("idkfa armor {} shells {} msg {:?}", w.player(0).armorpoints, w.player(0).ammo[1], w.player(0).message);
+    typ(&mut ui, &mut w, "idbeholdv");
+    println!("invuln {} msg {:?}", w.player(0).powers[PW_INVULNERABILITY], w.player(0).message);
+    typ(&mut ui, &mut w, "idmypos");
+    println!("mypos {:?}", w.player(0).message);
+    typ(&mut ui, &mut w, "iiddqd");
+    println!("iiddqd cheats {}", w.player(0).cheats);
+    typ(&mut ui, &mut w, "idclev25");
+    println!("clev msg {:?}", w.player(0).message);
+    reqs(&mut ui);
+    typ(&mut ui, &mut w, "idclev45");
+    reqs(&mut ui);
+    typ(&mut ui, &mut w, "idmus12");
+    println!("idmus msg {:?}", w.player(0).message);
+    typ(&mut ui, &mut w, "idmus99");
+    println!("idmus99 msg {:?}", w.player(0).message);
+    let mut t = 0;
+    while t < 40 {
+        ui.st_ticker(&mut w);
+        ui.hu_ticker(&mut w);
+        t += 1;
+    }
+    w.player_mut(0).health = -5;
+    w.player_mut(0).readyweapon = WP_FIST;
+    w.player_mut(0).bonuscount = 10;
+    draw(&mut ui, &w, &mut scr);
+    println!("god face {} palette change {:?}", ui.st.faceindex, ui.palette_change);
+    crate::common::write_bmp(&wad, &scr, "/tmp/ui_st_3.bmp");
+    // Enter shows the last message again.
+    ui.hu.message_on = false;
+    println!("enter used {}", ui.hu_responder(&mut w, &Event::KeyDown(KEY_ENTER)));
+
+    // Chat to one player (spec 10 §2.4): the address queued is 5, as for everybody.
+    w.netgame = true;
+    w.playeringame = [true, true, true, false];
+    w.consoleplayer = 1;
+    let used = ui.hu_responder(&mut w, &Event::KeyDown(b'g' as i32));
+    let addr = ui.hu_dequeue_chat_char();
+    println!("chat to player 0: used {} address {} ({})", used, addr, if used && addr == 5 { "ok" } else { "FAIL" });
+    ui.hu_responder(&mut w, &Event::KeyDown(KEY_ENTER));
+    ui.hu_dequeue_chat_char();
+    w.netgame = false;
+    w.playeringame = [true, false, false, false];
+    w.consoleplayer = 0;
+
+    // Melt from the title page to the status bar picture.
+    let mut old = ui::video::new_screen();
+    match ui.d_page_drawer(&mut old, "TITLEPIC") {
+        Ok(()) => {}
+        Err(e) => println!("{}", e),
+    }
+    ui.wipe_start_screen(&old);
+    let r0 = w.display_rng.index;
+    ui.wipe_end_screen(&mut w, &mut scr);
+    println!("melt draws {}", w.display_rng.index.wrapping_sub(r0));
+    let mut steps = 0;
+    loop {
+        let done = ui.wipe_do(&mut scr, 1);
+        steps += 1;
+        if steps == 12 {
+            crate::common::write_bmp(&wad, &scr, "/tmp/ui_st_melt.bmp");
+        }
+        if done || steps > 1000 {
+            break;
+        }
+    }
+    println!("melt steps {}", steps);
+    crate::common::write_bmp(&wad, &scr, "/tmp/ui_st_after_melt.bmp");
+}

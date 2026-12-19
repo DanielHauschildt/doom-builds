@@ -1,0 +1,121 @@
+//! Automap test: opens the map on MAP01 / E1M1 with a fake player body, zooms, pans, grid,
+//! iddt, marks, and writes /tmp/ui_am_*.bmp.
+
+use game::world::*;
+use ui::{Event, Ui, KEY_RIGHTARROW, KEY_TAB, KEY_UPARROW};
+
+fn body(x: i32, y: i32, angle: u32) -> Mobj {
+    Mobj {
+        x, y, z: 0, snext: NONE, sprev: NONE, bnext: NONE, bprev: NONE, angle, sprite: 0, frame: 0,
+        subsector: 0, floorz: 0, ceilingz: 0, radius: 16 * 65536, height: 56 * 65536, momx: 0, momy: 0,
+        momz: 0, validcount: 0, kind: 0, tics: -1, state: 0, flags: 0, health: 100, movedir: 0,
+        movecount: 0, target: NONE, reactiontime: 0, threshold: 0, player: 0, lastlook: 0,
+        spawnpoint: MapThing::empty(), tracer: NONE, removed: false,
+    }
+}
+
+fn key(ui: &mut Ui, w: &mut World, k: i32) -> bool {
+    ui.am_responder(w, &Event::KeyDown(k))
+}
+
+fn shot(ui: &mut Ui, w: &World, wad: &game::wad::Wad, scr: &mut Vec<u8>, name: &str) {
+    crate::common::clear(scr, 251);
+    match ui.am_drawer(w, scr) {
+        Ok(()) => {}
+        Err(e) => println!("am_drawer: {}", e),
+    }
+    crate::common::write_bmp(wad, scr, &format!("/tmp/ui_am_{}.bmp", name));
+}
+
+pub fn run() {
+    let files = [("freedoom2.wad", "MAP01", "d2"), ("freedoom1.wad", "E1M1", "d1")];
+    for f in files.iter() {
+        let (wad, mut w) = crate::common::load(f.0);
+        let gfx = match game::level::GfxNames::load(&wad) {
+            Ok(g) => g,
+            Err(e) => panic!("{}", e),
+        };
+        let lump = match wad.check_num_for_name(f.1) {
+            Some(l) => l,
+            None => panic!("no map"),
+        };
+        match game::level::load_map_geometry(&mut w, &wad, &gfx, lump) {
+            Ok(()) => {}
+            Err(e) => panic!("{}", e),
+        }
+        // Mark half the lines as seen.
+        let mut i: usize = 0;
+        while i < w.lines.len() {
+            if i % 2 == 0 {
+                w.lines[i].flags |= ML_MAPPED;
+            }
+            i += 1;
+        }
+        let v = w.vertex(0);
+        w.mobjs.push(body(v.x + 64 * 65536, v.y + 32 * 65536, 0x2000_0000));
+        w.players[0].mo = 0;
+        w.players[0].health = 100;
+        if !w.sectors.is_empty() {
+            w.sectors[0].thinglist = 0;
+        }
+        w.gamestate = GameState::Level;
+        let mut ui = match Ui::new(&wad, &w) {
+            Ok(u) => u,
+            Err(e) => panic!("{}", e),
+        };
+        let mut scr = ui::video::new_screen();
+        let r = key(&mut ui, &mut w, KEY_TAB);
+        println!("{}: tab opens {} active {} scale {} min {} max {} box {} {} {} {}", f.0, r, w.automapactive, ui.am.scale_mtof, ui.am.min_scale_mtof, ui.am.max_scale_mtof, ui.am.min_x >> 16, ui.am.max_x >> 16, ui.am.min_y >> 16, ui.am.max_y >> 16);
+        ui.am_ticker(&mut w);
+        shot(&mut ui, &w, &wad, &mut scr, &format!("{}_open", f.2));
+        // Zoom in for 30 tics.
+        key(&mut ui, &mut w, b'=' as i32);
+        let mut t = 0;
+        while t < 30 {
+            ui.am_ticker(&mut w);
+            t += 1;
+        }
+        ui.am_responder(&mut w, &Event::KeyUp(b'=' as i32));
+        key(&mut ui, &mut w, b'g' as i32);
+        key(&mut ui, &mut w, b'm' as i32);
+        shot(&mut ui, &w, &wad, &mut scr, &format!("{}_zoom_grid", f.2));
+        // Follow off, pan right/up for 40 tics.
+        key(&mut ui, &mut w, b'f' as i32);
+        println!("msg {:?}", w.players[0].message);
+        key(&mut ui, &mut w, KEY_RIGHTARROW);
+        key(&mut ui, &mut w, KEY_UPARROW);
+        t = 0;
+        while t < 40 {
+            ui.am_ticker(&mut w);
+            t += 1;
+        }
+        ui.am_responder(&mut w, &Event::KeyUp(KEY_RIGHTARROW));
+        ui.am_responder(&mut w, &Event::KeyUp(KEY_UPARROW));
+        key(&mut ui, &mut w, b'm' as i32);
+        println!("msg {:?}", w.players[0].message);
+        // iddt twice: lines and things.
+        for c in b"iddtiddt".iter() {
+            key(&mut ui, &mut w, *c as i32);
+        }
+        println!("cheating {}", ui.am.cheating);
+        shot(&mut ui, &w, &wad, &mut scr, &format!("{}_pan_cheat", f.2));
+        // Overview.
+        key(&mut ui, &mut w, b'0' as i32);
+        shot(&mut ui, &w, &wad, &mut scr, &format!("{}_overview", f.2));
+        key(&mut ui, &mut w, b'0' as i32);
+        key(&mut ui, &mut w, b'c' as i32);
+        // Zoom out a long time.
+        key(&mut ui, &mut w, b'-' as i32);
+        t = 0;
+        while t < 100 {
+            ui.am_ticker(&mut w);
+            t += 1;
+        }
+        let r = key(&mut ui, &mut w, KEY_TAB);
+        println!("tab closes {} active {} view {} scale {}", r, w.automapactive, w.viewactive, ui.am.scale_mtof);
+        // Reopen keeps zoom.
+        key(&mut ui, &mut w, KEY_TAB);
+        println!("reopen scale {} cheating {}", ui.am.scale_mtof, ui.am.cheating);
+        shot(&mut ui, &w, &wad, &mut scr, &format!("{}_reopen", f.2));
+    }
+}

@@ -1,0 +1,208 @@
+//! Size of the view (spec 09 §2), columns and angles (§3.1), light tables (§4).
+
+use crate::{Renderer, SBARHEIGHT, SCREENHEIGHT, SCREENWIDTH};
+use fixed::{finecosine, finetangent, fixed_div, fixed_mul, ANG90, FRACUNIT};
+use game::wad::uidx;
+
+impl Renderer {
+    /// R_SetViewSize: the change takes effect at the start of the next picture.
+    pub fn set_view_size(&mut self, screenblocks: i32, detail: i32) {
+        self.setsizeneeded = true;
+        self.setblocks = screenblocks;
+        self.setdetail = detail;
+    }
+
+    /// To be called at the start of each picture (before the status bar and border): carries out a
+    /// pending change of the view size. Returns true if it did; the border counter is then 3 and
+    /// the caller must treat the next picture as the first after a change (spec 09 §14.1).
+    pub fn begin_display(&mut self) -> bool {
+        if self.setsizeneeded {
+            self.execute_set_view_size();
+            return true;
+        }
+        false
+    }
+
+    /// R_ExecuteSetViewSize.
+    pub fn execute_set_view_size(&mut self) {
+        self.setsizeneeded = false;
+        let mut blocks = self.setblocks;
+        if blocks < 3 {
+            blocks = 3;
+        }
+        if blocks > 11 {
+            blocks = 11;
+        }
+        let (sw, vh) = if blocks == 11 {
+            (SCREENWIDTH, SCREENHEIGHT)
+        } else {
+            (blocks * 32, (blocks * 168 / 10) & !7)
+        };
+        let ds = if self.setdetail != 0 { 1 } else { 0 };
+        let vw = sw >> ds;
+        let v = &mut self.view;
+        v.scaledviewwidth = sw;
+        v.viewheight = vh;
+        v.detailshift = ds;
+        v.viewwidth = vw;
+        v.centery = vh / 2;
+        v.centerx = vw / 2;
+        v.centerxfrac = v.centerx << 16;
+        v.centeryfrac = v.centery << 16;
+        v.projection = v.centerxfrac;
+        // R_InitBuffer.
+        v.viewwindowx = (SCREENWIDTH - sw) >> 1;
+        v.viewwindowy = if sw == SCREENWIDTH { 0 } else { (SCREENHEIGHT - SBARHEIGHT - vh) >> 1 };
+        v.pspritescale = FRACUNIT * vw / SCREENWIDTH;
+        v.pspriteiscale = if vw > 0 { FRACUNIT * SCREENWIDTH / vw } else { 0 };
+        self.init_texture_mapping();
+        // Rows: yslope.
+        let mut ys: Vec<i32> = vec![0; 200];
+        let mut i: i32 = 0;
+        while i < vh && i < 200 {
+            let dy = (i.wrapping_sub(vh / 2).wrapping_shl(16).wrapping_add(FRACUNIT / 2)).wrapping_abs();
+            if let Some(slot) = ys.get_mut(uidx(i)) {
+                *slot = fixed_div(((vw << ds) / 2).wrapping_mul(FRACUNIT), dy);
+            }
+            i += 1;
+        }
+        self.yslope = ys;
+        // Columns: distscale.
+        let mut dsc: Vec<i32> = vec![0; 320];
+        let mut x: usize = 0;
+        while x < 320 && x < uidx(vw) {
+            let a = match self.xtoviewangle.get(x) {
+                Some(a) => *a,
+                None => 0,
+            };
+            let cosadj = finecosine(fixed::fine_index(a)).wrapping_abs();
+            if let Some(slot) = dsc.get_mut(x) {
+                *slot = fixed_div(FRACUNIT, cosadj);
+            }
+            x += 1;
+        }
+        self.distscale = dsc;
+        // Light tables for walls and objects.
+        let mut sl: Vec<i32> = vec![0; 16 * 48];
+        let den = vw << ds;
+        let mut li: usize = 0;
+        while li < 16 {
+            let startmap: i32 = (15 - li as i32) * 4;
+            let mut j: usize = 0;
+            while j < 48 {
+                let mut level = if den > 0 { startmap - (j as i32) * SCREENWIDTH / den / 2 } else { startmap };
+                if level < 0 {
+                    level = 0;
+                }
+                if level >= 32 {
+                    level = 31;
+                }
+                if let Some(slot) = sl.get_mut(li * 48 + j) {
+                    *slot = level;
+                }
+                j += 1;
+            }
+            li += 1;
+        }
+        self.scalelight = sl;
+        self.borderdrawcount = 3;
+    }
+
+    /// R_InitTextureMapping (spec 09 §3.1).
+    fn init_texture_mapping(&mut self) {
+        let vw = self.view.viewwidth;
+        let centerxfrac = self.view.centerxfrac;
+        let focallength = fixed_div(centerxfrac, finetangent(3072));
+        let mut vtox: Vec<i32> = vec![0; 4096];
+        let mut i: usize = 0;
+        while i < 4096 && i < vtox.len() {
+            let tn = finetangent(i);
+            let t = if tn > FRACUNIT * 2 {
+                -1
+            } else if tn < -FRACUNIT * 2 {
+                vw.wrapping_add(1)
+            } else {
+                let m = fixed_mul(tn, focallength);
+                let mut t = (centerxfrac.wrapping_sub(m).wrapping_add(FRACUNIT - 1)) >> 16;
+                if t < -1 {
+                    t = -1;
+                } else if t > vw.wrapping_add(1) {
+                    t = vw.wrapping_add(1);
+                }
+                t
+            };
+            vtox[i] = t;
+            i += 1;
+        }
+        let mut xtoa: Vec<u32> = vec![0; 321];
+        let mut x: i32 = 0;
+        while x >= 0 && x <= vw && x <= 320 {
+            let mut k: usize = 0;
+            while k < 4095 && k < vtox.len() && vtox[k] > x {
+                k += 1;
+            }
+            if let Some(slot) = xtoa.get_mut(uidx(x)) {
+                *slot = (((k & 0xfff) as u32) << 19).wrapping_sub(ANG90);
+            }
+            x += 1;
+        }
+        let mut j: usize = 0;
+        while j < vtox.len() {
+            if vtox[j] == -1 {
+                vtox[j] = 0;
+            } else if vtox[j] == vw.wrapping_add(1) {
+                vtox[j] = vw;
+            }
+            j += 1;
+        }
+        self.clipangle = match xtoa.get(0) {
+            Some(a) => *a,
+            None => 0,
+        };
+        self.viewangletox = vtox;
+        self.xtoviewangle = xtoa;
+    }
+
+    /// R_InitLightTables: light tables for floors and ceilings (spec 09 §4).
+    pub fn init_light_tables(&mut self) {
+        let mut zl: Vec<i32> = vec![0; 16 * 128];
+        let mut i: i32 = 0;
+        while i >= 0 && i < 16 {
+            let startmap = (15 - i) * 4;
+            let mut j: i32 = 0;
+            while j >= 0 && j < 128 {
+                let mut scale = fixed_div(160 * FRACUNIT, (j + 1) << 20);
+                scale = scale >> 12;
+                let mut level = startmap.wrapping_sub(scale / 2);
+                if level < 0 {
+                    level = 0;
+                }
+                if level >= 32 {
+                    level = 31;
+                }
+                if let Some(slot) = zl.get_mut(uidx(i).wrapping_mul(128).wrapping_add(uidx(j))) {
+                    *slot = level;
+                }
+                j += 1;
+            }
+            i += 1;
+        }
+        self.zlight = zl;
+    }
+
+    /// Column of the view for a table index 0..4095 (X(i), limited to 0..W).
+    pub fn angle_to_x(&self, i: u32) -> i32 {
+        match self.viewangletox.get(i as usize) {
+            Some(v) => *v,
+            None => 0,
+        }
+    }
+
+    /// A(x).
+    pub fn x_to_angle(&self, x: i32) -> u32 {
+        match self.xtoviewangle.get(uidx(x)) {
+            Some(v) => *v,
+            None => 0,
+        }
+    }
+}

@@ -1,0 +1,74 @@
+//! A simple mixer for a platform with audio (spec 11 §6.2): renders the playing channels into
+//! stereo 16-bit samples and lets their time pass.
+
+use crate::SoundState;
+
+impl SoundState {
+    /// Renders the first 16 channels into `out` (interleaved left, right) at `rate` samples per
+    /// second, then advances the sounds' time by the length of `out`. Nearest-sample resampling.
+    pub fn mix(&mut self, out: &mut [i16], rate: u32) {
+        let frames: usize = out.len() / 2;
+        let mut acc: Vec<i32> = Vec::new();
+        let mut z: usize = 0;
+        while z < out.len() {
+            acc.push(0);
+            z += 1;
+        }
+        if rate == 0 {
+            return;
+        }
+        let mut cn: usize = 0;
+        while cn < self.channels.len() && cn < crate::AUDIBLE_CHANNELS {
+            let c = self.channels[cn];
+            cn += 1;
+            if c.sfx == 0 {
+                continue;
+            }
+            let data = match self.sfx.get(c.data_sfx) {
+                Some(d) => d,
+                None => continue,
+            };
+            if data.rate == 0 {
+                continue;
+            }
+            let v: i32 = if c.volume < 0 { 0 } else if c.volume > 127 { 127 } else { c.volume };
+            let d: i32 = if c.sep < 0 { 0 } else if c.sep > 254 { 254 } else { c.sep };
+            let left: i32 = (254 - d) * v / 127;
+            let right: i32 = d * v / 127;
+            let pitch: u64 = if !self.pitchshift { 128 } else if c.pitch < 0 { 0 } else if c.pitch > 255 { 255 } else { c.pitch as u64 };
+            // Source position = time × source rate × 128 ÷ (256 − pitch), time in 1/rate s.
+            let num: u64 = (data.rate as u64) * 128;
+            let den: u64 = (rate as u64) * (256 - pitch);
+            let t0: u64 = c.elapsed_us.wrapping_mul(rate as u64) / 1_000_000;
+            let mut f: usize = 0;
+            while f < frames {
+                let t = t0.wrapping_add(f as u64);
+                let idx: u64 = t.wrapping_mul(num) / den;
+                if idx >= data.samples.len() as u64 {
+                    break;
+                }
+                let s: i32 = match data.samples.get(idx as usize) {
+                    Some(b) => (*b as i32) - 128,
+                    None => 0,
+                };
+                // Full scale of a side is s × 256; this side plays at gain ÷ 255 of it.
+                let l = s.wrapping_mul(256).wrapping_mul(left).wrapping_div(255);
+                let r = s.wrapping_mul(256).wrapping_mul(right).wrapping_div(255);
+                let k = f * 2;
+                if k + 1 < acc.len() {
+                    acc[k] = acc[k].wrapping_add(l);
+                    acc[k + 1] = acc[k + 1].wrapping_add(r);
+                }
+                f += 1;
+            }
+        }
+        let mut i: usize = 0;
+        while i < out.len() && i < acc.len() {
+            let a = acc[i];
+            out[i] = if a > 32767 { 32767 } else if a < -32768 { -32768 } else { a as i16 };
+            i += 1;
+        }
+        let us: u64 = (frames as u64).wrapping_mul(1_000_000) / (rate as u64);
+        self.advance_time(us);
+    }
+}

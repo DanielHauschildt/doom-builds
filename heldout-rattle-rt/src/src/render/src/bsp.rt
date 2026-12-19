@@ -1,0 +1,382 @@
+//! The way through the level (spec 09 §5.1): splits, boxes, subsectors, wall pieces and the
+//! closed columns.
+
+use crate::{Renderer, MAXSEGS};
+use fixed::{fixed_mul, point_to_angle, ANG180, ANG90};
+use game::world::{Node, World, BOXBOTTOM, BOXLEFT, BOXRIGHT, BOXTOP, NF_SUBSECTOR, NONE};
+
+/// Corners of a box as seen from the eye (spec 09 §5.1), by position of the eye.
+const CHECKCOORD: [[usize; 4]; 12] = [
+    [3, 0, 2, 1],
+    [3, 0, 2, 0],
+    [3, 1, 2, 0],
+    [0, 0, 0, 0],
+    [2, 0, 2, 1],
+    [0, 0, 0, 0],
+    [3, 1, 3, 0],
+    [0, 0, 0, 0],
+    [2, 0, 3, 1],
+    [2, 1, 3, 1],
+    [2, 1, 3, 0],
+    [0, 0, 0, 0],
+];
+
+/// The side of a line through (lx, ly) with lengths (ldx, ldy) on which a point lies: 0 front, 1 back
+/// (the test of chapter 05).
+pub fn point_on_side(x: i32, y: i32, lx: i32, ly: i32, ldx: i32, ldy: i32) -> usize {
+    if ldx == 0 {
+        if x <= lx {
+            return if ldy > 0 { 1 } else { 0 };
+        }
+        return if ldy < 0 { 1 } else { 0 };
+    }
+    if ldy == 0 {
+        if y <= ly {
+            return if ldx < 0 { 1 } else { 0 };
+        }
+        return if ldx > 0 { 1 } else { 0 };
+    }
+    let dx = x.wrapping_sub(lx);
+    let dy = y.wrapping_sub(ly);
+    if (ldy ^ ldx ^ dx ^ dy) < 0 {
+        if (ldy ^ dx) < 0 {
+            return 1;
+        }
+        return 0;
+    }
+    let left = fixed_mul(ldy >> 16, dx);
+    let right = fixed_mul(dy, ldx >> 16);
+    if right < left {
+        return 0;
+    }
+    1
+}
+
+/// The subsector that contains a point (R_PointInSubsector).
+pub fn point_in_subsector(w: &World, x: i32, y: i32) -> u32 {
+    if w.nodes.len() == 0 {
+        return 0;
+    }
+    let mut nodenum: u32 = crate::ilen(w.nodes.len()).wrapping_sub(1).cast_unsigned();
+    let mut guard: i32 = 0;
+    while nodenum & NF_SUBSECTOR == 0 && guard < 100000 {
+        guard += 1;
+        let node = match w.nodes.get(nodenum as usize) {
+            Some(n) => *n,
+            None => return 0,
+        };
+        let side = point_on_side(x, y, node.x, node.y, node.dx, node.dy);
+        nodenum = node.children[side & 1];
+    }
+    nodenum & !NF_SUBSECTOR
+}
+
+impl Renderer {
+    /// R_PointToAngle from the eye.
+    pub fn point_to_angle_eye(&self, x: i32, y: i32) -> u32 {
+        point_to_angle(x.wrapping_sub(self.viewx), y.wrapping_sub(self.viewy))
+    }
+
+    /// R_ClearClipSegs.
+    pub fn clear_clip_segs(&mut self) {
+        let vw = self.view.viewwidth;
+        if self.solidsegs.len() < 2 {
+            self.solidsegs = vec![(0, 0); 512];
+        }
+        self.solidsegs[0] = (-0x7fff_ffff, -1);
+        self.solidsegs[1] = (vw, 0x7fff_ffff);
+        self.newend = 2;
+    }
+
+    fn seg_at(&self, i: usize) -> (i32, i32) {
+        match self.solidsegs.get(i) {
+            Some(s) => *s,
+            None => (0x7fff_ffff, 0x7fff_ffff),
+        }
+    }
+
+    fn set_seg(&mut self, i: usize, v: (i32, i32)) {
+        if let Some(s) = self.solidsegs.get_mut(i) {
+            *s = v;
+        }
+    }
+
+    /// R_RenderBSPNode.
+    pub fn render_bsp_node(&mut self, w: &World, screen: &mut [u8], bspnum: u32) -> Result<(), String> {
+        if bspnum & NF_SUBSECTOR != 0 {
+            return self.subsector(w, screen, bspnum & !NF_SUBSECTOR);
+        }
+        let node: Node = match w.nodes.get(bspnum as usize) {
+            Some(n) => *n,
+            None => return Err(format!("R_RenderBSPNode: bad node {}", bspnum)),
+        };
+        let side = point_on_side(self.viewx, self.viewy, node.x, node.y, node.dx, node.dy) & 1;
+        self.render_bsp_node(w, screen, node.children[side])?;
+        let other: usize = if side == 0 { 1 } else { 0 };
+        let bb = if other == 0 { node.bbox[0] } else { node.bbox[1] };
+        if self.check_bbox(&bb) {
+            self.render_bsp_node(w, screen, node.children[other])?;
+        }
+        Ok(())
+    }
+
+    /// R_CheckBBox: whether a box may be visible.
+    fn check_bbox(&self, b: &[i32; 4]) -> bool {
+        let boxx: usize = if self.viewx <= b[BOXLEFT] {
+            0
+        } else if self.viewx < b[BOXRIGHT] {
+            1
+        } else {
+            2
+        };
+        let boxy: usize = if self.viewy >= b[BOXTOP] {
+            0
+        } else if self.viewy > b[BOXBOTTOM] {
+            1
+        } else {
+            2
+        };
+        let boxpos = boxy * 4 + boxx;
+        if boxpos == 5 {
+            return true;
+        }
+        let cc = if boxpos < 12 { CHECKCOORD[boxpos] } else { [0, 0, 0, 0] };
+        let x1 = b[cc[0] & 3];
+        let y1 = b[cc[1] & 3];
+        let x2 = b[cc[2] & 3];
+        let y2 = b[cc[3] & 3];
+        let clipangle = self.clipangle;
+        let mut angle1 = self.point_to_angle_eye(x1, y1).wrapping_sub(self.viewangle);
+        let mut angle2 = self.point_to_angle_eye(x2, y2).wrapping_sub(self.viewangle);
+        let span = angle1.wrapping_sub(angle2);
+        if span >= ANG180 {
+            return true;
+        }
+        let mut tspan = angle1.wrapping_add(clipangle);
+        if tspan > clipangle.wrapping_mul(2) {
+            tspan = tspan.wrapping_sub(clipangle.wrapping_mul(2));
+            if tspan >= span {
+                return false;
+            }
+            angle1 = clipangle;
+        }
+        tspan = clipangle.wrapping_sub(angle2);
+        if tspan > clipangle.wrapping_mul(2) {
+            tspan = tspan.wrapping_sub(clipangle.wrapping_mul(2));
+            if tspan >= span {
+                return false;
+            }
+            angle2 = 0u32.wrapping_sub(clipangle);
+        }
+        let sx1 = self.angle_to_x(angle1.wrapping_add(ANG90) >> 19);
+        let mut sx2 = self.angle_to_x(angle2.wrapping_add(ANG90) >> 19);
+        if sx1 == sx2 {
+            return false;
+        }
+        sx2 = sx2.wrapping_sub(1);
+        let mut start: usize = 0;
+        while start < self.solidsegs.len() && self.seg_at(start).1 < sx2 {
+            start += 1;
+        }
+        let s = self.seg_at(start);
+        if sx1 >= s.0 && sx2 <= s.1 {
+            return false;
+        }
+        true
+    }
+
+    /// R_Subsector.
+    pub fn subsector(&mut self, w: &World, screen: &mut [u8], num: u32) -> Result<(), String> {
+        let ss = match w.subsectors.get(num as usize) {
+            Some(s) => *s,
+            None => return Err(format!("R_Subsector: ss {} with numss = {}", num, w.subsectors.len())),
+        };
+        self.frontsector = ss.sector;
+        let (fh, fpic, ch, cpic, light) = {
+            let sec = w.sector(ss.sector);
+            (sec.floorheight, sec.floorpic, sec.ceilingheight, sec.ceilingpic, sec.lightlevel)
+        };
+        self.floorplane = if fh < self.viewz { self.find_plane(fh, fpic, light)? } else { usize::MAX };
+        self.ceilingplane = if ch > self.viewz || cpic == self.skyflatnum { self.find_plane(ch, cpic, light)? } else { usize::MAX };
+        self.add_sprites(w, ss.sector)?;
+        let mut k: u32 = 0;
+        while k < ss.numlines {
+            self.add_line(w, screen, ss.firstline.wrapping_add(k))?;
+            k += 1;
+        }
+        if self.newend > MAXSEGS {
+            return Err(String::from("R_Subsector: solidsegs overflow"));
+        }
+        Ok(())
+    }
+
+    /// R_AddLine: the columns of a wall piece and its kind.
+    fn add_line(&mut self, w: &World, screen: &mut [u8], segnum: u32) -> Result<(), String> {
+        let (v1, v2, back) = match w.segs.get(segnum as usize) {
+            Some(s) => (w.vertex(s.v1), w.vertex(s.v2), s.backsector),
+            None => return Err(String::from("R_AddLine: bad wall piece")),
+        };
+        self.curline = segnum;
+        let mut angle1 = self.point_to_angle_eye(v1.x, v1.y);
+        let mut angle2 = self.point_to_angle_eye(v2.x, v2.y);
+        let span = angle1.wrapping_sub(angle2);
+        if span >= ANG180 {
+            return Ok(());
+        }
+        self.rw_angle1 = angle1;
+        angle1 = angle1.wrapping_sub(self.viewangle);
+        angle2 = angle2.wrapping_sub(self.viewangle);
+        let clipangle = self.clipangle;
+        let mut tspan = angle1.wrapping_add(clipangle);
+        if tspan > clipangle.wrapping_mul(2) {
+            tspan = tspan.wrapping_sub(clipangle.wrapping_mul(2));
+            if tspan >= span {
+                return Ok(());
+            }
+            angle1 = clipangle;
+        }
+        tspan = clipangle.wrapping_sub(angle2);
+        if tspan > clipangle.wrapping_mul(2) {
+            tspan = tspan.wrapping_sub(clipangle.wrapping_mul(2));
+            if tspan >= span {
+                return Ok(());
+            }
+            angle2 = 0u32.wrapping_sub(clipangle);
+        }
+        let x1 = self.angle_to_x(angle1.wrapping_add(ANG90) >> 19);
+        let x2 = self.angle_to_x(angle2.wrapping_add(ANG90) >> 19);
+        if x1 == x2 {
+            return Ok(());
+        }
+        self.backsector = back;
+        if back == NONE {
+            return self.clip_solid_wall_segment(w, screen, x1, x2.wrapping_sub(1));
+        }
+        let (bf, bc, bfp, bcp, bl) = {
+            let b = w.sector(back);
+            (b.floorheight, b.ceilingheight, b.floorpic, b.ceilingpic, b.lightlevel)
+        };
+        let (ff, fc, ffp, fcp, fl) = {
+            let f = w.sector(self.frontsector);
+            (f.floorheight, f.ceilingheight, f.floorpic, f.ceilingpic, f.lightlevel)
+        };
+        if bc <= ff || bf >= fc {
+            return self.clip_solid_wall_segment(w, screen, x1, x2.wrapping_sub(1));
+        }
+        if bc != fc || bf != ff {
+            return self.clip_pass_wall_segment(w, screen, x1, x2.wrapping_sub(1));
+        }
+        let mid = match w.segs.get(segnum as usize) {
+            Some(s) => w.side(s.sidedef).midtexture,
+            None => 0,
+        };
+        if bcp == fcp && bfp == ffp && bl == fl && mid == 0 {
+            return Ok(());
+        }
+        self.clip_pass_wall_segment(w, screen, x1, x2.wrapping_sub(1))
+    }
+
+    /// R_ClipSolidWallSegment, including the original's miscount of closed areas (spec 09 §15).
+    fn clip_solid_wall_segment(&mut self, w: &World, screen: &mut [u8], first: i32, last: i32) -> Result<(), String> {
+        let n = self.solidsegs.len();
+        let mut start: usize = 0;
+        while start < n && start + 1 < n && self.seg_at(start).1 < first.wrapping_sub(1) {
+            start += 1;
+        }
+        if first < self.seg_at(start).0 {
+            if last < self.seg_at(start).0.wrapping_sub(1) {
+                self.store_wall_range(w, screen, first, last)?;
+                if self.newend >= n || self.newend + 1 >= n {
+                    return Err(String::from("R_ClipSolidWallSegment: solidsegs overflow"));
+                }
+                let mut next = self.newend;
+                self.newend += 1;
+                while next != start && next > 0 {
+                    let prev = self.seg_at(next - 1);
+                    self.set_seg(next, prev);
+                    next -= 1;
+                }
+                self.set_seg(next, (first, last));
+                return Ok(());
+            }
+            let sf = self.seg_at(start).0;
+            self.store_wall_range(w, screen, first, sf.wrapping_sub(1))?;
+            let sl = self.seg_at(start).1;
+            self.set_seg(start, (first, sl));
+        }
+        if last <= self.seg_at(start).1 {
+            return Ok(());
+        }
+        let mut next = start;
+        let mut crunch = false;
+        while next < n && next + 1 < n && last >= self.seg_at(next + 1).0.wrapping_sub(1) {
+            let a = self.seg_at(next).1.wrapping_add(1);
+            let b = self.seg_at(next + 1).0.wrapping_sub(1);
+            self.store_wall_range(w, screen, a, b)?;
+            next += 1;
+            if last <= self.seg_at(next).1 {
+                let sf = self.seg_at(start).0;
+                let nl = self.seg_at(next).1;
+                self.set_seg(start, (sf, nl));
+                crunch = true;
+                break;
+            }
+        }
+        if !crunch {
+            let a = self.seg_at(next).1.wrapping_add(1);
+            self.store_wall_range(w, screen, a, last)?;
+            let sf = self.seg_at(start).0;
+            self.set_seg(start, (sf, last));
+        }
+        // crunch: remove start+1 .. next; the original copies one entry too many.
+        if next == start {
+            return Ok(());
+        }
+        let mut s = start;
+        let mut nx = next;
+        let mut guard: usize = 0;
+        while guard < n && nx < n && s < n {
+            guard += 1;
+            let was = nx;
+            nx += 1;
+            if was == self.newend {
+                break;
+            }
+            s += 1;
+            let v = self.seg_at(nx);
+            self.set_seg(s, v);
+        }
+        self.newend = if s < n { s + 1 } else { n };
+        Ok(())
+    }
+
+    /// R_ClipPassWallSegment.
+    fn clip_pass_wall_segment(&mut self, w: &World, screen: &mut [u8], first: i32, last: i32) -> Result<(), String> {
+        let n = self.solidsegs.len();
+        let mut start: usize = 0;
+        while start < n && start + 1 < n && self.seg_at(start).1 < first.wrapping_sub(1) {
+            start += 1;
+        }
+        if first < self.seg_at(start).0 {
+            if last < self.seg_at(start).0.wrapping_sub(1) {
+                return self.store_wall_range(w, screen, first, last);
+            }
+            let sf = self.seg_at(start).0;
+            self.store_wall_range(w, screen, first, sf.wrapping_sub(1))?;
+        }
+        if last <= self.seg_at(start).1 {
+            return Ok(());
+        }
+        while start < n && start + 1 < n && last >= self.seg_at(start + 1).0.wrapping_sub(1) {
+            let a = self.seg_at(start).1.wrapping_add(1);
+            let b = self.seg_at(start + 1).0.wrapping_sub(1);
+            self.store_wall_range(w, screen, a, b)?;
+            start += 1;
+            if last <= self.seg_at(start).1 {
+                return Ok(());
+            }
+        }
+        let a = self.seg_at(start).1.wrapping_add(1);
+        self.store_wall_range(w, screen, a, last)
+    }
+}

@@ -1,0 +1,795 @@
+//! Objects: creation, removal, states, movement, missiles, puffs, blood (spec chapter 04). OWNER: agent A.
+use crate::maputl::*;
+use crate::snd::{start_sound, stop_sound, SoundOrigin};
+use crate::world::*;
+use fixed::{approx_distance, cos_angle, fixed_mul, point_to_angle2, sin_angle, ANG180, FRACUNIT};
+use info::states::{S_BLOOD_2, S_BLOOD_3, S_BULLET_PUFF_3, S_PLAYER, S_PLAYER_CHASE_1};
+use info::things::{MT_BLOOD, MT_BULLET_PUFF, MT_INVULNERABILITY, MT_ITEM_FOG, MT_LOST_SOUL, MT_PARTIAL_INVISIBILITY, MT_PLAYER, MT_TELEPORT_FOG};
+
+/// Items that may come back: at most this many (spec 04 §8.2).
+pub const ITEMQUESIZE: usize = 127;
+const STOPSPEED: i32 = 0x1000;
+const FRICTION: i32 = 0xe800;
+const FLOATSPEED: i32 = 4 * 65536;
+
+/// Enters state `state` (spec 04 §2). Returns false if the object was removed.
+pub fn p_set_mobj_state(w: &mut World, mo: u32, state: usize) -> bool {
+    let mut st = state;
+    let mut guard: u32 = 0;
+    loop {
+        if st == 0 {
+            w.mo_mut(mo).state = 0;
+            p_remove_mobj(w, mo);
+            return false;
+        }
+        let s = *w.state(st);
+        {
+            let m = w.mo_mut(mo);
+            m.state = st;
+            m.tics = s.tics;
+            m.sprite = s.sprite as i32;
+            m.frame = s.frame as i32;
+        }
+        if s.action != info::Action::Null {
+            crate::enemy::mobj_action(w, mo, s.action);
+        }
+        st = s.next as usize;
+        if w.mo(mo).tics != 0 {
+            return true;
+        }
+        guard = guard.wrapping_add(1);
+        if guard > 100000 {
+            panic!("P_SetMobjState: endless chain of states");
+        }
+    }
+}
+
+/// Creates an object (spec 04 §3.1). `z` may be ONFLOORZ or ONCEILINGZ.
+pub fn p_spawn_mobj(w: &mut World, x: i32, y: i32, z: i32, kind: usize) -> u32 {
+    let info = *w.mobjinfo(kind);
+    let reaction = if w.gameskill != 4 { info.reactiontime } else { 0 };
+    let lastlook = w.p_random() & 3;
+    let st = *w.state(info.spawnstate as usize);
+    let id = u32_of(w.mobjs.len());
+    w.mobjs.push(Mobj {
+        x,
+        y,
+        z: 0,
+        snext: NONE,
+        sprev: NONE,
+        bnext: NONE,
+        bprev: NONE,
+        angle: 0,
+        sprite: st.sprite as i32,
+        frame: st.frame as i32,
+        subsector: 0,
+        floorz: 0,
+        ceilingz: 0,
+        radius: info.radius,
+        height: info.height,
+        momx: 0,
+        momy: 0,
+        momz: 0,
+        validcount: 0,
+        kind,
+        tics: st.tics,
+        state: info.spawnstate as usize,
+        flags: info.flags,
+        health: info.spawnhealth,
+        movedir: 0,
+        movecount: 0,
+        target: NONE,
+        reactiontime: reaction,
+        threshold: 0,
+        player: -1,
+        lastlook,
+        spawnpoint: MapThing::empty(),
+        tracer: NONE,
+        removed: false,
+    });
+    p_set_thing_position(w, id);
+    let sec = mobj_sector(w, id);
+    let (f, c) = {
+        let s = w.sector(sec);
+        (s.floorheight, s.ceilingheight)
+    };
+    let m = w.mo_mut(id);
+    m.floorz = f;
+    m.ceilingz = c;
+    if z == ONFLOORZ {
+        m.z = f;
+    } else if z == ONCEILINGZ {
+        m.z = c.wrapping_sub(info.height);
+    } else {
+        m.z = z;
+    }
+    w.thinkers.push(Thinker::Mobj(id));
+    id
+}
+
+/// Removes an object (spec 04 §3.2).
+pub fn p_remove_mobj(w: &mut World, mo: u32) {
+    if w.mo(mo).removed {
+        return;
+    }
+    let (flags, kind, sp) = {
+        let m = w.mo(mo);
+        (m.flags, m.kind, m.spawnpoint)
+    };
+    if flags & MF_SPECIAL != 0 && flags & MF_DROPPED == 0 && kind != MT_INVULNERABILITY && kind != MT_PARTIAL_INVISIBILITY {
+        w.itemrespawnque.push(sp);
+        let t = w.leveltime;
+        w.itemrespawntime.push(t);
+        if w.itemrespawnque.len() > ITEMQUESIZE {
+            w.itemrespawnque.remove(0);
+        }
+        if w.itemrespawntime.len() > ITEMQUESIZE {
+            w.itemrespawntime.remove(0);
+        }
+    }
+    p_unset_thing_position(w, mo);
+    stop_sound(w, SoundOrigin::Mobj(mo));
+    w.mo_mut(mo).removed = true;
+}
+
+/// Shortens a duration (spec 04 §6): one draw, remainder by 4 subtracted, at least 1.
+fn shorten(w: &mut World, mo: u32) {
+    let r = w.p_random() & 3;
+    let m = w.mo_mut(mo);
+    m.tics = m.tics.wrapping_sub(r);
+    if m.tics < 1 {
+        m.tics = 1;
+    }
+}
+
+/// A missile explodes (spec 04 §6.1).
+pub fn p_explode_missile(w: &mut World, mo: u32) {
+    {
+        let m = w.mo_mut(mo);
+        m.momx = 0;
+        m.momy = 0;
+        m.momz = 0;
+    }
+    let kind = w.mo(mo).kind;
+    let death = w.mobjinfo(kind).deathstate as usize;
+    p_set_mobj_state(w, mo, death);
+    shorten(w, mo);
+    w.mo_mut(mo).flags &= !MF_MISSILE;
+    let ds = w.mobjinfo(kind).deathsound as usize;
+    if ds != 0 {
+        start_sound(w, SoundOrigin::Mobj(mo), ds);
+    }
+}
+
+/// The launch check (spec 04 §6.2).
+pub fn p_check_missile_spawn(w: &mut World, mo: u32) {
+    shorten(w, mo);
+    let (x, y) = {
+        let m = w.mo_mut(mo);
+        m.x = m.x.wrapping_add(m.momx >> 1);
+        m.y = m.y.wrapping_add(m.momy >> 1);
+        m.z = m.z.wrapping_add(m.momz >> 1);
+        (m.x, m.y)
+    };
+    if !crate::map::p_try_move(w, mo, x, y) {
+        p_explode_missile(w, mo);
+    }
+}
+
+/// A monster's missile (spec 04 §6.2). Returns the missile.
+pub fn p_spawn_missile(w: &mut World, source: u32, dest: u32, kind: usize) -> u32 {
+    let (sx, sy, sz) = {
+        let m = w.mo(source);
+        (m.x, m.y, m.z)
+    };
+    let th = p_spawn_mobj(w, sx, sy, sz.wrapping_add(32 * FRACUNIT), kind);
+    let info = *w.mobjinfo(kind);
+    if info.seesound != 0 {
+        start_sound(w, SoundOrigin::Mobj(th), info.seesound as usize);
+    }
+    w.mo_mut(th).target = source;
+    // 06 §6.5: a missing target counts as an unshadowed object at (0, 0, 0).
+    let (dx, dy, dz, dflags) = if dest == NONE {
+        (0, 0, 0, 0)
+    } else {
+        let m = w.mo(dest);
+        (m.x, m.y, m.z, m.flags)
+    };
+    let mut an = point_to_angle2(sx, sy, dx, dy);
+    if dflags & MF_SHADOW != 0 {
+        an = an.wrapping_add(spread(w, 20).cast_unsigned());
+    }
+    let speed = info.speed;
+    let mut dist = approx_distance(dx.wrapping_sub(sx), dy.wrapping_sub(sy));
+    dist = if speed != 0 { dist.wrapping_div(speed) } else { 1 };
+    if dist < 1 {
+        dist = 1;
+    }
+    {
+        let m = w.mo_mut(th);
+        m.angle = an;
+        m.momx = fixed_mul(speed, cos_angle(an));
+        m.momy = fixed_mul(speed, sin_angle(an));
+        m.momz = dz.wrapping_sub(sz).wrapping_div(dist);
+    }
+    p_check_missile_spawn(w, th);
+    th
+}
+
+/// A player's missile (spec 04 §6.2).
+pub fn p_spawn_player_missile(w: &mut World, source: u32, kind: usize) {
+    let base = w.mo(source).angle;
+    let mut an = base;
+    let mut slope = crate::map::p_aim_line_attack(w, source, an, 16 * 64 * FRACUNIT);
+    if w.linetarget == NONE {
+        an = an.wrapping_add(1 << 26);
+        slope = crate::map::p_aim_line_attack(w, source, an, 16 * 64 * FRACUNIT);
+        if w.linetarget == NONE {
+            an = an.wrapping_sub(2 << 26);
+            slope = crate::map::p_aim_line_attack(w, source, an, 16 * 64 * FRACUNIT);
+        }
+        if w.linetarget == NONE {
+            an = base;
+            slope = 0;
+        }
+    }
+    let (x, y, z) = {
+        let m = w.mo(source);
+        (m.x, m.y, m.z)
+    };
+    let th = p_spawn_mobj(w, x, y, z.wrapping_add(32 * FRACUNIT), kind);
+    let info = *w.mobjinfo(kind);
+    if info.seesound != 0 {
+        start_sound(w, SoundOrigin::Mobj(th), info.seesound as usize);
+    }
+    {
+        let m = w.mo_mut(th);
+        m.target = source;
+        m.angle = an;
+        m.momx = fixed_mul(info.speed, cos_angle(an));
+        m.momy = fixed_mul(info.speed, sin_angle(an));
+        m.momz = fixed_mul(info.speed, slope);
+    }
+    p_check_missile_spawn(w, th);
+}
+
+/// Bullet puff (spec 04 §6.3).
+pub fn p_spawn_puff(w: &mut World, x: i32, y: i32, z: i32) {
+    let z2 = z.wrapping_add(spread(w, 10));
+    let th = p_spawn_mobj(w, x, y, z2, MT_BULLET_PUFF);
+    w.mo_mut(th).momz = FRACUNIT;
+    shorten(w, th);
+    if w.attackrange == MELEERANGE {
+        p_set_mobj_state(w, th, S_BULLET_PUFF_3);
+    }
+}
+
+/// Blood (spec 04 §6.4).
+pub fn p_spawn_blood(w: &mut World, x: i32, y: i32, z: i32, damage: i32) {
+    let z2 = z.wrapping_add(spread(w, 10));
+    let th = p_spawn_mobj(w, x, y, z2, MT_BLOOD);
+    w.mo_mut(th).momz = 2 * FRACUNIT;
+    shorten(w, th);
+    if damage <= 12 && damage >= 9 {
+        p_set_mobj_state(w, th, S_BLOOD_2);
+    } else if damage < 9 {
+        p_set_mobj_state(w, th, S_BLOOD_3);
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// An object's turn (spec 04 §4).
+
+/// Sky wall test for a missile whose move failed (spec 04 §4.1).
+fn hit_sky_wall(w: &World) -> bool {
+    let cl = w.ceilingline;
+    if cl == NONE {
+        return false;
+    }
+    let back = w.line(cl).backsector;
+    if back == NONE {
+        return false;
+    }
+    w.sector(back).ceilingpic == w.skyflatnum
+}
+
+/// Sideways movement (spec 04 §4.1).
+fn p_xy_movement(w: &mut World, mo: u32) {
+    let (momx, momy, flags) = {
+        let m = w.mo(mo);
+        (m.momx, m.momy, m.flags)
+    };
+    if momx == 0 && momy == 0 {
+        if flags & MF_SKULLFLY != 0 {
+            let spawn = w.mobjinfo(w.mo(mo).kind).spawnstate as usize;
+            {
+                let m = w.mo_mut(mo);
+                m.flags &= !MF_SKULLFLY;
+                m.momx = 0;
+                m.momy = 0;
+                m.momz = 0;
+            }
+            p_set_mobj_state(w, mo, spawn);
+        }
+        return;
+    }
+    let player = w.mo(mo).player;
+    let (mut xmove, mut ymove) = {
+        let m = w.mo_mut(mo);
+        if m.momx > MAXMOVE {
+            m.momx = MAXMOVE;
+        } else if m.momx < -MAXMOVE {
+            m.momx = -MAXMOVE;
+        }
+        if m.momy > MAXMOVE {
+            m.momy = MAXMOVE;
+        } else if m.momy < -MAXMOVE {
+            m.momy = -MAXMOVE;
+        }
+        (m.momx, m.momy)
+    };
+    loop {
+        let (x, y) = {
+            let m = w.mo(mo);
+            (m.x, m.y)
+        };
+        let ptryx: i32;
+        let ptryy: i32;
+        if xmove > MAXMOVE / 2 || ymove > MAXMOVE / 2 {
+            ptryx = x.wrapping_add(xmove.wrapping_div(2));
+            ptryy = y.wrapping_add(ymove.wrapping_div(2));
+            xmove >>= 1;
+            ymove >>= 1;
+        } else {
+            ptryx = x.wrapping_add(xmove);
+            ptryy = y.wrapping_add(ymove);
+            xmove = 0;
+            ymove = 0;
+        }
+        if !crate::map::p_try_move(w, mo, ptryx, ptryy) {
+            let (pl, fl) = {
+                let m = w.mo(mo);
+                (m.player, m.flags)
+            };
+            if pl >= 0 {
+                crate::map::p_slide_move(w, mo);
+            } else if fl & MF_MISSILE != 0 {
+                if hit_sky_wall(w) {
+                    p_remove_mobj(w, mo);
+                    return;
+                }
+                p_explode_missile(w, mo);
+            } else {
+                let m = w.mo_mut(mo);
+                m.momx = 0;
+                m.momy = 0;
+            }
+        }
+        if w.mo(mo).removed {
+            return;
+        }
+        if xmove == 0 && ymove == 0 {
+            break;
+        }
+    }
+    // Slowing down.
+    if player >= 0 {
+        let p = player as usize;
+        if p < MAXPLAYERS && w.players[p].cheats & CF_NOMOMENTUM != 0 {
+            let m = w.mo_mut(mo);
+            m.momx = 0;
+            m.momy = 0;
+            return;
+        }
+    }
+    let (flags, z, floorz, mx, my, ss) = {
+        let m = w.mo(mo);
+        (m.flags, m.z, m.floorz, m.momx, m.momy, m.subsector)
+    };
+    if flags & (MF_MISSILE | MF_SKULLFLY) != 0 {
+        return;
+    }
+    if z > floorz {
+        return;
+    }
+    if flags & MF_CORPSE != 0 {
+        if mx > FRACUNIT / 4 || mx < -FRACUNIT / 4 || my > FRACUNIT / 4 || my < -FRACUNIT / 4 {
+            let sec = subsector_sector(w, ss);
+            if floorz != w.sector(sec).floorheight {
+                return;
+            }
+        }
+    }
+    let mut still_cmd = true;
+    if player >= 0 {
+        let p = player as usize;
+        if p < MAXPLAYERS {
+            let c = w.players[p].cmd;
+            still_cmd = c.forwardmove == 0 && c.sidemove == 0;
+        }
+    }
+    if mx > -STOPSPEED && mx < STOPSPEED && my > -STOPSPEED && my < STOPSPEED && still_cmd {
+        if player >= 0 {
+            let p = player as usize;
+            if p < MAXPLAYERS {
+                let body = w.players[p].mo;
+                if body != NONE {
+                    let st = w.mo(body).state;
+                    if st >= S_PLAYER_CHASE_1 && st < S_PLAYER_CHASE_1 + 4 {
+                        p_set_mobj_state(w, body, S_PLAYER);
+                    }
+                }
+            }
+        }
+        let m = w.mo_mut(mo);
+        m.momx = 0;
+        m.momy = 0;
+    } else {
+        let m = w.mo_mut(mo);
+        m.momx = fixed_mul(m.momx, FRICTION);
+        m.momy = fixed_mul(m.momy, FRICTION);
+    }
+}
+
+/// Vertical movement (spec 04 §4.2).
+fn p_z_movement(w: &mut World, mo: u32) {
+    let (player, z, floorz) = {
+        let m = w.mo(mo);
+        (m.player, m.z, m.floorz)
+    };
+    if player >= 0 && z < floorz {
+        let p = player as usize;
+        if p < MAXPLAYERS {
+            let pl = &mut w.players[p];
+            pl.viewheight = pl.viewheight.wrapping_sub(floorz.wrapping_sub(z));
+            pl.deltaviewheight = VIEWHEIGHT.wrapping_sub(pl.viewheight) >> 3;
+        }
+    }
+    {
+        let m = w.mo_mut(mo);
+        m.z = m.z.wrapping_add(m.momz);
+    }
+    let (flags, target) = {
+        let m = w.mo(mo);
+        (m.flags, m.target)
+    };
+    if flags & MF_FLOAT != 0 && target != NONE {
+        if flags & MF_SKULLFLY == 0 && flags & MF_INFLOAT == 0 {
+            let (tx, ty, tz) = {
+                let t = w.mo(target);
+                (t.x, t.y, t.z)
+            };
+            let m = w.mo_mut(mo);
+            let dist = approx_distance(m.x.wrapping_sub(tx), m.y.wrapping_sub(ty));
+            let delta = tz.wrapping_add(m.height >> 1).wrapping_sub(m.z);
+            if delta < 0 && dist < delta.wrapping_mul(3).wrapping_neg() {
+                m.z = m.z.wrapping_sub(FLOATSPEED);
+            } else if delta > 0 && dist < delta.wrapping_mul(3) {
+                m.z = m.z.wrapping_add(FLOATSPEED);
+            }
+        }
+    }
+    let ultimate = (w.gameversion as i32) >= (GameVersion::Ultimate as i32);
+    let (z, floorz, flags) = {
+        let m = w.mo(mo);
+        (m.z, m.floorz, m.flags)
+    };
+    if z <= floorz {
+        if ultimate && flags & MF_SKULLFLY != 0 {
+            let m = w.mo_mut(mo);
+            m.momz = m.momz.wrapping_neg();
+        }
+        let momz = w.mo(mo).momz;
+        if momz < 0 {
+            if player >= 0 && momz < -GRAVITY * 8 {
+                let p = player as usize;
+                if p < MAXPLAYERS {
+                    w.players[p].deltaviewheight = momz >> 3;
+                }
+                start_sound(w, SoundOrigin::Mobj(mo), info::sounds::SFX_OOF);
+            }
+            w.mo_mut(mo).momz = 0;
+        }
+        {
+            let m = w.mo_mut(mo);
+            m.z = m.floorz;
+        }
+        if !ultimate && flags & MF_SKULLFLY != 0 {
+            let m = w.mo_mut(mo);
+            m.momz = m.momz.wrapping_neg();
+        }
+        if flags & MF_MISSILE != 0 && flags & MF_NOCLIP == 0 {
+            p_explode_missile(w, mo);
+            return;
+        }
+    } else if flags & MF_NOGRAVITY == 0 {
+        let m = w.mo_mut(mo);
+        if m.momz == 0 {
+            m.momz = -GRAVITY * 2;
+        } else {
+            m.momz = m.momz.wrapping_sub(GRAVITY);
+        }
+    }
+    let over = {
+        let m = w.mo(mo);
+        m.z.wrapping_add(m.height) > m.ceilingz
+    };
+    if over {
+        let flags = {
+            let m = w.mo_mut(mo);
+            if m.momz > 0 {
+                m.momz = 0;
+            }
+            m.z = m.ceilingz.wrapping_sub(m.height);
+            if m.flags & MF_SKULLFLY != 0 {
+                m.momz = m.momz.wrapping_neg();
+            }
+            m.flags
+        };
+        if flags & MF_MISSILE != 0 && flags & MF_NOCLIP == 0 {
+            p_explode_missile(w, mo);
+        }
+    }
+}
+
+/// A monster comes back to life (spec 04 §8.1).
+fn p_nightmare_respawn(w: &mut World, mo: u32) {
+    let (sp, kind, ox, oy) = {
+        let m = w.mo(mo);
+        (m.spawnpoint, m.kind, m.x, m.y)
+    };
+    let x = (sp.x as i32).wrapping_shl(16);
+    let y = (sp.y as i32).wrapping_shl(16);
+    if !crate::map::p_check_position(w, mo, x, y) {
+        return;
+    }
+    let sec = sector_at(w, ox, oy);
+    let fh = w.sector(sec).floorheight;
+    let fog = p_spawn_mobj(w, ox, oy, fh, MT_TELEPORT_FOG);
+    start_sound(w, SoundOrigin::Mobj(fog), info::sounds::SFX_TELEPT);
+    let sec = sector_at(w, x, y);
+    let fh = w.sector(sec).floorheight;
+    let fog = p_spawn_mobj(w, x, y, fh, MT_TELEPORT_FOG);
+    start_sound(w, SoundOrigin::Mobj(fog), info::sounds::SFX_TELEPT);
+    let z = if w.mobjinfo(kind).flags & MF_SPAWNCEILING != 0 { ONCEILINGZ } else { ONFLOORZ };
+    let n = p_spawn_mobj(w, x, y, z, kind);
+    {
+        let m = w.mo_mut(n);
+        m.spawnpoint = sp;
+        m.angle = mapthing_angle(sp.angle);
+        if (sp.options as i32) & 8 != 0 {
+            m.flags |= MF_AMBUSH;
+        }
+        m.reactiontime = 18;
+    }
+    p_remove_mobj(w, mo);
+}
+
+/// An object's turn (spec 04 §4).
+pub fn p_mobj_thinker(w: &mut World, mo: u32) {
+    let (momx, momy, flags) = {
+        let m = w.mo(mo);
+        (m.momx, m.momy, m.flags)
+    };
+    if momx != 0 || momy != 0 || flags & MF_SKULLFLY != 0 {
+        p_xy_movement(w, mo);
+        if w.mo(mo).removed {
+            return;
+        }
+    }
+    let (z, floorz, momz) = {
+        let m = w.mo(mo);
+        (m.z, m.floorz, m.momz)
+    };
+    if z != floorz || momz != 0 {
+        p_z_movement(w, mo);
+        if w.mo(mo).removed {
+            return;
+        }
+    }
+    let tics = w.mo(mo).tics;
+    if tics != -1 {
+        let t = tics.wrapping_sub(1);
+        w.mo_mut(mo).tics = t;
+        if t == 0 {
+            let next = w.state(w.mo(mo).state).next as usize;
+            p_set_mobj_state(w, mo, next);
+        }
+        return;
+    }
+    if w.mo(mo).flags & MF_COUNTKILL == 0 {
+        return;
+    }
+    if !w.respawnmonsters {
+        return;
+    }
+    let mc = w.mo(mo).movecount.wrapping_add(1);
+    w.mo_mut(mo).movecount = mc;
+    if mc < 12 * 35 {
+        return;
+    }
+    if w.leveltime & 31 != 0 {
+        return;
+    }
+    if w.p_random() > 4 {
+        return;
+    }
+    p_nightmare_respawn(w, mo);
+}
+
+/// One item may come back (spec 04 §8.2).
+pub fn p_respawn_specials(w: &mut World) {
+    if w.deathmatch != 2 {
+        return;
+    }
+    if w.itemrespawnque.len() == 0 || w.itemrespawntime.len() == 0 {
+        return;
+    }
+    let t0 = w.itemrespawntime[0];
+    if w.leveltime.wrapping_sub(t0) < 30 * 35 {
+        return;
+    }
+    let mt = w.itemrespawnque[0];
+    let x = (mt.x as i32).wrapping_shl(16);
+    let y = (mt.y as i32).wrapping_shl(16);
+    let sec = sector_at(w, x, y);
+    let fh = w.sector(sec).floorheight;
+    let fog = p_spawn_mobj(w, x, y, fh, MT_ITEM_FOG);
+    start_sound(w, SoundOrigin::Mobj(fog), info::sounds::SFX_ITMBK);
+    let kind = match find_type(w, mt.kind as i32) {
+        Some(k) => k,
+        None => panic!("P_RespawnSpecials: unknown thing number"),
+    };
+    let z = if w.mobjinfo(kind).flags & MF_SPAWNCEILING != 0 { ONCEILINGZ } else { ONFLOORZ };
+    let n = p_spawn_mobj(w, x, y, z, kind);
+    {
+        let m = w.mo_mut(n);
+        m.spawnpoint = mt;
+        m.angle = mapthing_angle(mt.angle);
+    }
+    w.itemrespawnque.remove(0);
+    w.itemrespawntime.remove(0);
+}
+
+/// The first type with this thing number.
+pub fn find_type(w: &World, doomednum: i32) -> Option<usize> {
+    let mut i: usize = 0;
+    while i < w.tables.mobjinfo.len() {
+        if w.tables.mobjinfo[i].doomednum == doomednum {
+            return Some(i);
+        }
+        i += 1;
+    }
+    None
+}
+
+// ---------------------------------------------------------------------------------------------
+// Placing things (spec 04 §5) and players' bodies (§7.1).
+
+/// Creates a player's body at a start (spec 04 §7.1). The player is the start's type − 1.
+pub fn p_spawn_player(w: &mut World, mt: MapThing) {
+    let t = mt.kind as i32;
+    if t < 1 || t > 4 {
+        return;
+    }
+    let p = (t - 1) as usize;
+    if p >= MAXPLAYERS || !w.playeringame[p] {
+        return;
+    }
+    if w.players[p].playerstate == PST_REBORN {
+        crate::setup::g_player_reborn(w, p);
+    }
+    let x = (mt.x as i32).wrapping_shl(16);
+    let y = (mt.y as i32).wrapping_shl(16);
+    let mo = p_spawn_mobj(w, x, y, ONFLOORZ, MT_PLAYER);
+    let health = w.players[p].health;
+    {
+        let m = w.mo_mut(mo);
+        if t > 1 {
+            m.flags = m.flags.wrapping_add(((t - 1) as u32) << MF_TRANSSHIFT);
+        }
+        m.angle = mapthing_angle(mt.angle);
+        m.player = t - 1;
+        m.health = health;
+    }
+    let dm = w.deathmatch != 0;
+    {
+        let pl = &mut w.players[p];
+        pl.mo = mo;
+        pl.playerstate = PST_LIVE;
+        pl.refire = 0;
+        pl.message = None;
+        pl.damagecount = 0;
+        pl.bonuscount = 0;
+        pl.extralight = 0;
+        pl.fixedcolormap = 0;
+        pl.viewheight = VIEWHEIGHT;
+        if dm {
+            pl.cards = [true; NUMCARDS];
+        }
+    }
+    crate::pspr::p_setup_psprites(w, p);
+    if p == w.consoleplayer {
+        w.sig_player_spawned = true;
+    }
+}
+
+/// Places one thing of the map (spec 04 §5.2). Returns an error for an unknown thing number.
+pub fn p_spawn_map_thing(w: &mut World, mt: MapThing, seen: &mut [bool; MAXPLAYERS]) -> Result<(), String> {
+    let t = mt.kind as i32;
+    if t == 11 {
+        if w.deathmatchstarts.len() < 10 {
+            w.deathmatchstarts.push(mt);
+        }
+        return Ok(());
+    }
+    if t <= 0 {
+        return Ok(());
+    }
+    if t <= 4 {
+        let p = (t - 1) as usize;
+        if p < MAXPLAYERS {
+            w.playerstarts[p] = mt;
+            w.playerstart_seen[p] = true;
+            seen[p] = true;
+        }
+        if w.deathmatch == 0 {
+            p_spawn_player(w, mt);
+        }
+        return Ok(());
+    }
+    let options = mt.options as i32;
+    if !w.netgame && options & 16 != 0 {
+        return Ok(());
+    }
+    let gs = w.gameskill;
+    let bit: i32 = if gs == 0 {
+        1
+    } else if gs == 4 {
+        4
+    } else {
+        1i32.wrapping_shl(gs.wrapping_sub(1).cast_unsigned())
+    };
+    if options & bit == 0 {
+        return Ok(());
+    }
+    let kind = match find_type(w, t) {
+        Some(k) => k,
+        None => return Err(format!("P_SpawnMapThing: Unknown type {} at ({}, {})", t, mt.x, mt.y)),
+    };
+    let iflags = w.mobjinfo(kind).flags;
+    if w.deathmatch != 0 && iflags & MF_NOTDMATCH != 0 {
+        return Ok(());
+    }
+    if w.nomonsters && (kind == MT_LOST_SOUL || iflags & MF_COUNTKILL != 0) {
+        return Ok(());
+    }
+    let x = (mt.x as i32).wrapping_shl(16);
+    let y = (mt.y as i32).wrapping_shl(16);
+    let z = if iflags & MF_SPAWNCEILING != 0 { ONCEILINGZ } else { ONFLOORZ };
+    let mo = p_spawn_mobj(w, x, y, z, kind);
+    w.mo_mut(mo).spawnpoint = mt;
+    let tics = w.mo(mo).tics;
+    if tics > 0 {
+        let r = w.p_random();
+        w.mo_mut(mo).tics = 1 + r.wrapping_rem(tics);
+    }
+    let flags = w.mo(mo).flags;
+    if flags & MF_COUNTKILL != 0 {
+        w.totalkills = w.totalkills.wrapping_add(1);
+    }
+    if flags & MF_COUNTITEM != 0 {
+        w.totalitems = w.totalitems.wrapping_add(1);
+    }
+    let m = w.mo_mut(mo);
+    m.angle = mapthing_angle(mt.angle);
+    if options & 8 != 0 {
+        m.flags |= MF_AMBUSH;
+    }
+    Ok(())
+}
+
+/// Angle helper: turns by 180°.
+pub fn opposite(a: u32) -> u32 {
+    a.wrapping_add(ANG180)
+}

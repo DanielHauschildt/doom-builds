@@ -1,0 +1,538 @@
+//! Test program for the renderer: renders views of maps into BMP files.
+//! Usage:
+//!   testr WAD MAP OUTPREFIX SHOT...   where SHOT is blocks,detail,thing,angle[,dx,dy]
+//!       (thing −1 = player 1 start; angle in degrees added to the thing's angle; dx, dy in units)
+//!   testr WAD all [stress]            renders every map from many places, without files
+//!   testr WAD rules                   checks rules of spec 09 that need no map (sizes, angles, lights, …)
+
+use game::level::{load_map_geometry, load_things, GfxNames};
+use game::wad::Wad;
+use game::world::*;
+use render::Renderer;
+
+fn new_mobj(w: &World, x: i32, y: i32, angle: u32, kind: usize) -> Mobj {
+    let info = *w.mobjinfo(kind);
+    let st = *w.state(info.spawnstate as usize);
+    let ss = render::bsp::point_in_subsector(w, x, y);
+    let sec = match w.subsectors.get(ss as usize) {
+        Some(s) => s.sector,
+        None => 0,
+    };
+    let (fl, ce) = {
+        let s = w.sector(sec);
+        (s.floorheight, s.ceilingheight)
+    };
+    let z = if info.flags & MF_SPAWNCEILING != 0 { ce.wrapping_sub(info.height) } else { fl };
+    Mobj {
+        x,
+        y,
+        z,
+        snext: NONE,
+        sprev: NONE,
+        bnext: NONE,
+        bprev: NONE,
+        angle,
+        sprite: st.sprite as i32,
+        frame: st.frame as i32,
+        subsector: ss,
+        floorz: fl,
+        ceilingz: ce,
+        radius: info.radius,
+        height: info.height,
+        momx: 0,
+        momy: 0,
+        momz: 0,
+        validcount: 0,
+        kind,
+        tics: st.tics,
+        state: info.spawnstate as usize,
+        flags: info.flags,
+        health: info.spawnhealth,
+        movedir: 8,
+        movecount: 0,
+        target: NONE,
+        reactiontime: 0,
+        threshold: 0,
+        player: -1,
+        lastlook: 0,
+        spawnpoint: MapThing::empty(),
+        tracer: NONE,
+        removed: false,
+    }
+}
+
+fn link(w: &mut World, m: Mobj) -> u32 {
+    let id = w.mobjs.len() as u32;
+    let sec = match w.subsectors.get(m.subsector as usize) {
+        Some(s) => s.sector,
+        None => 0,
+    };
+    let mut m = m;
+    let old = w.sector(sec).thinglist;
+    m.snext = old;
+    w.mobjs.push(m);
+    if old != NONE {
+        w.mo_mut(old).sprev = id;
+    }
+    w.sector_mut(sec).thinglist = id;
+    id
+}
+
+fn kind_of(w: &World, doomednum: i32) -> Option<usize> {
+    let mut i: usize = 0;
+    while i < w.tables.mobjinfo.len() {
+        if w.tables.mobjinfo[i].doomednum == doomednum {
+            return Some(i);
+        }
+        i += 1;
+    }
+    None
+}
+
+#[derive(Drop)]
+struct Level {
+    things: Vec<MapThing>,
+    player: u32,
+    start: (i32, i32, u32),
+}
+
+fn setup_level(w: &mut World, wad: &Wad, gfx: &GfxNames, r: &Renderer, map: &str) -> Result<Level, String> {
+    let lump = match wad.check_num_for_name(map) {
+        Some(l) => l,
+        None => return Err(format!("no map {}", map)),
+    };
+    w.mobjs.clear();
+    load_map_geometry(w, wad, gfx, lump)?;
+    w.skyflatnum = gfx.flat_num(wad, b"F_SKY1")?;
+    let skyname = if w.gamemode == GameMode::Commercial {
+        let n: i32 = if map.len() >= 5 { map[3..5].parse().unwrap_or(1) } else { 1 };
+        if n < 12 { "SKY1" } else if n < 21 { "SKY2" } else { "SKY3" }
+    } else {
+        let e = map.as_bytes().get(1).copied().unwrap_or(b'1');
+        if e == b'2' { "SKY2" } else if e == b'3' { "SKY3" } else if e == b'4' { "SKY4" } else { "SKY1" }
+    };
+    w.skytexture = r.texture_num(skyname)?;
+    let things = load_things(wad, lump);
+    let mut player = NONE;
+    for t in things.iter() {
+        let x = (t.x as i32) << 16;
+        let y = (t.y as i32) << 16;
+        let angle = ((t.angle as i32 / 45) as u32).wrapping_mul(0x2000_0000);
+        if t.kind == 1 {
+            let mut m = new_mobj(w, x, y, angle, 0);
+            m.player = 0;
+            m.flags = m.flags & !MF_TRANSLATION;
+            player = link(w, m);
+            continue;
+        }
+        if t.kind >= 2 && t.kind <= 4 {
+            let mut m = new_mobj(w, x, y, angle, 0);
+            m.flags = (m.flags & !MF_TRANSLATION) | (((t.kind as u32) - 1) << MF_TRANSSHIFT);
+            link(w, m);
+            continue;
+        }
+        if t.kind <= 4 || t.kind == 11 || (t.options & 16) != 0 || (t.options & 4) == 0 {
+            continue;
+        }
+        let kind = match kind_of(w, t.kind as i32) {
+            Some(k) => k,
+            None => continue,
+        };
+        let m = new_mobj(w, x, y, angle, kind);
+        link(w, m);
+    }
+    if player == NONE {
+        return Err(String::from("no player start"));
+    }
+    let m = w.mo(player);
+    let start = (m.x, m.y, m.angle);
+    Ok(Level { things, player, start })
+}
+
+/// Puts the player at map thing `ti` (−1 = start) turned by `deg`, moved by dx, dy units.
+fn place(w: &mut World, lv: &Level, ti: i32, deg: i32, dx: i32, dy: i32) {
+    let (x, y, a) = if ti < 0 || ti as usize >= lv.things.len() {
+        lv.start
+    } else {
+        let t = lv.things[ti as usize];
+        ((t.x as i32) << 16, (t.y as i32) << 16, ((t.angle as i32 / 45) as u32).wrapping_mul(0x2000_0000))
+    };
+    let x = x.wrapping_add(dx << 16);
+    let y = y.wrapping_add(dy << 16);
+    let ang = a.wrapping_add(((deg as i64 * 0x1_0000_0000i64 / 360) & 0xffff_ffff) as u32);
+    let ss = render::bsp::point_in_subsector(w, x, y);
+    let sec = w.subsectors[ss as usize].sector;
+    let fl = w.sector(sec).floorheight;
+    let pm = lv.player;
+    {
+        let m = w.mo_mut(pm);
+        m.x = x;
+        m.y = y;
+        m.z = fl;
+        m.angle = ang;
+        m.subsector = ss;
+    }
+    let p = &mut w.players[0];
+    p.mo = pm;
+    p.viewz = fl.wrapping_add(41 << 16);
+    p.psprites[0] = PspDef { state: info::states::S_PISTOL_READY, tics: 1, sx: 1 << 16, sy: 32 << 16 };
+}
+
+/// Spec 09 rule checks that don't need a map: view sizes (§2), columns and angles (§3.1), light
+/// tables (§4), rows of floors (§6.2), weapon scale (§11), shadow pattern (§12.1), player colors
+/// (§12.2). Each value is computed again from the spec's wording. Returns the number of failures.
+#[unconfined]
+fn rules(r: &mut Renderer) -> i32 {
+    let mut bad = 0;
+    let mut checks = 0;
+    let fail = |what: String| {
+        println!("FAIL {}", what);
+    };
+    // §12.1: + is the row below.
+    let full = "+-+-++-++-".to_string() + "+++-+++---" + "-+--++++-+" + "-++--++---" + "-++++-++-+";
+    let fb = full.as_bytes();
+    let mut i = 0;
+    while i < 50 {
+        checks += 1;
+        if render::draw::FUZZTABLE[i] != (fb[i] == b'+') {
+            fail(format!("fuzz step {}", i + 1));
+            bad += 1;
+        }
+        i += 1;
+    }
+    // §12.2.
+    let mut c = 0u32;
+    while c < 256 {
+        let mut t = 0;
+        while t < 4 {
+            let cc = c as u8;
+            let want = if t == 0 || cc < 0x70 || cc > 0x7f { cc } else { [0u8, 0x60, 0x40, 0x20][t as usize] + (cc - 0x70) };
+            checks += 1;
+            if render::draw::translate(t, cc) != want {
+                fail(format!("translation {} of {}", t, c));
+                bad += 1;
+            }
+            t += 1;
+        }
+        c += 1;
+    }
+    // §4 floors: 60 − 4q − ⌊80 ÷ (j + 1)⌋, limited to 0..31 (no extra light, no fixed table).
+    r.fixedcolormap = -1;
+    let mut q = 0;
+    while q < 16 {
+        let mut j = 0;
+        while j < 128 {
+            let want = (60 - 4 * q - 80 / (j + 1)).clamp(0, 31);
+            checks += 1;
+            if r.zlight[(q * 128 + j) as usize] != want {
+                fail(format!("floor light q {} j {}", q, j));
+                bad += 1;
+            }
+            j += 1;
+        }
+        q += 1;
+    }
+    let mut blocks = 3;
+    while blocks <= 11 {
+        let mut detail = 0;
+        while detail < 2 {
+            r.set_view_size(blocks, detail);
+            r.begin_display();
+            let v = r.view;
+            // §2.
+            let (vv, hh, left, top) = if blocks == 11 {
+                (320, 200, 0, 0)
+            } else if blocks == 10 {
+                (320, 168, 0, 0)
+            } else {
+                let h = (168 * blocks / 10) / 8 * 8;
+                (32 * blocks, h, (320 - 32 * blocks) / 2, (168 - h) / 2)
+            };
+            let d = detail + 1;
+            let ww = vv / d;
+            let name = format!("size {} detail {}", blocks, detail);
+            checks += 1;
+            if v.scaledviewwidth != vv || v.viewheight != hh || v.viewwindowx != left || v.viewwindowy != top
+                || v.viewwidth != ww || v.centerx != ww / 2 || v.centery != hh / 2
+            {
+                fail(format!("{}: view {} {} {} {} {}", name, v.scaledviewwidth, v.viewheight, v.viewwindowx, v.viewwindowy, v.viewwidth));
+                bad += 1;
+            }
+            if blocks == 9 && detail == 0 && (vv, hh, left, top) != (288, 144, 16, 12) {
+                fail(String::from("size 9 is not 288 x 144 at 16, 12"));
+                bad += 1;
+            }
+            // §3.1.
+            let cc = ww / 2;
+            let f = fixed::fixed_div(65536 * cc, fixed::finetangent(3072));
+            let mut xs: Vec<i32> = vec![0; 4096];
+            let mut i = 0usize;
+            while i < 4096 {
+                let t = fixed::finetangent(i);
+                let x = if t > 131072 {
+                    0
+                } else if t < -131072 {
+                    ww
+                } else {
+                    let n = (65536i64 * cc as i64 - fixed::fixed_mul(t, f) as i64 + 65535).div_euclid(65536);
+                    n.clamp(0, ww as i64) as i32
+                };
+                xs[i] = x;
+                checks += 1;
+                if r.angle_to_x(i as u32) != x {
+                    fail(format!("{}: X({})", name, i));
+                    bad += 1;
+                }
+                i += 1;
+            }
+            let mut x = 0;
+            while x < ww {
+                let mut k = 0usize;
+                while xs[k] > x {
+                    k += 1;
+                }
+                let a = ((k as u32) << 19).wrapping_sub(0x4000_0000);
+                checks += 1;
+                if r.x_to_angle(x) != a {
+                    fail(format!("{}: A({}) {:x} {:x}", name, x, r.x_to_angle(x), a));
+                    bad += 1;
+                }
+                x += 1;
+            }
+            checks += 1;
+            if r.x_to_angle(0) != 0x2008_0000 || r.clipangle != 0x2008_0000 {
+                fail(format!("{}: edge angle {:x}", name, r.clipangle));
+                bad += 1;
+            }
+            // §4 walls and objects: 60 − 4q − ⌊160 j ÷ V⌋.
+            let mut q = 0;
+            while q < 16 {
+                let mut j = 0;
+                while j < 48 {
+                    let want = (60 - 4 * q - 160 * j / vv).clamp(0, 31);
+                    checks += 1;
+                    if r.scale_light(q, j as u32) != want {
+                        fail(format!("{}: wall light q {} j {}", name, q, j));
+                        bad += 1;
+                    }
+                    j += 1;
+                }
+                q += 1;
+            }
+            // §6.2 distance factor of each row, and 1 ⊘ size of cos[A(x)].
+            let mut y = 0;
+            while y < hh {
+                let want = fixed::fixed_div(65536 * vv / 2, (65536 * (y - hh / 2) + 32768).abs());
+                checks += 1;
+                if r.yslope[y as usize] != want {
+                    fail(format!("{}: row {}", name, y));
+                    bad += 1;
+                }
+                y += 1;
+            }
+            let mut x = 0;
+            while x < ww {
+                let want = fixed::fixed_div(65536, fixed::cos_angle(r.x_to_angle(x)).abs());
+                checks += 1;
+                if r.distscale[x as usize] != want {
+                    fail(format!("{}: column {}", name, x));
+                    bad += 1;
+                }
+                x += 1;
+            }
+            // §11.
+            checks += 1;
+            if v.pspritescale != 65536 * ww / 320 || v.pspriteiscale != 65536 * 320 / ww {
+                fail(format!("{}: weapon scale", name));
+                bad += 1;
+            }
+            detail += 1;
+        }
+        blocks += 1;
+    }
+    println!("{} rule checks, {} failures", checks, bad);
+    bad
+}
+
+#[unconfined]
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    if args.len() < 3 {
+        println!("usage: testr WAD MAP OUTPREFIX SHOT... | testr WAD all");
+        return;
+    }
+    let mut wad = Wad::new();
+    match wad.add_file(&args[1]) {
+        Ok(true) => {}
+        _ => {
+            println!("can't read {}", args[1]);
+            return;
+        }
+    }
+    let gfx = match GfxNames::load(&wad) {
+        Ok(g) => g,
+        Err(e) => {
+            println!("{}", e);
+            return;
+        }
+    };
+    let mut tables = Tables::new();
+    if let Some(i) = wad.check_num_for_name("DEHACKED") {
+        tables.apply_dehacked(wad.lump(i), false);
+    }
+    let mut w = World::new(tables);
+    let commercial = wad.check_num_for_name("MAP01").is_some();
+    if commercial {
+        w.gamemode = GameMode::Commercial;
+    }
+    let mut r = match Renderer::new(&wad, &gfx) {
+        Ok(r) => r,
+        Err(e) => {
+            println!("{}", e);
+            return;
+        }
+    };
+    for m in r.warnings.iter() {
+        println!("warning: {}", m);
+    }
+    let playpal: Vec<u8> = match wad.lump_by_name("PLAYPAL") {
+        Some(d) => d.to_vec(),
+        None => Vec::new(),
+    };
+    let mut screen: Vec<u8> = vec![0; 64000];
+    if args[2] == "rules" {
+        let n = rules(&mut r);
+        if n != 0 {
+            std::process::exit(1);
+        }
+        return;
+    }
+    if args[2] == "all" {
+        let mut maps: Vec<String> = Vec::new();
+        let mut i: usize = 0;
+        while i < wad.lumps.len() {
+            let n = game::wad::name_str(&wad.lump_name(i));
+            let b = n.as_bytes();
+            if (b.len() == 5 && n.starts_with("MAP")) || (b.len() == 4 && b[0] == b'E' && b[2] == b'M') {
+                maps.push(n);
+            }
+            i += 1;
+        }
+        let mut total = 0;
+        let mut bad = 0;
+        for map in maps.iter() {
+            let lv = match setup_level(&mut w, &wad, &gfx, &r, map) {
+                Ok(l) => l,
+                Err(e) => {
+                    println!("{}: {}", map, e);
+                    bad += 1;
+                    continue;
+                }
+            };
+            if args.len() > 3 && args[3] == "stress" {
+                let mut minx = i32::MAX;
+                let mut maxx = i32::MIN;
+                let mut miny = i32::MAX;
+                let mut maxy = i32::MIN;
+                for v in w.vertexes.iter() {
+                    minx = minx.min(v.x >> 16);
+                    maxx = maxx.max(v.x >> 16);
+                    miny = miny.min(v.y >> 16);
+                    maxy = maxy.max(v.y >> 16);
+                }
+                let (sx, sy, _) = lv.start;
+                let mut x = minx;
+                let mut cnt = 0;
+                while x <= maxx {
+                    let mut y = miny;
+                    while y <= maxy {
+                        let mut a = 0;
+                        while a < 360 {
+                            let dz = [0, 300, -30, 2000][((x + y) / 256).rem_euclid(4) as usize];
+                            r.set_view_size(3 + ((x / 256 + a / 120).rem_euclid(9)), (y / 256) & 1);
+                            place(&mut w, &lv, -1, a, x - (sx >> 16), y - (sy >> 16));
+                            w.players[0].viewz = w.players[0].viewz.wrapping_add(dz << 16);
+                            total += 1;
+                            cnt += 1;
+                            if let Err(e) = r.render_player_view(&mut w, 0, &mut screen) {
+                                if bad < 50 {
+                                    println!("{} at {} {} a {} dz {}: {}", map, x, y, a, dz, e);
+                                }
+                                bad += 1;
+                            }
+                            a += 120;
+                        }
+                        y += 256;
+                    }
+                    x += 256;
+                }
+                println!("{} done {}", map, cnt);
+                continue;
+            }
+            let n = lv.things.len() as i32;
+            let mut ti: i32 = -1;
+            while ti < n {
+                let mut a = 0;
+                while a < 360 {
+                    let blocks = 3 + (ti + 1 + a / 90).rem_euclid(9);
+                    r.set_view_size(blocks, (ti & 1) as i32);
+                    place(&mut w, &lv, ti, a, 0, 0);
+                    total += 1;
+                    if let Err(e) = r.render_player_view(&mut w, 0, &mut screen) {
+                        println!("{} thing {} angle {}: {}", map, ti, a, e);
+                        bad += 1;
+                    }
+                    a += 90;
+                }
+                ti += if n > 200 { 3 } else { 1 };
+            }
+            println!("{} done", map);
+        }
+        println!("{} pictures, {} errors", total, bad);
+        return;
+    }
+    let lv = match setup_level(&mut w, &wad, &gfx, &r, &args[2]) {
+        Ok(l) => l,
+        Err(e) => {
+            println!("{}", e);
+            return;
+        }
+    };
+    let mut k: usize = 4;
+    while k < args.len() {
+        let parts: Vec<i32> = args[k].split(',').map(|s| s.parse().unwrap_or(0)).collect();
+        let g = |i: usize| -> i32 { parts.get(i).copied().unwrap_or(0) };
+        let blocks = if parts.len() > 0 { g(0) } else { 9 };
+        r.set_view_size(blocks, g(1));
+        if r.begin_display() {
+            if let Err(e) = r.fill_back_screen(commercial) {
+                println!("{}", e);
+            }
+        }
+        println!("clipangle {:x} W {} H {}", r.clipangle, r.view.viewwidth, r.view.viewheight);
+        place(&mut w, &lv, if parts.len() > 2 { g(2) } else { -1 }, g(3), g(4), g(5));
+        w.players[0].powers[PW_INVISIBILITY] = g(6);
+        w.players[0].fixedcolormap = g(7);
+        w.players[0].extralight = g(8);
+        if parts.len() > 9 {
+            w.players[0].viewz = w.players[0].viewz.wrapping_add(g(9) << 16);
+        }
+        let mut i: usize = 0;
+        while i < screen.len() {
+            screen[i] = 0;
+            i += 1;
+        }
+        if let Err(e) = r.render_player_view(&mut w, 0, &mut screen) {
+            println!("error: {}", e);
+        }
+        r.update_view_border(&mut screen, true);
+        let rgb = render::palette_to_rgb(&playpal, 0, &info::misc::GAMMA[0], &screen);
+        let bmp = render::bmp_bytes(&rgb, 320, 200);
+        let path = format!("{}{}.bmp", args[3], k - 4);
+        match std::fs::write(&path, &bmp) {
+            Ok(_) => println!("wrote {}", path),
+            Err(_) => println!("can't write {}", path),
+        }
+        k += 1;
+    }
+}

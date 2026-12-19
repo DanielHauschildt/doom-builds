@@ -1,0 +1,1196 @@
+//! The state of the running game: map, objects, movers, players and the options of the game.
+//! Every rule of the play simulation works on one `World`.
+
+use fixed::Rng;
+use info::{MobjInfo, State, WeaponInfo};
+
+/// "No object", "no sector", "no line" and the like.
+pub const NONE: u32 = u32::MAX;
+/// The made-up back sector of a wall piece (spec 03 §2.5).
+pub const BOGUS_SECTOR: u32 = u32::MAX - 1;
+
+pub const MAXPLAYERS: usize = 4;
+pub const NUMPOWERS: usize = 6;
+pub const NUMCARDS: usize = 6;
+pub const NUMAMMO: usize = 4;
+pub const NUMWEAPONS: usize = 9;
+
+// Powers.
+pub const PW_INVULNERABILITY: usize = 0;
+pub const PW_STRENGTH: usize = 1;
+pub const PW_INVISIBILITY: usize = 2;
+pub const PW_IRONFEET: usize = 3;
+pub const PW_ALLMAP: usize = 4;
+pub const PW_INFRARED: usize = 5;
+
+// Keys.
+pub const IT_BLUECARD: usize = 0;
+pub const IT_YELLOWCARD: usize = 1;
+pub const IT_REDCARD: usize = 2;
+pub const IT_BLUESKULL: usize = 3;
+pub const IT_YELLOWSKULL: usize = 4;
+pub const IT_REDSKULL: usize = 5;
+
+// Ammo.
+pub const AM_CLIP: usize = 0;
+pub const AM_SHELL: usize = 1;
+pub const AM_CELL: usize = 2;
+pub const AM_MISL: usize = 3;
+pub const AM_NOAMMO: usize = 5;
+
+// Weapons.
+pub const WP_FIST: usize = 0;
+pub const WP_PISTOL: usize = 1;
+pub const WP_SHOTGUN: usize = 2;
+pub const WP_CHAINGUN: usize = 3;
+pub const WP_MISSILE: usize = 4;
+pub const WP_PLASMA: usize = 5;
+pub const WP_BFG: usize = 6;
+pub const WP_CHAINSAW: usize = 7;
+pub const WP_SUPERSHOTGUN: usize = 8;
+pub const WP_NOCHANGE: usize = 10;
+
+// Player cheats.
+pub const CF_NOCLIP: i32 = 1;
+pub const CF_GODMODE: i32 = 2;
+pub const CF_NOMOMENTUM: i32 = 4;
+
+// Player life (spec 12 §5.2).
+pub const PST_LIVE: i32 = 0;
+pub const PST_DEAD: i32 = 1;
+pub const PST_REBORN: i32 = 2;
+
+// Buttons of a command.
+pub const BT_ATTACK: u8 = 1;
+pub const BT_USE: u8 = 2;
+pub const BT_CHANGE: u8 = 4;
+pub const BT_WEAPONMASK: u8 = 8 + 16 + 32;
+pub const BT_WEAPONSHIFT: u8 = 3;
+pub const BT_SPECIAL: u8 = 128;
+pub const BT_SPECIALMASK: u8 = 3;
+pub const BTS_PAUSE: u8 = 1;
+pub const BTS_SAVEGAME: u8 = 2;
+pub const BTS_SAVEMASK: u8 = 4 + 8 + 16;
+pub const BTS_SAVESHIFT: u8 = 2;
+
+// Line flags (spec 03 §2.2).
+pub const ML_BLOCKING: i32 = 1;
+pub const ML_BLOCKMONSTERS: i32 = 2;
+pub const ML_TWOSIDED: i32 = 4;
+pub const ML_DONTPEGTOP: i32 = 8;
+pub const ML_DONTPEGBOTTOM: i32 = 16;
+pub const ML_SECRET: i32 = 32;
+pub const ML_SOUNDBLOCK: i32 = 64;
+pub const ML_DONTDRAW: i32 = 128;
+pub const ML_MAPPED: i32 = 256;
+
+// Object flags (flags.json).
+pub const MF_SPECIAL: u32 = 1;
+pub const MF_SOLID: u32 = 2;
+pub const MF_SHOOTABLE: u32 = 4;
+pub const MF_NOSECTOR: u32 = 8;
+pub const MF_NOBLOCKMAP: u32 = 16;
+pub const MF_AMBUSH: u32 = 32;
+pub const MF_JUSTHIT: u32 = 64;
+pub const MF_JUSTATTACKED: u32 = 128;
+pub const MF_SPAWNCEILING: u32 = 256;
+pub const MF_NOGRAVITY: u32 = 512;
+pub const MF_DROPOFF: u32 = 1024;
+pub const MF_PICKUP: u32 = 2048;
+pub const MF_NOCLIP: u32 = 4096;
+pub const MF_SLIDE: u32 = 8192;
+pub const MF_FLOAT: u32 = 16384;
+pub const MF_TELEPORT: u32 = 32768;
+pub const MF_MISSILE: u32 = 65536;
+pub const MF_DROPPED: u32 = 131072;
+pub const MF_SHADOW: u32 = 262144;
+pub const MF_NOBLOOD: u32 = 524288;
+pub const MF_CORPSE: u32 = 1048576;
+pub const MF_INFLOAT: u32 = 2097152;
+pub const MF_COUNTKILL: u32 = 4194304;
+pub const MF_COUNTITEM: u32 = 8388608;
+pub const MF_SKULLFLY: u32 = 16777216;
+pub const MF_NOTDMATCH: u32 = 33554432;
+pub const MF_TRANSLATION: u32 = 0x0c00_0000;
+pub const MF_TRANSSHIFT: u32 = 26;
+
+/// Map size constants.
+pub const MAPBLOCKSHIFT: i32 = 23; // 128 units
+pub const MAPBLOCKUNITS: i32 = 128;
+pub const MAXRADIUS: i32 = 32 * 65536;
+pub const MAXMOVE: i32 = 30 * 65536;
+pub const USERANGE: i32 = 64 * 65536;
+pub const MELEERANGE: i32 = 64 * 65536;
+pub const MISSILERANGE: i32 = 32 * 64 * 65536;
+pub const ONFLOORZ: i32 = i32::MIN;
+pub const ONCEILINGZ: i32 = i32::MAX;
+pub const VIEWHEIGHT: i32 = 41 * 65536;
+pub const GRAVITY: i32 = 65536;
+
+/// Editions (spec 16 §16.1).
+#[derive(Drop, Clone, Copy, PartialEq, Eq)]
+pub enum GameMode {
+    Shareware,
+    Registered,
+    Retail,
+    Commercial,
+}
+
+/// Game (spec 16): which names, texts and music.
+#[derive(Drop, Clone, Copy, PartialEq, Eq)]
+pub enum GameMission {
+    Doom,
+    Doom2,
+    Tnt,
+    Plutonia,
+    Chex,
+    Hacx,
+}
+
+/// Versions, in order of age (spec 16 §16.1). Compare with `as i32`.
+#[derive(Drop, Clone, Copy, PartialEq, Eq)]
+pub enum GameVersion {
+    V1_2,
+    V1_5,
+    V1_666,
+    V1_7,
+    V1_8,
+    V1_9,
+    Hacx,
+    Ultimate,
+    Final,
+    Final2,
+    Chex,
+}
+
+/// Pending changes (spec 01 §3.2).
+#[derive(Drop, Clone, Copy, PartialEq, Eq)]
+pub enum GameAction {
+    Nothing,
+    LoadLevel,
+    NewGame,
+    LoadGame,
+    SaveGame,
+    PlayDemo,
+    Completed,
+    Victory,
+    WorldDone,
+    Screenshot,
+}
+
+/// Phase (spec 01 §0.1).
+#[derive(Drop, Clone, Copy, PartialEq, Eq)]
+pub enum GameState {
+    Level,
+    Intermission,
+    Finale,
+    DemoScreen,
+}
+
+/// An entry of the THINGS lump (spec 03 §2.1).
+#[derive(Drop, Clone, Copy, PartialEq, Eq)]
+pub struct MapThing {
+    pub x: i16,
+    pub y: i16,
+    pub angle: i16,
+    pub kind: i16,
+    pub options: i16,
+}
+
+impl MapThing {
+    pub fn empty() -> MapThing {
+        MapThing { x: 0, y: 0, angle: 0, kind: 0, options: 0 }
+    }
+}
+
+/// A command (spec 01 §2.4).
+#[derive(Drop, Clone, Copy, PartialEq, Eq)]
+pub struct TicCmd {
+    pub forwardmove: i8,
+    pub sidemove: i8,
+    pub angleturn: i16,
+    pub consistancy: i16,
+    pub chatchar: u8,
+    pub buttons: u8,
+}
+
+impl TicCmd {
+    pub fn empty() -> TicCmd {
+        TicCmd { forwardmove: 0, sidemove: 0, angleturn: 0, consistancy: 0, chatchar: 0, buttons: 0 }
+    }
+}
+
+#[derive(Drop, Clone, Copy)]
+pub struct Vertex {
+    pub x: i32,
+    pub y: i32,
+}
+
+/// Slope of a line (spec 03 §2.2).
+pub const ST_HORIZONTAL: i32 = 0;
+pub const ST_VERTICAL: i32 = 1;
+pub const ST_POSITIVE: i32 = 2;
+pub const ST_NEGATIVE: i32 = 3;
+
+/// Box indices.
+pub const BOXTOP: usize = 0;
+pub const BOXBOTTOM: usize = 1;
+pub const BOXLEFT: usize = 2;
+pub const BOXRIGHT: usize = 3;
+
+#[derive(Drop, Clone)]
+pub struct Sector {
+    pub floorheight: i32,
+    pub ceilingheight: i32,
+    pub floorpic: i32,
+    pub ceilingpic: i32,
+    pub lightlevel: i32,
+    pub special: i32,
+    pub tag: i32,
+    /// 0 = not heard, 1 = heard directly, 2 = heard through one sound-blocking line (chapter 06).
+    pub soundtraversed: i32,
+    /// The object it heard, or NONE.
+    pub soundtarget: u32,
+    /// Block range for moving sectors: top, bottom, left, right (spec 03 §2.8).
+    pub blockbox: [i32; 4],
+    /// Where its sounds come from (spec 03 §2.8).
+    pub soundorg_x: i32,
+    pub soundorg_y: i32,
+    pub validcount: i32,
+    /// First object in the sector's list, or NONE.
+    pub thinglist: u32,
+    /// Attached mover (spec 08 §0.3): NONE if none, else a mover number (only compared with NONE).
+    pub specialdata: u32,
+    /// Its lines: positions `first_line .. first_line + line_count` in `World::line_list`.
+    pub first_line: u32,
+    pub line_count: u32,
+}
+
+#[derive(Drop, Clone)]
+pub struct Side {
+    pub textureoffset: i32,
+    pub rowoffset: i32,
+    pub toptexture: i32,
+    pub bottomtexture: i32,
+    pub midtexture: i32,
+    pub sector: u32,
+}
+
+#[derive(Drop, Clone)]
+pub struct Line {
+    pub v1: u32,
+    pub v2: u32,
+    pub dx: i32,
+    pub dy: i32,
+    pub flags: i32,
+    pub special: i32,
+    pub tag: i32,
+    /// Side numbers; -1 for none.
+    pub sidenum: [i32; 2],
+    pub bbox: [i32; 4],
+    pub slopetype: i32,
+    pub frontsector: u32,
+    pub backsector: u32,
+    pub validcount: i32,
+}
+
+#[derive(Drop, Clone)]
+pub struct Seg {
+    pub v1: u32,
+    pub v2: u32,
+    pub offset: i32,
+    pub angle: u32,
+    pub sidedef: u32,
+    pub linedef: u32,
+    pub frontsector: u32,
+    /// NONE, a sector number, or BOGUS_SECTOR.
+    pub backsector: u32,
+}
+
+#[derive(Drop, Clone, Copy)]
+pub struct Subsector {
+    pub sector: u32,
+    pub numlines: u32,
+    pub firstline: u32,
+}
+
+#[derive(Drop, Clone, Copy)]
+pub struct Node {
+    pub x: i32,
+    pub y: i32,
+    pub dx: i32,
+    pub dy: i32,
+    /// Boxes of the right (0) and left (1) part: top, bottom, left, right.
+    pub bbox: [[i32; 4]; 2],
+    pub children: [u32; 2],
+}
+
+pub const NF_SUBSECTOR: u32 = 0x8000;
+
+/// An object (spec 00 §5, chapter 04).
+#[derive(Drop, Clone)]
+pub struct Mobj {
+    pub x: i32,
+    pub y: i32,
+    pub z: i32,
+    /// Sector list links.
+    pub snext: u32,
+    pub sprev: u32,
+    /// Block list links.
+    pub bnext: u32,
+    pub bprev: u32,
+    pub angle: u32,
+    pub sprite: i32,
+    /// Picture, with 0x8000 for full brightness.
+    pub frame: i32,
+    pub subsector: u32,
+    pub floorz: i32,
+    pub ceilingz: i32,
+    pub radius: i32,
+    pub height: i32,
+    pub momx: i32,
+    pub momy: i32,
+    pub momz: i32,
+    pub validcount: i32,
+    /// Type number (things.json).
+    pub kind: usize,
+    pub tics: i32,
+    pub state: usize,
+    pub flags: u32,
+    pub health: i32,
+    /// Walking direction 0..7, 8 none.
+    pub movedir: i32,
+    pub movecount: i32,
+    pub target: u32,
+    pub reactiontime: i32,
+    /// Loyalty.
+    pub threshold: i32,
+    /// Player number, or -1.
+    pub player: i32,
+    pub lastlook: i32,
+    pub spawnpoint: MapThing,
+    /// Second target.
+    pub tracer: u32,
+    /// Removed objects stay in the list so that references keep their last values (spec 04 §1.3).
+    pub removed: bool,
+}
+
+/// A weapon or flash picture (spec 07 §1).
+#[derive(Drop, Clone, Copy)]
+pub struct PspDef {
+    /// State number, 0 = none.
+    pub state: usize,
+    pub tics: i32,
+    pub sx: i32,
+    pub sy: i32,
+}
+
+pub const PS_WEAPON: usize = 0;
+pub const PS_FLASH: usize = 1;
+
+#[derive(Drop, Clone)]
+pub struct Player {
+    /// Body, or NONE.
+    pub mo: u32,
+    pub playerstate: i32,
+    pub cmd: TicCmd,
+    pub viewz: i32,
+    pub viewheight: i32,
+    pub deltaviewheight: i32,
+    pub bob: i32,
+    pub health: i32,
+    pub armorpoints: i32,
+    pub armortype: i32,
+    pub powers: [i32; NUMPOWERS],
+    pub cards: [bool; NUMCARDS],
+    pub backpack: bool,
+    pub frags: [i32; MAXPLAYERS],
+    pub readyweapon: usize,
+    pub pendingweapon: usize,
+    pub weaponowned: [bool; NUMWEAPONS],
+    pub ammo: [i32; NUMAMMO],
+    pub maxammo: [i32; NUMAMMO],
+    pub attackdown: bool,
+    pub usedown: bool,
+    pub cheats: i32,
+    pub refire: i32,
+    pub killcount: i32,
+    pub itemcount: i32,
+    pub secretcount: i32,
+    /// Message for the player, if any (chapter 10).
+    pub message: Option<String>,
+    pub damagecount: i32,
+    pub bonuscount: i32,
+    pub attacker: u32,
+    pub extralight: i32,
+    pub fixedcolormap: i32,
+    pub colormap: i32,
+    pub psprites: [PspDef; 2],
+    pub didsecret: bool,
+}
+
+impl Player {
+    pub fn new() -> Player {
+        Player {
+            mo: NONE,
+            playerstate: PST_LIVE,
+            cmd: TicCmd::empty(),
+            viewz: 0,
+            viewheight: 0,
+            deltaviewheight: 0,
+            bob: 0,
+            health: 0,
+            armorpoints: 0,
+            armortype: 0,
+            powers: [0; NUMPOWERS],
+            cards: [false; NUMCARDS],
+            backpack: false,
+            frags: [0; MAXPLAYERS],
+            readyweapon: 0,
+            pendingweapon: 0,
+            weaponowned: [false; NUMWEAPONS],
+            ammo: [0; NUMAMMO],
+            maxammo: [0; NUMAMMO],
+            attackdown: false,
+            usedown: false,
+            cheats: 0,
+            refire: 0,
+            killcount: 0,
+            itemcount: 0,
+            secretcount: 0,
+            message: None,
+            damagecount: 0,
+            bonuscount: 0,
+            attacker: NONE,
+            extralight: 0,
+            fixedcolormap: 0,
+            colormap: 0,
+            psprites: [PspDef { state: 0, tics: 0, sx: 0, sy: 0 }; 2],
+            didsecret: false,
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Movers (chapter 08). Each kind has its own list in `World`; a mover is never removed from its
+// list, only marked. `World::thinkers` gives the order of turns.
+
+/// Door (spec 08 §5). `kind` is the door type number of chapter 08 / 12 §5.5.
+#[derive(Drop, Clone)]
+pub struct Door {
+    pub kind: i32,
+    pub sector: u32,
+    pub topheight: i32,
+    pub speed: i32,
+    /// 1 up, 0 waiting, -1 down, 2 initial wait.
+    pub direction: i32,
+    pub topwait: i32,
+    pub topcountdown: i32,
+    pub removed: bool,
+}
+
+#[derive(Drop, Clone)]
+pub struct Floor {
+    pub kind: i32,
+    pub crush: i32,
+    pub sector: u32,
+    pub direction: i32,
+    pub newspecial: i32,
+    pub texture: i32,
+    pub floordestheight: i32,
+    pub speed: i32,
+    pub removed: bool,
+}
+
+#[derive(Drop, Clone)]
+pub struct Ceiling {
+    pub kind: i32,
+    pub sector: u32,
+    pub bottomheight: i32,
+    pub topheight: i32,
+    pub speed: i32,
+    pub crush: i32,
+    pub direction: i32,
+    pub tag: i32,
+    pub olddirection: i32,
+    /// Paused: takes no turn but keeps its place (spec 08 §7.3).
+    pub paused: bool,
+    pub removed: bool,
+}
+
+/// Lift (spec 08 §8).
+#[derive(Drop, Clone)]
+pub struct Plat {
+    pub sector: u32,
+    pub speed: i32,
+    pub low: i32,
+    pub high: i32,
+    pub wait: i32,
+    pub count: i32,
+    /// 0 up, 1 down, 2 waiting, 3 in stasis.
+    pub status: i32,
+    pub oldstatus: i32,
+    pub crush: i32,
+    pub tag: i32,
+    pub kind: i32,
+    pub paused: bool,
+    pub removed: bool,
+}
+
+/// Broken light (spec 08 §4.1).
+#[derive(Drop, Clone)]
+pub struct LightFlash {
+    pub sector: u32,
+    pub count: i32,
+    pub maxlight: i32,
+    pub minlight: i32,
+    pub maxtime: i32,
+    pub mintime: i32,
+    pub removed: bool,
+}
+
+#[derive(Drop, Clone)]
+pub struct Strobe {
+    pub sector: u32,
+    pub count: i32,
+    pub minlight: i32,
+    pub maxlight: i32,
+    pub darktime: i32,
+    pub brighttime: i32,
+    pub removed: bool,
+}
+
+#[derive(Drop, Clone)]
+pub struct Glow {
+    pub sector: u32,
+    pub minlight: i32,
+    pub maxlight: i32,
+    pub direction: i32,
+    pub removed: bool,
+}
+
+#[derive(Drop, Clone)]
+pub struct FireFlicker {
+    pub sector: u32,
+    pub count: i32,
+    pub maxlight: i32,
+    pub minlight: i32,
+    pub removed: bool,
+}
+
+/// One entry of the order of turns: which list, and the place in it.
+#[derive(Drop, Clone, Copy, PartialEq, Eq)]
+pub enum Thinker {
+    Mobj(u32),
+    Door(u32),
+    Floor(u32),
+    Ceiling(u32),
+    Plat(u32),
+    Flash(u32),
+    Strobe(u32),
+    Glow(u32),
+    Fire(u32),
+}
+
+/// A switch that returns (spec 08 §10).
+#[derive(Drop, Clone, Copy)]
+pub struct Button {
+    pub line: u32,
+    /// 0 top, 1 middle, 2 bottom.
+    pub where_: i32,
+    pub btexture: i32,
+    pub btimer: i32,
+    /// Unused (the returning sound comes from about 0, 0, spec 13 #29; see SoundOrigin::Button).
+    pub soundorg_x: i32,
+    pub soundorg_y: i32,
+    /// The sector in front of the line (the "sound origin" of the original); NONE for a free place.
+    pub sector: u32,
+}
+
+impl Button {
+    /// A free place (spec 08 §10): btimer 0.
+    pub fn empty() -> Button {
+        Button { line: NONE, where_: 0, btexture: 0, btimer: 0, soundorg_x: 0, soundorg_y: 0, sector: NONE }
+    }
+}
+
+/// Places for active ceilings and lifts, and for returning switches (spec 08 §7.3, §8.3, §10).
+pub const MAXCEILINGS: usize = 30;
+pub const MAXPLATS: usize = 30;
+pub const MAXBUTTONS: usize = 16;
+
+/// Animated flat or texture range (spec 08 §11).
+#[derive(Drop, Clone, Copy)]
+pub struct Anim {
+    pub istexture: bool,
+    pub picnum: i32,
+    pub basepic: i32,
+    pub numpics: i32,
+    pub speed: i32,
+}
+
+/// Intermission data (spec 01 §6.2), handed to chapter 10.
+#[derive(Drop, Clone, Copy)]
+pub struct WbPlayer {
+    pub in_game: bool,
+    pub skills: i32,
+    pub sitems: i32,
+    pub ssecret: i32,
+    pub stime: i32,
+    pub frags: [i32; MAXPLAYERS],
+    pub score: i32,
+}
+
+#[derive(Drop, Clone, Copy)]
+pub struct WbStart {
+    pub epsd: i32,
+    pub didsecret: bool,
+    pub last: i32,
+    pub next: i32,
+    pub maxkills: i32,
+    pub maxitems: i32,
+    pub maxsecret: i32,
+    pub maxfrags: i32,
+    pub partime: i32,
+    pub pnum: i32,
+    pub plyr: [WbPlayer; MAXPLAYERS],
+}
+
+/// The game's data tables, as patched (chapter 15).
+#[derive(Drop)]
+pub struct Tables {
+    pub states: Vec<State>,
+    pub mobjinfo: Vec<MobjInfo>,
+    pub weaponinfo: Vec<WeaponInfo>,
+    /// Texts by `info::texts::T_*`.
+    pub texts: Vec<String>,
+    /// Cheat key sequences by `crate::tables::CHEAT_*`.
+    pub cheats: Vec<Vec<u8>>,
+    /// Finale backgrounds replaced by a patch: (name, lump name).
+    pub backgrounds: Vec<(String, String)>,
+}
+
+/// Everything about the running game.
+#[derive(Drop)]
+pub struct World {
+    // ---- Options of the game (chapter 01, 16).
+    pub gamemode: GameMode,
+    pub gamemission: GameMission,
+    pub gameversion: GameVersion,
+    pub gameskill: i32,
+    pub gameepisode: i32,
+    pub gamemap: i32,
+    pub deathmatch: i32,
+    pub netgame: bool,
+    pub respawnparm: bool,
+    pub fastparm: bool,
+    pub nomonsters: bool,
+    pub respawnmonsters: bool,
+    pub consoleplayer: usize,
+    pub displayplayer: usize,
+    pub playeringame: [bool; MAXPLAYERS],
+    pub players: [Player; MAXPLAYERS],
+    pub gameaction: GameAction,
+    pub gamestate: GameState,
+    pub paused: bool,
+    pub menuactive: bool,
+    pub demoplayback: bool,
+    pub demorecording: bool,
+    pub usergame: bool,
+    pub viewactive: bool,
+    pub automapactive: bool,
+    /// Time limit in minutes (0 = none) (spec 01 §5.2).
+    pub timelimit: i32,
+    pub levelstarttic: i32,
+    pub secretexit: bool,
+    pub wminfo: WbStart,
+    /// Map chosen at the last completed level (spec 01 §6.3).
+    pub nextmap_kept: i32,
+    pub totalkills: i32,
+    pub totalitems: i32,
+    pub totalsecret: i32,
+    /// Level clock and game clock (spec 00 §4).
+    pub leveltime: i32,
+    pub gametic: i32,
+    pub skytexture: i32,
+    pub skyflatnum: i32,
+    pub tables: Tables,
+
+    // ---- Random sequences (spec 02 §9).
+    pub rng: Rng,
+    pub display_rng: Rng,
+
+    // ---- The map (chapter 03).
+    pub vertexes: Vec<Vertex>,
+    pub sectors: Vec<Sector>,
+    pub sides: Vec<Side>,
+    pub lines: Vec<Line>,
+    pub segs: Vec<Seg>,
+    pub subsectors: Vec<Subsector>,
+    pub nodes: Vec<Node>,
+    /// The made-up sector of spec 03 §2.5.
+    pub bogus_sector: Sector,
+    /// Lines of all sectors, one list after another (spec 03 §2.8).
+    pub line_list: Vec<u32>,
+    /// Blockmap as signed 16-bit numbers (spec 03 §2.10), whole lump.
+    pub blockmap: Vec<i32>,
+    pub bmaporgx: i32,
+    pub bmaporgy: i32,
+    pub bmapwidth: i32,
+    pub bmapheight: i32,
+    /// First object of each block, or NONE.
+    pub blocklinks: Vec<u32>,
+    /// Sight table, already padded per spec 03 §2.9.
+    pub rejectmatrix: Vec<u8>,
+    /// Things of the map lump, for respawning / deathmatch starts.
+    pub deathmatchstarts: Vec<MapThing>,
+    pub playerstarts: [MapThing; MAXPLAYERS],
+    pub playerstart_seen: [bool; MAXPLAYERS],
+
+    // ---- Objects and movers (chapter 04, 08).
+    pub mobjs: Vec<Mobj>,
+    pub thinkers: Vec<Thinker>,
+    pub doors: Vec<Door>,
+    pub floors: Vec<Floor>,
+    pub ceilings: Vec<Ceiling>,
+    pub plats: Vec<Plat>,
+    pub flashes: Vec<LightFlash>,
+    pub strobes: Vec<Strobe>,
+    pub glows: Vec<Glow>,
+    pub fires: Vec<FireFlicker>,
+    /// Active ceilings and lifts (spec 08 §7.3, §8.3): numbers into `ceilings` / `plats`.
+    pub activeceilings: Vec<u32>,
+    pub activeplats: Vec<u32>,
+    pub buttonlist: Vec<Button>,
+    pub anims: Vec<Anim>,
+    /// Scrolling walls: line numbers (spec 08 §11.2).
+    pub linespeciallist: Vec<u32>,
+    /// Texture and flat translation for animations (read by the picture).
+    pub texturetranslation: Vec<i32>,
+    pub flattranslation: Vec<i32>,
+    /// Switch textures: pairs (off, on) as texture numbers.
+    pub switchlist: Vec<i32>,
+    /// Items to come back (spec 04 §8.2): map entry and time.
+    pub itemrespawnque: Vec<MapThing>,
+    pub itemrespawntime: Vec<i32>,
+    /// Queue of dead bodies (spec 04 §7.2).
+    pub bodyque: Vec<u32>,
+    pub bodyqueslot: i32,
+    /// Icon of Sin spots and state (chapter 06 §8).
+    pub braintargets: Vec<u32>,
+    pub braintargeton: i32,
+    pub brain_easy: i32,
+
+    // ---- Results that later rules read (chapter 05 §0.2) and other values of the play rules.
+    pub validcount: i32,
+    pub tmthing: u32,
+    pub tmflags: u32,
+    pub tmx: i32,
+    pub tmy: i32,
+    pub tmbbox: [i32; 4],
+    pub tmfloorz: i32,
+    pub tmceilingz: i32,
+    pub tmdropoffz: i32,
+    pub ceilingline: u32,
+    pub floatok: bool,
+    pub spechit: Vec<u32>,
+    pub numspechit: i32,
+    pub openrange: i32,
+    pub opentop: i32,
+    pub openbottom: i32,
+    pub lowfloor: i32,
+    pub attackrange: i32,
+    pub linetarget: u32,
+    pub onground: bool,
+    /// The crushing mark and "doesn't fit" mark of spec 05 §12 / 13 #4.
+    pub crushchange: bool,
+    pub nofit: bool,
+    /// Lists used by the overflow emulations of spec 05 §14.
+    pub overflow_box: [i32; 4],
+    /// Number of texture names, flats, sprites (filled by level loading, see `level.rt`).
+    pub numtextures: i32,
+    pub numflats: i32,
+    pub firstflat: i32,
+
+    // ---- Sound (chapter 11) and status bar inputs (chapter 10).
+    pub snd: sound::SoundState,
+
+    // ---- Fields added by agent A (keep additions inside this section).
+    /// The current trace (spec 05 §7): start (moved off a block border) and lengths.
+    pub trace_x: i32,
+    pub trace_y: i32,
+    pub trace_dx: i32,
+    pub trace_dy: i32,
+    /// Crossings found by the current trace, in the order found (spec 05 §7.2).
+    pub intercepts: Vec<crate::maputl::Intercept>,
+    /// Shots and aiming (spec 05 §8, §9).
+    pub shootthing: u32,
+    pub shootz: i32,
+    pub la_damage: i32,
+    pub aimslope: i32,
+    pub topslope: i32,
+    pub bottomslope: i32,
+    /// Slope that a player's gun found with its last aim (spec 07 §3.1, 05 §14.2).
+    pub bulletslope: i32,
+    /// Sliding (spec 05 §6).
+    pub slidemo: u32,
+    pub bestslidefrac: i32,
+    pub secondslidefrac: i32,
+    pub bestslideline: u32,
+    pub secondslideline: u32,
+    pub tmxmove: i32,
+    pub tmymove: i32,
+    /// The using player's body (spec 05 §10).
+    pub usething: u32,
+    /// Blasts (spec 05 §11).
+    pub bombspot: u32,
+    pub bombsource: u32,
+    pub bombdamage: i32,
+    /// Sight (spec 05 §13).
+    pub sightzstart: i32,
+    pub sight_topslope: i32,
+    pub sight_bottomslope: i32,
+    pub strace_x: i32,
+    pub strace_y: i32,
+    pub strace_dx: i32,
+    pub strace_dy: i32,
+    pub sight_t2x: i32,
+    pub sight_t2y: i32,
+    /// True while a level is being loaded (spec 04 §7.3).
+    pub loading_level: bool,
+    /// Signals to the interface: the local player's body was created (04 §7.1 step 9) / the automap must close.
+    pub sig_player_spawned: bool,
+    pub sig_am_stop: bool,
+    // ---- end of agent A fields.
+
+    // ---- Fields added by agent B (keep additions inside this section).
+    /// Level timer (spec 08 §12): running, and tics left.
+    pub leveltimer: bool,
+    pub leveltimecount: i32,
+    /// Height of each wall texture, raw (for "raise by shortest texture", spec 08 §6.2).
+    pub textureheight: Vec<i32>,
+    /// Scratch values of the arch-vile's corpse search (spec 06 §6.6).
+    pub vile_tryx: i32,
+    pub vile_tryy: i32,
+    pub vile_corpsehit: u32,
+    /// Sound target of the noise being spread (spec 06 §1).
+    pub noise_target: u32,
+    // ---- end of agent B fields.
+
+    // ---- Fields added by the sound agent (keep additions inside this section).
+    // ---- end of sound agent fields.
+}
+
+fn empty_wbplayer() -> WbPlayer {
+    WbPlayer { in_game: false, skills: 0, sitems: 0, ssecret: 0, stime: 0, frags: [0; MAXPLAYERS], score: 0 }
+}
+
+impl World {
+    /// A world with no level, the given tables and the options at their start values.
+    pub fn new(tables: Tables) -> World {
+        World {
+            gamemode: GameMode::Retail,
+            gamemission: GameMission::Doom,
+            gameversion: GameVersion::Ultimate,
+            gameskill: 2,
+            gameepisode: 1,
+            gamemap: 1,
+            deathmatch: 0,
+            netgame: false,
+            respawnparm: false,
+            fastparm: false,
+            nomonsters: false,
+            respawnmonsters: false,
+            consoleplayer: 0,
+            displayplayer: 0,
+            playeringame: [true, false, false, false],
+            players: [Player::new(), Player::new(), Player::new(), Player::new()],
+            gameaction: GameAction::Nothing,
+            gamestate: GameState::DemoScreen,
+            paused: false,
+            menuactive: false,
+            demoplayback: false,
+            demorecording: false,
+            usergame: false,
+            viewactive: true,
+            automapactive: false,
+            timelimit: 0,
+            levelstarttic: 0,
+            secretexit: false,
+            wminfo: WbStart {
+                epsd: 0,
+                didsecret: false,
+                last: 0,
+                next: 0,
+                maxkills: 0,
+                maxitems: 0,
+                maxsecret: 0,
+                maxfrags: 0,
+                partime: 0,
+                pnum: 0,
+                plyr: [empty_wbplayer(), empty_wbplayer(), empty_wbplayer(), empty_wbplayer()],
+            },
+            nextmap_kept: 1,
+            totalkills: 0,
+            totalitems: 0,
+            totalsecret: 0,
+            leveltime: 0,
+            gametic: 0,
+            skytexture: 0,
+            skyflatnum: 0,
+            tables,
+            rng: Rng::new(),
+            display_rng: Rng::new(),
+            vertexes: Vec::new(),
+            sectors: Vec::new(),
+            sides: Vec::new(),
+            lines: Vec::new(),
+            segs: Vec::new(),
+            subsectors: Vec::new(),
+            nodes: Vec::new(),
+            bogus_sector: bogus_sector(),
+            line_list: Vec::new(),
+            blockmap: Vec::new(),
+            bmaporgx: 0,
+            bmaporgy: 0,
+            bmapwidth: 0,
+            bmapheight: 0,
+            blocklinks: Vec::new(),
+            rejectmatrix: Vec::new(),
+            deathmatchstarts: Vec::new(),
+            playerstarts: [MapThing::empty(); MAXPLAYERS],
+            playerstart_seen: [false; MAXPLAYERS],
+            mobjs: Vec::new(),
+            thinkers: Vec::new(),
+            doors: Vec::new(),
+            floors: Vec::new(),
+            ceilings: Vec::new(),
+            plats: Vec::new(),
+            flashes: Vec::new(),
+            strobes: Vec::new(),
+            glows: Vec::new(),
+            fires: Vec::new(),
+            activeceilings: Vec::new(),
+            activeplats: Vec::new(),
+            buttonlist: Vec::new(),
+            anims: Vec::new(),
+            linespeciallist: Vec::new(),
+            texturetranslation: Vec::new(),
+            flattranslation: Vec::new(),
+            switchlist: Vec::new(),
+            itemrespawnque: Vec::new(),
+            itemrespawntime: Vec::new(),
+            bodyque: Vec::new(),
+            bodyqueslot: 0,
+            braintargets: Vec::new(),
+            braintargeton: 0,
+            brain_easy: 0,
+            validcount: 1,
+            tmthing: NONE,
+            tmflags: 0,
+            tmx: 0,
+            tmy: 0,
+            tmbbox: [0; 4],
+            tmfloorz: 0,
+            tmceilingz: 0,
+            tmdropoffz: 0,
+            ceilingline: NONE,
+            floatok: false,
+            spechit: Vec::new(),
+            numspechit: 0,
+            openrange: 0,
+            opentop: 0,
+            openbottom: 0,
+            lowfloor: 0,
+            attackrange: 0,
+            linetarget: NONE,
+            onground: false,
+            crushchange: false,
+            nofit: false,
+            overflow_box: [0; 4],
+            numtextures: 0,
+            numflats: 0,
+            firstflat: 0,
+            snd: sound::SoundState::new(),
+            // ---- agent A initial values.
+            trace_x: 0,
+            trace_y: 0,
+            trace_dx: 0,
+            trace_dy: 0,
+            intercepts: Vec::new(),
+            shootthing: NONE,
+            shootz: 0,
+            la_damage: 0,
+            aimslope: 0,
+            topslope: 0,
+            bottomslope: 0,
+            bulletslope: 0,
+            slidemo: NONE,
+            bestslidefrac: 0,
+            secondslidefrac: 0,
+            bestslideline: NONE,
+            secondslideline: NONE,
+            tmxmove: 0,
+            tmymove: 0,
+            usething: NONE,
+            bombspot: NONE,
+            bombsource: NONE,
+            bombdamage: 0,
+            sightzstart: 0,
+            sight_topslope: 0,
+            sight_bottomslope: 0,
+            strace_x: 0,
+            strace_y: 0,
+            strace_dx: 0,
+            strace_dy: 0,
+            sight_t2x: 0,
+            sight_t2y: 0,
+            loading_level: false,
+            sig_player_spawned: false,
+            sig_am_stop: false,
+            // ---- end of agent A initial values.
+            // ---- agent B initial values.
+            leveltimer: false,
+            leveltimecount: 0,
+            textureheight: Vec::new(),
+            vile_tryx: 0,
+            vile_tryy: 0,
+            vile_corpsehit: NONE,
+            noise_target: NONE,
+            // ---- end of agent B initial values.
+            // ---- sound agent initial values.
+            // ---- end of sound agent initial values.
+        }
+    }
+
+    /// Object `id`. A bad number is a program error.
+    pub fn mo(&self, id: u32) -> &Mobj {
+        match self.mobjs.get(id as usize) {
+            Some(m) => m,
+            None => panic!("bad object number"),
+        }
+    }
+
+    pub fn mo_mut(&mut self, id: u32) -> &mut Mobj {
+        match self.mobjs.get_mut(id as usize) {
+            Some(m) => m,
+            None => panic!("bad object number"),
+        }
+    }
+
+    /// Sector `i`, also the made-up sector BOGUS_SECTOR.
+    pub fn sector(&self, i: u32) -> &Sector {
+        if i == BOGUS_SECTOR {
+            return &self.bogus_sector;
+        }
+        match self.sectors.get(i as usize) {
+            Some(s) => s,
+            None => panic!("bad sector number"),
+        }
+    }
+
+    pub fn sector_mut(&mut self, i: u32) -> &mut Sector {
+        if i == BOGUS_SECTOR {
+            return &mut self.bogus_sector;
+        }
+        match self.sectors.get_mut(i as usize) {
+            Some(s) => s,
+            None => panic!("bad sector number"),
+        }
+    }
+
+    pub fn line(&self, i: u32) -> &Line {
+        match self.lines.get(i as usize) {
+            Some(l) => l,
+            None => panic!("bad line number"),
+        }
+    }
+
+    pub fn line_mut(&mut self, i: u32) -> &mut Line {
+        match self.lines.get_mut(i as usize) {
+            Some(l) => l,
+            None => panic!("bad line number"),
+        }
+    }
+
+    pub fn side(&self, i: u32) -> &Side {
+        match self.sides.get(i as usize) {
+            Some(s) => s,
+            None => panic!("bad side number"),
+        }
+    }
+
+    pub fn side_mut(&mut self, i: u32) -> &mut Side {
+        match self.sides.get_mut(i as usize) {
+            Some(s) => s,
+            None => panic!("bad side number"),
+        }
+    }
+
+    pub fn vertex(&self, i: u32) -> Vertex {
+        match self.vertexes.get(i as usize) {
+            Some(v) => *v,
+            None => panic!("bad point number"),
+        }
+    }
+
+    /// The `k`-th line of sector `s`'s list (spec 03 §2.8). Positions past the sector's own list
+    /// read on into the next sectors' lists (spec 13 #32); past all lists, NONE.
+    pub fn sector_line(&self, s: u32, k: u32) -> u32 {
+        let first = self.sector(s).first_line;
+        match self.line_list.get(first.wrapping_add(k) as usize) {
+            Some(l) => *l,
+            None => NONE,
+        }
+    }
+
+    pub fn state(&self, i: usize) -> &State {
+        match self.tables.states.get(i) {
+            Some(s) => s,
+            None => panic!("bad state number"),
+        }
+    }
+
+    pub fn mobjinfo(&self, kind: usize) -> &MobjInfo {
+        match self.tables.mobjinfo.get(kind) {
+            Some(m) => m,
+            None => panic!("bad type number"),
+        }
+    }
+
+    /// Text by number (`info::texts::T_*`), as patched.
+    pub fn text(&self, i: usize) -> &str {
+        self.tables.text(i)
+    }
+
+    pub fn player(&self, p: usize) -> &Player {
+        match self.players.get(p) {
+            Some(x) => x,
+            None => panic!("bad player number"),
+        }
+    }
+
+    pub fn player_mut(&mut self, p: usize) -> &mut Player {
+        match self.players.get_mut(p) {
+            Some(x) => x,
+            None => panic!("bad player number"),
+        }
+    }
+
+    /// One draw of the game sequence (spec 00 §3).
+    pub fn p_random(&mut self) -> i32 {
+        self.rng.next()
+    }
+
+    /// One draw of the display sequence.
+    pub fn m_random(&mut self) -> i32 {
+        self.display_rng.next()
+    }
+}
+
+fn bogus_sector() -> Sector {
+    let mut s = crate::level::empty_sector();
+    s.floorheight = 1675863;
+    s.ceilingheight = 7341812;
+    s
+}

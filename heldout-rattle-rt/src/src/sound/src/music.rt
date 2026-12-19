@@ -1,0 +1,237 @@
+//! Which music plays (spec 11 §5) and a sequencer that turns the score into timed MIDI messages.
+
+use crate::mus::{is_midi, parse_mus, MidiConv, MidiEvent, MusScore, MUS_END};
+use crate::SoundState;
+use info::sounds::{MUS_INTRO, MUS_INTROA, NUMMUSIC};
+
+/// Microseconds of one unit of waiting time (1/140 s), times 140.
+const US_PER_SECOND: u64 = 1_000_000;
+
+/// The kind of the current track.
+#[derive(Drop, Clone, Copy, PartialEq, Eq)]
+pub enum TrackKind {
+    /// Nothing plays.
+    Silent,
+    /// A MUS score, played by `music_tick`.
+    Mus,
+    /// An ordinary MIDI file: the platform plays the lump (`SoundState::music_lumps`) itself.
+    Midi,
+}
+
+#[derive(Drop)]
+pub struct MusicState {
+    /// The track wanted last (0 = none yet).
+    pub current: usize,
+    /// The lump number actually played (differs for `intro` → `introa`).
+    pub lump: usize,
+    pub looping: bool,
+    pub paused: bool,
+    pub kind: TrackKind,
+    /// The score of the current MUS track.
+    pub score: MusScore,
+    /// Next event of the score.
+    pub pos: usize,
+    /// Time until the next event, in microseconds × 140.
+    pub wait: u64,
+    /// The track ended without looping: silence.
+    pub finished: bool,
+    pub conv: MidiConv,
+    /// Messages to send before the next ones of the score (e.g. notes off for a pause).
+    pub pending: Vec<MidiEvent>,
+    /// The music volume in use (0 to 127).
+    pub volume: i32,
+}
+
+impl MusicState {
+    pub fn new() -> MusicState {
+        MusicState {
+            current: 0,
+            lump: 0,
+            looping: false,
+            paused: false,
+            kind: TrackKind::Silent,
+            score: MusScore { instruments: Vec::new(), events: Vec::new() },
+            pos: 0,
+            wait: 0,
+            finished: false,
+            conv: MidiConv::new(),
+            pending: Vec::new(),
+            volume: 64,
+        }
+    }
+
+    /// The music volume changed (a platform reads `volume`; channel 7 messages are not changed).
+    pub fn volume_changed(&mut self, v: i32) {
+        self.volume = v;
+    }
+
+    /// "All sounds off" and "all notes off" on all 16 MIDI channels.
+    fn silence(&mut self) {
+        let mut c: u8 = 0;
+        while c < 16 {
+            self.pending.push(MidiEvent { status: 0xB0 | c, data1: 120, data2: 0, len: 2 });
+            self.pending.push(MidiEvent { status: 0xB0 | c, data1: 123, data2: 0, len: 2 });
+            c += 1;
+        }
+    }
+}
+
+/// The music of a level (spec 11 §5.2). `doom2`: the game is Doom II (commercial). A track outside
+/// 1 to 67 is a fatal error.
+pub fn level_music(doom2: bool, episode: i32, map: i32) -> usize {
+    let n: i32 = if doom2 {
+        (info::sounds::MUS_RUNNIN as i32).wrapping_add(map).wrapping_sub(1)
+    } else if episode < 4 {
+        (info::sounds::MUS_E1M1 as i32).wrapping_add(episode.wrapping_sub(1).wrapping_mul(9)).wrapping_add(map).wrapping_sub(1)
+    } else {
+        let e4: [usize; 9] = [
+            info::sounds::MUS_E3M4,
+            info::sounds::MUS_E3M2,
+            info::sounds::MUS_E3M3,
+            info::sounds::MUS_E1M5,
+            info::sounds::MUS_E2M7,
+            info::sounds::MUS_E2M4,
+            info::sounds::MUS_E2M6,
+            info::sounds::MUS_E2M5,
+            info::sounds::MUS_E1M9,
+        ];
+        let i = map.wrapping_sub(1);
+        if i >= 0 && i < 9 { e4[i as usize] as i32 } else { -1 }
+    };
+    if n < 1 || n >= NUMMUSIC as i32 {
+        panic!("Bad music number");
+    }
+    n as usize
+}
+
+impl SoundState {
+    /// Changes the music (spec 11 §5.1). The same track goes on unchanged.
+    pub fn change_music(&mut self, music: usize, looping: bool) {
+        if music < 1 || music >= NUMMUSIC {
+            panic!("Bad music number");
+        }
+        if music == self.music.current {
+            return;
+        }
+        let mut lump = music;
+        if music == MUS_INTRO && self.opl_music {
+            if let Some(true) = self.music_present.get(MUS_INTROA) {
+                lump = MUS_INTROA;
+            }
+        }
+        match self.music_present.get(lump) {
+            Some(true) => {}
+            _ => panic!("Music lump missing"),
+        }
+        // The old track ends.
+        self.music.silence();
+        self.music.current = music;
+        self.music.lump = lump;
+        self.music.looping = looping;
+        self.music.paused = false;
+        self.music.pos = 0;
+        self.music.wait = 0;
+        self.music.finished = false;
+        self.music.conv.new_track();
+        self.music.score = MusScore { instruments: Vec::new(), events: Vec::new() };
+        self.music.kind = TrackKind::Silent;
+        let parsed = match self.music_lumps.get(lump) {
+            Some(d) => {
+                if is_midi(d) {
+                    None
+                } else {
+                    Some(parse_mus(d))
+                }
+            }
+            None => Some(Err(String::from("no lump"))),
+        };
+        match parsed {
+            None => self.music.kind = TrackKind::Midi,
+            Some(Ok(score)) => {
+                self.music.score = score;
+                self.music.kind = TrackKind::Mus;
+            }
+            Some(Err(_)) => self.music.kind = TrackKind::Silent,
+        }
+    }
+
+    /// Halts the music (pause).
+    pub fn pause_music(&mut self) {
+        if !self.music.paused {
+            self.music.paused = true;
+            self.music.silence();
+        }
+    }
+
+    /// Continues the music where it was halted.
+    pub fn resume_music(&mut self) {
+        self.music.paused = false;
+    }
+
+    /// Lets `us` microseconds of music pass and appends the MIDI messages that become due to `out`
+    /// (in order; all due at the end of the interval). Only for MUS tracks.
+    pub fn music_tick(&mut self, us: u64, out: &mut Vec<MidiEvent>) {
+        for m in self.music.pending.iter() {
+            out.push(*m);
+        }
+        self.music.pending.clear();
+        if self.music.paused || self.music.finished || self.music.kind != TrackKind::Mus {
+            return;
+        }
+        // Time in units of 1/(140 × 1000000) s.
+        let mut budget: u64 = us.saturating_mul(140);
+        let mut steps: usize = 0;
+        loop {
+            if self.music.wait > budget {
+                self.music.wait = self.music.wait - budget;
+                return;
+            }
+            budget = budget - self.music.wait;
+            self.music.wait = 0;
+            // Play events until one with a waiting time.
+            let e = match self.music.score.events.get(self.music.pos) {
+                Some(e) => *e,
+                None => {
+                    self.music.finished = true;
+                    return;
+                }
+            };
+            if e.kind == MUS_END {
+                if self.music.looping {
+                    self.music.pos = 0;
+                } else {
+                    self.music.finished = true;
+                    return;
+                }
+            } else {
+                self.music.conv.convert(&e, out);
+                self.music.pos = self.music.pos.wrapping_add(1);
+                self.music.wait = (e.delay as u64).saturating_mul(US_PER_SECOND);
+            }
+            // A score without waiting time would loop forever.
+            steps = steps.wrapping_add(1);
+            if steps > 1_000_000 {
+                self.music.finished = true;
+                return;
+            }
+        }
+    }
+}
+
+impl SoundState {
+    /// The current track as a standard MIDI file, for a platform that plays MIDI files: the lump
+    /// itself for a MIDI track, the conversion of §7.3 for a MUS track, `None` for silence.
+    /// A platform that uses this plays the file in a loop if `music.looping`, and handles pause itself.
+    pub fn current_midi_file(&mut self) -> Option<Vec<u8>> {
+        if self.music.kind == TrackKind::Midi {
+            return match self.music_lumps.get(self.music.lump) {
+                Some(d) => Some(crate::copy_bytes(d)),
+                None => None,
+            };
+        }
+        if self.music.kind == TrackKind::Mus {
+            return Some(crate::mus::to_midi_file(&self.music.score, &mut self.music.conv));
+        }
+        None
+    }
+}

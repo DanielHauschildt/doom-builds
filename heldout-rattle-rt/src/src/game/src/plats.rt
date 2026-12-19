@@ -1,0 +1,235 @@
+//! Lifts (spec chapter 08 §8). OWNER: agent B.
+use crate::snd::{start_sound, SoundOrigin};
+use crate::spec::*;
+use crate::world::*;
+use fixed::FRACUNIT;
+use info::sounds;
+
+// Lift types (spec 08 §8.1).
+pub const PLAT_PERPETUAL: i32 = 0;
+pub const PLAT_DOWN_WAIT_UP_STAY: i32 = 1;
+pub const PLAT_RAISE_AND_CHANGE: i32 = 2;
+pub const PLAT_RAISE_NEAREST_CHANGE: i32 = 3;
+pub const PLAT_BLAZE_DWUS: i32 = 4;
+
+// Phases.
+pub const PLAT_UP: i32 = 0;
+pub const PLAT_DOWN: i32 = 1;
+pub const PLAT_WAITING: i32 = 2;
+pub const PLAT_IN_STASIS: i32 = 3;
+
+pub const PLATSPEED: i32 = FRACUNIT;
+pub const PLATWAIT: i32 = 3;
+
+fn plat_mut(w: &mut World, n: u32) -> &mut Plat {
+    match w.plats.get_mut(n as usize) {
+        Some(p) => p,
+        None => panic!("bad plat number"),
+    }
+}
+
+/// Enters lift `n` in the first free place (spec 08 §8.3); a full list is a fatal error.
+pub fn p_add_active_plat(w: &mut World, n: u32) {
+    let mut i: usize = 0;
+    while i < w.activeplats.len() {
+        if w.activeplats[i] == NONE {
+            w.activeplats[i] = n;
+            return;
+        }
+        i += 1;
+    }
+    panic!("P_AddActivePlat: no more plats!");
+}
+
+fn p_remove_active_plat(w: &mut World, n: u32) {
+    let mut i: usize = 0;
+    while i < w.activeplats.len() {
+        if w.activeplats[i] == n {
+            w.activeplats[i] = NONE;
+            let sec = plat_mut(w, n).sector;
+            detach(w, sec);
+            plat_mut(w, n).removed = true;
+            return;
+        }
+        i += 1;
+    }
+    panic!("P_RemoveActivePlat: can't find plat!");
+}
+
+fn snd(w: &mut World, sec: u32, sfx: usize) {
+    start_sound(w, SoundOrigin::Sector(sec), sfx);
+}
+
+/// A lift's turn (spec 08 §8.2).
+pub fn t_plat_raise(w: &mut World, n: u32) {
+    let p = match w.plats.get(n as usize) {
+        Some(p) => p.clone(),
+        None => return,
+    };
+    if p.removed || p.paused {
+        return;
+    }
+    let sec = p.sector;
+    if p.status == PLAT_UP {
+        let res = t_move_plane(w, sec, p.speed, p.high, p.crush, false, 1);
+        if (p.kind == PLAT_RAISE_AND_CHANGE || p.kind == PLAT_RAISE_NEAREST_CHANGE) && (w.leveltime & 7) == 0 {
+            snd(w, sec, sounds::SFX_STNMOV);
+        }
+        if res == MoveResult::Crushed && p.crush == 0 {
+            let pm = plat_mut(w, n);
+            pm.count = pm.wait;
+            pm.status = PLAT_DOWN;
+            snd(w, sec, sounds::SFX_PSTART);
+        } else if res == MoveResult::PastDest {
+            let pm = plat_mut(w, n);
+            pm.count = pm.wait;
+            pm.status = PLAT_WAITING;
+            snd(w, sec, sounds::SFX_PSTOP);
+            if p.kind == PLAT_BLAZE_DWUS || p.kind == PLAT_DOWN_WAIT_UP_STAY {
+                p_remove_active_plat(w, n);
+            } else if p.kind == PLAT_RAISE_AND_CHANGE || p.kind == PLAT_RAISE_NEAREST_CHANGE {
+                if (w.gameversion as i32) > (GameVersion::V1_2 as i32) {
+                    p_remove_active_plat(w, n);
+                }
+            }
+        }
+    } else if p.status == PLAT_DOWN {
+        let res = t_move_plane(w, sec, p.speed, p.low, 0, false, -1);
+        if res == MoveResult::PastDest {
+            let pm = plat_mut(w, n);
+            pm.count = pm.wait;
+            pm.status = PLAT_WAITING;
+            snd(w, sec, sounds::SFX_PSTOP);
+        }
+    } else if p.status == PLAT_WAITING {
+        let c = p.count.wrapping_sub(1);
+        plat_mut(w, n).count = c;
+        if c == 0 {
+            let up = w.sector(sec).floorheight == p.low;
+            plat_mut(w, n).status = if up { PLAT_UP } else { PLAT_DOWN };
+            snd(w, sec, sounds::SFX_PSTART);
+        }
+    }
+}
+
+/// Starts lifts of `kind` in the sectors tagged by `line` (spec 08 §8.1). `amount` in units for type 2.
+pub fn ev_do_plat(w: &mut World, line: u32, kind: i32, amount: i32) -> bool {
+    let tag = w.line(line).tag;
+    if kind == PLAT_PERPETUAL {
+        p_activate_in_stasis(w, tag);
+    }
+    let mut rtn = false;
+    let mut s = p_find_sector_from_tag(w, tag, NONE);
+    while s != NONE {
+        if !has_mover(w, s) {
+            rtn = true;
+            let n = idx32(w.plats.len());
+            w.plats.push(Plat {
+                sector: s,
+                speed: 0,
+                low: 0,
+                high: 0,
+                wait: 0,
+                count: 0,
+                status: 0,
+                oldstatus: 0,
+                crush: 0,
+                tag,
+                kind,
+                paused: false,
+                removed: false,
+            });
+            crate::tick::add_thinker(w, Thinker::Plat(n));
+            attach(w, s, Thinker::Plat(n));
+            start_plat(w, line, n, s, kind, amount);
+            p_add_active_plat(w, n);
+        }
+        s = p_find_sector_from_tag(w, tag, s);
+    }
+    rtn
+}
+
+fn start_plat(w: &mut World, line: u32, n: u32, s: u32, kind: i32, amount: i32) {
+    let floorh = w.sector(s).floorheight;
+    if kind == PLAT_RAISE_NEAREST_CHANGE || kind == PLAT_RAISE_AND_CHANGE {
+        let front = side_sector(w, w.line(line).sidenum[0]);
+        let pic = w.sector(front).floorpic;
+        w.sector_mut(s).floorpic = pic;
+        let high = if kind == PLAT_RAISE_NEAREST_CHANGE {
+            p_find_next_highest_floor(w, s, floorh)
+        } else {
+            floorh.wrapping_add(amount.wrapping_mul(FRACUNIT))
+        };
+        let pm = plat_mut(w, n);
+        pm.speed = PLATSPEED / 2;
+        pm.high = high;
+        pm.wait = 0;
+        pm.status = PLAT_UP;
+        if kind == PLAT_RAISE_NEAREST_CHANGE {
+            w.sector_mut(s).special = 0;
+        }
+        snd(w, s, sounds::SFX_STNMOV);
+    } else if kind == PLAT_DOWN_WAIT_UP_STAY || kind == PLAT_BLAZE_DWUS {
+        let mut low = p_find_lowest_floor_surrounding(w, s);
+        if low > floorh {
+            low = floorh;
+        }
+        let pm = plat_mut(w, n);
+        pm.speed = if kind == PLAT_BLAZE_DWUS { PLATSPEED * 8 } else { PLATSPEED * 4 };
+        pm.low = low;
+        pm.high = floorh;
+        pm.wait = 35 * PLATWAIT;
+        pm.status = PLAT_DOWN;
+        snd(w, s, sounds::SFX_PSTART);
+    } else if kind == PLAT_PERPETUAL {
+        let mut low = p_find_lowest_floor_surrounding(w, s);
+        if low > floorh {
+            low = floorh;
+        }
+        let mut high = p_find_highest_floor_surrounding(w, s);
+        if high < floorh {
+            high = floorh;
+        }
+        let r = w.p_random() & 1;
+        let pm = plat_mut(w, n);
+        pm.speed = PLATSPEED;
+        pm.low = low;
+        pm.high = high;
+        pm.wait = 35 * PLATWAIT;
+        pm.status = r;
+        snd(w, s, sounds::SFX_PSTART);
+    }
+}
+
+/// Resume (53, 87): paused lifts with this tag get their phase back (spec 08 §8.3).
+pub fn p_activate_in_stasis(w: &mut World, tag: i32) {
+    let mut i: usize = 0;
+    while i < w.activeplats.len() {
+        let n = w.activeplats[i];
+        if n != NONE {
+            let p = plat_mut(w, n);
+            if p.tag == tag && p.status == PLAT_IN_STASIS {
+                p.status = p.oldstatus;
+                p.paused = false;
+            }
+        }
+        i += 1;
+    }
+}
+
+/// Pause (54, 89): spec 08 §8.3.
+pub fn ev_stop_plat(w: &mut World, tag: i32) {
+    let mut i: usize = 0;
+    while i < w.activeplats.len() {
+        let n = w.activeplats[i];
+        if n != NONE {
+            let p = plat_mut(w, n);
+            if p.status != PLAT_IN_STASIS && p.tag == tag {
+                p.oldstatus = p.status;
+                p.status = PLAT_IN_STASIS;
+                p.paused = true;
+            }
+        }
+        i += 1;
+    }
+}

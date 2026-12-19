@@ -1,0 +1,903 @@
+//! Automap (spec 10 §3): opening and closing, keys, the cheat iddt, each tic, drawing.
+
+use crate::video::{put, Gfx, NOPATCH};
+use crate::{Event, Ui, KEY_DOWNARROW, KEY_LEFTARROW, KEY_RIGHTARROW, KEY_TAB, KEY_UPARROW};
+use fixed::{cos_angle, fixed_div, fixed_mul, sin_angle, FRACBITS, FRACUNIT, MAXINT};
+use game::tables::CHEAT_AUTOMAP;
+use game::wad::Wad;
+use game::world::*;
+use info::texts::*;
+
+/// Size of the map on the screen: columns 0..319, rows 0..167.
+const F_W: i32 = 320;
+const F_H: i32 = 168;
+/// Panning: pixels per tic.
+const F_PANINC: i32 = 4;
+/// Zoom factors per tic (raw).
+const M_ZOOMIN: i32 = 66846;
+const M_ZOOMOUT: i32 = 64250;
+const PLAYERRADIUS: i32 = 16 * FRACUNIT;
+const NUMMARKS: usize = 10;
+
+// Colors (spec 10 §3.5).
+const GRIDCOLOR: u8 = 104;
+const WALLCOLOR: u8 = 176;
+const SPECIAL39COLOR: u8 = 184;
+const FDWALLCOLOR: u8 = 64;
+const CDWALLCOLOR: u8 = 231;
+const TSWALLCOLOR: u8 = 96;
+const ALLMAPCOLOR: u8 = 99;
+const WHITE: u8 = 209;
+const THINGCOLOR: u8 = 112;
+const XHAIRCOLOR: u8 = 96;
+const INVISCOLOR: u8 = 246;
+const PLAYERCOLORS: [u8; 4] = [112, 96, 64, 176];
+
+/// A line of a shape: (from x, from y, to x, to y), raw (spec 10 §3.6).
+type ShapeLine = (i32, i32, i32, i32);
+
+const PLAYER_ARROW: [ShapeLine; 7] = [
+    (-1048576, 0, 1198372, 0),
+    (1198372, 0, 599186, 299593),
+    (1198372, 0, 599186, -299593),
+    (-1048576, 0, -1348168, 299593),
+    (-1048576, 0, -1348168, -299593),
+    (-748983, 0, -1048576, 299593),
+    (-748983, 0, -1048576, -299593),
+];
+
+const CHEAT_PLAYER_ARROW: [ShapeLine; 16] = [
+    (-1048576, 0, 1198372, 0),
+    (1198372, 0, 599186, 199728),
+    (1198372, 0, 599186, -199728),
+    (-1048576, 0, -1348168, 199728),
+    (-1048576, 0, -1348168, -199728),
+    (-748983, 0, -1048576, 199728),
+    (-748983, 0, -1048576, -199728),
+    (-599186, 0, -599186, -199728),
+    (-599186, -199728, -399458, -199728),
+    (-399458, -199728, -399458, 299593),
+    (-199728, 0, -199728, -199728),
+    (-199728, -199728, 0, -199728),
+    (0, -199728, 0, 299593),
+    (199728, 299593, 199728, -171196),
+    (199728, -171196, 237177, -208645),
+    (237177, -208645, 319565, -171196),
+];
+
+const THING_TRIANGLE: [ShapeLine; 3] = [
+    (-524288, -734000, 1048576, 0),
+    (1048576, 0, -524288, 734000),
+    (-524288, 734000, -524288, -734000),
+];
+
+// Outcodes of the cutting (spec 10 §3.7).
+const LEFT: i32 = 1;
+const RIGHT: i32 = 2;
+const BOTTOM: i32 = 4;
+const TOP: i32 = 8;
+
+#[derive(Drop)]
+pub struct Automap {
+    /// Pictures `ammnum0` to `ammnum9`.
+    pub marknums: [usize; NUMMARKS],
+    /// The closing already fed the cheats (or the map was never opened).
+    pub stopped: bool,
+    /// Map and episode when the map was last opened (−1: never).
+    pub lastlevel: i32,
+    pub lastepisode: i32,
+    /// 0 normal, 1 all lines, 2 lines and things.
+    pub cheating: i32,
+    pub grid: bool,
+    pub followplayer: bool,
+    /// "Overview".
+    pub bigstate: bool,
+    /// The player shown.
+    pub plr: usize,
+    /// Marks: x of −1 means not set.
+    pub markx: [i32; NUMMARKS],
+    pub marky: [i32; NUMMARKS],
+    pub markpointnum: usize,
+    // Limits of the level.
+    pub min_x: i32,
+    pub min_y: i32,
+    pub max_x: i32,
+    pub max_y: i32,
+    pub min_scale_mtof: i32,
+    pub max_scale_mtof: i32,
+    /// Scale (pixels per unit) and inverse scale.
+    pub scale_mtof: i32,
+    pub scale_ftom: i32,
+    /// Window: lower left corner, size, upper right corner.
+    pub m_x: i32,
+    pub m_y: i32,
+    pub m_w: i32,
+    pub m_h: i32,
+    pub m_x2: i32,
+    pub m_y2: i32,
+    /// Remembered window (key `0`).
+    pub old_m_x: i32,
+    pub old_m_y: i32,
+    pub old_m_w: i32,
+    pub old_m_h: i32,
+    /// Panning per tic in units.
+    pub paninc_x: i32,
+    pub paninc_y: i32,
+    pub mtof_zoommul: i32,
+    pub ftom_zoommul: i32,
+    /// Where the followed body was when the window last moved to it.
+    pub oldloc_x: i32,
+    pub oldloc_y: i32,
+    pub amclock: i32,
+}
+
+impl Automap {
+    pub fn new(gfx: &mut Gfx, wad: &Wad, w: &World) -> Result<Automap, String> {
+        let _ = w;
+        let mut marknums = [NOPATCH; NUMMARKS];
+        let mut i: usize = 0;
+        while i < NUMMARKS {
+            let name = format!("AMMNUM{}", i);
+            let id = gfx.load(wad, &name);
+            if id == NOPATCH {
+                return Err(format!("W_GetNumForName: {} not found!", name));
+            }
+            marknums[i] = id;
+            i += 1;
+        }
+        Ok(Automap {
+            marknums,
+            stopped: true,
+            lastlevel: -1,
+            lastepisode: -1,
+            cheating: 0,
+            grid: false,
+            followplayer: true,
+            bigstate: false,
+            plr: 0,
+            markx: [-1; NUMMARKS],
+            marky: [-1; NUMMARKS],
+            markpointnum: 0,
+            min_x: 0,
+            min_y: 0,
+            max_x: 0,
+            max_y: 0,
+            min_scale_mtof: FRACUNIT,
+            max_scale_mtof: FRACUNIT,
+            scale_mtof: FRACUNIT,
+            scale_ftom: FRACUNIT,
+            m_x: 0,
+            m_y: 0,
+            m_w: 0,
+            m_h: 0,
+            m_x2: 0,
+            m_y2: 0,
+            old_m_x: 0,
+            old_m_y: 0,
+            old_m_w: 0,
+            old_m_h: 0,
+            paninc_x: 0,
+            paninc_y: 0,
+            mtof_zoommul: FRACUNIT,
+            ftom_zoommul: FRACUNIT,
+            oldloc_x: 0,
+            oldloc_y: 0,
+            amclock: 0,
+        })
+    }
+
+    /// Pixels in units (FTOM).
+    fn ftom(&self, x: i32) -> i32 {
+        fixed_mul(x.wrapping_shl(16), self.scale_ftom)
+    }
+
+    /// Units in pixels (MTOF).
+    fn mtof(&self, x: i32) -> i32 {
+        fixed_mul(x, self.scale_mtof) >> 16
+    }
+
+    fn cxmtof(&self, x: i32) -> i32 {
+        self.mtof(x.wrapping_sub(self.m_x))
+    }
+
+    fn cymtof(&self, y: i32) -> i32 {
+        F_H.wrapping_sub(self.mtof(y.wrapping_sub(self.m_y)))
+    }
+
+    fn clear_marks(&mut self) {
+        self.markx = [-1; NUMMARKS];
+        self.marky = [-1; NUMMARKS];
+        self.markpointnum = 0;
+    }
+
+    fn add_mark(&mut self) {
+        let n = self.markpointnum;
+        if n < NUMMARKS {
+            self.markx[n] = self.m_x.wrapping_add(self.m_w >> 1);
+            self.marky[n] = self.m_y.wrapping_add(self.m_h >> 1);
+        }
+        self.markpointnum = if n >= NUMMARKS - 1 { 0 } else { n + 1 };
+    }
+
+    /// Limits of the level and the smallest and largest scale (spec 10 §3.1).
+    fn find_min_max(&mut self, w: &World) {
+        self.min_x = MAXINT;
+        self.min_y = MAXINT;
+        self.max_x = -MAXINT;
+        self.max_y = -MAXINT;
+        for v in w.vertexes.iter() {
+            if v.x < self.min_x {
+                self.min_x = v.x;
+            } else if v.x > self.max_x {
+                self.max_x = v.x;
+            }
+            if v.y < self.min_y {
+                self.min_y = v.y;
+            } else if v.y > self.max_y {
+                self.max_y = v.y;
+            }
+        }
+        let max_w = self.max_x.wrapping_sub(self.min_x);
+        let max_h = self.max_y.wrapping_sub(self.min_y);
+        let a = fixed_div(F_W << FRACBITS, max_w);
+        let b = fixed_div(F_H << FRACBITS, max_h);
+        self.min_scale_mtof = if a < b { a } else { b };
+        self.max_scale_mtof = fixed_div(F_H << FRACBITS, 2 * PLAYERRADIUS);
+    }
+
+    fn level_init(&mut self, w: &World) {
+        self.clear_marks();
+        self.find_min_max(w);
+        self.scale_mtof = fixed_div(self.min_scale_mtof, 45875);
+        if self.scale_mtof > self.max_scale_mtof {
+            self.scale_mtof = self.min_scale_mtof;
+        }
+        self.scale_ftom = fixed_div(FRACUNIT, self.scale_mtof);
+    }
+
+    fn set_corner2(&mut self) {
+        self.m_x2 = self.m_x.wrapping_add(self.m_w);
+        self.m_y2 = self.m_y.wrapping_add(self.m_h);
+    }
+
+    /// Rescaling around the center (spec 10 §3.1).
+    fn activate_new_scale(&mut self) {
+        self.m_x = self.m_x.wrapping_add(self.m_w >> 1);
+        self.m_y = self.m_y.wrapping_add(self.m_h >> 1);
+        self.m_w = self.ftom(F_W);
+        self.m_h = self.ftom(F_H);
+        self.m_x = self.m_x.wrapping_sub(self.m_w >> 1);
+        self.m_y = self.m_y.wrapping_sub(self.m_h >> 1);
+        self.set_corner2();
+    }
+
+    fn min_out_window_scale(&mut self) {
+        self.scale_mtof = self.min_scale_mtof;
+        self.scale_ftom = fixed_div(FRACUNIT, self.scale_mtof);
+        self.activate_new_scale();
+    }
+
+    fn max_out_window_scale(&mut self) {
+        self.scale_mtof = self.max_scale_mtof;
+        self.scale_ftom = fixed_div(FRACUNIT, self.scale_mtof);
+        self.activate_new_scale();
+    }
+
+    fn save_scale_and_loc(&mut self) {
+        self.old_m_x = self.m_x;
+        self.old_m_y = self.m_y;
+        self.old_m_w = self.m_w;
+        self.old_m_h = self.m_h;
+    }
+
+    fn restore_scale_and_loc(&mut self, w: &World) {
+        self.m_w = self.old_m_w;
+        self.m_h = self.old_m_h;
+        if !self.followplayer {
+            self.m_x = self.old_m_x;
+            self.m_y = self.old_m_y;
+        } else {
+            let (px, py) = body_pos(w, self.plr);
+            self.m_x = px.wrapping_sub(self.m_w >> 1);
+            self.m_y = py.wrapping_sub(self.m_h >> 1);
+        }
+        self.set_corner2();
+        self.scale_mtof = fixed_div(F_W << FRACBITS, self.m_w);
+        self.scale_ftom = fixed_div(FRACUNIT, self.scale_mtof);
+    }
+
+    /// Panning and limiting the center (spec 10 §3.4 step 3).
+    fn change_window_loc(&mut self) {
+        if self.paninc_x != 0 || self.paninc_y != 0 {
+            self.followplayer = false;
+            self.oldloc_x = MAXINT;
+        }
+        self.m_x = self.m_x.wrapping_add(self.paninc_x);
+        self.m_y = self.m_y.wrapping_add(self.paninc_y);
+        let hw = self.m_w >> 1;
+        let hh = self.m_h >> 1;
+        if self.m_x.wrapping_add(hw) > self.max_x {
+            self.m_x = self.max_x.wrapping_sub(hw);
+        } else if self.m_x.wrapping_add(hw) < self.min_x {
+            self.m_x = self.min_x.wrapping_sub(hw);
+        }
+        if self.m_y.wrapping_add(hh) > self.max_y {
+            self.m_y = self.max_y.wrapping_sub(hh);
+        } else if self.m_y.wrapping_add(hh) < self.min_y {
+            self.m_y = self.min_y.wrapping_sub(hh);
+        }
+        self.set_corner2();
+    }
+
+    fn change_window_scale(&mut self) {
+        self.scale_mtof = fixed_mul(self.scale_mtof, self.mtof_zoommul);
+        self.scale_ftom = fixed_div(FRACUNIT, self.scale_mtof);
+        if self.scale_mtof < self.min_scale_mtof {
+            self.min_out_window_scale();
+        } else if self.scale_mtof > self.max_scale_mtof {
+            self.max_out_window_scale();
+        } else {
+            self.activate_new_scale();
+        }
+    }
+
+    fn do_follow_player(&mut self, w: &World) {
+        let (px, py) = body_pos(w, self.plr);
+        if self.oldloc_x != px || self.oldloc_y != py {
+            self.m_x = self.ftom(self.mtof(px)).wrapping_sub(self.m_w >> 1);
+            self.m_y = self.ftom(self.mtof(py)).wrapping_sub(self.m_h >> 1);
+            self.set_corner2();
+            self.oldloc_x = px;
+            self.oldloc_y = py;
+        }
+    }
+
+    fn init_variables(&mut self, w: &World) {
+        self.oldloc_x = MAXINT;
+        self.amclock = 0;
+        self.paninc_x = 0;
+        self.paninc_y = 0;
+        self.ftom_zoommul = FRACUNIT;
+        self.mtof_zoommul = FRACUNIT;
+        self.m_w = self.ftom(F_W);
+        self.m_h = self.ftom(F_H);
+        let mut pnum = w.consoleplayer;
+        let local_in = match w.playeringame.get(pnum) {
+            Some(b) => *b,
+            None => false,
+        };
+        if !local_in {
+            pnum = 0;
+            while pnum < MAXPLAYERS {
+                if w.playeringame[pnum] {
+                    break;
+                }
+                pnum += 1;
+            }
+        }
+        self.plr = pnum;
+        let (px, py) = body_pos(w, pnum);
+        self.m_x = px.wrapping_sub(self.m_w >> 1);
+        self.m_y = py.wrapping_sub(self.m_h >> 1);
+        self.change_window_loc();
+        self.save_scale_and_loc();
+    }
+
+    // ---- Drawing.
+
+    /// Cuts a line in units to the window and returns it in pixels (spec 10 §3.7 steps 1-3).
+    fn clip_mline(&self, ax: i32, ay: i32, bx: i32, by: i32) -> Option<(i32, i32, i32, i32)> {
+        let mut oc1: i32 = 0;
+        let mut oc2: i32 = 0;
+        if ay > self.m_y2 {
+            oc1 = TOP;
+        } else if ay < self.m_y {
+            oc1 = BOTTOM;
+        }
+        if by > self.m_y2 {
+            oc2 = TOP;
+        } else if by < self.m_y {
+            oc2 = BOTTOM;
+        }
+        if oc1 & oc2 != 0 {
+            return None;
+        }
+        if ax < self.m_x {
+            oc1 |= LEFT;
+        } else if ax > self.m_x2 {
+            oc1 |= RIGHT;
+        }
+        if bx < self.m_x {
+            oc2 |= LEFT;
+        } else if bx > self.m_x2 {
+            oc2 |= RIGHT;
+        }
+        if oc1 & oc2 != 0 {
+            return None;
+        }
+        let mut fax = self.cxmtof(ax);
+        let mut fay = self.cymtof(ay);
+        let mut fbx = self.cxmtof(bx);
+        let mut fby = self.cymtof(by);
+        oc1 = outcode(fax, fay);
+        oc2 = outcode(fbx, fby);
+        if oc1 & oc2 != 0 {
+            return None;
+        }
+        let mut guard: i32 = 0;
+        while (oc1 | oc2) != 0 {
+            if guard > 16 {
+                return None;
+            }
+            guard += 1;
+            let outside = if oc1 != 0 { oc1 } else { oc2 };
+            let tx;
+            let ty;
+            if outside & TOP != 0 {
+                let dy = fay.wrapping_sub(fby);
+                let dx = fbx.wrapping_sub(fax);
+                if dy == 0 {
+                    return None;
+                }
+                tx = fax.wrapping_add(dx.wrapping_mul(fay).wrapping_div(dy));
+                ty = 0;
+            } else if outside & BOTTOM != 0 {
+                let dy = fay.wrapping_sub(fby);
+                let dx = fbx.wrapping_sub(fax);
+                if dy == 0 {
+                    return None;
+                }
+                tx = fax.wrapping_add(dx.wrapping_mul(fay.wrapping_sub(F_H)).wrapping_div(dy));
+                ty = F_H - 1;
+            } else if outside & RIGHT != 0 {
+                let dy = fby.wrapping_sub(fay);
+                let dx = fbx.wrapping_sub(fax);
+                if dx == 0 {
+                    return None;
+                }
+                ty = fay.wrapping_add(dy.wrapping_mul((F_W - 1).wrapping_sub(fax)).wrapping_div(dx));
+                tx = F_W - 1;
+            } else {
+                let dy = fby.wrapping_sub(fay);
+                let dx = fbx.wrapping_sub(fax);
+                if dx == 0 {
+                    return None;
+                }
+                ty = fay.wrapping_add(dy.wrapping_mul(fax.wrapping_neg()).wrapping_div(dx));
+                tx = 0;
+            }
+            if outside == oc1 {
+                fax = tx;
+                fay = ty;
+                oc1 = outcode(fax, fay);
+            } else {
+                fbx = tx;
+                fby = ty;
+                oc2 = outcode(fbx, fby);
+            }
+            if oc1 & oc2 != 0 {
+                return None;
+            }
+        }
+        Some((fax, fay, fbx, fby))
+    }
+
+    /// Draws a line in units (spec 10 §3.7).
+    fn draw_mline(&self, scr: &mut [u8], ax: i32, ay: i32, bx: i32, by: i32, color: u8) {
+        if let Some((x0, y0, x1, y1)) = self.clip_mline(ax, ay, bx, by) {
+            draw_fline(scr, x0, y0, x1, y1, color);
+        }
+    }
+
+    fn draw_grid(&self, w: &World, scr: &mut [u8]) {
+        let block: i32 = 128 << FRACBITS;
+        // Vertical lines.
+        let mut start = self.m_x;
+        let r = start.wrapping_sub(w.bmaporgx).wrapping_rem(block);
+        if r != 0 {
+            start = start.wrapping_add(block.wrapping_sub(r));
+        }
+        let end = self.m_x.wrapping_add(self.m_w);
+        let mut x = start;
+        let mut guard: i32 = 0;
+        while x < end && guard < 4096 {
+            self.draw_mline(scr, x, self.m_y, x, self.m_y.wrapping_add(self.m_h), GRIDCOLOR);
+            x = x.wrapping_add(block);
+            guard += 1;
+            if x < start {
+                break;
+            }
+        }
+        // Horizontal lines.
+        let mut start = self.m_y;
+        let r = start.wrapping_sub(w.bmaporgy).wrapping_rem(block);
+        if r != 0 {
+            start = start.wrapping_add(block.wrapping_sub(r));
+        }
+        let end = self.m_y.wrapping_add(self.m_h);
+        let mut y = start;
+        guard = 0;
+        while y < end && guard < 4096 {
+            self.draw_mline(scr, self.m_x, y, self.m_x.wrapping_add(self.m_w), y, GRIDCOLOR);
+            y = y.wrapping_add(block);
+            guard += 1;
+            if y < start {
+                break;
+            }
+        }
+    }
+
+    fn draw_walls(&self, w: &World, scr: &mut [u8]) {
+        let allmap = match w.players.get(self.plr) {
+            Some(p) => p.powers[PW_ALLMAP] != 0,
+            None => false,
+        };
+        let cheating = self.cheating != 0;
+        for l in w.lines.iter() {
+            let a = w.vertex(l.v1);
+            let b = w.vertex(l.v2);
+            let color: u8;
+            if cheating || (l.flags & ML_MAPPED) != 0 {
+                if (l.flags & ML_DONTDRAW) != 0 && !cheating {
+                    continue;
+                }
+                if l.backsector == NONE {
+                    color = WALLCOLOR;
+                } else if l.special == 39 {
+                    color = SPECIAL39COLOR;
+                } else if (l.flags & ML_SECRET) != 0 {
+                    color = WALLCOLOR;
+                } else {
+                    let front = w.sector(l.frontsector);
+                    let back = w.sector(l.backsector);
+                    if back.floorheight != front.floorheight {
+                        color = FDWALLCOLOR;
+                    } else if back.ceilingheight != front.ceilingheight {
+                        color = CDWALLCOLOR;
+                    } else if cheating {
+                        color = TSWALLCOLOR;
+                    } else {
+                        continue;
+                    }
+                }
+            } else if allmap {
+                if (l.flags & ML_DONTDRAW) != 0 {
+                    continue;
+                }
+                color = ALLMAPCOLOR;
+            } else {
+                continue;
+            }
+            self.draw_mline(scr, a.x, a.y, b.x, b.y, color);
+        }
+    }
+
+    /// Draws a shape turned by `angle` (unless 0) and moved to (x, y) (spec 10 §3.6).
+    fn draw_line_character(&self, scr: &mut [u8], shape: &[ShapeLine], angle: u32, color: u8, x: i32, y: i32) {
+        for l in shape.iter() {
+            let (mut ax, mut ay) = (l.0, l.1);
+            let (mut bx, mut by) = (l.2, l.3);
+            if angle != 0 {
+                let r = rotate(ax, ay, angle);
+                ax = r.0;
+                ay = r.1;
+                let r2 = rotate(bx, by, angle);
+                bx = r2.0;
+                by = r2.1;
+            }
+            self.draw_mline(scr, ax.wrapping_add(x), ay.wrapping_add(y), bx.wrapping_add(x), by.wrapping_add(y), color);
+        }
+    }
+
+    fn draw_players(&self, w: &World, scr: &mut [u8], singledemo: bool) {
+        if !w.netgame {
+            let p = w.player(self.plr);
+            if p.mo == NONE {
+                return;
+            }
+            let mo = w.mo(p.mo);
+            if self.cheating != 0 {
+                self.draw_line_character(scr, &CHEAT_PLAYER_ARROW, mo.angle, WHITE, mo.x, mo.y);
+            } else {
+                self.draw_line_character(scr, &PLAYER_ARROW, mo.angle, WHITE, mo.x, mo.y);
+            }
+            return;
+        }
+        let mut i: usize = 0;
+        while i < MAXPLAYERS {
+            let p = &w.players[i];
+            let skip = (w.deathmatch != 0 && !singledemo && i != self.plr) || !w.playeringame[i] || p.mo == NONE;
+            if !skip {
+                let color = if p.powers[PW_INVISIBILITY] != 0 { INVISCOLOR } else { PLAYERCOLORS[i] };
+                let mo = w.mo(p.mo);
+                self.draw_line_character(scr, &PLAYER_ARROW, mo.angle, color, mo.x, mo.y);
+            }
+            i += 1;
+        }
+    }
+
+    fn draw_things(&self, w: &World, scr: &mut [u8]) {
+        for s in w.sectors.iter() {
+            let mut t = s.thinglist;
+            let mut guard: usize = 0;
+            while t != NONE && guard <= w.mobjs.len() {
+                let mo = w.mo(t);
+                self.draw_line_character(scr, &THING_TRIANGLE, mo.angle, THINGCOLOR, mo.x, mo.y);
+                t = mo.snext;
+                guard += 1;
+            }
+        }
+    }
+
+    fn draw_marks(&self, gfx: &Gfx, scr: &mut [u8]) -> Result<(), String> {
+        let mut i: usize = 0;
+        while i < NUMMARKS {
+            if self.markx[i] != -1 {
+                let fx = self.cxmtof(self.markx[i]);
+                let fy = self.cymtof(self.marky[i]);
+                if fx >= 0 && fx <= F_W - 5 && fy >= 0 && fy <= F_H - 6 {
+                    gfx.draw(scr, fx, fy, self.marknums[i])?;
+                }
+            }
+            i += 1;
+        }
+        Ok(())
+    }
+}
+
+/// Position of player `p`'s body, or (0, 0) without one.
+fn body_pos(w: &World, p: usize) -> (i32, i32) {
+    match w.players.get(p) {
+        Some(pl) => {
+            if pl.mo == NONE {
+                (0, 0)
+            } else {
+                let m = w.mo(pl.mo);
+                (m.x, m.y)
+            }
+        }
+        None => (0, 0),
+    }
+}
+
+fn outcode(x: i32, y: i32) -> i32 {
+    let mut oc: i32 = 0;
+    if y < 0 {
+        oc |= TOP;
+    } else if y >= F_H {
+        oc |= BOTTOM;
+    }
+    if x < 0 {
+        oc |= LEFT;
+    } else if x >= F_W {
+        oc |= RIGHT;
+    }
+    oc
+}
+
+fn rotate(x: i32, y: i32, a: u32) -> (i32, i32) {
+    let c = cos_angle(a);
+    let s = sin_angle(a);
+    let nx = fixed_mul(x, c).wrapping_sub(fixed_mul(y, s));
+    let ny = fixed_mul(x, s).wrapping_add(fixed_mul(y, c));
+    (nx, ny)
+}
+
+/// Pixels of a cut line (spec 10 §3.7 step 4).
+fn draw_fline(scr: &mut [u8], x0: i32, y0: i32, x1: i32, y1: i32, color: u8) {
+    if x0 < 0 || x0 >= F_W || y0 < 0 || y0 >= F_H || x1 < 0 || x1 >= F_W || y1 < 0 || y1 >= F_H {
+        return;
+    }
+    let dx = x1 - x0;
+    let ax = 2 * if dx < 0 { -dx } else { dx };
+    let sx: i32 = if dx < 0 { -1 } else { 1 };
+    let dy = y1 - y0;
+    let ay = 2 * if dy < 0 { -dy } else { dy };
+    let sy: i32 = if dy < 0 { -1 } else { 1 };
+    let mut x = x0;
+    let mut y = y0;
+    let mut guard: i32 = 0;
+    if ax > ay {
+        let mut d = ay.wrapping_sub(ax / 2);
+        while guard < 1000 {
+            put(scr, x, y, color);
+            if x == x1 {
+                return;
+            }
+            if d >= 0 {
+                y = y.wrapping_add(sy);
+                d = d.wrapping_sub(ax);
+            }
+            x = x.wrapping_add(sx);
+            d = d.wrapping_add(ay);
+            guard += 1;
+        }
+    } else {
+        let mut d = ax.wrapping_sub(ay / 2);
+        while guard < 1000 {
+            put(scr, x, y, color);
+            if y == y1 {
+                return;
+            }
+            if d >= 0 {
+                x = x.wrapping_add(sx);
+                d = d.wrapping_sub(ay);
+            }
+            y = y.wrapping_add(sy);
+            d = d.wrapping_add(ax);
+            guard += 1;
+        }
+    }
+}
+
+impl Ui {
+    /// Keys of the automap (spec 10 §3.2, §3.3), including Tab to open it. True if used up.
+    pub fn am_responder(&mut self, w: &mut World, ev: &Event) -> bool {
+        match *ev {
+            Event::KeyDown(key) => {
+                if !w.automapactive {
+                    if key == KEY_TAB {
+                        self.am_start(w);
+                        w.viewactive = false;
+                        return true;
+                    }
+                    return false;
+                }
+                let mut rc = true;
+                if key == KEY_RIGHTARROW || key == KEY_LEFTARROW || key == KEY_UPARROW || key == KEY_DOWNARROW {
+                    if !self.am.followplayer {
+                        let step = self.am.ftom(F_PANINC);
+                        if key == KEY_RIGHTARROW {
+                            self.am.paninc_x = step;
+                        } else if key == KEY_LEFTARROW {
+                            self.am.paninc_x = step.wrapping_neg();
+                        } else if key == KEY_UPARROW {
+                            self.am.paninc_y = step;
+                        } else {
+                            self.am.paninc_y = step.wrapping_neg();
+                        }
+                    } else {
+                        rc = false;
+                    }
+                } else if key == b'-' as i32 {
+                    self.am.mtof_zoommul = M_ZOOMOUT;
+                    self.am.ftom_zoommul = M_ZOOMIN;
+                } else if key == b'=' as i32 {
+                    self.am.mtof_zoommul = M_ZOOMIN;
+                    self.am.ftom_zoommul = M_ZOOMOUT;
+                } else if key == KEY_TAB {
+                    self.am.bigstate = false;
+                    w.viewactive = true;
+                    self.am_stop(w);
+                } else if key == b'0' as i32 {
+                    self.am.bigstate = !self.am.bigstate;
+                    if self.am.bigstate {
+                        self.am.save_scale_and_loc();
+                        self.am.min_out_window_scale();
+                    } else {
+                        self.am.restore_scale_and_loc(w);
+                    }
+                } else if key == b'f' as i32 {
+                    self.am.followplayer = !self.am.followplayer;
+                    self.am.oldloc_x = MAXINT;
+                    let t = if self.am.followplayer { T_FOLLOW_MODE_ON } else { T_FOLLOW_MODE_OFF };
+                    self.am_message(w, t, None);
+                } else if key == b'g' as i32 {
+                    self.am.grid = !self.am.grid;
+                    let t = if self.am.grid { T_GRID_ON } else { T_GRID_OFF };
+                    self.am_message(w, t, None);
+                } else if key == b'm' as i32 {
+                    let n = crate::ii(self.am.markpointnum);
+                    self.am_message(w, T_MARKED_SPOT, Some(n));
+                    self.am.add_mark();
+                } else if key == b'c' as i32 {
+                    self.am.clear_marks();
+                    self.am_message(w, T_MARKS_CLEARED, None);
+                } else {
+                    rc = false;
+                }
+                let dm_ok = w.deathmatch == 0 || (w.gameversion as i32) <= (GameVersion::V1_8 as i32);
+                if dm_ok && self.cheats.check(CHEAT_AUTOMAP, key) {
+                    rc = false;
+                    self.am.cheating = if self.am.cheating >= 2 { 0 } else { self.am.cheating + 1 };
+                }
+                rc
+            }
+            Event::KeyUp(key) => {
+                if !w.automapactive {
+                    return false;
+                }
+                if key == KEY_RIGHTARROW || key == KEY_LEFTARROW {
+                    if !self.am.followplayer {
+                        self.am.paninc_x = 0;
+                    }
+                } else if key == KEY_UPARROW || key == KEY_DOWNARROW {
+                    if !self.am.followplayer {
+                        self.am.paninc_y = 0;
+                    }
+                } else if key == b'-' as i32 || key == b'=' as i32 {
+                    self.am.mtof_zoommul = FRACUNIT;
+                    self.am.ftom_zoommul = FRACUNIT;
+                }
+                false
+            }
+            _ => false,
+        }
+    }
+
+    /// A message of the automap for the player shown; `n` is appended after a space.
+    fn am_message(&mut self, w: &mut World, t: usize, n: Option<i32>) {
+        let text = match n {
+            Some(k) => format!("{} {}", w.text(t), k),
+            None => String::from(w.text(t)),
+        };
+        let p = self.am.plr;
+        if let Some(pl) = w.players.get_mut(p) {
+            pl.message = Some(text);
+        }
+    }
+
+    /// Once per tic of a level while the map is open (spec 10 §3.4).
+    pub fn am_ticker(&mut self, w: &mut World) {
+        if !w.automapactive {
+            return;
+        }
+        self.am.amclock = self.am.amclock.wrapping_add(1);
+        if self.am.followplayer {
+            self.am.do_follow_player(w);
+        }
+        if self.am.ftom_zoommul != FRACUNIT {
+            self.am.change_window_scale();
+        }
+        if self.am.paninc_x != 0 || self.am.paninc_y != 0 {
+            self.am.change_window_loc();
+        }
+    }
+
+    /// Draws the map into rows 0..167 (spec 10 §3.5).
+    pub fn am_drawer(&mut self, w: &World, scr: &mut [u8]) -> Result<(), String> {
+        if !w.automapactive {
+            return Ok(());
+        }
+        let mut i: usize = 0;
+        let n = (F_W * F_H) as usize;
+        while i < n && i < scr.len() {
+            scr[i] = 0;
+            i += 1;
+        }
+        if self.am.grid {
+            self.am.draw_grid(w, scr);
+        }
+        self.am.draw_walls(w, scr);
+        self.am.draw_players(w, scr, self.singledemo);
+        if self.am.cheating == 2 {
+            self.am.draw_things(w, scr);
+        }
+        put(scr, 160, 84, XHAIRCOLOR);
+        self.am.draw_marks(&self.gfx, scr)
+    }
+
+    /// Opens the map (spec 10 §3.2 steps 1-3).
+    pub fn am_start(&mut self, w: &mut World) {
+        if !self.am.stopped {
+            self.am_stop(w);
+        }
+        self.am.stopped = false;
+        w.automapactive = true;
+        if self.am.lastlevel != w.gamemap || self.am.lastepisode != w.gameepisode {
+            self.am.level_init(w);
+            self.am.lastlevel = w.gamemap;
+            self.am.lastepisode = w.gameepisode;
+        }
+        self.am.init_variables(w);
+        self.st_am_entered();
+    }
+
+    /// Closes the map without switching "overview" off: the local player died, the level was
+    /// completed (called by the engine), or Tab. Feeds the cheats a key 0 (spec 10 §3.2).
+    pub fn am_stop(&mut self, w: &mut World) {
+        w.automapactive = false;
+        self.st_responder(w, &Event::KeyDown(0));
+        self.am.stopped = true;
+    }
+}

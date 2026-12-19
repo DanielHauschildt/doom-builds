@@ -1,0 +1,71 @@
+//! Teleports (spec chapter 08 §9). OWNER: agent B.
+use crate::snd::{start_sound, SoundOrigin};
+use crate::spec::*;
+use crate::world::*;
+use info::sounds;
+use info::things::{MT_TELEPORT_DESTINATION, MT_TELEPORT_FOG};
+
+/// `thing` crossed teleport line `line` from side `side` (spec 08 §9). True if it moved.
+pub fn ev_teleport(w: &mut World, line: u32, side: i32, thing: u32) -> bool {
+    if (w.mo(thing).flags & MF_MISSILE) != 0 {
+        return false;
+    }
+    if side == 1 {
+        return false;
+    }
+    let tag = w.line(line).tag;
+    let mut i: usize = 0;
+    while i < w.sectors.len() {
+        if w.sectors[i].tag == tag {
+            let s = idx32(i);
+            let mut k: usize = 0;
+            while k < w.thinkers.len() {
+                if let Thinker::Mobj(m) = w.thinkers[k] {
+                    if !w.mo(m).removed && w.mo(m).kind == MT_TELEPORT_DESTINATION && mobj_sector(w, m) == s {
+                        return teleport_to(w, thing, m);
+                    }
+                }
+                k += 1;
+            }
+        }
+        i += 1;
+    }
+    false
+}
+
+fn teleport_to(w: &mut World, thing: u32, m: u32) -> bool {
+    let oldx = w.mo(thing).x;
+    let oldy = w.mo(thing).y;
+    let oldz = w.mo(thing).z;
+    let dx = w.mo(m).x;
+    let dy = w.mo(m).y;
+    let dangle = w.mo(m).angle;
+    if !crate::map::p_teleport_move(w, thing, dx, dy) {
+        return false;
+    }
+    if w.gameversion != GameVersion::Final {
+        let fz = w.mo(thing).floorz;
+        w.mo_mut(thing).z = fz;
+    }
+    let pl = w.mo(thing).player;
+    let z = w.mo(thing).z;
+    if pl >= 0 {
+        let p = w.player_mut(pl.cast_unsigned() as usize);
+        p.viewz = z.wrapping_add(p.viewheight);
+    }
+    let fog = crate::mobj::p_spawn_mobj(w, oldx, oldy, oldz, MT_TELEPORT_FOG);
+    start_sound(w, SoundOrigin::Mobj(fog), sounds::SFX_TELEPT);
+    let fx = dx.wrapping_add(fixed::cos_angle(dangle).wrapping_mul(20));
+    let fy = dy.wrapping_add(fixed::sin_angle(dangle).wrapping_mul(20));
+    let fog2 = crate::mobj::p_spawn_mobj(w, fx, fy, z, MT_TELEPORT_FOG);
+    start_sound(w, SoundOrigin::Mobj(fog2), sounds::SFX_TELEPT);
+    let mo = w.mo_mut(thing);
+    if pl >= 0 {
+        mo.reactiontime = 18;
+    }
+    mo.angle = dangle;
+    mo.momx = 0;
+    mo.momy = 0;
+    mo.momz = 0;
+    true
+}

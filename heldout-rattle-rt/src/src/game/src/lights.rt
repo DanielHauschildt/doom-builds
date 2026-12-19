@@ -1,0 +1,238 @@
+//! Changing lights and the light rules of lines (spec chapter 08 §4). OWNER: agent B.
+use crate::spec::*;
+use crate::world::*;
+
+pub const GLOWSPEED: i32 = 8;
+pub const STROBEBRIGHT: i32 = 5;
+pub const FASTDARK: i32 = 15;
+pub const SLOWDARK: i32 = 35;
+
+fn light(w: &World, s: u32) -> i32 {
+    w.sector(s).lightlevel
+}
+
+fn set_light(w: &mut World, s: u32, l: i32) {
+    w.sector_mut(s).lightlevel = l;
+}
+
+// ---- Broken light (§4.1).
+
+pub fn p_spawn_light_flash(w: &mut World, s: u32) {
+    w.sector_mut(s).special = 0;
+    let maxlight = light(w, s);
+    let minlight = p_find_min_surrounding_light(w, s, maxlight);
+    let count = (w.p_random() & 64).wrapping_add(1);
+    let n = idx32(w.flashes.len());
+    w.flashes.push(LightFlash { sector: s, count, maxlight, minlight, maxtime: 64, mintime: 7, removed: false });
+    crate::tick::add_thinker(w, Thinker::Flash(n));
+}
+
+pub fn t_light_flash(w: &mut World, n: u32) {
+    let f = match w.flashes.get(n as usize) {
+        Some(f) => f.clone(),
+        None => return,
+    };
+    if f.removed {
+        return;
+    }
+    let c = f.count.wrapping_sub(1);
+    let mut newcount = c;
+    if c == 0 {
+        if light(w, f.sector) == f.maxlight {
+            set_light(w, f.sector, f.minlight);
+            newcount = (w.p_random() & f.mintime).wrapping_add(1);
+        } else {
+            set_light(w, f.sector, f.maxlight);
+            newcount = (w.p_random() & f.maxtime).wrapping_add(1);
+        }
+    }
+    if let Some(fm) = w.flashes.get_mut(n as usize) {
+        fm.count = newcount;
+    }
+}
+
+// ---- Strobe (§4.2).
+
+pub fn p_spawn_strobe_flash(w: &mut World, s: u32, darktime: i32, in_sync: bool) {
+    let maxlight = light(w, s);
+    let mut minlight = p_find_min_surrounding_light(w, s, maxlight);
+    if minlight == maxlight {
+        minlight = 0;
+    }
+    w.sector_mut(s).special = 0;
+    let count = if in_sync { 1 } else { (w.p_random() & 7).wrapping_add(1) };
+    let n = idx32(w.strobes.len());
+    w.strobes.push(Strobe { sector: s, count, minlight, maxlight, darktime, brighttime: STROBEBRIGHT, removed: false });
+    crate::tick::add_thinker(w, Thinker::Strobe(n));
+}
+
+pub fn t_strobe_flash(w: &mut World, n: u32) {
+    let f = match w.strobes.get(n as usize) {
+        Some(f) => f.clone(),
+        None => return,
+    };
+    if f.removed {
+        return;
+    }
+    let c = f.count.wrapping_sub(1);
+    let mut newcount = c;
+    if c == 0 {
+        let l = light(w, f.sector);
+        // 08 §4.2: dark becomes bright; anything else becomes dark.
+        if l == f.minlight {
+            set_light(w, f.sector, f.maxlight);
+            newcount = f.brighttime;
+        } else {
+            set_light(w, f.sector, f.minlight);
+            newcount = f.darktime;
+        }
+    }
+    if let Some(fm) = w.strobes.get_mut(n as usize) {
+        fm.count = newcount;
+    }
+}
+
+/// Slow strobe of line special 17 (§4.5).
+pub fn ev_start_light_strobing(w: &mut World, tag: i32) {
+    let mut s = p_find_sector_from_tag(w, tag, NONE);
+    while s != NONE {
+        if !has_mover(w, s) {
+            p_spawn_strobe_flash(w, s, SLOWDARK, false);
+        }
+        s = p_find_sector_from_tag(w, tag, s);
+    }
+}
+
+// ---- Fire flicker (§4.3).
+
+pub fn p_spawn_fire_flicker(w: &mut World, s: u32) {
+    w.sector_mut(s).special = 0;
+    let maxlight = light(w, s);
+    let minlight = p_find_min_surrounding_light(w, s, maxlight).wrapping_add(16);
+    let n = idx32(w.fires.len());
+    w.fires.push(FireFlicker { sector: s, count: 4, maxlight, minlight, removed: false });
+    crate::tick::add_thinker(w, Thinker::Fire(n));
+}
+
+pub fn t_fire_flicker(w: &mut World, n: u32) {
+    let f = match w.fires.get(n as usize) {
+        Some(f) => f.clone(),
+        None => return,
+    };
+    if f.removed {
+        return;
+    }
+    let c = f.count.wrapping_sub(1);
+    let mut newcount = c;
+    if c == 0 {
+        let amount = (w.p_random() & 3).wrapping_mul(16);
+        if light(w, f.sector).wrapping_sub(amount) < f.minlight {
+            set_light(w, f.sector, f.minlight);
+        } else {
+            set_light(w, f.sector, f.maxlight.wrapping_sub(amount));
+        }
+        newcount = 4;
+    }
+    if let Some(fm) = w.fires.get_mut(n as usize) {
+        fm.count = newcount;
+    }
+}
+
+// ---- Glow (§4.4).
+
+pub fn p_spawn_glowing_light(w: &mut World, s: u32) {
+    let maxlight = light(w, s);
+    let minlight = p_find_min_surrounding_light(w, s, maxlight);
+    w.sector_mut(s).special = 0;
+    let n = idx32(w.glows.len());
+    w.glows.push(Glow { sector: s, minlight, maxlight, direction: -1, removed: false });
+    crate::tick::add_thinker(w, Thinker::Glow(n));
+}
+
+pub fn t_glow(w: &mut World, n: u32) {
+    let g = match w.glows.get(n as usize) {
+        Some(g) => g.clone(),
+        None => return,
+    };
+    if g.removed {
+        return;
+    }
+    let l = light(w, g.sector);
+    if g.direction == -1 {
+        let mut nl = l.wrapping_sub(GLOWSPEED);
+        let mut dir = -1;
+        if nl <= g.minlight {
+            nl = nl.wrapping_add(GLOWSPEED);
+            dir = 1;
+        }
+        set_light(w, g.sector, nl);
+        if let Some(gm) = w.glows.get_mut(n as usize) {
+            gm.direction = dir;
+        }
+    } else if g.direction == 1 {
+        let mut nl = l.wrapping_add(GLOWSPEED);
+        let mut dir = 1;
+        if nl >= g.maxlight {
+            nl = nl.wrapping_sub(GLOWSPEED);
+            dir = -1;
+        }
+        set_light(w, g.sector, nl);
+        if let Some(gm) = w.glows.get_mut(n as usize) {
+            gm.direction = dir;
+        }
+    }
+}
+
+// ---- Light rules of lines (§4.5).
+
+/// Fixed light (`bright` > 0), or like the brightest neighbor (`bright` 0) with the mistake of §4.5.
+pub fn ev_light_turn_on(w: &mut World, tag: i32, bright: i32) {
+    let mut bright = bright;
+    let mut i: usize = 0;
+    while i < w.sectors.len() {
+        if w.sectors[i].tag == tag {
+            let s = idx32(i);
+            if bright == 0 {
+                let cnt = sector_line_count(w, s);
+                let mut j: u32 = 0;
+                while j < cnt {
+                    let other = get_next_sector(w, w.sector_line(s, j), s);
+                    if other != NONE {
+                        let l = light(w, other);
+                        if l > bright {
+                            bright = l;
+                        }
+                    }
+                    j += 1;
+                }
+            }
+            set_light(w, s, bright);
+        }
+        i += 1;
+    }
+}
+
+/// Like the darkest neighbor (104).
+pub fn ev_turn_tag_lights_off(w: &mut World, tag: i32) {
+    let mut i: usize = 0;
+    while i < w.sectors.len() {
+        if w.sectors[i].tag == tag {
+            let s = idx32(i);
+            let mut min = light(w, s);
+            let cnt = sector_line_count(w, s);
+            let mut j: u32 = 0;
+            while j < cnt {
+                let other = get_next_sector(w, w.sector_line(s, j), s);
+                if other != NONE {
+                    let l = light(w, other);
+                    if l < min {
+                        min = l;
+                    }
+                }
+                j += 1;
+            }
+            set_light(w, s, min);
+        }
+        i += 1;
+    }
+}

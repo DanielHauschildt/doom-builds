@@ -1,0 +1,510 @@
+//! Messages, chat and the map title (spec 10 §2), and the erasing of the border strips behind them
+//! (spec 10 §0.5).
+
+use crate::video::{copy_rect, Gfx, NOPATCH, SCREENWIDTH};
+use crate::{Event, Ui, ViewWindow, KEY_BACKSPACE, KEY_ENTER, KEY_ESCAPE, KEY_LALT, KEY_RALT, KEY_RSHIFT};
+use game::wad::{uidx, Wad};
+use game::world::*;
+use info::texts::*;
+
+pub const HU_MAXLINELENGTH: usize = 80;
+pub const HU_MSGTIMEOUT: i32 = 4 * 35;
+pub const HU_BROADCAST: u8 = 5;
+const QUEUESIZE: usize = 128;
+
+/// One line of text (HUlib text line).
+#[derive(Drop, Clone)]
+pub struct TextLine {
+    pub chars: Vec<u8>,
+}
+
+impl TextLine {
+    pub fn new() -> TextLine {
+        TextLine { chars: Vec::new() }
+    }
+
+    pub fn clear(&mut self) {
+        self.chars.clear();
+    }
+
+    /// Adds a character; false if the line is full.
+    pub fn add(&mut self, c: u8) -> bool {
+        if self.chars.len() >= HU_MAXLINELENGTH {
+            return false;
+        }
+        self.chars.push(c);
+        true
+    }
+
+    pub fn del(&mut self) -> bool {
+        self.chars.pop().is_some()
+    }
+
+    /// A key typed into an input line (HUlib_keyInIText): true if used.
+    pub fn key_in(&mut self, c: i32) -> bool {
+        if c >= 32 && c <= 95 {
+            self.add(byte(c));
+        } else if c == KEY_BACKSPACE {
+            self.del();
+        } else if c != KEY_ENTER {
+            return false;
+        }
+        true
+    }
+}
+
+#[derive(Drop)]
+pub struct Hud {
+    /// The next message shown gets priority (menu item and F8 for messages, spec 10 §2.2).
+    pub message_priority: bool,
+    /// The message shown is protected.
+    pub message_protected: bool,
+    pub message_on: bool,
+    pub message_counter: i32,
+    pub message: TextLine,
+    pub chat_on: bool,
+    pub chat: TextLine,
+    /// Lines being typed by the other players, and their stored addresses.
+    pub inputbuffer: Vec<TextLine>,
+    pub chat_dest: [u8; MAXPLAYERS],
+    pub title: TextLine,
+    pub shiftdown: bool,
+    pub altdown: bool,
+    /// Times the own chat letter was pressed since the program started.
+    pub num_nobrainers: i32,
+    pub chatchars: [u8; QUEUESIZE],
+    pub head: usize,
+    pub tail: usize,
+}
+
+impl Hud {
+    pub fn new(gfx: &mut Gfx, wad: &Wad, w: &World) -> Result<Hud, String> {
+        let _ = (gfx, wad, w);
+        let mut ib: Vec<TextLine> = Vec::new();
+        let mut i: usize = 0;
+        while i < MAXPLAYERS {
+            ib.push(TextLine::new());
+            i += 1;
+        }
+        Ok(Hud {
+            message_priority: false,
+            message_protected: false,
+            message_on: false,
+            message_counter: 0,
+            message: TextLine::new(),
+            chat_on: false,
+            chat: TextLine::new(),
+            inputbuffer: ib,
+            chat_dest: [0; MAXPLAYERS],
+            title: TextLine::new(),
+            shiftdown: false,
+            altdown: false,
+            num_nobrainers: 0,
+            chatchars: [0; QUEUESIZE],
+            head: 0,
+            tail: 0,
+        })
+    }
+}
+
+/// The low byte of a key code.
+pub fn byte(c: i32) -> u8 {
+    if c >= 0 && c < 256 { c as u8 } else { 0 }
+}
+
+/// The character with Shift (spec 10 §2.4).
+pub fn shift_char(c: i32) -> i32 {
+    if c >= 97 && c <= 122 {
+        return c - 32;
+    }
+    let pairs: [(u8, u8); 21] = [
+        (b'\'', b'"'),
+        (b',', b'<'),
+        (b'-', b'_'),
+        (b'.', b'>'),
+        (b'/', b'?'),
+        (b'\\', b'!'),
+        (b'1', b'!'),
+        (b'2', b'@'),
+        (b'3', b'#'),
+        (b'4', b'$'),
+        (b'5', b'%'),
+        (b'6', b'^'),
+        (b'7', b'&'),
+        (b'8', b'*'),
+        (b'9', b'('),
+        (b'0', b')'),
+        (b';', b':'),
+        (b'=', b'+'),
+        (b'`', b'\''),
+        (b'[', b'['),
+        (b']', b']'),
+    ];
+    for p in pairs.iter() {
+        if p.0 as i32 == c {
+            return p.1 as i32;
+        }
+    }
+    c
+}
+
+/// The text of the map title (spec 10 §2.1, 16 §16.6).
+pub fn map_title(w: &World) -> String {
+    let id: usize;
+    if w.gamemode == GameMode::Commercial || w.gamemission == GameMission::Doom2 || w.gamemission == GameMission::Tnt || w.gamemission == GameMission::Plutonia {
+        let base: i32 = match w.gamemission {
+            GameMission::Plutonia => 32,
+            GameMission::Tnt => 64,
+            _ => 0,
+        };
+        if w.gamemap < 1 || (w.gamemap > 32 && (w.gameversion as i32) <= (GameVersion::V1_9 as i32)) {
+            return String::new();
+        }
+        let c = base.wrapping_add(w.gamemap).wrapping_sub(1);
+        if c < 0 || c >= 96 {
+            return String::new();
+        }
+        id = T_TITLE_MAP01.wrapping_add(uidx(c));
+    } else {
+        let e = w.gameepisode;
+        let m = w.gamemap;
+        if e < 1 || m < 1 || m > 9 {
+            return String::new();
+        }
+        let idx = e.wrapping_sub(1).wrapping_mul(9).wrapping_add(m).wrapping_sub(1);
+        if idx < 36 {
+            id = T_TITLE_E1M1.wrapping_add(uidx(idx));
+        } else if e == 5 {
+            id = T_TITLE_EPISODE_5;
+        } else {
+            return String::new();
+        }
+    }
+    String::from(w.text(id))
+}
+
+impl Ui {
+    /// The local player's body was created (HU_Start, spec 10 §2.1).
+    pub fn hu_start(&mut self, w: &mut World) {
+        let p = w.consoleplayer;
+        w.player_mut(p).message = None;
+        let hu = &mut self.hu;
+        hu.message_on = false;
+        hu.message_priority = false;
+        hu.message_protected = false;
+        hu.chat_on = false;
+        hu.message.clear();
+        hu.chat.clear();
+        let mut i: usize = 0;
+        while i < hu.inputbuffer.len() {
+            hu.inputbuffer[i].clear();
+            i += 1;
+        }
+        hu.title.clear();
+        let t = map_title(w);
+        // Every character is added, also a line break (it then draws nothing and moves on by 4).
+        for c in t.as_bytes().iter() {
+            hu.title.add(*c);
+        }
+    }
+
+    /// Whether the chat is open (the `-`/`=` keys of the menu are then passed on, spec 10 §4.4).
+    pub fn chat_on(&self) -> bool {
+        self.hu.chat_on
+    }
+
+    /// The next character of the chat queue for a command, or 0 (spec 10 §2.4 "Queue").
+    pub fn hu_dequeue_chat_char(&mut self) -> u8 {
+        let hu = &mut self.hu;
+        if hu.head != hu.tail && hu.tail < QUEUESIZE {
+            let c = hu.chatchars[hu.tail];
+            hu.tail = hu.tail.wrapping_add(1) & (QUEUESIZE - 1);
+            c
+        } else {
+            0
+        }
+    }
+
+    fn queue_chat_char(&mut self, w: &mut World, c: i32) {
+        let hu = &mut self.hu;
+        if (hu.head.wrapping_add(1) & (QUEUESIZE - 1)) == hu.tail {
+            let s = String::from(w.text(T_CHAT_UNSENT));
+            let p = w.consoleplayer;
+            w.player_mut(p).message = Some(s);
+        } else if hu.head < QUEUESIZE {
+            hu.chatchars[hu.head] = byte(c);
+            hu.head = hu.head.wrapping_add(1) & (QUEUESIZE - 1);
+        }
+    }
+
+    /// Chat keys and Enter (spec 10 §2.3, §2.4). Only called in a level. True if used up.
+    pub fn hu_responder(&mut self, w: &mut World, ev: &Event) -> bool {
+        let (key, down) = match *ev {
+            Event::KeyDown(k) => (k, true),
+            Event::KeyUp(k) => (k, false),
+            _ => return false,
+        };
+        if key == KEY_RSHIFT {
+            self.hu.shiftdown = down;
+            return false;
+        }
+        if key == KEY_RALT || key == KEY_LALT {
+            self.hu.altdown = down;
+            return false;
+        }
+        if !down {
+            return false;
+        }
+        let mut numplayers: i32 = 0;
+        let mut i: usize = 0;
+        while i < MAXPLAYERS {
+            if w.playeringame[i] {
+                numplayers = numplayers.wrapping_add(1);
+            }
+            i += 1;
+        }
+        let me = w.consoleplayer;
+        let mut eat = false;
+        if !self.hu.chat_on {
+            if key == KEY_ENTER {
+                self.hu.message_on = true;
+                self.hu.message_counter = HU_MSGTIMEOUT;
+                eat = true;
+            } else if w.netgame && key == b't' as i32 {
+                self.hu.chat_on = true;
+                eat = true;
+                self.hu.chat.clear();
+                self.queue_chat_char(w, HU_BROADCAST as i32);
+            } else if w.netgame && numplayers > 2 {
+                let dest = [b'g', b'i', b'b', b'r'];
+                let mut i: usize = 0;
+                while i < MAXPLAYERS {
+                    if key == dest[i] as i32 {
+                        if w.playeringame[i] && i != me {
+                            self.hu.chat_on = true;
+                            eat = true;
+                            self.hu.chat.clear();
+                            // The address queued is 5 ("everybody") also here (spec 10 §2.4).
+                            self.queue_chat_char(w, HU_BROADCAST as i32);
+                            break;
+                        } else if i == me {
+                            self.hu.num_nobrainers = self.hu.num_nobrainers.wrapping_add(1);
+                            let n = self.hu.num_nobrainers;
+                            let t = if n < 3 {
+                                T_CHAT_TO_YOURSELF_1
+                            } else if n < 6 {
+                                T_CHAT_TO_YOURSELF_2
+                            } else if n < 9 {
+                                T_CHAT_TO_YOURSELF_3
+                            } else if n < 32 {
+                                T_CHAT_TO_YOURSELF_4
+                            } else {
+                                T_CHAT_TO_YOURSELF_5
+                            };
+                            let s = String::from(w.text(t));
+                            w.player_mut(me).message = Some(s);
+                        }
+                    }
+                    i += 1;
+                }
+            }
+        } else {
+            let mut c = key;
+            if self.hu.altdown {
+                let d = c.wrapping_sub('0' as i32);
+                if d < 0 || d > 9 {
+                    return false;
+                }
+                let mac = match self.chat_macros.get(uidx(d)) {
+                    Some(s) => s.clone(),
+                    None => String::new(),
+                };
+                self.queue_chat_char(w, KEY_ENTER);
+                for b in mac.as_bytes().iter() {
+                    self.queue_chat_char(w, *b as i32);
+                }
+                self.queue_chat_char(w, KEY_ENTER);
+                self.hu.chat_on = false;
+                w.player_mut(me).message = Some(mac);
+                eat = true;
+            } else {
+                if self.hu.shiftdown || (c >= 97 && c <= 122) {
+                    c = shift_char(c);
+                }
+                eat = self.hu.chat.key_in(c);
+                if eat {
+                    self.queue_chat_char(w, c);
+                }
+                if c == KEY_ENTER {
+                    self.hu.chat_on = false;
+                    if self.hu.chat.chars.len() > 0 {
+                        let mut s = String::new();
+                        for b in self.hu.chat.chars.iter() {
+                            s.push(*b as char);
+                        }
+                        w.player_mut(me).message = Some(s);
+                    }
+                } else if c == KEY_ESCAPE {
+                    self.hu.chat_on = false;
+                }
+            }
+        }
+        eat
+    }
+
+    /// Once per tic of a level, after status bar and automap, also while paused (spec 10 §2.2).
+    pub fn hu_ticker(&mut self, w: &mut World) {
+        let me = w.consoleplayer;
+        if self.hu.message_counter != 0 {
+            self.hu.message_counter = self.hu.message_counter.wrapping_sub(1);
+            if self.hu.message_counter == 0 {
+                self.hu.message_on = false;
+                self.hu.message_protected = false;
+            }
+        }
+        if self.show_messages || self.hu.message_priority {
+            let waiting = w.player(me).message.is_some();
+            if waiting && (!self.hu.message_protected || self.hu.message_priority) {
+                let m = match w.player_mut(me).message.take() {
+                    Some(s) => s,
+                    None => String::new(),
+                };
+                self.hu.message.clear();
+                for b in m.as_bytes().iter() {
+                    self.hu.message.add(*b);
+                }
+                self.hu.message_on = true;
+                self.hu.message_counter = HU_MSGTIMEOUT;
+                self.hu.message_protected = self.hu.message_priority;
+                self.hu.message_priority = false;
+            }
+        }
+        if w.netgame {
+            let mut i: usize = 0;
+            while i < MAXPLAYERS {
+                if !w.playeringame[i] || i == me {
+                    i += 1;
+                    continue;
+                }
+                let cc = w.player(i).cmd.chatchar;
+                if cc != 0 {
+                    if cc <= HU_BROADCAST {
+                        self.hu.chat_dest[i] = cc;
+                    } else {
+                        let mut c = cc as i32;
+                        if c >= 97 && c <= 122 {
+                            c = c - 32;
+                        }
+                        let rc = match self.hu.inputbuffer.get_mut(i) {
+                            Some(l) => l.key_in(c),
+                            None => false,
+                        };
+                        if rc && c == KEY_ENTER {
+                            let line = match self.hu.inputbuffer.get(i) {
+                                Some(l) => l.chars.clone(),
+                                None => Vec::new(),
+                            };
+                            let d = self.hu.chat_dest[i] as usize;
+                            if line.len() > 0 && (d == me.wrapping_add(1) || d == HU_BROADCAST as usize) {
+                                self.hu.message.clear();
+                                let prefix = String::from(w.text(T_CHAT_PLAYER_0.wrapping_add(i)));
+                                for b in prefix.as_bytes().iter() {
+                                    self.hu.message.add(*b);
+                                }
+                                for b in line.iter() {
+                                    self.hu.message.add(*b);
+                                }
+                                self.hu.message_protected = true;
+                                self.hu.message_on = true;
+                                self.hu.message_counter = HU_MSGTIMEOUT;
+                                let sfx = if w.gamemode == GameMode::Commercial {
+                                    info::sounds::SFX_RADIO
+                                } else {
+                                    info::sounds::SFX_TINK
+                                };
+                                if !(w.gameversion == GameVersion::V1_2 && w.gamemode != GameMode::Commercial) {
+                                    game::snd::start_sound(w, sound::SoundOrigin::None, sfx);
+                                }
+                            }
+                            if let Some(l) = self.hu.inputbuffer.get_mut(i) {
+                                l.clear();
+                            }
+                        }
+                    }
+                    w.player_mut(i).cmd.chatchar = 0;
+                }
+                i += 1;
+            }
+        }
+    }
+
+    /// Draws one line at (0, y) (HUlib_drawTextLine, spec 10 §2.1).
+    fn draw_line(&self, scr: &mut [u8], y: i32, line: &TextLine, cursor: bool) -> Result<(), String> {
+        let mut x: i32 = 0;
+        for b in line.chars.iter() {
+            let c = crate::video::upper(*b);
+            let g = if c != 32 { self.font.glyph(c) } else { NOPATCH };
+            if g != NOPATCH {
+                let w = self.gfx.width(g);
+                if x.wrapping_add(w) > SCREENWIDTH {
+                    break;
+                }
+                self.gfx.draw(scr, x, y, g)?;
+                x = x.wrapping_add(w);
+            } else {
+                x = x.wrapping_add(4);
+                if x >= SCREENWIDTH {
+                    break;
+                }
+            }
+        }
+        if cursor {
+            let g = self.font.glyph(95);
+            if x.wrapping_add(self.gfx.width(g)) <= SCREENWIDTH {
+                self.gfx.draw(scr, x, y, g)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Draws message, chat line and (with the automap open) the map title (spec 10 §2.1).
+    pub fn hu_drawer(&mut self, w: &World, scr: &mut [u8]) -> Result<(), String> {
+        let h = self.font.height;
+        if self.hu.message_on {
+            self.draw_line(scr, 0, &self.hu.message, false)?;
+        }
+        if self.hu.chat_on {
+            self.draw_line(scr, h.wrapping_add(1), &self.hu.chat, true)?;
+        }
+        if w.automapactive {
+            self.draw_line(scr, 167i32.wrapping_sub(h), &self.hu.title, false)?;
+        }
+        Ok(())
+    }
+
+    /// Restores the border pattern behind the message and chat lines, outside the view (spec 10
+    /// §0.5, with the low-detail mistake). `back` is the screen-sized border pattern of the 3D view
+    /// (the original's screens[1]). The engine calls it before each level picture with the automap
+    /// closed and a view narrower than 320.
+    pub fn hu_erase(&mut self, w: &World, scr: &mut [u8], back: &[u8], view: &ViewWindow) {
+        if w.automapactive || view.x == 0 {
+            return;
+        }
+        let lh = self.font.height.wrapping_add(1);
+        let rows = [0, lh];
+        for r in rows.iter() {
+            let mut y = *r;
+            while y < r.wrapping_add(lh) && y < 200 {
+                if y < view.y || y >= view.y.wrapping_add(view.height) {
+                    copy_rect(back, 0, y, SCREENWIDTH, 1, scr, 0, y);
+                } else {
+                    let viewwidth = view.width >> (view.detailshift & 1);
+                    copy_rect(back, 0, y, view.x, 1, scr, 0, y);
+                    let rx = view.x.wrapping_add(viewwidth);
+                    copy_rect(back, rx, y, view.x, 1, scr, rx, y);
+                }
+                y += 1;
+            }
+        }
+    }
+}

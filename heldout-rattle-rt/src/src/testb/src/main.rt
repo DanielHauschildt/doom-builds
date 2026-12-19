@@ -1,0 +1,669 @@
+//! Test program of agent B: loads maps, starts every line special and runs the movers.
+use game::level::GfxNames;
+use game::wad::Wad;
+use game::world::*;
+
+fn fake_player(w: &mut World) -> u32 {
+    let id = w.mobjs.len() as u32;
+    w.mobjs.push(Mobj {
+        x: 0,
+        y: 0,
+        z: 0,
+        snext: NONE,
+        sprev: NONE,
+        bnext: NONE,
+        bprev: NONE,
+        angle: 0,
+        sprite: 0,
+        frame: 0,
+        subsector: 0,
+        floorz: 0,
+        ceilingz: 0,
+        radius: 16 * 65536,
+        height: 56 * 65536,
+        momx: 0,
+        momy: 0,
+        momz: 0,
+        validcount: 0,
+        kind: 0,
+        tics: -1,
+        state: 0,
+        flags: MF_SOLID | MF_SHOOTABLE,
+        health: 100,
+        movedir: 8,
+        movecount: 0,
+        target: NONE,
+        reactiontime: 0,
+        threshold: 0,
+        player: 0,
+        lastlook: 0,
+        spawnpoint: MapThing::empty(),
+        tracer: NONE,
+        removed: false,
+    });
+    w.thinkers.push(Thinker::Mobj(id));
+    w.players[0].mo = id;
+    w.players[0].health = 100;
+    w.players[0].cards = [true; NUMCARDS];
+    id
+}
+
+fn run_tics(w: &mut World, n: i32) {
+    let mut t = 0;
+    while t < n {
+        let mut k: usize = 0;
+        while k < w.thinkers.len() {
+            let th = w.thinkers[k];
+            if !game::spec::thinker_removed(w, th) {
+                game::spec::run_mover(w, th);
+            }
+            k += 1;
+        }
+        game::spec::p_update_specials(w);
+        w.leveltime += 1;
+        t += 1;
+    }
+}
+
+fn checksum(w: &World) -> i64 {
+    let mut s: i64 = 0;
+    let mut i: usize = 0;
+    while i < w.sectors.len() {
+        let sec = &w.sectors[i];
+        s = s.wrapping_mul(31).wrapping_add(sec.floorheight as i64).wrapping_mul(31).wrapping_add(sec.ceilingheight as i64).wrapping_mul(31).wrapping_add(sec.lightlevel as i64);
+        i += 1;
+    }
+    s
+}
+
+fn active(w: &World) -> usize {
+    let mut n = 0;
+    let mut k: usize = 0;
+    while k < w.thinkers.len() {
+        if !game::spec::thinker_removed(w, w.thinkers[k]) {
+            n += 1;
+        }
+        k += 1;
+    }
+    n
+}
+
+fn test_map(wad: &Wad, gfx: &GfxNames, w: &mut World, name: &str) {
+    let lump = match wad.check_num_for_name(name) {
+        Some(l) => l,
+        None => return,
+    };
+    w.mobjs = Vec::new();
+    w.thinkers = Vec::new();
+    w.doors = Vec::new();
+    w.floors = Vec::new();
+    w.ceilings = Vec::new();
+    w.plats = Vec::new();
+    w.flashes = Vec::new();
+    w.strobes = Vec::new();
+    w.glows = Vec::new();
+    w.fires = Vec::new();
+    w.leveltime = 0;
+    w.totalsecret = 0;
+    if let Err(e) = game::level::load_map_geometry(w, wad, gfx, lump) {
+        println!("{}: {}", name, e);
+        return;
+    }
+    game::spec::p_spawn_specials(w);
+    let me = fake_player(w);
+    let start_movers = active(w) - 1;
+    run_tics(w, 100);
+    let c0 = checksum(w);
+    // Use every line from the front, then cross every line, then shoot every line.
+    let mut used = 0;
+    let mut l: usize = 0;
+    while l < w.lines.len() {
+        if w.lines[l].special != 0 {
+            if game::switch::p_use_special_line(w, me, l as u32, 0) {
+                used += 1;
+            }
+        }
+        l += 1;
+    }
+    let after_use = active(w) - 1;
+    run_tics(w, 400);
+    let c1 = checksum(w);
+    l = 0;
+    while l < w.lines.len() {
+        if w.lines[l].special != 0 {
+            game::spec::p_cross_special_line(w, l as u32, 0, me);
+            game::spec::p_shoot_special_line(w, me, l as u32);
+        }
+        l += 1;
+    }
+    let after_cross = active(w) - 1;
+    run_tics(w, 1500);
+    let c2 = checksum(w);
+    // Player in special sector, a noise, and a few monster actions on the fake body.
+    game::spec::p_player_in_special_sector(w, 0);
+    game::enemy::p_noise_alert(w, me, me);
+    println!(
+        "{}: sectors {} lines {} secrets {} start movers {} used {} after use {} after cross {} end active {} sums {} {} {} buttons {} scroll {} exit {}",
+        name,
+        w.sectors.len(),
+        w.lines.len(),
+        w.totalsecret,
+        start_movers,
+        used,
+        after_use,
+        after_cross,
+        active(w) - 1,
+        c0,
+        c1,
+        c2,
+        w.buttonlist.iter().filter(|b| b.btimer != 0).count(),
+        w.linespeciallist.len(),
+        w.gameaction == GameAction::Completed
+    );
+    w.gameaction = GameAction::Nothing;
+}
+
+fn run_wad(path: &str, doom2: bool) {
+    let mut wad = Wad::new();
+    if let Err(e) = wad.add_file(path) {
+        println!("{}", e);
+        return;
+    }
+    let gfx = match GfxNames::load(&wad) {
+        Ok(g) => g,
+        Err(e) => {
+            println!("{}", e);
+            return;
+        }
+    };
+    let mut tables = Tables::new();
+    if let Some(i) = wad.check_num_for_name("DEHACKED") {
+        tables.apply_dehacked(wad.lump(i), false);
+    }
+    let mut w = World::new(tables);
+    game::snd::snd_init(&mut w, &wad, false);
+    if doom2 {
+        w.gamemode = GameMode::Commercial;
+        w.gamemission = GameMission::Doom2;
+        w.gameversion = GameVersion::V1_9;
+    } else {
+        w.gamemode = GameMode::Retail;
+        w.gamemission = GameMission::Doom;
+        w.gameversion = GameVersion::Ultimate;
+    }
+    if let Err(e) = game::spec::p_init_pic_anims(&mut w, &wad, &gfx) {
+        println!("anims: {}", e);
+        return;
+    }
+    if let Err(e) = game::switch::p_init_switch_list(&mut w, &gfx) {
+        println!("switches: {}", e);
+        return;
+    }
+    println!("{}: anims {} switches {} textures {}", path, w.anims.len(), w.switchlist.len() / 2, w.textureheight.len());
+    if doom2 {
+        let mut m = 1;
+        while m <= 32 {
+            let name = if m < 10 { format!("MAP0{}", m) } else { format!("MAP{}", m) };
+            test_map(&wad, &gfx, &mut w, &name);
+            m += 1;
+        }
+    } else {
+        let mut e = 1;
+        while e <= 4 {
+            let mut m = 1;
+            while m <= 9 {
+                test_map(&wad, &gfx, &mut w, &format!("E{}M{}", e, m));
+                m += 1;
+            }
+            e += 1;
+        }
+    }
+}
+
+fn detail_map01() {
+    let mut wad = Wad::new();
+    if wad.add_file("/home/doombuild111/spec/iwads/freedoom2.wad").is_err() {
+        return;
+    }
+    let gfx = GfxNames::load(&wad).unwrap();
+    let mut tables = Tables::new();
+    if let Some(i) = wad.check_num_for_name("DEHACKED") {
+        tables.apply_dehacked(wad.lump(i), false);
+    }
+    let mut w = World::new(tables);
+    game::snd::snd_init(&mut w, &wad, false);
+    w.gamemode = GameMode::Commercial;
+    w.gameversion = GameVersion::V1_9;
+    game::spec::p_init_pic_anims(&mut w, &wad, &gfx).unwrap();
+    game::switch::p_init_switch_list(&mut w, &gfx).unwrap();
+    let lump = wad.check_num_for_name("MAP01").unwrap();
+    game::level::load_map_geometry(&mut w, &wad, &gfx, lump).unwrap();
+    game::spec::p_spawn_specials(&mut w);
+    let me = fake_player(&mut w);
+    // Follow each direct door of MAP01 from use to the end.
+    let mut l: usize = 0;
+    while l < w.lines.len() {
+        let sp = w.lines[l].special;
+        if sp == 1 || sp == 31 || sp == 26 || sp == 27 || sp == 28 || sp == 32 || sp == 33 || sp == 34 || sp == 117 || sp == 118 {
+            let back = w.lines[l].backsector;
+            let before = w.sectors[back as usize].ceilingheight >> 16;
+            game::switch::p_use_special_line(&mut w, me, l as u32, 0);
+            let mut trace = String::new();
+            let mut t = 0;
+            while t < 300 {
+                run_tics(&mut w, 1);
+                if t % 20 == 0 {
+                    trace.push_str(&format!(" {}", w.sectors[back as usize].ceilingheight >> 16));
+                }
+                t += 1;
+            }
+            println!("door line {} special {} sector {} ceiling before {} floor {} trace{}", l, sp, back, before, w.sectors[back as usize].floorheight >> 16, trace);
+        }
+        l += 1;
+    }
+    // Light levels of special sectors over a few tics.
+    let mut i: usize = 0;
+    let mut lights = String::new();
+    while i < w.sectors.len() && lights.len() < 200 {
+        if w.flashes.iter().any(|f| f.sector == i as u32) || w.glows.iter().any(|g| g.sector == i as u32) || w.strobes.iter().any(|g| g.sector == i as u32) {
+            lights.push_str(&format!(" s{}={}", i, w.sectors[i].lightlevel));
+        }
+        i += 1;
+    }
+    println!("lights:{} flashes {} strobes {} glows {} fires {}", lights, w.flashes.len(), w.strobes.len(), w.glows.len(), w.fires.len());
+    println!("rng index {}", w.rng.index);
+}
+
+fn main() {
+    rule_tests();
+    detail_map01();
+    run_wad("/home/doombuild111/spec/iwads/freedoom2.wad", true);
+    run_wad("/home/doombuild111/spec/iwads/freedoom1.wad", false);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Targeted tests of subtle rules (chapters 06, 08, 15, 16). Each prints PASS or FAIL.
+
+fn check(fails: &mut i32, name: &str, ok: bool) {
+    if ok {
+        println!("PASS {}", name);
+    } else {
+        println!("FAIL {}", name);
+        *fails += 1;
+    }
+}
+
+fn load_map01() -> World {
+    let mut wad = Wad::new();
+    wad.add_file("/home/doombuild111/spec/iwads/freedoom2.wad").unwrap();
+    let gfx = GfxNames::load(&wad).unwrap();
+    let mut tables = Tables::new();
+    if let Some(i) = wad.check_num_for_name("DEHACKED") {
+        tables.apply_dehacked(wad.lump(i), false);
+    }
+    let mut w = World::new(tables);
+    game::snd::snd_init(&mut w, &wad, false);
+    w.gamemode = GameMode::Commercial;
+    w.gameversion = GameVersion::V1_9;
+    game::spec::p_init_pic_anims(&mut w, &wad, &gfx).unwrap();
+    game::switch::p_init_switch_list(&mut w, &gfx).unwrap();
+    let lump = wad.check_num_for_name("MAP01").unwrap();
+    game::level::load_map_geometry(&mut w, &wad, &gfx, lump).unwrap();
+    game::spec::p_spawn_specials(&mut w);
+    w
+}
+
+/// A second fake object that isn't a player (a monster for the rules that ask).
+fn fake_monster(w: &mut World) -> u32 {
+    let id = w.mobjs.len() as u32;
+    let mut m = w.mobjs[0].clone();
+    m.player = -1;
+    m.lastlook = 0;
+    w.mobjs.push(m);
+    w.thinkers.push(Thinker::Mobj(id));
+    id
+}
+
+fn text_index(patchname: &str) -> usize {
+    let mut k: usize = 0;
+    while k < info::texts::NUMTEXTS {
+        if info::text_of(k).2 == patchname {
+            return k;
+        }
+        k += 1;
+    }
+    panic!("no text {}", patchname)
+}
+
+/// 15 §2-§5 on a made-up patch.
+fn test_dehacked_parser(fails: &mut i32) {
+    let base = Tables::new();
+    let mut t = Tables::new();
+    let patch: &[u8] = b"Patch File for DeHackEd v3.0\r\nDoom version = 19\nFrame 10\nDuration = 77\n  Next frame = 11xyz\n\nframe 12\nDuration = 99\n\nFrame 13\nFrame 14\nDuration = 55\n\nFRAME 15\nDuration = 1\n\nFrame x\nDuration = 2\n\n[STRINGS]\nGOTARMOR = nope\n\n# *allow-extended-strings*\n[strings]\nGOTARMOR = Line one\\n\\\n     two \\q\nEMPTYSTRING = zzz\n\nCheat 0\ngod MODE = abcdefghij\nAmmo = id\xffzz\n\nMisc\nInitial Health = 200\nFrame 30\n\nFrame 966\nDuration = 7\nCodep frame = 3\nSprite number = 1\nFrame 20\nDuration = 33\n";
+    t.apply_dehacked(patch, false);
+    check(fails, "deh frame 10 duration", t.states[10].tics == 77);
+    check(fails, "deh frame 10 next frame stops at non-digit", t.states[10].next == 11);
+    check(fails, "deh lower-case 'frame' heading has no effect", t.states[12].tics == base.states[12].tics);
+    check(fails, "deh heading directly below a block is a block line", t.states[13].tics == 55 && t.states[14].tics == base.states[14].tics);
+    check(fails, "deh FRAME heading has no effect", t.states[15].tics == base.states[15].tics);
+    check(fails, "deh 'Frame x' has no effect", t.states[0].tics == base.states[0].tics);
+    let ga = text_index("GOTARMOR");
+    check(fails, "deh text with join and escapes", t.texts[ga] == "Line one\ntwo q");
+    check(fails, "deh EMPTYSTRING ignored", t.texts == {
+        let mut v = base.texts.clone();
+        v[ga] = String::from("Line one\ntwo q");
+        v
+    });
+    check(fails, "deh cheat cut to original length", t.cheats[game::tables::CHEAT_GOD] == b"abcde".to_vec());
+    check(fails, "deh cheat ends before 255", t.cheats[game::tables::CHEAT_AMMONOKEY] == b"id".to_vec());
+    check(fails, "deh Misc block skipped up to the empty line", t.states[30].tics == base.states[30].tics);
+    check(fails, "deh frame 966 changes the fist", t.weaponinfo[0].ammo == 7 && t.weaponinfo[0].upstate == 3);
+    check(fails, "deh error in frame 966 ends the patch", t.states[20].tics == base.states[20].tics);
+    let mut t2 = Tables::new();
+    t2.apply_dehacked(b"Patch File for DeHackEd v2.3\nCheat 0\nGod mode = xyz\n", true);
+    check(fails, "deh -nocheats", t2.cheats[game::tables::CHEAT_GOD] == base.cheats[game::tables::CHEAT_GOD]);
+    let mut t3 = Tables::new();
+    t3.apply_dehacked(b"Patch File for DeHackEd v3.1\nFrame 10\nDuration = 1\n", false);
+    check(fails, "deh wrong first line", t3.states[10].tics == base.states[10].tics);
+}
+
+/// 15 §6: what the Freedoom patches change in the game tables.
+fn test_dehacked_freedoom(fails: &mut i32, path: &str, one: bool) {
+    let mut wad = Wad::new();
+    wad.add_file(path).unwrap();
+    let base = Tables::new();
+    let mut t = Tables::new();
+    let i = wad.check_num_for_name("DEHACKED").unwrap();
+    t.apply_dehacked(wad.lump(i), false);
+    let mut diffs = String::new();
+    let mut k: usize = 0;
+    while k < t.states.len() {
+        let (a, b) = (&base.states[k], &t.states[k]);
+        if a.sprite != b.sprite || a.frame != b.frame || a.tics != b.tics || a.next != b.next || a.misc1 != b.misc1 || a.misc2 != b.misc2 {
+            diffs.push_str(&format!(" {}:{}/{}", k, b.frame, b.tics));
+        }
+        k += 1;
+    }
+    let mut wd = 0;
+    k = 0;
+    while k < t.weaponinfo.len() {
+        let (a, b) = (&base.weaponinfo[k], &t.weaponinfo[k]);
+        if a.ammo != b.ammo || a.upstate != b.upstate || a.downstate != b.downstate || a.readystate != b.readystate || a.atkstate != b.atkstate || a.flashstate != b.flashstate {
+            wd += 1;
+        }
+        k += 1;
+    }
+    println!("{} state changes:{}", path, diffs);
+    check(fails, "freedoom patch states", diffs == " 47:1/4 48:2/3 185:32773/8 419:32773/4 685:32773/4 687:32773/4 689:32773/4" || {
+        // the frame column of 47/48 depends on states.json; accept any as long as only these states change
+        diffs.split(' ').filter(|x| x.len() > 0).map(|x| x.split(':').next().unwrap_or("")).collect::<Vec<&str>>() == vec!["47", "48", "185", "419", "685", "687", "689"]
+    });
+    check(fails, "freedoom patch durations", t.states[47].tics == 4 && t.states[48].tics == 3 && t.states[185].frame == 32773);
+    check(fails, "freedoom patch weapons unchanged", wd == 0);
+    if one {
+        check(fails, "freedoom1 cheats", t.cheats[game::tables::CHEAT_NOCLIP] == b"idclip".to_vec() && t.cheats[game::tables::CHEAT_COMMERCIAL_NOCLIP] == b"idspis".to_vec());
+    } else {
+        check(fails, "freedoom2 cheats unchanged", t.cheats == base.cheats);
+    }
+}
+
+/// 08 §0.2 next floor with many neighbors, and 16 §16.5.10.
+fn test_next_floor(fails: &mut i32) {
+    let mut w = load_map01();
+    let u: i32 = 65536;
+    let s: u32 = 0;
+    let base = w.sectors[0].floorheight;
+    let mut proto = w.lines[0].clone();
+    proto.flags = ML_TWOSIDED;
+    proto.frontsector = s;
+    proto.special = 0;
+    let first = w.line_list.len() as u32;
+    // 23 neighbors, the first 22 descending from base+100 to base+79, the 23rd at base+50.
+    let mut k: u32 = 1;
+    while k <= 23 {
+        let mut l = proto.clone();
+        l.backsector = k;
+        let h = if k <= 22 { base + (101 - k as i32) * u } else { base + 50 * u };
+        w.sectors[k as usize].floorheight = h;
+        let id = w.lines.len() as u32;
+        w.lines.push(l);
+        w.line_list.push(id);
+        k += 1;
+    }
+    w.sectors[0].first_line = first;
+    w.sectors[0].line_count = 22;
+    let r22 = game::spec::p_find_next_highest_floor(&w, s, base);
+    check(fails, "next floor, 22 neighbors: lowest of them", r22 == base + 79 * u);
+    w.sectors[0].line_count = 23;
+    let r23 = game::spec::p_find_next_highest_floor(&w, s, base);
+    check(fails, "next floor, 22nd becomes the limit (23rd below it not collected)", r23 == base + 79 * u);
+    w.sectors[0].line_count = 21;
+    w.sectors[21].floorheight = base - u;
+    let r21 = game::spec::p_find_next_highest_floor(&w, s, base);
+    check(fails, "next floor, 21 neighbors", r21 == base + 81 * u);
+    w.sectors[0].line_count = 1;
+    w.sectors[1].floorheight = base;
+    check(fails, "next floor none: own floor (1.9)", game::spec::p_find_next_highest_floor(&w, s, base) == base);
+    w.gameversion = GameVersion::V1_2;
+    check(fails, "next floor none: 0 (1.2)", game::spec::p_find_next_highest_floor(&w, s, base) == 0);
+}
+
+/// 08 §5.1: exact landing needs another tic; a goal on the wrong side is a jump.
+fn test_move_plane(fails: &mut i32) {
+    use game::spec::{t_move_plane, MoveResult};
+    let mut w = load_map01();
+    let u: i32 = 65536;
+    let s: u32 = 0;
+    w.sectors[0].floorheight = 0;
+    w.sectors[0].ceilingheight = 128 * u;
+    let a = t_move_plane(&mut w, s, u, 2 * u, 0, false, 1);
+    let b = t_move_plane(&mut w, s, u, 2 * u, 0, false, 1);
+    let h = w.sectors[0].floorheight;
+    let c = t_move_plane(&mut w, s, u, 2 * u, 0, false, 1);
+    check(fails, "plane lands exactly: moved, then arrived", a == MoveResult::Moved && b == MoveResult::Moved && h == 2 * u && c == MoveResult::PastDest);
+    let d = t_move_plane(&mut w, s, u, -100 * u, 0, false, 1);
+    check(fails, "plane goal on the wrong side: jump", d == MoveResult::PastDest && w.sectors[0].floorheight == -100 * u);
+    let e = t_move_plane(&mut w, s, 8 * u, 300 * u, 0, true, 1);
+    check(fails, "ceiling up moves", e == MoveResult::Moved && w.sectors[0].ceilingheight == 136 * u);
+}
+
+/// 06 §2.1: the search for players.
+fn test_look_for_players(fails: &mut i32) {
+    let mut w = load_map01();
+    fake_player(&mut w);
+    let m = fake_monster(&mut w);
+    w.players[0].health = 0;
+    w.playeringame = [true, false, false, false];
+    w.mobjs[m as usize].lastlook = 0;
+    let r = game::enemy::p_look_for_players(&mut w, m, true);
+    check(fails, "look: single dead player from slot 0", !r && w.mobjs[m as usize].lastlook == 0);
+    w.mobjs[m as usize].lastlook = 2;
+    let r = game::enemy::p_look_for_players(&mut w, m, true);
+    check(fails, "look: single dead player from slot 2 ends on slot 0", !r && w.mobjs[m as usize].lastlook == 0);
+    w.playeringame = [true, false, true, false];
+    w.players[2].health = 0;
+    w.players[2].mo = w.players[0].mo;
+    w.mobjs[m as usize].lastlook = 1;
+    let r = game::enemy::p_look_for_players(&mut w, m, true);
+    check(fails, "look: players 0 and 2 from slot 1 end at the last slot 0", !r && w.mobjs[m as usize].lastlook == 0);
+    w.mobjs[m as usize].lastlook = 3;
+    let r = game::enemy::p_look_for_players(&mut w, m, true);
+    check(fails, "look: players 0 and 2 from slot 3: two examined, ends on slot 2", !r && w.mobjs[m as usize].lastlook == 2);
+}
+
+/// 08 §5.4: a direct door used on a sector whose attached mover is a lift.
+fn test_door_on_lift(fails: &mut i32) {
+    let mut w = load_map01();
+    let me = fake_player(&mut w);
+    let mon = fake_monster(&mut w);
+    let mut line: usize = 0;
+    while line < w.lines.len() && !(w.lines[line].backsector != NONE && w.lines[line].special == 0) {
+        line += 1;
+    }
+    if line == w.lines.len() {
+        check(fails, "door on lift: no door line", false);
+        return;
+    }
+    w.lines[line].special = 1;
+    w.lines[line].flags &= !ML_SECRET;
+    let b = w.lines[line].backsector;
+    let n = w.plats.len() as u32;
+    w.plats.push(Plat { sector: b, speed: 65536, low: 0, high: 0, wait: 105, count: 0, status: 2, oldstatus: 0, crush: 0, tag: 0, kind: 1, paused: false, removed: false });
+    w.thinkers.push(Thinker::Plat(n));
+    game::spec::attach(&mut w, b, Thinker::Plat(n));
+    let ndoors = w.doors.len();
+    let ok = game::switch::p_use_special_line(&mut w, mon, line as u32, 0);
+    check(fails, "door on lift: monster changes nothing but succeeds", ok && w.plats[n as usize].wait == 105 && w.doors.len() == ndoors);
+    game::switch::p_use_special_line(&mut w, me, line as u32, 0);
+    check(fails, "door on lift: player sets wait -1", w.plats[n as usize].wait == -1 && w.doors.len() == ndoors);
+    game::switch::p_use_special_line(&mut w, mon, line as u32, 0);
+    check(fails, "door on lift: monster turns -1 into 1", w.plats[n as usize].wait == 1);
+    let ok = game::switch::p_use_special_line(&mut w, me, line as u32, 1);
+    check(fails, "use from the back fails", !ok);
+}
+
+/// 08 §4.2: a strobe whose light was changed by another rule becomes dark.
+fn test_strobe(fails: &mut i32) {
+    let mut w = load_map01();
+    let s: u32 = 0;
+    w.sectors[0].lightlevel = 200;
+    game::lights::p_spawn_strobe_flash(&mut w, s, 35, true);
+    let n = (w.strobes.len() - 1) as u32;
+    let min = w.strobes[n as usize].minlight;
+    w.sectors[0].lightlevel = 123;
+    game::lights::t_strobe_flash(&mut w, n);
+    check(fails, "strobe: other light becomes dark", w.sectors[0].lightlevel == min && w.strobes[n as usize].count == 35);
+    game::lights::t_strobe_flash(&mut w, n);
+    check(fails, "strobe: counts down", w.sectors[0].lightlevel == min && w.strobes[n as usize].count == 34);
+}
+
+/// 06 §8 / 13 #24: the cube spitter without target spots.
+fn test_spitter_without_spots(fails: &mut i32) {
+    let mut w = load_map01();
+    fake_player(&mut w);
+    let m = fake_monster(&mut w);
+    w.braintargets = Vec::new();
+    let before = w.brain_easy;
+    let nm = w.mobjs.len();
+    let rng = w.rng.index;
+    game::enemy::mobj_action(&mut w, m, info::Action::SpitCube);
+    check(fails, "spitter without spots does nothing", w.brain_easy == before && w.mobjs.len() == nm && w.rng.index == rng);
+}
+
+fn rule_tests() {
+    let mut fails = 0;
+    test_dehacked_parser(&mut fails);
+    test_dehacked_freedoom(&mut fails, "/home/doombuild111/spec/iwads/freedoom1.wad", true);
+    test_dehacked_freedoom(&mut fails, "/home/doombuild111/spec/iwads/freedoom2.wad", false);
+    test_next_floor(&mut fails);
+    test_move_plane(&mut fails);
+    test_look_for_players(&mut fails);
+    test_door_on_lift(&mut fails);
+    test_strobe(&mut fails);
+    test_spitter_without_spots(&mut fails);
+    test_stairs_busy(&mut fails);
+    test_lift_v12(&mut fails, true);
+    test_lift_v12(&mut fails, false);
+    test_noise_opening(&mut fails);
+    println!("rule tests: {} failed", fails);
+}
+
+/// Gives sector `a` a line list of new lines from `a` (front) to each of `backs`, with tag `tag`. Returns the first new line.
+fn give_lines(w: &mut World, a: u32, backs: &[u32], tag: i32) -> u32 {
+    let mut proto = w.lines[0].clone();
+    proto.flags = ML_TWOSIDED;
+    proto.special = 0;
+    proto.tag = tag;
+    proto.frontsector = a;
+    proto.sidenum = [w.lines[0].sidenum[0], 0];
+    let first = w.line_list.len() as u32;
+    let firstline = w.lines.len() as u32;
+    for b in backs.iter() {
+        let mut l = proto.clone();
+        l.backsector = *b;
+        let id = w.lines.len() as u32;
+        w.lines.push(l);
+        w.line_list.push(id);
+    }
+    w.sectors[a as usize].first_line = first;
+    w.sectors[a as usize].line_count = backs.len() as u32;
+    firstline
+}
+
+fn untag_all(w: &mut World, tag: i32) {
+    let mut i: usize = 0;
+    while i < w.sectors.len() {
+        if w.sectors[i].tag == tag {
+            w.sectors[i].tag = 0;
+        }
+        i += 1;
+    }
+}
+
+/// 08 §6.3: a busy sector makes the following steps higher; steps have crushing 10.
+fn test_stairs_busy(fails: &mut i32) {
+    let mut w = load_map01();
+    let u: i32 = 65536;
+    untag_all(&mut w, 999);
+    let (a, b, c) = (1u32, 2u32, 3u32);
+    w.sectors[a as usize].tag = 999;
+    let pic = w.sectors[a as usize].floorpic;
+    w.sectors[b as usize].floorpic = pic;
+    w.sectors[c as usize].floorpic = pic;
+    // c leads nowhere: no lines.
+    w.sectors[c as usize].line_count = 0;
+    give_lines(&mut w, a, &[b, c], 0);
+    game::spec::attach(&mut w, b, Thinker::Door(12345));
+    let fa = w.sectors[a as usize].floorheight;
+    let ok = game::floor::ev_build_stairs(&mut w, 999, false);
+    let mut da = 0;
+    let mut dc = 0;
+    let mut crush_ok = true;
+    for f in w.floors.iter() {
+        if f.sector == a {
+            da = f.floordestheight;
+        }
+        if f.sector == c {
+            dc = f.floordestheight;
+        }
+        crush_ok = crush_ok && f.crush == 10 && f.kind == 0 && f.direction == 1 && f.speed == u / 4;
+    }
+    check(fails, "stairs: busy neighbor raises the next step", ok && da == fa + 8 * u && dc == fa + 24 * u && w.floors.len() == 2);
+    check(fails, "stairs: steps are type 0, crushing 10", crush_ok);
+}
+
+/// 16 §16.5.14: the lift that rises to the next floor and changes its flat never ends in 1.2.
+fn test_lift_v12(fails: &mut i32, v12: bool) {
+    let mut w = load_map01();
+    let u: i32 = 65536;
+    untag_all(&mut w, 999);
+    if v12 {
+        w.gameversion = GameVersion::V1_2;
+    }
+    let (a, b) = (1u32, 2u32);
+    w.sectors[a as usize].tag = 999;
+    w.sectors[a as usize].floorheight = 0;
+    w.sectors[a as usize].ceilingheight = 200 * u;
+    w.sectors[b as usize].floorheight = 4 * u;
+    let l = give_lines(&mut w, a, &[b], 999);
+    game::plats::ev_do_plat(&mut w, l, game::plats::PLAT_RAISE_NEAREST_CHANGE, 0);
+    let n = w.plats.len() - 1;
+    run_tics(&mut w, 40);
+    let listed = w.activeplats.iter().any(|x| *x == n as u32);
+    let p = &w.plats[n];
+    if v12 {
+        check(fails, "lift 1.2: stays at the top, waiting forever", !p.removed && listed && p.status == 2 && p.count < 0 && game::spec::has_mover(&w, a) && w.sectors[a as usize].floorheight == 4 * u);
+    } else {
+        check(fails, "lift 1.9: ends at the top", p.removed && !listed && !game::spec::has_mover(&w, a) && w.sectors[a as usize].floorheight == 4 * u);
+    }
+}
+
+/// 05 §0.2: the spreading of noise sets the last opening.
+fn test_noise_opening(fails: &mut i32) {
+    let mut w = load_map01();
+    let me = fake_player(&mut w);
+    w.opentop = 0x1234_5678;
+    w.openbottom = 0x1234_5678;
+    game::enemy::p_noise_alert(&mut w, me, me);
+    check(fails, "noise sets the last opening", w.opentop != 0x1234_5678 && w.openbottom != 0x1234_5678);
+}

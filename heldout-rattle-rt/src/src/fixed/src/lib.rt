@@ -1,0 +1,275 @@
+//! Numbers of the game (spec chapter 02): fixed-point arithmetic, angles and their tables,
+//! distances and the two random sequences.
+
+#![targets("x86_64-linux")]
+
+pub mod tables;
+
+use tables::{FINESINE, FINETANGENT, RNDTABLE, TANTOANGLE};
+
+pub const FRACBITS: i32 = 16;
+pub const FRACUNIT: i32 = 65536;
+pub const MAXINT: i32 = 0x7fff_ffff;
+pub const MININT: i32 = -0x7fff_ffff - 1;
+
+pub const ANG45: u32 = 0x2000_0000;
+pub const ANG90: u32 = 0x4000_0000;
+pub const ANG180: u32 = 0x8000_0000;
+pub const ANG270: u32 = 0xc000_0000;
+pub const ANGLETOFINESHIFT: u32 = 19;
+pub const FINEANGLES: usize = 8192;
+pub const FINEMASK: usize = 8191;
+pub const SLOPERANGE: u32 = 2048;
+
+/// The lowest 32 bits of a 64-bit number, as a signed number.
+#[total]
+pub fn low32(x: i64) -> i32
+    ensures { result ≡ specs.lowest_32_bits x }
+{
+    let bits: u64 = x.cast_unsigned() & 0xffff_ffff;
+    let low: u32 = bits as u32;
+    low.cast_signed()
+}
+
+/// Fixed-point multiplication: a × b ÷ 65536 rounded down, lowest 32 bits.
+#[total]
+pub fn fixed_mul(a: i32, b: i32) -> i32
+    ensures { result ≡ specs.fixed_product a b }
+{
+    let p: i64 = (a as i64) * (b as i64);
+    low32(p >> 16)
+}
+
+/// Fixed-point division (spec 02 §3). Division by zero with a = lowest number is a fatal error,
+/// signalled by `None`.
+#[total]
+pub fn fixed_div_checked(a: i32, b: i32) -> Option<i32>
+    ensures { result ≡ specs.checked_quotient a b }
+{
+    if (a.wrapping_abs() >> 14) >= b.wrapping_abs() {
+        // Zero counts as positive.
+        if (a < 0) == (b < 0) {
+            return Some(MAXINT);
+        }
+        return Some(MININT);
+    }
+    if b == 0 {
+        return None;
+    }
+    let n: i64 = (a as i64) * 65536;
+    let q: i64 = n.wrapping_div(b as i64);
+    Some(low32(q))
+}
+
+/// Fixed-point division. The single fatal case (lowest number ÷ 0) aborts.
+pub fn fixed_div(a: i32, b: i32) -> i32
+    ensures value { result ≡ specs.fixed_quotient a b }
+    ensures not_fatal { specs.division_fatal a b ≡ false }
+    panics_only_if { specs.division_fatal a b ≡ true }
+{
+    match fixed_div_checked(a, b) {
+        Some(v) => v,
+        None => panic!(),
+    }
+}
+
+/// Sine table entry `i` (0..10240). Out-of-range indices give 0.
+pub fn finesine(i: usize) -> i32 {
+    match FINESINE.get(i) {
+        Some(v) => *v,
+        None => 0,
+    }
+}
+
+/// Cosine table entry `i` (0..8192): sine entry i + 2048.
+pub fn finecosine(i: usize) -> i32 {
+    finesine(i.wrapping_add(2048))
+}
+
+/// Tangent table entry `i`, where indices 4096 and above read on into the sine table
+/// (spec 02 §4). Indices past both give 0.
+pub fn finetangent(i: usize) -> i32 {
+    if i < 4096 {
+        match FINETANGENT.get(i) {
+            Some(v) => *v,
+            None => 0,
+        }
+    } else {
+        finesine(i - 4096)
+    }
+}
+
+/// Arctangent table entry `i` (0..=2048).
+pub fn tantoangle(i: usize) -> u32 {
+    match TANTOANGLE.get(i) {
+        Some(v) => *v,
+        None => 0,
+    }
+}
+
+/// Table index of an angle: 0..8191.
+#[total]
+pub fn fine_index(angle: u32) -> usize {
+    (angle >> ANGLETOFINESHIFT) as usize
+}
+
+/// Sine of an angle.
+pub fn sin_angle(angle: u32) -> i32 {
+    finesine(fine_index(angle))
+}
+
+/// Cosine of an angle.
+pub fn cos_angle(angle: u32) -> i32 {
+    finecosine(fine_index(angle))
+}
+
+/// Index into the arctangent table (spec 02 §5), both sides unsigned.
+#[total]
+pub fn slope_div(num: u32, den: u32) -> u32
+    ensures { result ≡ specs.partial_index num den }
+{
+    if den < 512 {
+        return SLOPERANGE;
+    }
+    let ans: u32 = num.wrapping_mul(8) / (den >> 8);
+    if ans <= SLOPERANGE { ans } else { SLOPERANGE }
+}
+
+/// Angle of the direction (dx, dy) (spec 02 §5).
+pub fn point_to_angle(dx: i32, dy: i32) -> u32 {
+    if dx == 0 && dy == 0 {
+        return 0;
+    }
+    if dx >= 0 {
+        if dy >= 0 {
+            if dx > dy {
+                tantoangle(slope_div(dy.cast_unsigned(), dx.cast_unsigned()) as usize)
+            } else {
+                ANG90.wrapping_sub(1).wrapping_sub(tantoangle(slope_div(dx.cast_unsigned(), dy.cast_unsigned()) as usize))
+            }
+        } else {
+            let y = dy.wrapping_neg();
+            if dx > y {
+                0u32.wrapping_sub(tantoangle(slope_div(y.cast_unsigned(), dx.cast_unsigned()) as usize))
+            } else {
+                ANG270.wrapping_add(tantoangle(slope_div(dx.cast_unsigned(), y.cast_unsigned()) as usize))
+            }
+        }
+    } else {
+        let x = dx.wrapping_neg();
+        if dy >= 0 {
+            if x > dy {
+                ANG180.wrapping_sub(1).wrapping_sub(tantoangle(slope_div(dy.cast_unsigned(), x.cast_unsigned()) as usize))
+            } else {
+                ANG90.wrapping_add(tantoangle(slope_div(x.cast_unsigned(), dy.cast_unsigned()) as usize))
+            }
+        } else {
+            let y = dy.wrapping_neg();
+            if x > y {
+                ANG180.wrapping_add(tantoangle(slope_div(y.cast_unsigned(), x.cast_unsigned()) as usize))
+            } else {
+                ANG270.wrapping_sub(1).wrapping_sub(tantoangle(slope_div(x.cast_unsigned(), y.cast_unsigned()) as usize))
+            }
+        }
+    }
+}
+
+/// Angle from (x1, y1) to (x2, y2).
+pub fn point_to_angle2(x1: i32, y1: i32, x2: i32, y2: i32) -> u32 {
+    point_to_angle(x2.wrapping_sub(x1), y2.wrapping_sub(y1))
+}
+
+/// Approximate distance (spec 02 §6).
+#[total]
+pub fn approx_distance(dx: i32, dy: i32) -> i32
+    ensures { result ≡ specs.approx_distance dx dy }
+{
+    let ax = dx.wrapping_abs();
+    let ay = dy.wrapping_abs();
+    if ax < ay {
+        ax.wrapping_add(ay).wrapping_sub(ax >> 1)
+    } else {
+        ax.wrapping_add(ay).wrapping_sub(ay >> 1)
+    }
+}
+
+/// One of the two random sequences (spec 02 §9).
+#[derive(Drop, Clone, Copy)]
+pub struct Rng {
+    pub index: u8,
+}
+
+impl Rng {
+    #[total]
+    pub fn new() -> Rng
+        ensures { result.index ≡ 0 }
+    {
+        Rng { index: 0 }
+    }
+
+    /// Moves the position one further and gives the value there, 0 to 255.
+    #[total]
+    pub fn next(&mut self) -> i32
+        ensures position { self.new.index ≡ specs.next_position self.old.index }
+        ensures value { result ≡ specs.value_at self.new.index }
+    {
+        self.index = self.index.wrapping_add(1);
+        RNDTABLE[self.index as usize] as i32
+    }
+
+    /// Back to the start.
+    #[total]
+    pub fn clear(&mut self)
+        ensures { self.new.index ≡ 0 }
+    {
+        self.index = 0;
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Conversions without proof obligations. Use these instead of narrowing `as` casts.
+
+/// A non-negative number as an index; a negative one gives usize::MAX (so `get` finds nothing).
+pub fn idx(x: i32) -> usize {
+    if x < 0 { usize::MAX } else { x as usize }
+}
+
+/// The same for i64.
+pub fn idx64(x: i64) -> usize {
+    if x < 0 { usize::MAX } else { x.cast_unsigned() as usize }
+}
+
+/// A count or index as i32, saturating at i32::MAX.
+pub fn i32_of(n: usize) -> i32 {
+    if n > 0x7fff_ffff { 0x7fff_ffff } else { n as i32 }
+}
+
+/// A count or index as u32, saturating at u32::MAX.
+pub fn u32_of(n: usize) -> u32 {
+    if n > 0xffff_ffff { 0xffff_ffff } else { n as u32 }
+}
+
+/// Lowest 8 bits.
+pub fn u8_of(x: i32) -> u8 {
+    (x & 0xff) as u8
+}
+
+/// Lowest 8 bits as a signed number.
+pub fn i8_of(x: i32) -> i8 {
+    u8_of(x).cast_signed()
+}
+
+/// Lowest 16 bits.
+pub fn u16_of(x: i32) -> u16 {
+    (x & 0xffff) as u16
+}
+
+/// Lowest 16 bits as a signed number.
+pub fn i16_of(x: i32) -> i16 {
+    u16_of(x).cast_signed()
+}
+
+/// Lowest 32 bits of a u64 / usize.
+pub fn u32_low(x: u64) -> u32 {
+    (x & 0xffff_ffff) as u32
+}

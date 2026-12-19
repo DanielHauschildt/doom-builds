@@ -1,0 +1,277 @@
+//! Finding the game file and choosing game, edition and version (spec 01 §1.3, 16 §16.2),
+//! the patch (15 §1), added files (01 §1.4).
+
+use crate::args::Args;
+use game::tables::*;
+use game::wad::Wad;
+use game::world::{GameMission, GameMode, GameVersion, Tables};
+use std::fs;
+
+const IWAD_NAMES: [&str; 11] = [
+    "doom2.wad", "plutonia.wad", "tnt.wad", "doom.wad", "doom1.wad", "doom2f.wad", "chex.wad", "hacx.wad", "freedoom2.wad",
+    "freedoom1.wad", "freedm.wad",
+];
+
+#[unconfined]
+fn exists(path: &str) -> bool {
+    match fs::metadata(path) {
+        Ok(m) => m.is_file(),
+        Err(_) => false,
+    }
+}
+
+#[unconfined]
+fn search_dirs() -> Vec<String> {
+    let mut dirs: Vec<String> = Vec::new();
+    dirs.push(String::from("."));
+    // The program's folder (spec 01 §1.3).
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(d) = exe.parent() {
+            if let Some(t) = d.to_str() {
+                dirs.push(String::from(t));
+            }
+        }
+    }
+    if let Ok(d) = std::env::var("DOOMWADDIR") {
+        dirs.push(d);
+    }
+    if let Ok(p) = std::env::var("DOOMWADPATH") {
+        for part in p.split(':') {
+            if part.len() > 0 {
+                dirs.push(String::from(part));
+            }
+        }
+    }
+    dirs.push(String::from("/usr/share/games/doom"));
+    dirs.push(String::from("/usr/local/share/games/doom"));
+    dirs.push(String::from("/usr/share/doom"));
+    dirs
+}
+
+/// The game file to use (spec 01 §1.3).
+#[unconfined]
+pub fn find_iwad(args: &Args) -> Result<String, String> {
+    let dirs = search_dirs();
+    if let Some(name) = args.value("-iwad") {
+        if exists(&name) {
+            return Ok(name);
+        }
+        for d in dirs.iter() {
+            let p = format!("{}/{}", d, name);
+            if exists(&p) {
+                return Ok(p);
+            }
+        }
+        return Err(format!("IWAD file '{}' not found!", name));
+    }
+    for d in dirs.iter() {
+        for n in IWAD_NAMES.iter() {
+            let p = format!("{}/{}", d, n);
+            if exists(&p) {
+                return Ok(p);
+            }
+        }
+    }
+    Err(String::from("Game mode indeterminate.  No IWAD file was found."))
+}
+
+/// Game, edition and version.
+#[derive(Drop, Clone, Copy)]
+pub struct Identity {
+    pub mission: GameMission,
+    pub mode: GameMode,
+    pub version: GameVersion,
+}
+
+pub fn version_rank(v: GameVersion) -> i32 {
+    match v {
+        GameVersion::V1_2 => 1,
+        GameVersion::V1_5 => 2,
+        GameVersion::V1_666 => 3,
+        GameVersion::V1_7 => 4,
+        GameVersion::V1_8 => 5,
+        GameVersion::V1_9 => 6,
+        GameVersion::Hacx => 7,
+        GameVersion::Ultimate => 8,
+        GameVersion::Final => 9,
+        GameVersion::Final2 => 10,
+        GameVersion::Chex => 11,
+    }
+}
+
+/// Lump in the IWAD with this name that isn't the very first lump of the file.
+fn iwad_has(wad: &Wad, name: &str) -> bool {
+    match wad.check_num_for_name(name) {
+        Some(i) => i > 0,
+        None => false,
+    }
+}
+
+/// Chooses game, edition and version once the IWAD alone is loaded (spec 16 §16.2).
+pub fn identify(wad: &Wad, iwad_path: &str, args: &Args) -> Result<Identity, String> {
+    // The name without its folder, ignoring upper and lower case (spec 16 §16.2.1).
+    let full = match wad.file_names.get(0) {
+        Some(b) => b.clone(),
+        None => String::from(iwad_path),
+    };
+    let base = match full.rfind('/') {
+        Some(k) => String::from(&full[k + 1..]),
+        None => full.clone(),
+    }
+    .to_ascii_lowercase();
+    let mut mission = match base.as_str() {
+        "doom2.wad" | "doom2f.wad" | "freedoom2.wad" | "freedm.wad" => Some(GameMission::Doom2),
+        "plutonia.wad" => Some(GameMission::Plutonia),
+        "tnt.wad" => Some(GameMission::Tnt),
+        "doom.wad" | "doom1.wad" | "freedoom1.wad" => Some(GameMission::Doom),
+        "chex.wad" => Some(GameMission::Chex),
+        "hacx.wad" => Some(GameMission::Hacx),
+        _ => None,
+    };
+    if mission.is_none() {
+        let mut i: usize = 0;
+        while i < wad.lumps.len() {
+            let n = wad.lump_name(i);
+            if n == game::wad::name8s("MAP01") {
+                mission = Some(GameMission::Doom2);
+                break;
+            }
+            if n == game::wad::name8s("E1M1") {
+                mission = Some(GameMission::Doom);
+                break;
+            }
+            i += 1;
+        }
+    }
+    let mut mission = match mission {
+        Some(m) => m,
+        None => return Err(String::from("Unknown or invalid IWAD file.")),
+    };
+    let mode = if mission == GameMission::Doom || mission == GameMission::Chex {
+        if iwad_has(wad, "E4M1") {
+            GameMode::Retail
+        } else if iwad_has(wad, "E3M1") {
+            GameMode::Registered
+        } else {
+            GameMode::Shareware
+        }
+    } else {
+        if let Some(p) = args.value("-pack") {
+            match p.to_ascii_lowercase().as_str() {
+                "doom2" => mission = GameMission::Doom2,
+                "tnt" => mission = GameMission::Tnt,
+                "plutonia" => mission = GameMission::Plutonia,
+                _ => return Err(format!("Unknown mission pack name: {}", p)),
+            }
+        }
+        GameMode::Commercial
+    };
+    let mut version = GameVersion::V1_9;
+    if let Some(v) = args.value("-gameversion") {
+        version = match v.as_str() {
+            "1.2" => GameVersion::V1_2,
+            "1.5" => GameVersion::V1_5,
+            "1.666" => GameVersion::V1_666,
+            "1.7" => GameVersion::V1_7,
+            "1.8" => GameVersion::V1_8,
+            "1.9" => GameVersion::V1_9,
+            "hacx" => GameVersion::Hacx,
+            "ultimate" => GameVersion::Ultimate,
+            "final" => GameVersion::Final,
+            "final2" => GameVersion::Final2,
+            "chex" => GameVersion::Chex,
+            _ => {
+                return Err(format!(
+                    "Supported game versions: 1.2 1.5 1.666 1.7 1.8 1.9 hacx ultimate final final2 chex\nUnknown game version '{}'",
+                    v
+                ))
+            }
+        };
+    } else if mission == GameMission::Chex {
+        version = GameVersion::Chex;
+    } else if mission == GameMission::Hacx {
+        version = GameVersion::Hacx;
+    } else if mode == GameMode::Shareware || mode == GameMode::Registered || (mode == GameMode::Commercial && mission == GameMission::Doom2) {
+        let names = ["DEMO1", "DEMO2", "DEMO3"];
+        for n in names.iter() {
+            if let Some(i) = wad.check_num_for_name(n) {
+                if i == 0 {
+                    continue;
+                }
+                let b = game::wad::rd_u8(wad.lump(i), 0);
+                let found = if b <= 4 {
+                    Some(GameVersion::V1_2)
+                } else if b == 106 {
+                    Some(GameVersion::V1_666)
+                } else if b == 107 {
+                    Some(GameVersion::V1_7)
+                } else if b == 108 {
+                    Some(GameVersion::V1_8)
+                } else if b == 109 {
+                    Some(GameVersion::V1_9)
+                } else {
+                    None
+                };
+                if let Some(f) = found {
+                    version = f;
+                    break;
+                }
+            }
+        }
+    } else if mission == GameMission::Doom && mode == GameMode::Retail {
+        version = GameVersion::Ultimate;
+    } else if mission == GameMission::Tnt || mission == GameMission::Plutonia {
+        version = GameVersion::Final;
+    }
+    let mut mode2 = mode;
+    let r = version_rank(version);
+    if r < version_rank(GameVersion::Ultimate) && mode2 == GameMode::Retail {
+        mode2 = GameMode::Registered;
+    }
+    if r < version_rank(GameVersion::Final) && (mission == GameMission::Tnt || mission == GameMission::Plutonia) {
+        mission = GameMission::Doom2;
+    }
+    Ok(Identity { mission, mode: mode2, version })
+}
+
+/// Applies the patches of spec 16 §16.2.4 to the tables.
+pub fn apply_patches(wad: &Wad, id: &Identity, args: &Args, tables: &mut Tables) -> Result<(), String> {
+    if args.has("-nodeh") {
+        return Ok(());
+    }
+    let nocheats = args.has("-nocheats");
+    if wad.check_num_for_name("FREEDOOM").is_some() {
+        if let Some(i) = wad.check_num_for_name("DEHACKED") {
+            tables.apply_dehacked(wad.lump(i), nocheats);
+        }
+    }
+    if id.version == GameVersion::Hacx {
+        if let Some(i) = wad.check_num_for_name("DEHACKED") {
+            tables.apply_dehacked(wad.lump(i), nocheats);
+        }
+    }
+    if id.version == GameVersion::Chex || id.version == GameVersion::V1_2 {
+        return Err(String::from("This engine doesn't support the patches chex.deh and doom12.deh"));
+    }
+    let _ = CHEAT_MUS;
+    Ok(())
+}
+
+/// Checks of spec 01 §1.4 for added files.
+pub fn check_added_files(wad: &Wad, id: &Identity) -> Result<(), String> {
+    if id.mode == GameMode::Shareware {
+        return Err(String::from("You cannot -file with the shareware version. Register!"));
+    }
+    if id.mode == GameMode::Registered {
+        let names = [
+            "E2M1", "E2M2", "E2M3", "E2M4", "E2M5", "E2M6", "E2M7", "E2M8", "E2M9", "E3M1", "E3M3", "E3M4", "E3M5", "E3M6", "E3M7", "E3M8",
+            "E3M9", "DPHOOF", "BFGGA0", "HEADA1", "CYBRA1", "SPIDA1D1",
+        ];
+        for n in names.iter() {
+            if wad.check_num_for_name(n).is_none() {
+                return Err(String::from("\nThis is not the registered version."));
+            }
+        }
+    }
+    Ok(())
+}

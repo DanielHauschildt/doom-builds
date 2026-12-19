@@ -1,0 +1,235 @@
+//! What the interface asks of the engine (its `Request` list), and events from the platform
+//! (spec 01 §2.2, D_ProcessEvents).
+
+use crate::Engine;
+use game::world::*;
+use ui::{Event, Request};
+
+/// Carries out the interface's requests in the order they arose.
+#[unconfined]
+pub fn drain(e: &mut Engine) {
+    loop {
+        let r = match e.ui.as_mut() {
+            Some(u) => {
+                if u.requests.len() == 0 {
+                    return;
+                }
+                u.requests.remove(0)
+            }
+            None => return,
+        };
+        handle(e, r);
+    }
+}
+
+#[unconfined]
+fn read_slot_description(e: &Engine, slot: i32) -> Option<String> {
+    let name = e.savegame_name(slot);
+    match std::fs::read(&name) {
+        Ok(d) => {
+            let mut s = String::new();
+            let mut k = 0usize;
+            while k < 24 && k < d.len() {
+                let c = d[k];
+                if c == 0 {
+                    break;
+                }
+                s.push(c as char);
+                k += 1;
+            }
+            Some(s)
+        }
+        Err(_) => None,
+    }
+}
+
+#[unconfined]
+fn handle(e: &mut Engine, r: Request) {
+    match r {
+        Request::NewGame { skill, episode, map } => e.defered_init_new(skill, episode, map),
+        Request::LoadGame { slot } => {
+            e.loadgame_slot = slot;
+            e.w.gameaction = GameAction::LoadGame;
+        }
+        Request::SaveGame { slot, description } => {
+            e.savegameslot = slot;
+            e.savedescription = description;
+            e.input.sendsave = true;
+        }
+        Request::ReadSaveSlots => {
+            let mut i = 0i32;
+            while i < 6 {
+                let d = read_slot_description(e, i);
+                if let Some(u) = e.ui.as_mut() {
+                    match &d {
+                        Some(s) => u.set_save_slot(fixed::idx(i), Some(s.as_str())),
+                        None => u.set_save_slot(fixed::idx(i), None),
+                    }
+                }
+                i += 1;
+            }
+        }
+        Request::Quit { wait } => {
+            e.quit_wait = wait;
+            // Quitting writes a recording that is being made (spec 01 §7.1, 12 §2).
+            if e.w.demorecording {
+                e.end_recording();
+            }
+            e.request_quit(0, String::new());
+        }
+        Request::EndGame => e.start_title(),
+        Request::WorldDone => e.world_done(),
+        Request::FinaleDone => e.w.gameaction = GameAction::WorldDone,
+        Request::Wipe => e.wipe_pending = true,
+        Request::SetViewSize { screenblocks, detail } => {
+            e.view_request = Some((screenblocks, detail));
+        }
+        Request::Gamma(_) => {}
+        Request::SfxVolume(v) => game::snd::set_sfx_volume(&mut e.w, v),
+        Request::MusicVolume(v) => game::snd::set_music_volume(&mut e.w, v),
+        Request::Screenshot => e.w.gameaction = GameAction::Screenshot,
+    }
+}
+
+/// One event from the keyboard, mouse or joystick, in the order of spec 01 §2.2.
+#[unconfined]
+pub fn process_event(e: &mut Engine, ev: &Event) {
+    // A Doom II game file without MAP01 ignores all input (spec 01 §2.1).
+    if e.w.gamemode == GameMode::Commercial && e.wad.check_num_for_name("MAP01").is_none() {
+        return;
+    }
+    let used = respond(e, ev);
+    drain(e);
+    if !used {
+        controls(e, ev);
+    }
+}
+
+fn respond(e: &mut Engine, ev: &Event) -> bool {
+    let title = (e.w.gamestate == GameState::DemoScreen || e.w.demoplayback)
+        && e.w.gameaction == GameAction::Nothing
+        && !e.singledemo;
+    let level = e.w.gamestate == GameState::Level;
+    let finale = e.w.gamestate == GameState::Finale;
+    let spy = e.input.controls.key_spy;
+    let u = match e.ui.as_mut() {
+        Some(u) => u,
+        None => return false,
+    };
+    // 1. The menu.
+    if u.m_responder(&mut e.w, ev) {
+        return true;
+    }
+    // 2. F12 in a level (§2.3).
+    if level {
+        if let Event::KeyDown(k) = ev {
+            if *k == spy && (e.w.deathmatch == 0 || e.singledemo) {
+                let mut d = e.w.displayplayer;
+                loop {
+                    d = d.wrapping_add(1) % MAXPLAYERS;
+                    if e.w.playeringame[d] || d == e.w.consoleplayer {
+                        break;
+                    }
+                }
+                e.w.displayplayer = d;
+                return true;
+            }
+        }
+    }
+    // 3. The title loop.
+    if title {
+        let opens = match ev {
+            Event::KeyDown(_) => true,
+            Event::Mouse { buttons, .. } => *buttons != 0,
+            Event::Joystick { buttons, .. } => *buttons != 0,
+            _ => false,
+        };
+        if opens {
+            u.m_start_control_panel(&mut e.w);
+        }
+        return true;
+    }
+    // 4. In a level: chat, cheats, automap.
+    if level {
+        if u.hu_responder(&mut e.w, ev) {
+            return true;
+        }
+        if u.st_responder(&mut e.w, ev) {
+            return true;
+        }
+        if u.am_responder(&mut e.w, ev) {
+            return true;
+        }
+    }
+    // 5. The finale.
+    if finale && u.f_responder(&mut e.w, ev) {
+        return true;
+    }
+    false
+}
+
+/// 6. The player's controls.
+fn controls(e: &mut Engine, ev: &Event) {
+    let sens = match e.ui.as_ref() {
+        Some(u) => u.mouse_sensitivity,
+        None => 5,
+    };
+    let inp = &mut e.input;
+    match ev {
+        Event::KeyDown(k) => {
+            // Next and previous weapon (spec 01 §2.5 step 8).
+            if *k == inp.controls.key_prevweapon {
+                inp.next_weapon = -1;
+            } else if *k == inp.controls.key_nextweapon {
+                inp.next_weapon = 1;
+            }
+            if *k == inp.controls.key_pause {
+                inp.sendpause = true;
+            } else if *k >= 0 && *k < 256 {
+                inp.keydown[*k as usize] = true;
+            }
+        }
+        Event::KeyUp(k) => {
+            if *k >= 0 && *k < 256 {
+                inp.keydown[*k as usize] = false;
+            }
+        }
+        Event::Mouse { buttons, dx, dy } => {
+            let mut b = 0usize;
+            while b < 8 {
+                let on = (*buttons >> b) & 1 != 0;
+                if on && !inp.mousebuttons[b] {
+                    let bi = b as i32;
+                    if bi == inp.controls.mouseb_prevweapon {
+                        inp.next_weapon = -1;
+                    } else if bi == inp.controls.mouseb_nextweapon {
+                        inp.next_weapon = 1;
+                    }
+                }
+                inp.mousebuttons[b] = on;
+                b += 1;
+            }
+            let f = sens.wrapping_add(5);
+            inp.mousex = dx.wrapping_mul(f).wrapping_div(10);
+            inp.mousey = dy.wrapping_mul(f).wrapping_div(10);
+        }
+        Event::Joystick { buttons, x, y } => {
+            let mut b = 0usize;
+            while b < 8 {
+                let on = (*buttons >> b) & 1 != 0;
+                if on && !inp.joybuttons[b] {
+                    let bi = b as i32;
+                    if bi == inp.controls.joyb_prevweapon {
+                        inp.next_weapon = -1;
+                    } else if bi == inp.controls.joyb_nextweapon {
+                        inp.next_weapon = 1;
+                    }
+                }
+                inp.joybuttons[b] = on;
+                b += 1;
+            }
+            inp.joyxmove = *x;
+            inp.joyymove = *y;
+        }
+    }
+}

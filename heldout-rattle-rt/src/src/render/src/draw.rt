@@ -1,0 +1,241 @@
+//! Drawing columns and rows of pixels (spec 09 §5.5, §6.2, §8.3, §12): plain, with player colors,
+//! as a shadow, in high and low detail.
+
+use crate::data::byte_at;
+use crate::{View, SCREENHEIGHT, SCREENWIDTH};
+use game::wad::uidx;
+
+/// The shadow pattern (spec 09 §12.1): true = the row below, false = the row above.
+pub const FUZZTABLE: [bool; 50] = [
+    true, false, true, false, true, true, false, true, true, false,
+    true, true, true, false, true, true, true, false, false, false,
+    false, true, false, false, true, true, true, true, false, true,
+    false, true, true, false, false, true, true, false, false, false,
+    false, true, true, true, true, false, true, true, false, true,
+];
+
+/// What a column reads: `data` from position `base` on.
+#[derive(Drop, Clone, Copy)]
+pub struct ColSrc<'a> {
+    pub data: &'a [u8],
+    pub base: i64,
+}
+
+/// The parameters of one column (dc_* in the original).
+#[derive(Drop, Clone, Copy)]
+pub struct ColParams {
+    pub x: i32,
+    pub yl: i32,
+    pub yh: i32,
+    /// Light table number.
+    pub colormap: i32,
+    pub texturemid: i32,
+    pub iscale: i32,
+    /// Player color 1..3, or 0.
+    pub translation: i32,
+}
+
+/// The detail shift as a shift amount: 0 or 1.
+pub fn dshift(v: &View) -> u32 {
+    if v.detailshift != 0 { 1 } else { 0 }
+}
+
+fn put(screen: &mut [u8], idx: i64, c: u8) {
+    if idx >= 0 {
+        if let Some(p) = screen.get_mut(idx as usize) {
+            *p = c;
+        }
+    }
+}
+
+fn get(screen: &[u8], idx: i64) -> u8 {
+    byte_at(screen, idx)
+}
+
+/// Light table entry.
+pub fn cmap(colormaps: &[u8], table: i32, c: u8) -> u8 {
+    let i = uidx(table).wrapping_mul(256).wrapping_add(c as usize);
+    match colormaps.get(i) {
+        Some(v) => *v,
+        None => c,
+    }
+}
+
+/// Player colors (spec 09 §12.2).
+pub fn translate(t: i32, c: u8) -> u8 {
+    if t == 0 || c < 0x70 || c > 0x7f {
+        return c;
+    }
+    let low = c & 0x0f;
+    if t == 1 {
+        0x60 | low
+    } else if t == 2 {
+        0x40 | low
+    } else {
+        0x20 | low
+    }
+}
+
+/// Screen position of view row `y`, view column `x`, the `k`-th of its `d` screen columns.
+fn screen_index(v: &View, x: i32, y: i32, k: i32) -> i64 {
+    let row = (v.viewwindowy as i64).wrapping_add(y as i64);
+    let col = (v.viewwindowx as i64).wrapping_add((x as i64).wrapping_mul(if v.detailshift != 0 { 2 } else { 1 }).wrapping_add(k as i64));
+    row.wrapping_mul(SCREENWIDTH as i64).wrapping_add(col)
+}
+
+/// R_DrawColumn / R_DrawColumnLow / R_DrawTranslatedColumn: rows yl..yh of column x. Pixel
+/// numbers are taken by remainder by 128, except with player colors.
+pub fn draw_column(v: &View, colormaps: &[u8], screen: &mut [u8], src: ColSrc, p: ColParams) -> Result<(), String> {
+    let count = p.yh.wrapping_sub(p.yl);
+    if count < 0 {
+        return Ok(());
+    }
+    if p.x < 0 || p.x >= SCREENWIDTH || p.yl < 0 || p.yh >= SCREENHEIGHT {
+        return Err(format!("R_DrawColumn: {} to {} at {}", p.yl, p.yh, p.x));
+    }
+    let d: i32 = if v.detailshift != 0 { 2 } else { 1 };
+    let fracstep = p.iscale;
+    let mut frac = p.texturemid.wrapping_add(p.yl.wrapping_sub(v.centery).wrapping_mul(fracstep));
+    let mut y = p.yl;
+    while y <= p.yh {
+        let i: i64 = if p.translation == 0 { ((frac >> 16) & 127) as i64 } else { (frac >> 16) as i64 };
+        let mut c = byte_at(src.data, src.base.wrapping_add(i));
+        c = translate(p.translation, c);
+        c = cmap(colormaps, p.colormap, c);
+        let mut k: i32 = 0;
+        while k < d {
+            put(screen, screen_index(v, p.x, y, k), c);
+            k += 1;
+        }
+        frac = frac.wrapping_add(fracstep);
+        y += 1;
+    }
+    Ok(())
+}
+
+/// R_DrawFuzzColumn and its low-detail form (spec 09 §12.1, 13 #17).
+pub fn draw_fuzz_column(v: &View, colormaps: &[u8], screen: &mut [u8], fuzzpos: &mut usize, x: i32, yl0: i32, yh0: i32) -> Result<(), String> {
+    let mut yl = yl0;
+    let mut yh = yh0;
+    if yl == 0 {
+        yl = 1;
+    }
+    if yh == v.viewheight.wrapping_sub(1) {
+        yh = v.viewheight.wrapping_sub(2);
+    }
+    let count = yh.wrapping_sub(yl);
+    if count < 0 {
+        return Ok(());
+    }
+    if x < 0 || x >= SCREENWIDTH || yl < 0 || yh >= SCREENHEIGHT {
+        return Err(format!("R_DrawFuzzColumn: {} to {} at {}", yl, yh, x));
+    }
+    let d: i32 = if v.detailshift != 0 { 2 } else { 1 };
+    let mut y = yl;
+    while y <= yh {
+        let below = if *fuzzpos < 50 { FUZZTABLE[*fuzzpos] } else { true };
+        let off: i64 = if below { SCREENWIDTH as i64 } else { -(SCREENWIDTH as i64) };
+        let mut k: i32 = 0;
+        while k < d {
+            let idx = screen_index(v, x, y, k);
+            let c = get(screen, idx.wrapping_add(off));
+            put(screen, idx, cmap(colormaps, 6, c));
+            k += 1;
+        }
+        *fuzzpos = if *fuzzpos >= 49 { 0 } else { *fuzzpos + 1 };
+        y += 1;
+    }
+    Ok(())
+}
+
+/// R_DrawSpan / R_DrawSpanLow (spec 09 §6.2, 13 #16): row y, columns x1..x2.
+pub fn draw_span(v: &View, colormaps: &[u8], screen: &mut [u8], flat: &[u8], colormap: i32, y: i32, x1: i32, x2: i32, xfrac: i32, yfrac: i32, xstep: i32, ystep: i32) -> Result<(), String> {
+    if x2 < x1 || x1 < 0 || x2 >= SCREENWIDTH || y < 0 || y > SCREENHEIGHT {
+        return Err(format!("R_DrawSpan: {} to {} at {}", x1, x2, y));
+    }
+    let mut position: u32 = ((xfrac.wrapping_shl(10).cast_unsigned()) & 0xffff_0000) | ((yfrac >> 6).cast_unsigned() & 0xffff);
+    let step: u32 = ((xstep.wrapping_shl(10).cast_unsigned()) & 0xffff_0000) | ((ystep >> 6).cast_unsigned() & 0xffff);
+    let d: i32 = if v.detailshift != 0 { 2 } else { 1 };
+    let mut x = x1;
+    while x <= x2 {
+        let ytemp = (position >> 4) & 0x0fc0;
+        let xtemp = position >> 26;
+        let spot = (xtemp | ytemp) as usize;
+        let c = match flat.get(spot) {
+            Some(b) => *b,
+            None => 0,
+        };
+        let c2 = cmap(colormaps, colormap, c);
+        let mut k: i32 = 0;
+        while k < d {
+            put(screen, screen_index(v, x, y, k), c2);
+            k += 1;
+        }
+        position = position.wrapping_add(step);
+        x += 1;
+    }
+    Ok(())
+}
+
+/// R_DrawMaskedColumn (spec 09 §8.3): the strips of a column that starts at `colstart` in `data`.
+/// Strips whose head lies at or after `limit` aren't read. `colormap` −1 draws a shadow.
+pub fn draw_masked_column(
+    v: &View,
+    colormaps: &[u8],
+    screen: &mut [u8],
+    fuzzpos: &mut usize,
+    data: &[u8],
+    colstart: i64,
+    limit: i64,
+    x: i32,
+    floorclip: i32,
+    ceilingclip: i32,
+    sprtopscreen: i32,
+    spryscale: i32,
+    texturemid: i32,
+    iscale: i32,
+    colormap: i32,
+    translation: i32,
+) -> Result<(), String> {
+    let mut pos = colstart;
+    let mut guard: i32 = 0;
+    while guard < 4096 {
+        guard += 1;
+        if pos < 0 || pos >= limit {
+            break;
+        }
+        let topdelta = byte_at(data, pos);
+        if topdelta == 0xff {
+            break;
+        }
+        let length = byte_at(data, pos.wrapping_add(1)) as i32;
+        let topscreen = sprtopscreen.wrapping_add(spryscale.wrapping_mul(topdelta as i32));
+        let bottomscreen = topscreen.wrapping_add(spryscale.wrapping_mul(length));
+        let mut yl = (topscreen.wrapping_add(65535)) >> 16;
+        let mut yh = (bottomscreen.wrapping_sub(1)) >> 16;
+        if yh >= floorclip {
+            yh = floorclip.wrapping_sub(1);
+        }
+        if yl <= ceilingclip {
+            yl = ceilingclip.wrapping_add(1);
+        }
+        if yl <= yh {
+            if colormap < 0 {
+                draw_fuzz_column(v, colormaps, screen, fuzzpos, x, yl, yh)?;
+            } else {
+                let p = ColParams {
+                    x,
+                    yl,
+                    yh,
+                    colormap,
+                    texturemid: texturemid.wrapping_sub((topdelta as i32) << 16),
+                    iscale,
+                    translation,
+                };
+                draw_column(v, colormaps, screen, ColSrc { data, base: pos.wrapping_add(3) }, p)?;
+            }
+        }
+        pos = pos.wrapping_add(length as i64).wrapping_add(4);
+    }
+    Ok(())
+}

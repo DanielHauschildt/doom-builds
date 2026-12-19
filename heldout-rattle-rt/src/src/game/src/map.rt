@@ -1,0 +1,955 @@
+//! Position checks, moves, sliding, aiming, shots, use, blasts, moving sectors (spec chapter 05). OWNER: agent A.
+use crate::maputl::*;
+use crate::world::*;
+use fixed::{approx_distance, cos_angle, fine_index, finecosine, finesine, fixed_mul, point_to_angle, point_to_angle2, sin_angle, ANG180, ANGLETOFINESHIFT, FRACBITS, FRACUNIT};
+use info::things::{MT_BARON, MT_BLOOD, MT_CYBERDEMON, MT_HELL_KNIGHT, MT_PLAYER, MT_SPIDER_MASTERMIND};
+
+// ---------------------------------------------------------------------------------------------
+// Position check (spec 05 §3).
+
+/// Touching another object (spec 05 §3.2).
+fn pit_check_thing(w: &mut World, thing: u32) -> bool {
+    let (tflags, tx, ty, tr, tz, th, tkind) = {
+        let m = w.mo(thing);
+        (m.flags, m.x, m.y, m.radius, m.z, m.height, m.kind)
+    };
+    if tflags & (MF_SOLID | MF_SPECIAL | MF_SHOOTABLE) == 0 {
+        return true;
+    }
+    let me = w.tmthing;
+    let (mflags, mr, mz, mh, mkind, mtarget) = {
+        let m = w.mo(me);
+        (m.flags, m.radius, m.z, m.height, m.kind, m.target)
+    };
+    let blockdist = tr.wrapping_add(mr);
+    if tx.wrapping_sub(w.tmx).wrapping_abs() >= blockdist || ty.wrapping_sub(w.tmy).wrapping_abs() >= blockdist {
+        return true;
+    }
+    if thing == me {
+        return true;
+    }
+    if mflags & MF_SKULLFLY != 0 {
+        let r = w.p_random();
+        let dmg = (r.wrapping_rem(8) + 1).wrapping_mul(w.mobjinfo(mkind).damage);
+        crate::inter::p_damage_mobj(w, thing, me, me, dmg);
+        // The checked object may have changed (spec 05 §0.2).
+        let cur = w.tmthing;
+        let spawn = w.mobjinfo(w.mo(cur).kind).spawnstate as usize;
+        {
+            let m = w.mo_mut(cur);
+            m.flags &= !MF_SKULLFLY;
+            m.momx = 0;
+            m.momy = 0;
+            m.momz = 0;
+        }
+        crate::mobj::p_set_mobj_state(w, cur, spawn);
+        return false;
+    }
+    if mflags & MF_MISSILE != 0 {
+        if mz > tz.wrapping_add(th) {
+            return true;
+        }
+        if mz.wrapping_add(mh) < tz {
+            return true;
+        }
+        if mtarget != NONE {
+            let skind = w.mo(mtarget).kind;
+            if skind == tkind || (skind == MT_HELL_KNIGHT && tkind == MT_BARON) || (skind == MT_BARON && tkind == MT_HELL_KNIGHT) {
+                if thing == mtarget {
+                    return true;
+                }
+                if tkind != MT_PLAYER {
+                    return false;
+                }
+            }
+        }
+        if tflags & MF_SHOOTABLE == 0 {
+            return tflags & MF_SOLID == 0;
+        }
+        let r = w.p_random();
+        let dmg = (r.wrapping_rem(8) + 1).wrapping_mul(w.mobjinfo(mkind).damage);
+        crate::inter::p_damage_mobj(w, thing, me, mtarget, dmg);
+        return false;
+    }
+    if tflags & MF_SPECIAL != 0 {
+        let solid = tflags & MF_SOLID != 0;
+        if w.tmflags & MF_PICKUP != 0 {
+            crate::inter::p_touch_special_thing(w, thing, me);
+        }
+        return !solid;
+    }
+    tflags & MF_SOLID == 0
+}
+
+/// Records a touched special line, with the overflow emulation of spec 05 §14.1.
+fn add_spechit(w: &mut World, ld: u32) {
+    let n = if w.numspechit < 0 { 0usize } else { w.numspechit as usize };
+    if n < w.spechit.len() {
+        w.spechit[n] = ld;
+    } else {
+        w.spechit.push(ld);
+    }
+    w.numspechit = w.numspechit.wrapping_add(1);
+    let count = w.numspechit;
+    if count > 8 {
+        let addr = 0x01C0_9C98i32.wrapping_add(ld.cast_signed().wrapping_mul(62));
+        if count == 9 {
+            w.tmbbox[BOXTOP] = addr;
+        } else if count == 10 {
+            w.tmbbox[BOXBOTTOM] = addr;
+        } else if count == 11 {
+            w.tmbbox[BOXLEFT] = addr;
+        } else if count == 12 {
+            w.tmbbox[BOXRIGHT] = addr;
+        } else if count == 13 {
+            w.crushchange = true;
+        } else if count == 14 {
+            // The value written is never 0, so the mark "doesn't fit" is set (spec 13 §13.2 #4).
+            w.nofit = true;
+        }
+    }
+}
+
+/// Touching a line (spec 05 §3.3).
+fn pit_check_line(w: &mut World, ld: u32) -> bool {
+    let (lb, back, flags, special) = {
+        let l = w.line(ld);
+        (l.bbox, l.backsector, l.flags, l.special)
+    };
+    let b = w.tmbbox;
+    if b[BOXRIGHT] <= lb[BOXLEFT] || b[BOXLEFT] >= lb[BOXRIGHT] || b[BOXTOP] <= lb[BOXBOTTOM] || b[BOXBOTTOM] >= lb[BOXTOP] {
+        return true;
+    }
+    if p_box_on_line_side(w, &b, ld) != -1 {
+        return true;
+    }
+    if back == NONE {
+        return false;
+    }
+    let (mflags, mplayer) = {
+        let m = w.mo(w.tmthing);
+        (m.flags, m.player)
+    };
+    if mflags & MF_MISSILE == 0 {
+        if flags & ML_BLOCKING != 0 {
+            return false;
+        }
+        if mplayer < 0 && flags & ML_BLOCKMONSTERS != 0 {
+            return false;
+        }
+    }
+    p_line_opening(w, ld);
+    if w.opentop < w.tmceilingz {
+        w.tmceilingz = w.opentop;
+        w.ceilingline = ld;
+    }
+    if w.openbottom > w.tmfloorz {
+        w.tmfloorz = w.openbottom;
+    }
+    if w.lowfloor < w.tmdropoffz {
+        w.tmdropoffz = w.lowfloor;
+    }
+    if special != 0 {
+        add_spechit(w, ld);
+    }
+    true
+}
+
+/// Step 1 of the position check (spec 05 §3.1) for `mo` at (x, y).
+fn check_setup(w: &mut World, mo: u32, x: i32, y: i32) {
+    let (flags, r) = {
+        let m = w.mo(mo);
+        (m.flags, m.radius)
+    };
+    w.tmthing = mo;
+    w.tmflags = flags;
+    w.tmx = x;
+    w.tmy = y;
+    w.tmbbox[BOXTOP] = y.wrapping_add(r);
+    w.tmbbox[BOXBOTTOM] = y.wrapping_sub(r);
+    w.tmbbox[BOXRIGHT] = x.wrapping_add(r);
+    w.tmbbox[BOXLEFT] = x.wrapping_sub(r);
+    let sec = sector_at(w, x, y);
+    let (f, c) = {
+        let s = w.sector(sec);
+        (s.floorheight, s.ceilingheight)
+    };
+    w.ceilingline = NONE;
+    w.tmfloorz = f;
+    w.tmdropoffz = f;
+    w.tmceilingz = c;
+    w.validcount = w.validcount.wrapping_add(1);
+    w.numspechit = 0;
+}
+
+/// Block range of the current square, widened by `extra` (spec 05 §3.1).
+fn block_range(w: &World, extra: i32) -> (i32, i32, i32, i32) {
+    let b = w.tmbbox;
+    let xl = b[BOXLEFT].wrapping_sub(w.bmaporgx).wrapping_sub(extra) >> MAPBLOCKSHIFT;
+    let xh = b[BOXRIGHT].wrapping_sub(w.bmaporgx).wrapping_add(extra) >> MAPBLOCKSHIFT;
+    let yl = b[BOXBOTTOM].wrapping_sub(w.bmaporgy).wrapping_sub(extra) >> MAPBLOCKSHIFT;
+    let yh = b[BOXTOP].wrapping_sub(w.bmaporgy).wrapping_add(extra) >> MAPBLOCKSHIFT;
+    (xl, xh, yl, yh)
+}
+
+/// Position check (spec 05 §3). True if the place is free.
+pub fn p_check_position(w: &mut World, mo: u32, x: i32, y: i32) -> bool {
+    check_setup(w, mo, x, y);
+    if w.tmflags & MF_NOCLIP != 0 {
+        return true;
+    }
+    let (xl, xh, yl, yh) = block_range(w, MAXRADIUS);
+    let mut bx = xl;
+    while bx <= xh {
+        let mut by = yl;
+        while by <= yh {
+            if !p_block_things_iterator(w, bx, by, pit_check_thing) {
+                return false;
+            }
+            by = by.wrapping_add(1);
+            if by == i32::MIN {
+                break;
+            }
+        }
+        bx = bx.wrapping_add(1);
+        if bx == i32::MIN {
+            break;
+        }
+    }
+    let (xl, xh, yl, yh) = block_range(w, 0);
+    let mut bx = xl;
+    while bx <= xh {
+        let mut by = yl;
+        while by <= yh {
+            if !p_block_lines_iterator(w, bx, by, pit_check_line) {
+                return false;
+            }
+            by = by.wrapping_add(1);
+            if by == i32::MIN {
+                break;
+            }
+        }
+        bx = bx.wrapping_add(1);
+        if bx == i32::MIN {
+            break;
+        }
+    }
+    true
+}
+
+// ---------------------------------------------------------------------------------------------
+// Moving (spec 05 §4).
+
+/// Attempts to move an object (spec 05 §4). True if it moved.
+pub fn p_try_move(w: &mut World, mo: u32, x: i32, y: i32) -> bool {
+    w.floatok = false;
+    if !p_check_position(w, mo, x, y) {
+        return false;
+    }
+    let (flags, height, z) = {
+        let m = w.mo(mo);
+        (m.flags, m.height, m.z)
+    };
+    if flags & MF_NOCLIP == 0 {
+        if w.tmceilingz.wrapping_sub(w.tmfloorz) < height {
+            return false;
+        }
+        w.floatok = true;
+        if flags & MF_TELEPORT == 0 && w.tmceilingz.wrapping_sub(z) < height {
+            return false;
+        }
+        if flags & MF_TELEPORT == 0 && w.tmfloorz.wrapping_sub(z) > 24 * FRACUNIT {
+            return false;
+        }
+        if flags & (MF_DROPOFF | MF_FLOAT) == 0 && w.tmfloorz.wrapping_sub(w.tmdropoffz) > 24 * FRACUNIT {
+            return false;
+        }
+    }
+    p_unset_thing_position(w, mo);
+    let (oldx, oldy) = {
+        let m = w.mo(mo);
+        (m.x, m.y)
+    };
+    let (fz, cz) = (w.tmfloorz, w.tmceilingz);
+    {
+        let m = w.mo_mut(mo);
+        m.floorz = fz;
+        m.ceilingz = cz;
+        m.x = x;
+        m.y = y;
+    }
+    p_set_thing_position(w, mo);
+    let flags = w.mo(mo).flags;
+    if flags & (MF_TELEPORT | MF_NOCLIP) == 0 {
+        while w.numspechit > 0 {
+            w.numspechit -= 1;
+            let ld = match w.spechit.get(w.numspechit as usize) {
+                Some(l) => *l,
+                None => break,
+            };
+            let (cx, cy) = {
+                let m = w.mo(mo);
+                (m.x, m.y)
+            };
+            let side = p_point_on_line_side(w, cx, cy, ld);
+            let oldside = p_point_on_line_side(w, oldx, oldy, ld);
+            if side != oldside {
+                if w.line(ld).special != 0 {
+                    crate::spec::p_cross_special_line(w, ld, oldside, mo);
+                }
+            }
+        }
+        w.numspechit = w.numspechit.wrapping_sub(1);
+    }
+    true
+}
+
+// ---------------------------------------------------------------------------------------------
+// Teleport placement (spec 05 §5).
+
+fn pit_stomp_thing(w: &mut World, thing: u32) -> bool {
+    let (flags, x, y, r) = {
+        let m = w.mo(thing);
+        (m.flags, m.x, m.y, m.radius)
+    };
+    if flags & MF_SHOOTABLE == 0 {
+        return true;
+    }
+    let me = w.tmthing;
+    let (mr, mplayer) = {
+        let m = w.mo(me);
+        (m.radius, m.player)
+    };
+    let blockdist = r.wrapping_add(mr);
+    if x.wrapping_sub(w.tmx).wrapping_abs() >= blockdist || y.wrapping_sub(w.tmy).wrapping_abs() >= blockdist {
+        return true;
+    }
+    if thing == me {
+        return true;
+    }
+    if mplayer < 0 && w.gamemap != 30 {
+        return false;
+    }
+    crate::inter::p_damage_mobj(w, thing, me, me, 10000);
+    true
+}
+
+/// Teleport placement (spec 05 §5). True if the object was placed.
+pub fn p_teleport_move(w: &mut World, mo: u32, x: i32, y: i32) -> bool {
+    check_setup(w, mo, x, y);
+    let (xl, xh, yl, yh) = block_range(w, MAXRADIUS);
+    let mut bx = xl;
+    while bx <= xh {
+        let mut by = yl;
+        while by <= yh {
+            if !p_block_things_iterator(w, bx, by, pit_stomp_thing) {
+                return false;
+            }
+            by = by.wrapping_add(1);
+            if by == i32::MIN {
+                break;
+            }
+        }
+        bx = bx.wrapping_add(1);
+        if bx == i32::MIN {
+            break;
+        }
+    }
+    p_unset_thing_position(w, mo);
+    let (fz, cz) = (w.tmfloorz, w.tmceilingz);
+    {
+        let m = w.mo_mut(mo);
+        m.floorz = fz;
+        m.ceilingz = cz;
+        m.x = x;
+        m.y = y;
+    }
+    p_set_thing_position(w, mo);
+    true
+}
+
+// ---------------------------------------------------------------------------------------------
+// Sliding (spec 05 §6).
+
+/// Follows one slide trace; updates the best sliding line.
+fn slide_trace(w: &mut World, x1: i32, y1: i32, x2: i32, y2: i32) {
+    let list = p_path_traverse(w, x1, y1, x2, y2, false);
+    let mo = w.slidemo;
+    let mut i: usize = 0;
+    while i < list.len() {
+        let ic = list[i];
+        i += 1;
+        if !ic.isaline {
+            continue;
+        }
+        let li = ic.d;
+        let blocking: bool;
+        if w.line(li).flags & ML_TWOSIDED == 0 {
+            let (x, y) = {
+                let m = w.mo(mo);
+                (m.x, m.y)
+            };
+            if p_point_on_line_side(w, x, y, li) != 0 {
+                continue;
+            }
+            blocking = true;
+        } else {
+            p_line_opening(w, li);
+            let (z, h) = {
+                let m = w.mo(mo);
+                (m.z, m.height)
+            };
+            blocking = w.openrange < h || w.opentop.wrapping_sub(z) < h || w.openbottom.wrapping_sub(z) > 24 * FRACUNIT;
+        }
+        if blocking {
+            if ic.frac < w.bestslidefrac {
+                w.secondslidefrac = w.bestslidefrac;
+                w.secondslideline = w.bestslideline;
+                w.bestslidefrac = ic.frac;
+                w.bestslideline = li;
+            }
+            return;
+        }
+    }
+}
+
+/// Turns the rest of the move along the wall (spec 05 §6 step 5).
+fn p_hit_slide_line(w: &mut World, ld: u32) {
+    let (slopetype, ldx, ldy) = {
+        let l = w.line(ld);
+        (l.slopetype, l.dx, l.dy)
+    };
+    if slopetype == ST_HORIZONTAL {
+        w.tmymove = 0;
+        return;
+    }
+    if slopetype == ST_VERTICAL {
+        w.tmxmove = 0;
+        return;
+    }
+    let (x, y) = {
+        let m = w.mo(w.slidemo);
+        (m.x, m.y)
+    };
+    let side = p_point_on_line_side(w, x, y, ld);
+    let mut lineangle = point_to_angle(ldx, ldy);
+    if side == 1 {
+        lineangle = lineangle.wrapping_add(ANG180);
+    }
+    let moveangle = point_to_angle(w.tmxmove, w.tmymove);
+    let mut deltaangle = moveangle.wrapping_sub(lineangle);
+    if deltaangle > ANG180 {
+        deltaangle = deltaangle.wrapping_add(ANG180);
+    }
+    let la = (lineangle >> ANGLETOFINESHIFT) as usize;
+    let da = (deltaangle >> ANGLETOFINESHIFT) as usize;
+    let movelen = approx_distance(w.tmxmove, w.tmymove);
+    let newlen = fixed_mul(movelen, finecosine(da));
+    w.tmxmove = fixed_mul(newlen, finecosine(la));
+    w.tmymove = fixed_mul(newlen, finesine(la));
+}
+
+/// Stairstep (spec 05 §6).
+fn stairstep(w: &mut World, mo: u32) {
+    let (x, y, mx, my) = {
+        let m = w.mo(mo);
+        (m.x, m.y, m.momx, m.momy)
+    };
+    if !p_try_move(w, mo, x, y.wrapping_add(my)) {
+        p_try_move(w, mo, x.wrapping_add(mx), y);
+    }
+}
+
+/// A player slides along a wall (spec 05 §6).
+pub fn p_slide_move(w: &mut World, mo: u32) {
+    w.slidemo = mo;
+    let mut hitcount: i32 = 0;
+    loop {
+        hitcount = hitcount.wrapping_add(1);
+        if hitcount == 3 {
+            stairstep(w, mo);
+            return;
+        }
+        let (x, y, r, mx, my) = {
+            let m = w.mo(mo);
+            (m.x, m.y, m.radius, m.momx, m.momy)
+        };
+        let (leadx, trailx) = if mx > 0 { (x.wrapping_add(r), x.wrapping_sub(r)) } else { (x.wrapping_sub(r), x.wrapping_add(r)) };
+        let (leady, traily) = if my > 0 { (y.wrapping_add(r), y.wrapping_sub(r)) } else { (y.wrapping_sub(r), y.wrapping_add(r)) };
+        w.bestslidefrac = FRACUNIT + 1;
+        slide_trace(w, leadx, leady, leadx.wrapping_add(mx), leady.wrapping_add(my));
+        slide_trace(w, trailx, leady, trailx.wrapping_add(mx), leady.wrapping_add(my));
+        slide_trace(w, leadx, traily, leadx.wrapping_add(mx), traily.wrapping_add(my));
+        if w.bestslidefrac == FRACUNIT + 1 {
+            stairstep(w, mo);
+            return;
+        }
+        w.bestslidefrac = w.bestslidefrac.wrapping_sub(0x800);
+        if w.bestslidefrac > 0 {
+            let (x, y, mx, my) = {
+                let m = w.mo(mo);
+                (m.x, m.y, m.momx, m.momy)
+            };
+            let newx = fixed_mul(mx, w.bestslidefrac);
+            let newy = fixed_mul(my, w.bestslidefrac);
+            if !p_try_move(w, mo, x.wrapping_add(newx), y.wrapping_add(newy)) {
+                stairstep(w, mo);
+                return;
+            }
+        }
+        let mut frac = FRACUNIT.wrapping_sub(w.bestslidefrac.wrapping_add(0x800));
+        if frac > FRACUNIT {
+            frac = FRACUNIT;
+        }
+        w.bestslidefrac = frac;
+        if frac <= 0 {
+            return;
+        }
+        let (mx, my) = {
+            let m = w.mo(mo);
+            (m.momx, m.momy)
+        };
+        w.tmxmove = fixed_mul(mx, frac);
+        w.tmymove = fixed_mul(my, frac);
+        let line = w.bestslideline;
+        p_hit_slide_line(w, line);
+        let (tx, ty) = (w.tmxmove, w.tmymove);
+        {
+            let m = w.mo_mut(mo);
+            m.momx = tx;
+            m.momy = ty;
+        }
+        let (x, y) = {
+            let m = w.mo(mo);
+            (m.x, m.y)
+        };
+        if p_try_move(w, mo, x.wrapping_add(tx), y.wrapping_add(ty)) {
+            return;
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Aiming (spec 05 §8) and shots (§9).
+
+/// Shooter position: x, y, z, height (spec 05 §8: none acts as an object at 0, 0, 0 of height 0).
+fn shooter_pos(w: &World, t1: u32) -> (i32, i32, i32, i32) {
+    if t1 == NONE {
+        return (0, 0, 0, 0);
+    }
+    let m = w.mo(t1);
+    (m.x, m.y, m.z, m.height)
+}
+
+/// End of a trace over `distance` along `angle` (spec 05 §8).
+fn trace_end(x: i32, y: i32, angle: u32, distance: i32) -> (i32, i32) {
+    let d = distance >> FRACBITS;
+    (x.wrapping_add(d.wrapping_mul(cos_angle(angle))), y.wrapping_add(d.wrapping_mul(sin_angle(angle))))
+}
+
+/// Slopes to the top and bottom of an object at a distance.
+fn thing_slopes(w: &World, th: u32, dist: i32) -> (i32, i32) {
+    let m = w.mo(th);
+    let top = fdiv(m.z.wrapping_add(m.height).wrapping_sub(w.shootz), dist);
+    let bottom = fdiv(m.z.wrapping_sub(w.shootz), dist);
+    (top, bottom)
+}
+
+/// Floors and ceilings of a line's two sectors; with no back side, both count as different.
+fn line_differs(w: &World, li: u32) -> (bool, bool) {
+    let l = w.line(li);
+    if l.backsector == NONE {
+        return (true, true);
+    }
+    let f = w.sector(l.frontsector);
+    let b = w.sector(l.backsector);
+    (f.floorheight != b.floorheight, f.ceilingheight != b.ceilingheight)
+}
+
+/// Aims (spec 05 §8); sets w.linetarget, w.attackrange; returns the slope.
+pub fn p_aim_line_attack(w: &mut World, t1: u32, angle: u32, distance: i32) -> i32 {
+    let (x, y, z, h) = shooter_pos(w, t1);
+    let (x2, y2) = trace_end(x, y, angle, distance);
+    w.shootthing = t1;
+    w.shootz = z.wrapping_add(h >> 1).wrapping_add(8 * FRACUNIT);
+    w.topslope = 40960;
+    w.bottomslope = -40960;
+    w.attackrange = distance;
+    w.linetarget = NONE;
+    let list = p_path_traverse(w, x, y, x2, y2, true);
+    let mut i: usize = 0;
+    while i < list.len() {
+        let ic = list[i];
+        i += 1;
+        if ic.isaline {
+            let li = ic.d;
+            if w.line(li).flags & ML_TWOSIDED == 0 {
+                break;
+            }
+            p_line_opening(w, li);
+            if w.openbottom >= w.opentop {
+                break;
+            }
+            let dist = fixed_mul(w.attackrange, ic.frac);
+            let (fd, cd) = line_differs(w, li);
+            if fd {
+                let slope = fdiv(w.openbottom.wrapping_sub(w.shootz), dist);
+                if slope > w.bottomslope {
+                    w.bottomslope = slope;
+                }
+            }
+            if cd {
+                let slope = fdiv(w.opentop.wrapping_sub(w.shootz), dist);
+                if slope < w.topslope {
+                    w.topslope = slope;
+                }
+            }
+            if w.topslope <= w.bottomslope {
+                break;
+            }
+            continue;
+        }
+        let th = ic.d;
+        if th == w.shootthing {
+            continue;
+        }
+        if w.mo(th).flags & MF_SHOOTABLE == 0 {
+            continue;
+        }
+        let dist = fixed_mul(w.attackrange, ic.frac);
+        let (mut top, mut bottom) = thing_slopes(w, th, dist);
+        if top < w.bottomslope {
+            continue;
+        }
+        if bottom > w.topslope {
+            continue;
+        }
+        if top > w.topslope {
+            top = w.topslope;
+        }
+        if bottom < w.bottomslope {
+            bottom = w.bottomslope;
+        }
+        w.aimslope = top.wrapping_add(bottom).wrapping_div(2);
+        w.linetarget = th;
+        break;
+    }
+    if w.linetarget != NONE {
+        return w.aimslope;
+    }
+    0
+}
+
+/// Hit point at fraction `frac` minus `back` units (spec 05 §9).
+fn hit_point(w: &World, frac: i32, back: i32) -> (i32, i32, i32) {
+    let f = frac.wrapping_sub(fdiv(back, w.attackrange));
+    let x = w.trace_x.wrapping_add(fixed_mul(w.trace_dx, f));
+    let y = w.trace_y.wrapping_add(fixed_mul(w.trace_dy, f));
+    let z = w.shootz.wrapping_add(fixed_mul(w.aimslope, fixed_mul(f, w.attackrange)));
+    (x, y, z)
+}
+
+/// A shot (spec 05 §9).
+pub fn p_line_attack(w: &mut World, t1: u32, angle: u32, distance: i32, slope: i32, damage: i32) {
+    let (x, y, z, h) = shooter_pos(w, t1);
+    let (x2, y2) = trace_end(x, y, angle, distance);
+    w.shootthing = t1;
+    w.la_damage = damage;
+    w.shootz = z.wrapping_add(h >> 1).wrapping_add(8 * FRACUNIT);
+    w.attackrange = distance;
+    w.aimslope = slope;
+    let list = p_path_traverse(w, x, y, x2, y2, true);
+    let mut i: usize = 0;
+    while i < list.len() {
+        let ic = list[i];
+        i += 1;
+        if ic.isaline {
+            let li = ic.d;
+            if w.line(li).special != 0 {
+                let st = w.shootthing;
+                crate::spec::p_shoot_special_line(w, st, li);
+            }
+            let mut hit = false;
+            if w.line(li).flags & ML_TWOSIDED == 0 {
+                hit = true;
+            } else {
+                p_line_opening(w, li);
+                let dist = fixed_mul(w.attackrange, ic.frac);
+                let (fd, cd) = line_differs(w, li);
+                if fd {
+                    let s = fdiv(w.openbottom.wrapping_sub(w.shootz), dist);
+                    if s > w.aimslope {
+                        hit = true;
+                    }
+                }
+                if !hit && cd {
+                    let s = fdiv(w.opentop.wrapping_sub(w.shootz), dist);
+                    if s < w.aimslope {
+                        hit = true;
+                    }
+                }
+            }
+            if !hit {
+                continue;
+            }
+            let (hx, hy, hz) = hit_point(w, ic.frac, 4 * FRACUNIT);
+            let (front, back) = {
+                let l = w.line(li);
+                (l.frontsector, l.backsector)
+            };
+            let sky = w.skyflatnum;
+            let (fpic, fceil) = {
+                let s = w.sector(front);
+                (s.ceilingpic, s.ceilingheight)
+            };
+            if fpic == sky {
+                if hz > fceil {
+                    return;
+                }
+                if back != NONE && w.sector(back).ceilingpic == sky {
+                    return;
+                }
+            }
+            crate::mobj::p_spawn_puff(w, hx, hy, hz);
+            return;
+        }
+        let th = ic.d;
+        if th == w.shootthing {
+            continue;
+        }
+        if w.mo(th).flags & MF_SHOOTABLE == 0 {
+            continue;
+        }
+        let dist = fixed_mul(w.attackrange, ic.frac);
+        let (top, bottom) = thing_slopes(w, th, dist);
+        if top < w.aimslope {
+            continue;
+        }
+        if bottom > w.aimslope {
+            continue;
+        }
+        let (hx, hy, hz) = hit_point(w, ic.frac, 10 * FRACUNIT);
+        if w.mo(th).flags & MF_NOBLOOD != 0 {
+            crate::mobj::p_spawn_puff(w, hx, hy, hz);
+        } else {
+            let d = w.la_damage;
+            crate::mobj::p_spawn_blood(w, hx, hy, hz, d);
+        }
+        if w.la_damage != 0 {
+            let (st, d) = (w.shootthing, w.la_damage);
+            crate::inter::p_damage_mobj(w, th, st, st, d);
+        }
+        return;
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Using (spec 05 §10).
+
+/// A player presses use (spec 05 §10).
+pub fn p_use_lines(w: &mut World, player: usize) {
+    let mo = w.player(player).mo;
+    if mo == NONE {
+        return;
+    }
+    w.usething = mo;
+    let (x, y, angle) = {
+        let m = w.mo(mo);
+        (m.x, m.y, m.angle)
+    };
+    let (x2, y2) = trace_end(x, y, angle, USERANGE);
+    let list = p_path_traverse(w, x, y, x2, y2, false);
+    let mut i: usize = 0;
+    while i < list.len() {
+        let ic = list[i];
+        i += 1;
+        if !ic.isaline {
+            continue;
+        }
+        let li = ic.d;
+        if w.line(li).special == 0 {
+            p_line_opening(w, li);
+            if w.openrange <= 0 {
+                let u = w.usething;
+                crate::snd::start_sound(w, crate::snd::SoundOrigin::Mobj(u), info::sounds::SFX_NOWAY);
+                return;
+            }
+            continue;
+        }
+        let u = w.usething;
+        let (ux, uy) = {
+            let m = w.mo(u);
+            (m.x, m.y)
+        };
+        let side = if p_point_on_line_side(w, ux, uy, li) == 1 { 1 } else { 0 };
+        crate::switch::p_use_special_line(w, u, li, side);
+        return;
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Blasts (spec 05 §11).
+
+fn pit_radius_attack(w: &mut World, thing: u32) -> bool {
+    let (flags, kind, x, y, r) = {
+        let m = w.mo(thing);
+        (m.flags, m.kind, m.x, m.y, m.radius)
+    };
+    if flags & MF_SHOOTABLE == 0 {
+        return true;
+    }
+    if kind == MT_CYBERDEMON || kind == MT_SPIDER_MASTERMIND {
+        return true;
+    }
+    let spot = w.bombspot;
+    let (sx, sy) = {
+        let m = w.mo(spot);
+        (m.x, m.y)
+    };
+    let dx = x.wrapping_sub(sx).wrapping_abs();
+    let dy = y.wrapping_sub(sy).wrapping_abs();
+    let mut dist = if dx > dy { dx } else { dy };
+    dist = dist.wrapping_sub(r) >> FRACBITS;
+    if dist < 0 {
+        dist = 0;
+    }
+    if dist >= w.bombdamage {
+        return true;
+    }
+    if crate::sight::p_check_sight(w, thing, spot) {
+        let (src, dmg) = (w.bombsource, w.bombdamage.wrapping_sub(dist));
+        crate::inter::p_damage_mobj(w, thing, spot, src, dmg);
+    }
+    true
+}
+
+/// A blast (spec 05 §11).
+pub fn p_radius_attack(w: &mut World, spot: u32, source: u32, damage: i32) {
+    let dist = damage.wrapping_shl(16);
+    let (x, y) = {
+        let m = w.mo(spot);
+        (m.x, m.y)
+    };
+    let yh = y.wrapping_add(dist).wrapping_sub(w.bmaporgy) >> MAPBLOCKSHIFT;
+    let yl = y.wrapping_sub(dist).wrapping_sub(w.bmaporgy) >> MAPBLOCKSHIFT;
+    let xh = x.wrapping_add(dist).wrapping_sub(w.bmaporgx) >> MAPBLOCKSHIFT;
+    let xl = x.wrapping_sub(dist).wrapping_sub(w.bmaporgx) >> MAPBLOCKSHIFT;
+    w.bombspot = spot;
+    w.bombsource = source;
+    w.bombdamage = damage;
+    let mut by = yl;
+    while by <= yh {
+        let mut bx = xl;
+        while bx <= xh {
+            p_block_things_iterator(w, bx, by, pit_radius_attack);
+            bx = bx.wrapping_add(1);
+            if bx == i32::MIN {
+                break;
+            }
+        }
+        by = by.wrapping_add(1);
+        if by == i32::MIN {
+            break;
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Floors and ceilings that move (spec 05 §12).
+
+/// Adjusts an object's heights; true if it fits.
+fn p_thing_height_clip(w: &mut World, thing: u32) -> bool {
+    let (x, y, z, fz) = {
+        let m = w.mo(thing);
+        (m.x, m.y, m.z, m.floorz)
+    };
+    let onfloor = z == fz;
+    p_check_position(w, thing, x, y);
+    let (tf, tc) = (w.tmfloorz, w.tmceilingz);
+    let m = w.mo_mut(thing);
+    m.floorz = tf;
+    m.ceilingz = tc;
+    if onfloor {
+        m.z = m.floorz;
+    } else if m.z.wrapping_add(m.height) > m.ceilingz {
+        m.z = m.ceilingz.wrapping_sub(m.height);
+    }
+    m.ceilingz.wrapping_sub(m.floorz) >= m.height
+}
+
+fn pit_change_sector(w: &mut World, thing: u32) -> bool {
+    if p_thing_height_clip(w, thing) {
+        return true;
+    }
+    let (health, flags) = {
+        let m = w.mo(thing);
+        (m.health, m.flags)
+    };
+    if health <= 0 {
+        crate::mobj::p_set_mobj_state(w, thing, info::states::S_CRUSHED_REMAINS);
+        let v12 = w.gameversion == GameVersion::V1_2;
+        let m = w.mo_mut(thing);
+        if !v12 {
+            m.flags &= !MF_SOLID;
+        }
+        m.height = 0;
+        m.radius = 0;
+        return true;
+    }
+    if flags & MF_DROPPED != 0 {
+        crate::mobj::p_remove_mobj(w, thing);
+        return true;
+    }
+    if flags & MF_SHOOTABLE == 0 {
+        return true;
+    }
+    w.nofit = true;
+    if w.crushchange && (w.leveltime & 3) == 0 {
+        crate::inter::p_damage_mobj(w, thing, NONE, NONE, 10);
+        let (x, y, z, h) = {
+            let m = w.mo(thing);
+            (m.x, m.y, m.z, m.height)
+        };
+        let mo = crate::mobj::p_spawn_mobj(w, x, y, z.wrapping_add(h.wrapping_div(2)), MT_BLOOD);
+        let mx = spread(w, 12);
+        w.mo_mut(mo).momx = mx;
+        let my = spread(w, 12);
+        w.mo_mut(mo).momy = my;
+    }
+    true
+}
+
+/// After a floor or ceiling moved (spec 05 §12). Returns true if something doesn't fit.
+pub fn p_change_sector(w: &mut World, sector: u32, crunch: bool) -> bool {
+    w.nofit = false;
+    w.crushchange = crunch;
+    let bb = w.sector(sector).blockbox;
+    let mut x = bb[BOXLEFT];
+    while x <= bb[BOXRIGHT] {
+        let mut y = bb[BOXBOTTOM];
+        while y <= bb[BOXTOP] {
+            p_block_things_iterator(w, x, y, pit_change_sector);
+            y = y.wrapping_add(1);
+            if y == i32::MIN {
+                break;
+            }
+        }
+        x = x.wrapping_add(1);
+        if x == i32::MIN {
+            break;
+        }
+    }
+    w.nofit
+}
+
+/// Angle from one object to another.
+pub fn angle_to(w: &World, from: u32, to: u32) -> u32 {
+    let a = w.mo(from);
+    let b = w.mo(to);
+    point_to_angle2(a.x, a.y, b.x, b.y)
+}
+
+/// Unused helper kept so that `fine_index` stays imported for callers.
+pub fn fine(angle: u32) -> usize {
+    fine_index(angle)
+}

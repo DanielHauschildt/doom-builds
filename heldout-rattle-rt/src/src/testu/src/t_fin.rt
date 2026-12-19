@@ -1,0 +1,95 @@
+//! Finale tests: texts, end pictures, the bunny scroller, the cast.
+
+use crate::common;
+use game::world::GameMode;
+
+fn draw(ui: &mut ui::Ui, w: &mut game::world::World, wad: &game::wad::Wad, scr: &mut Vec<u8>, name: &str) {
+    match ui.f_drawer(w, scr) {
+        Ok(()) => {}
+        Err(e) => println!("f_drawer {}: {}", name, e),
+    }
+    common::write_bmp(wad, scr, &format!("/tmp/ui_fin_{}.bmp", name));
+}
+
+fn tick(ui: &mut ui::Ui, w: &mut game::world::World, n: i32) {
+    let mut i = 0;
+    while i < n {
+        ui.f_ticker(w);
+        i += 1;
+    }
+}
+
+pub fn run() {
+    let (wad, mut w) = common::load("freedoom1.wad");
+    let mut ui = match ui::Ui::new(&wad, &w) {
+        Ok(u) => u,
+        Err(e) => {
+            println!("Ui::new: {}", e);
+            return;
+        }
+    };
+    let mut scr = ui::video::new_screen();
+    let mut ep: i32 = 1;
+    while ep <= 4 {
+        w.gameepisode = ep;
+        w.gamemap = 8;
+        ui.f_start_finale(&mut w);
+        tick(&mut ui, &mut w, 400);
+        draw(&mut ui, &mut w, &wad, &mut scr, &format!("e{}_text", ep));
+        tick(&mut ui, &mut w, 3000);
+        println!("e{} stage {} count {} requests {}", ep, ui.fin.stage, ui.fin.count, ui.requests.len());
+        if ep != 3 {
+            draw(&mut ui, &mut w, &wad, &mut scr, &format!("e{}_end", ep));
+        }
+        ep += 1;
+    }
+    // The bunny scroller at several clocks.
+    w.gameepisode = 3;
+    ui.f_start_finale(&mut w);
+    while ui.fin.stage == 0 {
+        ui.f_ticker(&mut w);
+    }
+    let clocks = [100, 400, 600, 900, 1150, 1250];
+    for c in clocks.iter() {
+        while ui.fin.count < *c {
+            ui.f_ticker(&mut w);
+        }
+        draw(&mut ui, &mut w, &wad, &mut scr, &format!("bunny_{}", c));
+    }
+
+    let (wad2, mut w2) = common::load("freedoom2.wad");
+    w2.gamemode = GameMode::Commercial;
+    let mut ui2 = match ui::Ui::new(&wad2, &w2) {
+        Ok(u) => u,
+        Err(e) => {
+            println!("Ui::new 2: {}", e);
+            return;
+        }
+    };
+    w2.gamemap = 6;
+    ui2.f_start_finale(&mut w2);
+    tick(&mut ui2, &mut w2, 2000);
+    draw(&mut ui2, &mut w2, &wad2, &mut scr, "map06");
+    w2.players[0].cmd.buttons = 1;
+    tick(&mut ui2, &mut w2, 1);
+    println!("map06 after button: requests {}", ui2.requests.len());
+    w2.players[0].cmd.buttons = 0;
+    w2.gamemap = 30;
+    ui2.f_start_finale(&mut w2);
+    tick(&mut ui2, &mut w2, 60);
+    w2.players[0].cmd.buttons = 1;
+    tick(&mut ui2, &mut w2, 1);
+    w2.players[0].cmd.buttons = 0;
+    println!("cast stage {} castnum {} state {}", ui2.fin.stage, ui2.fin.castnum, ui2.fin.caststate);
+    draw(&mut ui2, &mut w2, &wad2, &mut scr, "cast0");
+    let mut k = 0;
+    while k < 17 {
+        tick(&mut ui2, &mut w2, 40);
+        let used = ui2.f_responder(&mut w2, &ui::Event::KeyDown(32));
+        tick(&mut ui2, &mut w2, 5);
+        draw(&mut ui2, &mut w2, &wad2, &mut scr, &format!("cast_{}", k));
+        tick(&mut ui2, &mut w2, 200);
+        println!("cast {} used {} castnum {}", k, used, ui2.fin.castnum);
+        k += 1;
+    }
+}

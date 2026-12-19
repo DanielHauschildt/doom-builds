@@ -1,0 +1,255 @@
+//! The player's tic (spec chapter 04 §9). OWNER: agent A.
+use crate::maputl::*;
+use crate::world::*;
+use fixed::{cos_angle, finesine, fixed_mul, point_to_angle2, sin_angle, ANG180, ANG90, FRACUNIT};
+use info::states::{S_PLAYER, S_PLAYER_CHASE_1};
+
+const MAXBOB: i32 = 0x10_0000;
+const ANG5: u32 = 0x038E_38E3;
+
+/// Adds a push along an angle to an object's momentum.
+fn p_thrust(w: &mut World, mo: u32, angle: u32, mv: i32) {
+    let m = w.mo_mut(mo);
+    m.momx = m.momx.wrapping_add(fixed_mul(mv, cos_angle(angle)));
+    m.momy = m.momy.wrapping_add(fixed_mul(mv, sin_angle(angle)));
+}
+
+/// Eye height and bob (spec 04 §9.4).
+pub fn p_calc_height(w: &mut World, p: usize) {
+    let mo = w.player(p).mo;
+    let (momx, momy, z, ceilingz) = {
+        let m = w.mo(mo);
+        (m.momx, m.momy, m.z, m.ceilingz)
+    };
+    let onground = w.onground;
+    let lt = w.leveltime;
+    let pl = w.player_mut(p);
+    pl.bob = fixed_mul(momx, momx).wrapping_add(fixed_mul(momy, momy));
+    pl.bob >>= 2;
+    if pl.bob > MAXBOB {
+        pl.bob = MAXBOB;
+    }
+    if pl.cheats & CF_NOMOMENTUM != 0 || !onground {
+        pl.viewz = z.wrapping_add(pl.viewheight);
+        return;
+    }
+    let angle = (409i32.wrapping_mul(lt).cast_unsigned() & 8191) as usize;
+    let bob = fixed_mul(pl.bob.wrapping_div(2), finesine(angle));
+    if pl.playerstate == PST_LIVE {
+        pl.viewheight = pl.viewheight.wrapping_add(pl.deltaviewheight);
+        if pl.viewheight > VIEWHEIGHT {
+            pl.viewheight = VIEWHEIGHT;
+            pl.deltaviewheight = 0;
+        }
+        if pl.viewheight < VIEWHEIGHT / 2 {
+            pl.viewheight = VIEWHEIGHT / 2;
+            if pl.deltaviewheight <= 0 {
+                pl.deltaviewheight = 1;
+            }
+        }
+        if pl.deltaviewheight != 0 {
+            pl.deltaviewheight = pl.deltaviewheight.wrapping_add(FRACUNIT / 4);
+            if pl.deltaviewheight == 0 {
+                pl.deltaviewheight = 1;
+            }
+        }
+    }
+    pl.viewz = z.wrapping_add(pl.viewheight).wrapping_add(bob);
+    let lim = ceilingz.wrapping_sub(4 * FRACUNIT);
+    if pl.viewz > lim {
+        pl.viewz = lim;
+    }
+}
+
+/// Walking (spec 04 §9.3).
+fn p_move_player(w: &mut World, p: usize) {
+    let mo = w.player(p).mo;
+    let cmd = w.player(p).cmd;
+    let angle = {
+        let m = w.mo_mut(mo);
+        m.angle = m.angle.wrapping_add((cmd.angleturn as i32).wrapping_shl(16).cast_unsigned());
+        m.angle
+    };
+    let (z, floorz) = {
+        let m = w.mo(mo);
+        (m.z, m.floorz)
+    };
+    w.onground = z <= floorz;
+    if cmd.forwardmove != 0 && w.onground {
+        p_thrust(w, mo, angle, (cmd.forwardmove as i32).wrapping_mul(2048));
+    }
+    if cmd.sidemove != 0 && w.onground {
+        p_thrust(w, mo, angle.wrapping_sub(ANG90), (cmd.sidemove as i32).wrapping_mul(2048));
+    }
+    if (cmd.forwardmove != 0 || cmd.sidemove != 0) && w.mo(mo).state == S_PLAYER {
+        crate::mobj::p_set_mobj_state(w, mo, S_PLAYER_CHASE_1);
+    }
+}
+
+/// A dead player's tic (spec 04 §9.6).
+fn p_death_think(w: &mut World, p: usize) {
+    crate::pspr::p_move_psprites(w, p);
+    {
+        let pl = w.player_mut(p);
+        if pl.viewheight > 6 * FRACUNIT {
+            pl.viewheight = pl.viewheight.wrapping_sub(FRACUNIT);
+        }
+        if pl.viewheight < 6 * FRACUNIT {
+            pl.viewheight = 6 * FRACUNIT;
+        }
+        pl.deltaviewheight = 0;
+    }
+    let mo = w.player(p).mo;
+    let (z, floorz) = {
+        let m = w.mo(mo);
+        (m.z, m.floorz)
+    };
+    w.onground = z <= floorz;
+    p_calc_height(w, p);
+    let attacker = w.player(p).attacker;
+    if attacker != NONE && attacker != mo {
+        let (x, y, own) = {
+            let m = w.mo(mo);
+            (m.x, m.y, m.angle)
+        };
+        let (ax, ay) = {
+            let m = w.mo(attacker);
+            (m.x, m.y)
+        };
+        let angle = point_to_angle2(x, y, ax, ay);
+        let delta = angle.wrapping_sub(own);
+        if delta < ANG5 || delta > 0u32.wrapping_sub(ANG5) {
+            w.mo_mut(mo).angle = angle;
+            let pl = w.player_mut(p);
+            if pl.damagecount != 0 {
+                pl.damagecount = pl.damagecount.wrapping_sub(1);
+            }
+        } else if delta < ANG180 {
+            w.mo_mut(mo).angle = own.wrapping_add(ANG5);
+        } else {
+            w.mo_mut(mo).angle = own.wrapping_sub(ANG5);
+        }
+    } else {
+        let pl = w.player_mut(p);
+        if pl.damagecount != 0 {
+            pl.damagecount = pl.damagecount.wrapping_sub(1);
+        }
+    }
+    if w.player(p).cmd.buttons & BT_USE != 0 {
+        w.player_mut(p).playerstate = PST_REBORN;
+    }
+}
+
+/// A player's tic (spec 04 §9.2).
+pub fn p_player_think(w: &mut World, p: usize) {
+    let mo = w.player(p).mo;
+    if mo == NONE {
+        return;
+    }
+    let cheats = w.player(p).cheats;
+    {
+        let m = w.mo_mut(mo);
+        if cheats & CF_NOCLIP != 0 {
+            m.flags |= MF_NOCLIP;
+        } else {
+            m.flags &= !MF_NOCLIP;
+        }
+    }
+    if w.mo(mo).flags & MF_JUSTATTACKED != 0 {
+        {
+            let c = &mut w.player_mut(p).cmd;
+            c.angleturn = 0;
+            c.forwardmove = 100;
+            c.sidemove = 0;
+        }
+        w.mo_mut(mo).flags &= !MF_JUSTATTACKED;
+    }
+    if w.player(p).playerstate == PST_DEAD {
+        p_death_think(w, p);
+        return;
+    }
+    if w.mo(mo).reactiontime != 0 {
+        let m = w.mo_mut(mo);
+        m.reactiontime = m.reactiontime.wrapping_sub(1);
+    } else {
+        p_move_player(w, p);
+    }
+    p_calc_height(w, p);
+    let mo = w.player(p).mo;
+    let sec = mobj_sector(w, mo);
+    if w.sector(sec).special != 0 {
+        crate::spec::p_player_in_special_sector(w, p);
+    }
+    if w.player(p).cmd.buttons & BT_SPECIAL != 0 {
+        w.player_mut(p).cmd.buttons = 0;
+    }
+    let buttons = w.player(p).cmd.buttons;
+    if buttons & BT_CHANGE != 0 {
+        let mut nw = ((buttons & BT_WEAPONMASK) >> BT_WEAPONSHIFT) as usize;
+        let commercial = w.gamemode == GameMode::Commercial;
+        let shareware = w.gamemode == GameMode::Shareware;
+        let pl = w.player_mut(p);
+        if nw == WP_FIST && pl.weaponowned[WP_CHAINSAW] && !(pl.readyweapon == WP_CHAINSAW && pl.powers[PW_STRENGTH] != 0) {
+            nw = WP_CHAINSAW;
+        }
+        if commercial && nw == WP_SHOTGUN && pl.weaponowned[WP_SUPERSHOTGUN] && pl.readyweapon != WP_SUPERSHOTGUN {
+            nw = WP_SUPERSHOTGUN;
+        }
+        if nw < NUMWEAPONS && pl.weaponowned[nw] && nw != pl.readyweapon {
+            if (nw != WP_PLASMA && nw != WP_BFG) || !shareware {
+                pl.pendingweapon = nw;
+            }
+        }
+    }
+    if buttons & BT_USE != 0 {
+        if !w.player(p).usedown {
+            crate::map::p_use_lines(w, p);
+            w.player_mut(p).usedown = true;
+        }
+    } else {
+        w.player_mut(p).usedown = false;
+    }
+    crate::pspr::p_move_psprites(w, p);
+    let mo = w.player(p).mo;
+    let lose_shadow = {
+        let pl = w.player_mut(p);
+        if pl.powers[PW_STRENGTH] != 0 {
+            pl.powers[PW_STRENGTH] = pl.powers[PW_STRENGTH].wrapping_add(1);
+        }
+        if pl.powers[PW_INVULNERABILITY] != 0 {
+            pl.powers[PW_INVULNERABILITY] = pl.powers[PW_INVULNERABILITY].wrapping_sub(1);
+        }
+        let mut lose = false;
+        if pl.powers[PW_INVISIBILITY] != 0 {
+            pl.powers[PW_INVISIBILITY] = pl.powers[PW_INVISIBILITY].wrapping_sub(1);
+            if pl.powers[PW_INVISIBILITY] == 0 {
+                lose = true;
+            }
+        }
+        if pl.powers[PW_INFRARED] != 0 {
+            pl.powers[PW_INFRARED] = pl.powers[PW_INFRARED].wrapping_sub(1);
+        }
+        if pl.powers[PW_IRONFEET] != 0 {
+            pl.powers[PW_IRONFEET] = pl.powers[PW_IRONFEET].wrapping_sub(1);
+        }
+        if pl.damagecount != 0 {
+            pl.damagecount = pl.damagecount.wrapping_sub(1);
+        }
+        if pl.bonuscount != 0 {
+            pl.bonuscount = pl.bonuscount.wrapping_sub(1);
+        }
+        let inv = pl.powers[PW_INVULNERABILITY];
+        let ir = pl.powers[PW_INFRARED];
+        if inv != 0 {
+            pl.fixedcolormap = if inv > 4 * 32 || inv & 8 != 0 { 32 } else { 0 };
+        } else if ir != 0 {
+            pl.fixedcolormap = if ir > 4 * 32 || ir & 8 != 0 { 1 } else { 0 };
+        } else {
+            pl.fixedcolormap = 0;
+        }
+        lose
+    };
+    if lose_shadow && mo != NONE {
+        w.mo_mut(mo).flags &= !MF_SHADOW;
+    }
+}

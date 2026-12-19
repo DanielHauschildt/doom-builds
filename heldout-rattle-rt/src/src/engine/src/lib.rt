@@ -1,0 +1,124 @@
+//! The game loop (spec chapter 01): starting games and levels, the tic, pending changes, finishing
+//! levels, the title loop, and recordings (chapter 12).
+
+#![targets("x86_64-linux")]
+
+pub mod args;
+pub mod config;
+pub mod demo;
+pub mod display;
+pub mod flow;
+pub mod hooks;
+pub mod input;
+pub mod run;
+pub mod requests;
+pub mod saveg;
+pub mod startup;
+
+use args::Args;
+use game::level::GfxNames;
+use game::wad::Wad;
+use game::world::*;
+
+/// Everything of the running program except the platform layer.
+#[derive(Drop)]
+pub struct Engine {
+    pub w: World,
+    pub wad: Wad,
+    pub gfx: GfxNames,
+    pub args: Args,
+    pub ident: startup::Identity,
+
+    // New game wanted by the menu, a cheat or the command line (spec 01 §4.3).
+    pub d_skill: i32,
+    pub d_episode: i32,
+    pub d_map: i32,
+    /// Skill of the game before, for fast monsters (spec 01 §4.4). 0 at program start.
+    pub prev_skill: i32,
+
+    // Recordings (chapter 12).
+    pub defdemoname: String,
+    pub demobuffer: Vec<u8>,
+    pub demo_p: usize,
+    pub demoname: String,
+    pub demo_maxsize: usize,
+    pub singledemo: bool,
+    pub timingdemo: bool,
+    pub nodrawers: bool,
+    pub netdemo: bool,
+    pub solonet: bool,
+    pub demostarttic: i32,
+    /// Rest of the turn rounding while recording (spec 01 §2.5 step 14).
+    pub carry_turn: i32,
+    /// Set when the program must end: exit status and message.
+    pub quit: Option<(i32, String)>,
+
+    // Title loop (spec 01 §7).
+    pub advancedemo: bool,
+    pub demosequence: i32,
+    pub pagetic: i32,
+    pub pagename: String,
+
+    // Saving and loading (chapter 12).
+    pub savegameslot: i32,
+    pub savedescription: String,
+    pub loadgame_slot: i32,
+    pub savedir: String,
+
+    // Turbo (spec 01 §1.2) and its warning marks (§3.3).
+    pub forwardmove: [i32; 2],
+    pub sidemove: [i32; 2],
+    pub turbo_mark: [bool; MAXPLAYERS],
+
+    /// Commands made for this tic, by player (spec 01 §3.3).
+    pub netcmds: [TicCmd; MAXPLAYERS],
+    pub input: input::InputState,
+
+    /// The wipe must run before the next picture (spec 01 §4.2).
+    pub wipe_pending: bool,
+    /// The phase that the last picture showed (for the melt).
+    pub last_drawn_state: i32,
+    /// Status bar, messages, automap, menus, intermission, finale (chapter 10); made by `startup_systems`.
+    pub ui: Option<ui::Ui>,
+    /// The menu's quit waits 1.5 s for its sound (platform's business).
+    pub quit_wait: bool,
+    /// The settings file (spec 01 §8).
+    pub settings: config::Settings,
+    /// The 3D view (chapter 09) and the picture state; None with -nodraw.
+    pub rend: Option<render::Renderer>,
+    pub disp: Option<display::Display>,
+    /// A new view size asked for by the menu: (screenblocks, detail), applied before the next picture.
+    pub view_request: Option<(i32, i32)>,
+    /// -dup: one command for this many tics (01 §10.3), and how many uses are left.
+    pub ticdup: i32,
+    pub dup_left: i32,
+    /// Check values of the players (spec 01 §10.4): 128 per player, by command number.
+    pub consist: Vec<i16>,
+}
+
+impl Engine {
+    /// The text of a patched message.
+    pub fn text(&self, i: usize) -> String {
+        String::from(self.w.text(i))
+    }
+
+    /// Asks the program to end.
+    pub fn request_quit(&mut self, status: i32, msg: String) {
+        if self.quit.is_none() {
+            self.quit = Some((status, msg));
+        }
+    }
+}
+
+/// Par times in seconds (spec 01 §6.5).
+pub const PARS: [[i32; 10]; 4] = [
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 30, 75, 120, 90, 165, 180, 180, 30, 165],
+    [0, 90, 90, 90, 120, 90, 360, 240, 30, 170],
+    [0, 90, 45, 90, 150, 90, 90, 165, 30, 135],
+];
+
+pub const CPARS: [i32; 32] = [
+    30, 90, 120, 120, 90, 150, 120, 120, 270, 90, 210, 150, 150, 150, 210, 150, 420, 150, 210, 150, 240, 150, 180, 150, 150, 300, 330,
+    420, 300, 180, 120, 30,
+];

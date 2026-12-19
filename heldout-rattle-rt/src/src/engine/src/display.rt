@@ -1,0 +1,249 @@
+//! Drawing one picture (spec 10 §0.4, 09 §13, 09 §14): status bar, view, messages, border,
+//! pause sign, menu, and the screen melt.
+
+use crate::Engine;
+use game::world::*;
+
+pub const SCREEN_BYTES: usize = 320 * 200;
+
+/// State the display keeps from one picture to the next (D_Display's statics).
+#[derive(Drop)]
+pub struct Display {
+    pub screen: Vec<u8>,
+    /// The palette shown (0–13) and the playpal lump.
+    pub palette: usize,
+    pub playpal: Vec<u8>,
+    /// Phase of the last picture, as the melt sees it; "title page" before the first one.
+    pub wipegamestate: i32,
+    pub oldgamestate: i32,
+    pub menuactivestate: bool,
+    pub viewactivestate: bool,
+    pub inhelpscreensstate: bool,
+    pub fullscreen: bool,
+    /// A melt is running (the platform makes its steps with `melt_step`).
+    pub melting: bool,
+    /// Game tic of the previous picture, for the -devparm dots (09 §1.3).
+    pub lasttic: i32,
+}
+
+impl Display {
+    pub fn new(playpal: Vec<u8>) -> Display {
+        Display {
+            screen: vec![0u8; SCREEN_BYTES],
+            palette: 0,
+            playpal,
+            wipegamestate: GameState::DemoScreen as i32,
+            oldgamestate: -1,
+            menuactivestate: false,
+            viewactivestate: false,
+            inhelpscreensstate: false,
+            fullscreen: false,
+            melting: false,
+            lasttic: 0,
+        }
+    }
+}
+
+impl Engine {
+    /// Draws one picture into `disp.screen`. Returns true if this picture begins a melt: the
+    /// screen then shows the old picture, and the caller makes melt steps (`melt_step`) until done.
+    /// `real_melt` false (headless): the melt's 320 draws are made, but the new picture is kept.
+    pub fn display(&mut self, real_melt: bool) -> Result<bool, String> {
+        let mut disp = match self.disp.take() {
+            Some(d) => d,
+            None => return Ok(false),
+        };
+        let r = self.display_inner(&mut disp, real_melt);
+        self.disp = Some(disp);
+        r
+    }
+
+    fn display_inner(&mut self, d: &mut Display, real_melt: bool) -> Result<bool, String> {
+        let (mut rend, mut u) = match (self.rend.take(), self.ui.take()) {
+            (Some(r), Some(u)) => (r, u),
+            (r, u) => {
+                self.rend = r;
+                self.ui = u;
+                return Ok(false);
+            }
+        };
+        let res = self.draw_picture(d, &mut rend, &mut u, real_melt);
+        self.rend = Some(rend);
+        self.ui = Some(u);
+        res
+    }
+
+    fn draw_picture(&mut self, d: &mut Display, rend: &mut render::Renderer, u: &mut ui::Ui, real_melt: bool) -> Result<bool, String> {
+        let commercial = self.w.gamemode == GameMode::Commercial;
+        // 1. A changed view size.
+        if let Some((blocks, detail)) = self.view_request.take() {
+            rend.set_view_size(blocks, detail);
+        }
+        if rend.begin_display() {
+            d.oldgamestate = -1;
+            rend.fill_back_screen(commercial)?;
+        }
+        let gs = self.w.gamestate as i32;
+        let level = self.w.gamestate == GameState::Level;
+        // 2. The melt.
+        let wipe = gs != d.wipegamestate || self.wipe_pending;
+        self.wipe_pending = false;
+        if wipe {
+            u.wipe_start_screen(&d.screen);
+        }
+        let (vx, vy, vw, vh) = rend.view_rect();
+        let scr = &mut d.screen;
+        // 3. The strips behind the texts.
+        if level && self.w.gametic != 0 && !self.w.automapactive && vw != 320 {
+            let view = ui::ViewWindow { x: vx, y: vy, width: vw, height: vh, detailshift: rend.view.detailshift };
+            u.hu_erase(&self.w, scr, &rend.backscreen, &view);
+        }
+        // 4. The screen itself.
+        match self.w.gamestate {
+            GameState::Level => {
+                if self.w.gametic != 0 {
+                    if self.w.automapactive {
+                        u.am_drawer(&self.w, scr)?;
+                    }
+                    let mut redrawsbar = wipe || (vh != 200 && d.fullscreen);
+                    if d.inhelpscreensstate && !u.in_help_screens() {
+                        redrawsbar = true;
+                    }
+                    u.st_drawer(&self.w, scr, vh == 200, redrawsbar)?;
+                    d.fullscreen = vh == 200;
+                }
+            }
+            GameState::Intermission => u.wi_drawer(&self.w, scr)?,
+            GameState::Finale => u.f_drawer(&mut self.w, scr)?,
+            GameState::DemoScreen => u.d_page_drawer(scr, &self.pagename)?,
+        }
+        if let Some(p) = u.palette_change.take() {
+            if p >= 0 {
+                d.palette = p as usize;
+            }
+        }
+        if level && !self.w.automapactive && self.w.gametic != 0 {
+            let dp = self.w.displayplayer;
+            rend.render_player_view(&mut self.w, dp, scr)?;
+        }
+        if level && self.w.gametic != 0 {
+            u.hu_drawer(&self.w, scr)?;
+        }
+        // 5. Palette 0 for a new phase that isn't a level.
+        if gs != d.oldgamestate && !level {
+            d.palette = 0;
+        }
+        // First picture of the level phase.
+        if level && d.oldgamestate != GameState::Level as i32 {
+            d.viewactivestate = false;
+            rend.fill_back_screen(commercial)?;
+        }
+        // 6. The view border.
+        if level && !self.w.automapactive && vw != 320 {
+            let force = self.w.menuactive || d.menuactivestate || !d.viewactivestate;
+            rend.update_view_border(scr, force);
+        }
+        d.menuactivestate = self.w.menuactive;
+        d.viewactivestate = self.w.viewactive;
+        d.inhelpscreensstate = u.in_help_screens();
+        d.oldgamestate = gs;
+        d.wipegamestate = gs;
+        // 7. Pause sign.
+        if self.w.paused {
+            let y = if self.w.automapactive { 4 } else { vy.wrapping_add(4) };
+            u.draw_pause(scr, vx.wrapping_add((vw.wrapping_sub(68)) / 2), y)?;
+        }
+        // 8. Menu.
+        u.m_drawer(&self.w, scr)?;
+        // -devparm: one dot per tic since the last picture (09 §1.3).
+        if u.devparm {
+            let now = self.w.gametic;
+            render::border::draw_devparm_dots(scr, now.wrapping_sub(d.lasttic));
+            d.lasttic = now;
+        }
+        if !wipe {
+            return Ok(false);
+        }
+        // The melt: the 320 draws now; the old picture is shown again.
+        let newpic = if real_melt { Vec::new() } else { scr.clone() };
+        u.wipe_end_screen(&mut self.w, scr);
+        if real_melt {
+            d.melting = true;
+            return Ok(true);
+        }
+        let mut k = 0usize;
+        while k < scr.len() && k < newpic.len() {
+            scr[k] = newpic[k];
+            k += 1;
+        }
+        Ok(false)
+    }
+
+    /// One refresh during a melt: `tics` steps (at least one), then the menu on top.
+    /// Returns true when the melt is over.
+    pub fn melt_step(&mut self, tics: i32) -> Result<bool, String> {
+        let mut done = true;
+        if let (Some(d), Some(u)) = (self.disp.as_mut(), self.ui.as_mut()) {
+            done = u.wipe_do(&mut d.screen, tics);
+            u.m_drawer(&self.w, &mut d.screen)?;
+            if done {
+                d.melting = false;
+            }
+        }
+        Ok(done)
+    }
+
+    /// The picture as 24-bit colour (palette and gamma applied), top row first.
+    pub fn picture_rgb(&self) -> Vec<u8> {
+        match (self.disp.as_ref(), self.ui.as_ref()) {
+            (Some(d), Some(u)) => {
+                let mut g = [0u8; 256];
+                let level = if u.usegamma >= 0 && u.usegamma <= 4 { u.usegamma as usize } else { 0 };
+                let mut i = 0usize;
+                while i < 256 {
+                    g[i] = info::gamma_of(level, i);
+                    i += 1;
+                }
+                render::image::palette_to_rgb(&d.playpal, d.palette, &g, &d.screen)
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// The 768 bytes of the palette shown now, gamma applied (for the platform).
+    pub fn palette_rgb(&self) -> Vec<u8> {
+        let mut out = vec![0u8; 768];
+        if let (Some(d), Some(u)) = (self.disp.as_ref(), self.ui.as_ref()) {
+            let level = if u.usegamma >= 0 && u.usegamma <= 4 { u.usegamma as usize } else { 0 };
+            let base = d.palette.wrapping_mul(768);
+            let mut i = 0usize;
+            while i < 768 {
+                if let (Some(c), Some(o)) = (d.playpal.get(base.wrapping_add(i)), out.get_mut(i)) {
+                    *o = info::gamma_of(level, *c as usize);
+                }
+                i += 1;
+            }
+        }
+        out
+    }
+
+    /// Saves the screen to the first free file DOOM00.bmp … DOOM99.bmp in the current folder
+    /// (spec 01 §3.2; format, name and folder are free). Nothing is written without a picture.
+    #[unconfined]
+    pub fn save_screenshot(&self) {
+        let rgb = self.picture_rgb();
+        if rgb.len() == 0 {
+            return;
+        }
+        let mut i = 0i32;
+        while i < 100 {
+            let name = format!("DOOM{:02}.bmp", i);
+            if std::fs::metadata(&name).is_err() {
+                let bmp = render::image::bmp_bytes(&rgb, 320, 200);
+                let _ = std::fs::write(&name, &bmp);
+                return;
+            }
+            i += 1;
+        }
+    }
+}

@@ -1,0 +1,439 @@
+//! Tests of the sound crate and its glue (spec 11). Run: tools/build.sh tests && build/tests
+use game::snd;
+use game::wad::Wad;
+use game::world::{MapThing, Mobj, Tables, World, NONE};
+use sound::SoundOrigin;
+
+fn mobj(x: i32, y: i32, angle: u32) -> Mobj {
+    Mobj {
+        x, y, z: 0, snext: NONE, sprev: NONE, bnext: NONE, bprev: NONE, angle, sprite: 0, frame: 0,
+        subsector: 0, floorz: 0, ceilingz: 0, radius: 0, height: 0, momx: 0, momy: 0, momz: 0,
+        validcount: 0, kind: 0, tics: 0, state: 0, flags: 0, health: 0, movedir: 0, movecount: 0,
+        target: NONE, reactiontime: 0, threshold: 0, player: -1, lastlook: 0,
+        spawnpoint: MapThing::empty(), tracer: NONE, removed: false,
+    }
+}
+
+#[unconfined]
+fn show(w: &World, what: &str) {
+    print!("{:<28} rng={:3} |", what, w.display_rng.index);
+    for c in w.snd.channels.iter() {
+        if c.sfx == 0 {
+            print!(" --");
+        } else {
+            let o = match c.origin {
+                SoundOrigin::None => String::from("n"),
+                SoundOrigin::Mobj(i) => format!("m{}", i),
+                SoundOrigin::Sector(i) => format!("s{}", i),
+                SoundOrigin::Button(i) => format!("b{}", i),
+            };
+            print!(" {}:{}:v{}:d{}:p{}:{}/{}ms", info::sounds::SFX[c.sfx].name, o, c.volume, c.sep, c.pitch, c.elapsed_us / 1000, c.length_us / 1000);
+        }
+    }
+    println!("");
+}
+
+#[unconfined]
+fn main() {
+    let mut wad = Wad::new();
+    if let Err(e) = wad.add_file("/home/doombuild111/spec/iwads/freedoom2.wad") {
+        println!("{}", e);
+        return;
+    }
+    let mut w = World::new(Tables::new());
+    w.gamemode = game::world::GameMode::Commercial;
+    snd::snd_init(&mut w, &wad, false);
+    // Lump statistics.
+    let mut missing = 0;
+    let mut invalid = 0;
+    let mut i = 1;
+    while i < info::sounds::NUMSFX {
+        let d = &w.snd.sfx[i];
+        if !d.present { missing += 1; } else if d.samples.len() == 0 { invalid += 1; }
+        i += 1;
+    }
+    println!("sounds: missing {} invalid {} pistol rate {} samples {}", missing, invalid, w.snd.sfx[1].rate, w.snd.sfx[1].samples.len());
+
+    // Listener at (0,0) facing east (angle 0); object 0 is the listener.
+    w.mobjs.push(mobj(0, 0, 0));
+    w.players[0].mo = 0;
+    let u = 65536;
+    // Objects at various distances and directions.
+    let spots: [(i32, i32); 8] = [(100, 0), (0, 300), (0, -300), (700, 0), (1150, 0), (1190, 0), (1300, 0), (-600, 0)];
+    for s in spots.iter() {
+        w.mobjs.push(mobj(s.0 * u, s.1 * u, 0));
+    }
+    show(&w, "start");
+    snd::start_sound(&mut w, SoundOrigin::Mobj(0), info::sounds::SFX_PISTOL);
+    show(&w, "pistol from listener");
+    snd::start_sound(&mut w, SoundOrigin::Mobj(1), info::sounds::SFX_POSIT1);
+    show(&w, "posit1 at 100");
+    snd::start_sound(&mut w, SoundOrigin::Mobj(2), info::sounds::SFX_POPAIN);
+    show(&w, "popain left 300");
+    snd::start_sound(&mut w, SoundOrigin::Mobj(3), info::sounds::SFX_POPAIN);
+    show(&w, "popain right 300");
+    snd::start_sound(&mut w, SoundOrigin::Mobj(4), info::sounds::SFX_SHOTGN);
+    show(&w, "shotgn at 700");
+    snd::start_sound(&mut w, SoundOrigin::Mobj(5), info::sounds::SFX_SHOTGN);
+    show(&w, "shotgn at 1150");
+    snd::start_sound(&mut w, SoundOrigin::Mobj(6), info::sounds::SFX_SHOTGN);
+    show(&w, "shotgn at 1190 (inaudible)");
+    snd::start_sound(&mut w, SoundOrigin::Mobj(7), info::sounds::SFX_SHOTGN);
+    show(&w, "shotgn at 1300 (inaudible)");
+    snd::start_sound(&mut w, SoundOrigin::None, info::sounds::SFX_ITEMUP);
+    show(&w, "itemup nowhere (no draw)");
+    snd::start_sound(&mut w, SoundOrigin::Mobj(8), info::sounds::SFX_SAWIDL);
+    show(&w, "sawidl behind 600 (full)");
+    snd::start_sound(&mut w, SoundOrigin::Mobj(8), info::sounds::SFX_SAWFUL);
+    show(&w, "sawful replaces same source");
+    snd::start_sound(&mut w, SoundOrigin::None, info::sounds::SFX_TELEPT);
+    show(&w, "telept nowhere prio 32");
+    snd::start_sound(&mut w, SoundOrigin::None, info::sounds::SFX_SWTCHN);
+    show(&w, "swtchn replaces nowhere");
+    snd::start_sound(&mut w, SoundOrigin::Sector(0), info::sounds::SFX_STNMOV);
+    show(&w, "stnmov prio 119 (dropped)");
+    // Time passes: 10 tics, with updates.
+    let mut t = 0;
+    while t < 30 {
+        snd::sound_time(&mut w, snd::TIC_US);
+        // Object 4 walks away.
+        w.mobjs[4].x = w.mobjs[4].x.wrapping_add(20 * u);
+        snd::update_sounds(&mut w);
+        if t % 5 == 4 {
+            show(&w, &format!("after tic {}", t + 1));
+        }
+        t += 1;
+    }
+    // Map 8: far sounds stay at 15.
+    w.gamemap = 8;
+    snd::start_sound(&mut w, SoundOrigin::Mobj(7), info::sounds::SFX_SHOTGN);
+    show(&w, "map8: shotgn at 1300");
+    w.gamemap = 1;
+    snd::level_start(&mut w);
+    show(&w, "level start");
+    println!("music {} kind mus={} events {}", info::sounds::MUSIC_NAMES[w.snd.music.current], w.snd.music.kind == sound::music::TrackKind::Mus, w.snd.music.score.events.len());
+    let mut ev: Vec<sound::MidiEvent> = Vec::new();
+    w.snd.music_tick(1_000_000, &mut ev);
+    println!("midi events in first second: {}", ev.len());
+    let mut shown = 0;
+    for e in ev.iter() {
+        if shown < 8 {
+            print!(" {:02x} {} {}", e.status, e.data1, e.data2);
+            shown += 1;
+        }
+    }
+    println!("");
+
+    // Parse all music lumps.
+    let mut m = 1;
+    let mut ok = 0;
+    let mut midi = 0;
+    let mut bad = 0;
+    let mut absent = 0;
+    while m < info::sounds::NUMMUSIC {
+        if !w.snd.music_present[m] {
+            absent += 1;
+        } else {
+            let d = &w.snd.music_lumps[m];
+            if sound::mus::is_midi(d) {
+                midi += 1;
+            } else {
+                match sound::mus::parse_mus(d) {
+                    Ok(s) => {
+                        ok += 1;
+                        let mut conv = sound::mus::MidiConv::new();
+                        let f = sound::mus::to_midi_file(&s, &mut conv);
+                        if m < 4 || m == 33 {
+                            println!("D_{}: {} events, {} instruments, midi file {} bytes", info::sounds::MUSIC_NAMES[m], s.events.len(), s.instruments.len(), f.len());
+                        }
+                    }
+                    Err(e) => {
+                        bad += 1;
+                        println!("D_{}: invalid: {}", info::sounds::MUSIC_NAMES[m], e);
+                    }
+                }
+            }
+        }
+        m += 1;
+    }
+    println!("music: mus ok {} midi {} invalid {} absent {}", ok, midi, bad, absent);
+    // Play through every present track (looping off) to check the sequencer ends.
+    let mut m2 = 1;
+    let mut ended = 0;
+    while m2 < info::sounds::NUMMUSIC {
+        if w.snd.music_present[m2] {
+            w.snd.change_music(m2, false);
+            let mut secs = 0;
+            while !w.snd.music.finished && secs < 1000 {
+                let mut evs: Vec<sound::MidiEvent> = Vec::new();
+                w.snd.music_tick(1_000_000, &mut evs);
+                secs += 1;
+            }
+            if w.snd.music.finished { ended += 1; }
+        }
+        m2 += 1;
+    }
+    println!("tracks played to the end: {}", ended);
+    // A small MUS score made by hand (spec 11 §7).
+    let mus: [u8; 36] = [
+        77, 85, 83, 0x1a, 19, 0, 18, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0,
+        0x10, 60 | 0x80, 100,          // play note 60, volume 100, channel 0
+        0xC1, 3, 200, 0x81, 0x0C,      // channel 1: volume controller 200, wait 140
+        0x00, 60,                      // release note 60
+        0x9F, 36, 70,                  // percussion note 36 with the last volume, wait 70
+        0x20, 255,                     // bend 255
+        0x30, 11,                      // all notes off
+        0x60,                          // end
+    ];
+    match sound::mus::parse_mus(&mus) {
+        Ok(score) => {
+            let mut conv = sound::mus::MidiConv::new();
+            let mut evs: Vec<sound::MidiEvent> = Vec::new();
+            for e in score.events.iter() {
+                let before = evs.len();
+                conv.convert(e, &mut evs);
+                print!("mus kind {} ch {} a {} b {} delay {} ->", e.kind, e.channel, e.a, e.b, e.delay);
+                let mut j = before;
+                while j < evs.len() {
+                    print!(" [{:02x} {} {}]", evs[j].status, evs[j].data1, evs[j].data2);
+                    j += 1;
+                }
+                println!("");
+            }
+            let mut conv2 = sound::mus::MidiConv::new();
+            let f = sound::mus::to_midi_file(&score, &mut conv2);
+            print!("midi file:");
+            for b in f.iter() { print!(" {:02x}", *b); }
+            println!("");
+        }
+        Err(e) => println!("hand-made MUS invalid: {}", e),
+    }
+    let mut bad_mus = mus;
+    bad_mus[33] = 0x50; // event type 5
+    println!("type 5 rejected: {}", sound::mus::parse_mus(&bad_mus).is_err());
+    println!("truncated rejected: {}", sound::mus::parse_mus(&mus[0..30]).is_err());
+    // Level music.
+    println!("level music: E1M1 {} E3M9 {} E4M1 {} E4M9 {} MAP01 {} MAP32 {} MAP33 {} MAP35 {}",
+        info::sounds::MUSIC_NAMES[sound::music::level_music(false, 1, 1)],
+        info::sounds::MUSIC_NAMES[sound::music::level_music(false, 3, 9)],
+        info::sounds::MUSIC_NAMES[sound::music::level_music(false, 4, 1)],
+        info::sounds::MUSIC_NAMES[sound::music::level_music(false, 4, 9)],
+        info::sounds::MUSIC_NAMES[sound::music::level_music(true, 1, 1)],
+        info::sounds::MUSIC_NAMES[sound::music::level_music(true, 1, 32)],
+        info::sounds::MUSIC_NAMES[sound::music::level_music(true, 1, 33)],
+        info::sounds::MUSIC_NAMES[sound::music::level_music(true, 1, 35)]);
+    // Same music again: nothing happens; pause and resume.
+    w.snd.change_music(info::sounds::MUS_RUNNIN, true);
+    w.snd.change_music(info::sounds::MUS_RUNNIN, false);
+    println!("same track keeps looping: {}", w.snd.music.looping);
+    // Returning switch: x is the next place's timer, y 0.
+    w.buttonlist.push(game::world::Button { line: 0, where_: 0, btexture: 0, btimer: 20, soundorg_x: 0, soundorg_y: 0, sector: NONE });
+    w.buttonlist.push(game::world::Button { line: 0, where_: 0, btexture: 0, btimer: 30, soundorg_x: 0, soundorg_y: 0, sector: NONE });
+    let p0 = snd::origin_position(&w, SoundOrigin::Button(0));
+    let p1 = snd::origin_position(&w, SoundOrigin::Button(1));
+    println!("button positions ({}, {}) ({}, {})", p0.0, p0.1, p1.0, p1.1);
+    // Mixer.
+    snd::start_sound(&mut w, SoundOrigin::None, info::sounds::SFX_PISTOL);
+    let mut out: Vec<i16> = Vec::new();
+    let mut k = 0;
+    while k < 2048 { out.push(0); k += 1; }
+    w.snd.mix(&mut out, 44100);
+    let mut peak = 0;
+    for s in out.iter() { let a = (*s as i32).abs(); if a > peak { peak = a; } }
+    show(&w, "after mixing 1024 frames");
+    println!("mix peak {}", peak);
+    rule_checks(&wad);
+}
+
+#[unconfined]
+fn check(fails: &mut i32, what: &str, ok: bool) {
+    if ok {
+        println!("ok   {}", what);
+    } else {
+        println!("FAIL {}", what);
+        *fails += 1;
+    }
+}
+
+/// A fresh world: listener (object 0) at (0, 0) facing east, objects 1.. at the given whole-unit spots.
+fn rule_world(wad: &Wad, spots: &[(i32, i32)]) -> World {
+    let mut w = World::new(Tables::new());
+    w.gamemode = game::world::GameMode::Commercial;
+    snd::snd_init(&mut w, wad, false);
+    w.mobjs.push(mobj(0, 0, 0));
+    w.players[0].mo = 0;
+    for s in spots.iter() {
+        w.mobjs.push(mobj(s.0.wrapping_mul(65536), s.1.wrapping_mul(65536), 0));
+    }
+    w.gamemap = 1;
+    w
+}
+
+fn draws(w: &World, before: u8) -> u8 {
+    w.display_rng.index.wrapping_sub(before)
+}
+
+/// Rules of spec 11 §2, §3, §4, §6.1 as checks (each line "ok" or "FAIL").
+#[unconfined]
+fn rule_checks(wad: &Wad) {
+    use info::sounds::*;
+    let mut fails = 0;
+    println!("-- rule checks (spec 11)");
+    // Spots: 1 at 1184 east (n = 16), 2 at 1185 east (n = 15), 3 at 1200 east, 4 at 1300 east,
+    // 5 at the listener's own x and y, 6 straight ahead at 500, 7 north (left) 300, 8 south (right) 300.
+    let spots: [(i32, i32); 8] = [(1184, 0), (1185, 0), (1200, 0), (1300, 0), (0, 0), (500, 0), (0, 300), (0, -300)];
+    let mut w = rule_world(wad, &spots);
+
+    // §2.2: with V = 64 a sound is audible as long as n >= 16.
+    let r = w.display_rng.index;
+    snd::start_sound(&mut w, SoundOrigin::Mobj(1), SFX_PISTOL);
+    check(&mut fails, "§2.2 n=16 audible, volume 1, one draw", w.snd.channels[0].sfx == SFX_PISTOL && w.snd.channels[0].volume == 1 && draws(&w, r) == 1);
+    let r = w.display_rng.index;
+    snd::start_sound(&mut w, SoundOrigin::Mobj(2), SFX_PISTOL);
+    check(&mut fails, "§2.2/§3.3 n=15 not audible, no draw, nothing starts", draws(&w, r) == 0 && w.snd.busy_channels() == 1);
+    snd::start_sound(&mut w, SoundOrigin::Mobj(3), SFX_PISTOL);
+    snd::start_sound(&mut w, SoundOrigin::Mobj(4), SFX_PISTOL);
+    check(&mut fails, "§2.2 1200 and 1300 units not audible, no draws", draws(&w, r) == 0 && w.snd.busy_channels() == 1);
+    // §3.3: an inaudible sound leaves the older sound of the same source playing.
+    w.mobjs[1].x = 1300 * 65536;
+    let r = w.display_rng.index;
+    snd::start_sound(&mut w, SoundOrigin::Mobj(1), SFX_SHOTGN);
+    check(&mut fails, "§3.3 older sound of the same source plays on", w.snd.channels[0].sfx == SFX_PISTOL && draws(&w, r) == 0);
+    // §4: the update stops it for good when it is out of range.
+    snd::update_sounds(&mut w);
+    check(&mut fails, "§4 update stops a sound that is no longer audible", w.snd.busy_channels() == 0);
+
+    // §2.1, §2.3: same x and y gives 128 at the start, not in the update; direction left 33, right 224.
+    snd::start_sound(&mut w, SoundOrigin::Mobj(5), SFX_PISTOL);
+    check(&mut fails, "§3.2 source at the listener's x and y: direction 128", w.snd.channels[0].sep == 128 && w.snd.channels[0].volume == 64);
+    snd::update_sounds(&mut w);
+    check(&mut fails, "§4 the update doesn't center it (129)", w.snd.channels[0].sep == 129);
+    snd::start_sound(&mut w, SoundOrigin::Mobj(6), SFX_PISTOL);
+    check(&mut fails, "§2.3 straight ahead: 129 (angle not greater, minus 1)", w.snd.channels[1].sep == 129 && w.snd.channels[1].volume == 64 * 700 / 1000);
+    snd::start_sound(&mut w, SoundOrigin::Mobj(7), SFX_PISTOL);
+    snd::start_sound(&mut w, SoundOrigin::Mobj(8), SFX_PISTOL);
+    check(&mut fails, "§2.3 left 33, right 224", w.snd.channels[2].sep == 33 && w.snd.channels[3].sep == 224);
+    snd::stop_sound(&mut w, SoundOrigin::Mobj(5));
+    check(&mut fails, "§4 stopping a source frees its channel", w.snd.channels[0].sfx == 0);
+
+    // §3 step 4: itemup and tink make no draw; others one; saw sounds vary by 8, others by 16.
+    let mut w = rule_world(wad, &spots);
+    let r = w.display_rng.index;
+    snd::start_sound(&mut w, SoundOrigin::None, SFX_ITEMUP);
+    snd::start_sound(&mut w, SoundOrigin::None, SFX_TINK);
+    check(&mut fails, "§3.4 itemup, tink: no draw, pitch 128", draws(&w, r) == 0 && w.snd.channels[0].pitch == 128);
+    let mut saw_ok = true;
+    let mut other_ok = true;
+    let mut k = 0;
+    while k < 300 {
+        let r = w.display_rng.index;
+        snd::start_sound(&mut w, SoundOrigin::None, SFX_SAWIDL);
+        let p = w.snd.channels[0].pitch;
+        let v = (fixed::Rng { index: r }).next();
+        if draws(&w, r) != 1 || p != 128 + 8 - (v & 15) { saw_ok = false; }
+        let r = w.display_rng.index;
+        snd::start_sound(&mut w, SoundOrigin::Mobj(0), SFX_PLPAIN);
+        let p = w.snd.channels[1].pitch;
+        let v = (fixed::Rng { index: r }).next();
+        if draws(&w, r) != 1 || p != 128 + 16 - (v & 31) { other_ok = false; }
+        k += 1;
+    }
+    check(&mut fails, "§3.1 saw: 128 + 8 - (draw & 15), one draw", saw_ok);
+    check(&mut fails, "§3.1 others (also the listener's own): 128 + 16 - (draw & 31), one draw", other_ok);
+    // chgun plays pistol: pitch starts at 150, volume change 0.
+    snd::start_sound(&mut w, SoundOrigin::None, SFX_CHGUN);
+    let c = w.snd.channels[0];
+    check(&mut fails, "§3.1 chgun: pistol lump, pitch around 150, volume 64", c.data_sfx == SFX_PISTOL && c.pitch >= 150 - 15 && c.pitch <= 150 + 16 && c.volume == 64);
+
+    // §3 steps 5, 6: fill all 8 channels, then a sound that finds no channel still draws and
+    // still stops the older sound of its source.
+    let mut w = rule_world(wad, &[(10, 0), (20, 0), (30, 0), (40, 0), (50, 0), (60, 0), (70, 0), (80, 0)]);
+    let mut i: u32 = 1;
+    while i <= 8 {
+        snd::start_sound(&mut w, SoundOrigin::Mobj(i), SFX_PISTOL); // priority 64
+        i += 1;
+    }
+    check(&mut fails, "8 channels busy", w.snd.busy_channels() == 8);
+    let r = w.display_rng.index;
+    snd::start_sound(&mut w, SoundOrigin::Sector(0), SFX_SWTCHN); // priority 78: no channel
+    check(&mut fails, "§3.6 no channel: dropped, but one draw", draws(&w, r) == 1 && w.snd.busy_channels() == 8);
+    let r = w.display_rng.index;
+    snd::start_sound(&mut w, SoundOrigin::Mobj(3), SFX_STNMOV); // priority 119, same source as channel 2
+    check(&mut fails, "§3.5 dropped sound still stops its source's older one (channel 2 freed and reused)",
+        draws(&w, r) == 1 && w.snd.channels[2].sfx == SFX_STNMOV);
+    snd::start_sound(&mut w, SoundOrigin::Sector(1), SFX_SWTCHN); // 78: lowest channel with priority >= 78 is 2 (stnmov 119)
+    check(&mut fails, "§3.6 lowest channel with priority number >= new one is taken", w.snd.channels[2].sfx == SFX_SWTCHN);
+    snd::start_sound(&mut w, SoundOrigin::Sector(2), SFX_TELEPT); // 32: lowest with >= 32 is channel 0
+    check(&mut fails, "§3.6 not the least important one, the lowest", w.snd.channels[0].sfx == SFX_TELEPT);
+    // "Nowhere" is one source.
+    let mut w = rule_world(wad, &spots);
+    snd::start_sound(&mut w, SoundOrigin::None, SFX_TINK);
+    snd::start_sound(&mut w, SoundOrigin::Mobj(0), SFX_OOF);
+    snd::start_sound(&mut w, SoundOrigin::None, SFX_PSTOP);
+    check(&mut fails, "§3.5 nowhere is one source; the listener's body is another",
+        w.snd.channels[0].sfx == SFX_PSTOP && w.snd.channels[1].sfx == SFX_OOF && w.snd.busy_channels() == 2);
+
+    // §2.1: setting 0: sounds from nowhere and the listener still count as audible (draw), others don't.
+    let mut w = rule_world(wad, &spots);
+    snd::set_sfx_volume(&mut w, 0);
+    let r = w.display_rng.index;
+    snd::start_sound(&mut w, SoundOrigin::None, SFX_PISTOL);
+    snd::start_sound(&mut w, SoundOrigin::Mobj(0), SFX_OOF);
+    snd::start_sound(&mut w, SoundOrigin::Mobj(6), SFX_SHOTGN);
+    check(&mut fails, "§2.1 setting 0: nowhere and listener draw, a positioned one doesn't", draws(&w, r) == 2 && w.snd.busy_channels() == 2);
+
+    // §2.2 map 8: far sounds at 15; with V < 15 far ones are louder than near ones.
+    let mut w = rule_world(wad, &[(5000, 0), (100, 0), (700, 0)]);
+    w.gamemap = 8;
+    let r = w.display_rng.index;
+    snd::start_sound(&mut w, SoundOrigin::Mobj(1), SFX_PISTOL);
+    snd::start_sound(&mut w, SoundOrigin::Mobj(3), SFX_SHOTGN);
+    check(&mut fails, "§2.2 map 8: 5000 units away volume 15; 700: 15 + 49*500/1000", draws(&w, r) == 2 && w.snd.channels[0].volume == 15 && w.snd.channels[1].volume == 15 + 49 * 500 / 1000);
+    snd::set_sfx_volume(&mut w, 1);
+    snd::start_sound(&mut w, SoundOrigin::Mobj(1), SFX_PISTOL);
+    snd::start_sound(&mut w, SoundOrigin::Mobj(2), SFX_PISTOL);
+    check(&mut fails, "§2.2 map 8, V = 8: far 15, near 8", w.snd.channels[0].volume == 15 && w.snd.channels[2].volume == 8);
+
+    // §6.1 lump checks.
+    let mut lump: Vec<u8> = vec![3, 0, 0x11, 0x2b, 49, 0, 0, 0];
+    let mut j = 0;
+    while j < 49 { lump.push(128); j += 1; }
+    let ok = sound::SfxData::parse(&lump);
+    check(&mut fails, "§6.1 c = 49 valid, 17 samples played", ok.samples.len() == 17 && ok.rate == 11025);
+    let mut l48 = lump.clone();
+    l48[4] = 48;
+    check(&mut fails, "§6.1 c = 48 invalid", sound::SfxData::parse(&l48).samples.len() == 0);
+    let mut lbig = lump.clone();
+    lbig[4] = 50;
+    check(&mut fails, "§6.1 c > length - 8 invalid", sound::SfxData::parse(&lbig).samples.len() == 0);
+    let mut lfmt = lump.clone();
+    lfmt[0] = 2;
+    check(&mut fails, "§6.1 format 2 invalid", sound::SfxData::parse(&lfmt).samples.len() == 0);
+    check(&mut fails, "§6.1 shorter than 8 invalid", sound::SfxData::parse(&lump[0..7]).samples.len() == 0);
+    // An invalid sound: everything of §3 happens, the next update frees the channel.
+    let mut w = rule_world(wad, &spots);
+    w.snd.set_sfx_lump(SFX_PISTOL, Some(&l48));
+    let r = w.display_rng.index;
+    snd::start_sound(&mut w, SoundOrigin::None, SFX_PISTOL);
+    check(&mut fails, "§6.1 invalid sound: draw and channel", draws(&w, r) == 1 && w.snd.busy_channels() == 1);
+    snd::update_sounds(&mut w);
+    check(&mut fails, "§6.1 invalid sound: next update frees it", w.snd.busy_channels() == 0);
+
+    // §7.3: MUS channels 0, 1, ... without 9; note volume kept per MIDI channel across tracks.
+    let mut conv = sound::mus::MidiConv::new();
+    let mut evs: Vec<sound::MidiEvent> = Vec::new();
+    let mut ch: u8 = 0;
+    while ch < 15 {
+        conv.convert(&sound::MusEvent { kind: 0, channel: 14 - ch, a: 1, b: 0, delay: 0 }, &mut evs);
+        ch += 1;
+    }
+    check(&mut fails, "§7.3 channel 14 first -> 0, 6th -> 5, 10th -> 10 (9 skipped), 15th -> 15",
+        conv.map[14] == 0 && conv.map[9] == 5 && conv.map[5] == 10 && conv.map[0] == 15);
+    conv.convert(&sound::MusEvent { kind: 1, channel: 14, a: 60, b: 33, delay: 0 }, &mut evs);
+    conv.new_track();
+    evs.clear();
+    conv.convert(&sound::MusEvent { kind: 1, channel: 3, a: 60, b: 255, delay: 0 }, &mut evs);
+    check(&mut fails, "§7.2/7.3 last note volume carries over to the next track (MIDI channel 0)", evs.len() == 2 && evs[1].data2 == 33);
+
+    println!("rule checks: {} failed", fails);
+}

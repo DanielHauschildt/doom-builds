@@ -1,0 +1,1131 @@
+//! Menus, notes and questions, function keys, help pages (spec 10 §4).
+
+use crate::video::{Gfx, NOPATCH};
+use crate::{Event, Request, Ui};
+use crate::{KEY_BACKSPACE, KEY_DOWNARROW, KEY_ENTER, KEY_EQUALS, KEY_ESCAPE, KEY_F1, KEY_F10, KEY_F11, KEY_F2, KEY_F3};
+use crate::{KEY_F4, KEY_F5, KEY_F6, KEY_F7, KEY_F8, KEY_F9, KEY_LEFTARROW, KEY_MINUS, KEY_RIGHTARROW, KEY_UPARROW};
+use game::snd::{start_sound, SoundOrigin};
+use game::wad::Wad;
+use game::world::{GameMode, GameState, GameVersion, World};
+use info::sounds::*;
+use info::texts::*;
+
+// Menus.
+pub const MM_MAIN: usize = 0;
+pub const MM_EPI: usize = 1;
+pub const MM_NEW: usize = 2;
+pub const MM_OPT: usize = 3;
+pub const MM_SND: usize = 4;
+pub const MM_LOAD: usize = 5;
+pub const MM_SAVE: usize = 6;
+pub const MM_READ1: usize = 7;
+pub const MM_READ2: usize = 8;
+pub const NOMENU: usize = usize::MAX;
+
+pub const LINEHEIGHT: i32 = 16;
+pub const SKULLXOFF: i32 = -32;
+/// Length of a description including its end (SAVESTRINGSIZE).
+pub const SAVESTRINGSIZE: usize = 24;
+
+/// One item: status −1 empty, 0 can't be chosen, 1 normal, 2 slider.
+#[derive(Drop, Clone, Copy)]
+pub struct MenuItem {
+    pub status: i32,
+    pub patch: usize,
+    pub letter: i32,
+}
+
+#[derive(Drop)]
+pub struct MenuDef {
+    pub items: Vec<MenuItem>,
+    pub prev: usize,
+    pub x: i32,
+    pub y: i32,
+    pub last_on: usize,
+}
+
+/// What a question does with its answer.
+#[derive(Drop, Clone, Copy, PartialEq, Eq)]
+pub enum MsgRoutine {
+    None,
+    Nightmare,
+    EndGame,
+    Quit,
+    QuickSave,
+    QuickLoad,
+}
+
+#[derive(Drop)]
+pub struct Menu {
+    pub menus: Vec<MenuDef>,
+    pub current: usize,
+    pub item_on: usize,
+    pub which_skull: usize,
+    pub skull_counter: i32,
+    pub skulls: [usize; 2],
+
+    // Notes and questions.
+    pub message_to_print: bool,
+    pub message_string: String,
+    pub message_needs_input: bool,
+    pub message_routine: MsgRoutine,
+    pub message_last_menu_active: bool,
+
+    // Descriptions.
+    pub save_string_enter: bool,
+    pub save_slot: usize,
+    pub save_old_string: String,
+    pub savegame_strings: Vec<String>,
+    /// −1 none, −2 the next save by the menu is remembered.
+    pub quick_save_slot: i32,
+    pub empty_slot: String,
+
+    /// Chosen episode, from 0.
+    pub epi: i32,
+    pub inhelpscreens: bool,
+
+    // Mouse in menus.
+    pub mousewait: i32,
+    pub mousex: i32,
+    pub mousey: i32,
+    pub lastx: i32,
+    pub lasty: i32,
+    /// Joystick buttons (settings `joyb_fire`, `joyb_use`).
+    pub joyb_fire: i32,
+    pub joyb_use: i32,
+
+    pub commercial: bool,
+    pub help_retail: bool,
+
+    // Pictures.
+    pub p_doom: usize,
+    pub p_episod: usize,
+    pub p_newg: usize,
+    pub p_skill: usize,
+    pub p_optttl: usize,
+    pub p_msg: [usize; 2],
+    pub p_detail: [usize; 2],
+    pub p_svol: usize,
+    pub p_loadg: usize,
+    pub p_saveg: usize,
+    pub p_lsleft: usize,
+    pub p_lscntr: usize,
+    pub p_lsrght: usize,
+    pub p_therml: usize,
+    pub p_thermm: usize,
+    pub p_thermr: usize,
+    pub p_thermo: usize,
+}
+
+fn item(gfx: &mut Gfx, wad: &Wad, name: &str, status: i32, letter: u8) -> MenuItem {
+    let patch = if name.len() == 0 { NOPATCH } else { gfx.load(wad, name) };
+    MenuItem { status, patch, letter: letter as i32 }
+}
+
+fn need(gfx: &mut Gfx, wad: &Wad, name: &str) -> Result<usize, String> {
+    let id = gfx.load(wad, name);
+    if id == NOPATCH {
+        return Err(format!("W_GetNumForName: {} not found!", name));
+    }
+    Ok(id)
+}
+
+/// The English text, which a patch doesn't change (spec 15 §4), for the few texts that need it.
+fn orig_text(i: usize) -> &'static str {
+    if i == T_ASK_QUICKSAVE {
+        "quicksave over your game named\n\n'%s'?\n\npress y or n."
+    } else if i == T_ASK_QUICKLOAD {
+        "do you want to quickload the game named\n\n'%s'?\n\npress y or n."
+    } else if i == T_EMPTY_SLOT {
+        "empty slot"
+    } else {
+        ""
+    }
+}
+
+/// Puts `name` into the question text `i` at its `%s` (spec 15 §4 "Place markers").
+fn with_name(w: &World, i: usize, name: &str) -> String {
+    let t = w.text(i).as_bytes();
+    let mut count: usize = 0;
+    let mut good = true;
+    let mut k: usize = 0;
+    while k < t.len() {
+        if t[k] == b'%' {
+            count = count.wrapping_add(1);
+            if k + 1 >= t.len() || t[k + 1] != b's' {
+                good = false;
+            }
+        }
+        k += 1;
+    }
+    let src: &[u8] = if count == 0 || (count == 1 && good) { t } else { orig_text(i).as_bytes() };
+    let mut out = String::new();
+    let mut done = false;
+    let mut j: usize = 0;
+    while j < src.len() {
+        if !done && src[j] == b'%' && j + 1 < src.len() && src[j + 1] == b's' {
+            out.push_str(name);
+            done = true;
+            j += 2;
+            continue;
+        }
+        out.push(src[j] as char);
+        j += 1;
+    }
+    out
+}
+
+impl Menu {
+    pub fn new(gfx: &mut Gfx, wad: &Wad, w: &World) -> Result<Menu, String> {
+        let commercial = w.gamemode == GameMode::Commercial;
+        let ultimate = (w.gameversion as i32) >= (GameVersion::Ultimate as i32);
+        let mut menus: Vec<MenuDef> = Vec::new();
+
+        // Main menu.
+        let mut main: Vec<MenuItem> = Vec::new();
+        main.push(item(gfx, wad, "M_NGAME", 1, b'n'));
+        main.push(item(gfx, wad, "M_OPTION", 1, b'o'));
+        main.push(item(gfx, wad, "M_LOADG", 1, b'l'));
+        main.push(item(gfx, wad, "M_SAVEG", 1, b's'));
+        if !commercial {
+            main.push(item(gfx, wad, "M_RDTHIS", 1, b'r'));
+        }
+        main.push(item(gfx, wad, "M_QUITG", 1, b'q'));
+        menus.push(MenuDef { items: main, prev: NOMENU, x: 97, y: if commercial { 72 } else { 64 }, last_on: 0 });
+
+        // Episodes.
+        let mut epi: Vec<MenuItem> = Vec::new();
+        epi.push(item(gfx, wad, "M_EPI1", 1, b'k'));
+        epi.push(item(gfx, wad, "M_EPI2", 1, b't'));
+        epi.push(item(gfx, wad, "M_EPI3", 1, b'i'));
+        if ultimate {
+            epi.push(item(gfx, wad, "M_EPI4", 1, b't'));
+        }
+        menus.push(MenuDef { items: epi, prev: MM_MAIN, x: 48, y: 63, last_on: 0 });
+
+        // Skill.
+        let mut sk: Vec<MenuItem> = Vec::new();
+        sk.push(item(gfx, wad, "M_JKILL", 1, b'i'));
+        sk.push(item(gfx, wad, "M_ROUGH", 1, b'h'));
+        sk.push(item(gfx, wad, "M_HURT", 1, b'h'));
+        sk.push(item(gfx, wad, "M_ULTRA", 1, b'u'));
+        sk.push(item(gfx, wad, "M_NMARE", 1, b'n'));
+        let skip_epi = commercial || w.gameversion == GameVersion::Chex;
+        menus.push(MenuDef { items: sk, prev: if skip_epi { MM_MAIN } else { MM_EPI }, x: 48, y: 63, last_on: 2 });
+
+        // Options.
+        let mut op: Vec<MenuItem> = Vec::new();
+        op.push(item(gfx, wad, "M_ENDGAM", 1, b'e'));
+        op.push(item(gfx, wad, "M_MESSG", 1, b'm'));
+        op.push(item(gfx, wad, "M_DETAIL", 1, b'g'));
+        op.push(item(gfx, wad, "M_SCRNSZ", 2, b's'));
+        op.push(item(gfx, wad, "", -1, 0));
+        op.push(item(gfx, wad, "M_MSENS", 2, b'm'));
+        op.push(item(gfx, wad, "", -1, 0));
+        op.push(item(gfx, wad, "M_SVOL", 1, b's'));
+        menus.push(MenuDef { items: op, prev: MM_MAIN, x: 60, y: 37, last_on: 0 });
+
+        // Sound.
+        let mut so: Vec<MenuItem> = Vec::new();
+        so.push(item(gfx, wad, "M_SFXVOL", 2, b's'));
+        so.push(item(gfx, wad, "", -1, 0));
+        so.push(item(gfx, wad, "M_MUSVOL", 2, b'm'));
+        so.push(item(gfx, wad, "", -1, 0));
+        menus.push(MenuDef { items: so, prev: MM_OPT, x: 80, y: 64, last_on: 0 });
+
+        // Load and save.
+        let mut lo: Vec<MenuItem> = Vec::new();
+        let mut sa: Vec<MenuItem> = Vec::new();
+        let mut i: u8 = 0;
+        while i < 6 {
+            lo.push(MenuItem { status: 1, patch: NOPATCH, letter: (b'1' + i) as i32 });
+            sa.push(MenuItem { status: 1, patch: NOPATCH, letter: (b'1' + i) as i32 });
+            i += 1;
+        }
+        menus.push(MenuDef { items: lo, prev: MM_MAIN, x: 80, y: 54, last_on: 0 });
+        menus.push(MenuDef { items: sa, prev: MM_MAIN, x: 80, y: 54, last_on: 0 });
+
+        // Help pages.
+        let mut r1: Vec<MenuItem> = Vec::new();
+        r1.push(MenuItem { status: 1, patch: NOPATCH, letter: 0 });
+        let mut r2: Vec<MenuItem> = Vec::new();
+        r2.push(MenuItem { status: 1, patch: NOPATCH, letter: 0 });
+        if commercial {
+            menus.push(MenuDef { items: r1, prev: MM_MAIN, x: 330, y: 165, last_on: 0 });
+        } else {
+            menus.push(MenuDef { items: r1, prev: MM_MAIN, x: 280, y: 185, last_on: 0 });
+        }
+        menus.push(MenuDef { items: r2, prev: if ultimate { NOMENU } else { MM_READ1 }, x: 330, y: 175, last_on: 0 });
+
+        let empty = String::from(orig_text(T_EMPTY_SLOT));
+        let mut strings: Vec<String> = Vec::new();
+        let mut k: usize = 0;
+        while k < 6 {
+            strings.push(empty.clone());
+            k += 1;
+        }
+        let skulls = [need(gfx, wad, "M_SKULL1")?, need(gfx, wad, "M_SKULL2")?];
+        Ok(Menu {
+            menus,
+            current: MM_MAIN,
+            item_on: 0,
+            which_skull: 0,
+            skull_counter: 10,
+            skulls,
+            message_to_print: false,
+            message_string: String::new(),
+            message_needs_input: false,
+            message_routine: MsgRoutine::None,
+            message_last_menu_active: false,
+            save_string_enter: false,
+            save_slot: 0,
+            save_old_string: String::new(),
+            savegame_strings: strings,
+            quick_save_slot: -1,
+            empty_slot: empty,
+            epi: 0,
+            inhelpscreens: false,
+            mousewait: 0,
+            mousex: 0,
+            mousey: 0,
+            lastx: 0,
+            lasty: 0,
+            joyb_fire: 0,
+            joyb_use: 3,
+            commercial,
+            help_retail: ultimate,
+            p_doom: need(gfx, wad, "M_DOOM")?,
+            p_episod: gfx.load(wad, "M_EPISOD"),
+            p_newg: need(gfx, wad, "M_NEWG")?,
+            p_skill: need(gfx, wad, "M_SKILL")?,
+            p_optttl: need(gfx, wad, "M_OPTTTL")?,
+            p_msg: [need(gfx, wad, "M_MSGOFF")?, need(gfx, wad, "M_MSGON")?],
+            p_detail: [need(gfx, wad, "M_GDHIGH")?, need(gfx, wad, "M_GDLOW")?],
+            p_svol: need(gfx, wad, "M_SVOL")?,
+            p_loadg: need(gfx, wad, "M_LOADG")?,
+            p_saveg: need(gfx, wad, "M_SAVEG")?,
+            p_lsleft: need(gfx, wad, "M_LSLEFT")?,
+            p_lscntr: need(gfx, wad, "M_LSCNTR")?,
+            p_lsrght: need(gfx, wad, "M_LSRGHT")?,
+            p_therml: need(gfx, wad, "M_THERML")?,
+            p_thermm: need(gfx, wad, "M_THERMM")?,
+            p_thermr: need(gfx, wad, "M_THERMR")?,
+            p_thermo: need(gfx, wad, "M_THERMO")?,
+        })
+    }
+
+    fn num_items(&self) -> usize {
+        match self.menus.get(self.current) {
+            Some(m) => m.items.len(),
+            None => 0,
+        }
+    }
+
+    fn item_at(&self, i: usize) -> MenuItem {
+        match self.menus.get(self.current) {
+            Some(m) => match m.items.get(i) {
+                Some(it) => *it,
+                None => MenuItem { status: -1, patch: NOPATCH, letter: 0 },
+            },
+            None => MenuItem { status: -1, patch: NOPATCH, letter: 0 },
+        }
+    }
+
+    fn store_last_on(&mut self) {
+        let on = self.item_on;
+        if let Some(m) = self.menus.get_mut(self.current) {
+            m.last_on = on;
+        }
+    }
+
+    fn setup_next(&mut self, m: usize) {
+        self.current = m;
+        self.item_on = match self.menus.get(m) {
+            Some(d) => d.last_on,
+            None => 0,
+        };
+    }
+
+    fn save_string(&self, slot: usize) -> &str {
+        match self.savegame_strings.get(slot) {
+            Some(s) => s.as_str(),
+            None => "",
+        }
+    }
+}
+
+fn snd(w: &mut World, sfx: usize) {
+    start_sound(w, SoundOrigin::None, sfx);
+}
+
+fn bit(buttons: i32, b: i32) -> bool {
+    if b >= 0 && b < 31 { ((buttons >> b) & 1) != 0 } else { false }
+}
+
+impl Ui {
+    /// The menu sees every report first (spec 01 §2.2). True if used up.
+    pub fn m_responder(&mut self, w: &mut World, ev: &Event) -> bool {
+        let mut ch: i32 = -1;
+        match *ev {
+            Event::Joystick { buttons, x, y } => {
+                if w.menuactive {
+                    if y == -1 {
+                        ch = KEY_UPARROW;
+                    } else if y == 1 {
+                        ch = KEY_DOWNARROW;
+                    }
+                    if x == -1 {
+                        ch = KEY_LEFTARROW;
+                    } else if x == 1 {
+                        ch = KEY_RIGHTARROW;
+                    }
+                    let question = self.menu.message_to_print && self.menu.message_needs_input;
+                    if bit(buttons, self.menu.joyb_fire) {
+                        ch = if question { b'y' as i32 } else { KEY_ENTER };
+                    }
+                    if bit(buttons, self.menu.joyb_use) {
+                        ch = if question {
+                            b'n' as i32
+                        } else if self.menu.save_string_enter {
+                            KEY_ESCAPE
+                        } else {
+                            KEY_BACKSPACE
+                        };
+                    }
+                }
+            }
+            Event::Mouse { buttons, dx, dy } => {
+                if w.menuactive && self.menu.mousewait < self.time {
+                    let m = &mut self.menu;
+                    m.mousey = m.mousey.wrapping_add(dy);
+                    if m.mousey < m.lasty.wrapping_sub(30) {
+                        ch = KEY_DOWNARROW;
+                        m.mousewait = self.time.wrapping_add(5);
+                        m.lasty = m.lasty.wrapping_sub(30);
+                        m.mousey = m.lasty;
+                    } else if m.mousey > m.lasty.wrapping_add(30) {
+                        ch = KEY_UPARROW;
+                        m.mousewait = self.time.wrapping_add(5);
+                        m.lasty = m.lasty.wrapping_add(30);
+                        m.mousey = m.lasty;
+                    }
+                    m.mousex = m.mousex.wrapping_add(dx);
+                    if m.mousex < m.lastx.wrapping_sub(30) {
+                        ch = KEY_LEFTARROW;
+                        m.mousewait = self.time.wrapping_add(5);
+                        m.lastx = m.lastx.wrapping_sub(30);
+                        m.mousex = m.lastx;
+                    } else if m.mousex > m.lastx.wrapping_add(30) {
+                        ch = KEY_RIGHTARROW;
+                        m.mousewait = self.time.wrapping_add(5);
+                        m.lastx = m.lastx.wrapping_add(30);
+                        m.mousex = m.lastx;
+                    }
+                    if (buttons & 1) != 0 {
+                        ch = KEY_ENTER;
+                        m.mousewait = self.time.wrapping_add(15);
+                    }
+                    if (buttons & 2) != 0 {
+                        ch = KEY_BACKSPACE;
+                        m.mousewait = self.time.wrapping_add(15);
+                    }
+                }
+            }
+            Event::KeyDown(k) => ch = k,
+            Event::KeyUp(_) => {}
+        }
+        if ch == -1 {
+            return false;
+        }
+        self.m_key(w, ch)
+    }
+
+    fn m_key(&mut self, w: &mut World, ch: i32) -> bool {
+        // Typing a description.
+        if self.menu.save_string_enter {
+            self.m_save_string_key(w, ch);
+            return true;
+        }
+        // Notes and questions.
+        if self.menu.message_to_print {
+            if self.menu.message_needs_input
+                && !(ch == b' ' as i32 || ch == b'n' as i32 || ch == b'y' as i32 || ch == KEY_ESCAPE)
+            {
+                return false;
+            }
+            w.menuactive = self.menu.message_last_menu_active;
+            self.menu.message_to_print = false;
+            let quit = self.m_message_routine(w, ch);
+            w.menuactive = false;
+            if !quit {
+                snd(w, SFX_SWTCHX);
+            }
+            return true;
+        }
+        if self.devparm && ch == KEY_F1 {
+            self.requests.push(Request::Screenshot);
+            return true;
+        }
+        // Function keys.
+        if !w.menuactive {
+            if ch == KEY_MINUS || ch == KEY_EQUALS {
+                if w.automapactive || self.chat_on() {
+                    return false;
+                }
+                self.m_size_display(if ch == KEY_MINUS { 0 } else { 1 });
+                snd(w, SFX_STNMOV);
+                return true;
+            } else if ch == KEY_F1 {
+                self.m_start_control_panel(w);
+                self.menu.current = if self.menu.help_retail { MM_READ2 } else { MM_READ1 };
+                self.menu.item_on = 0;
+                snd(w, SFX_SWTCHN);
+                return true;
+            } else if ch == KEY_F2 {
+                self.m_start_control_panel(w);
+                snd(w, SFX_SWTCHN);
+                self.m_save_game(w);
+                return true;
+            } else if ch == KEY_F3 {
+                self.m_start_control_panel(w);
+                snd(w, SFX_SWTCHN);
+                self.m_load_game(w);
+                return true;
+            } else if ch == KEY_F4 {
+                self.m_start_control_panel(w);
+                self.menu.current = MM_SND;
+                self.menu.item_on = 0;
+                snd(w, SFX_SWTCHN);
+                return true;
+            } else if ch == KEY_F5 {
+                self.m_change_detail(w);
+                snd(w, SFX_SWTCHN);
+                return true;
+            } else if ch == KEY_F6 {
+                snd(w, SFX_SWTCHN);
+                self.m_quick_save(w);
+                return true;
+            } else if ch == KEY_F7 {
+                snd(w, SFX_SWTCHN);
+                self.m_end_game(w);
+                return true;
+            } else if ch == KEY_F8 {
+                self.m_change_messages(w);
+                snd(w, SFX_SWTCHN);
+                return true;
+            } else if ch == KEY_F9 {
+                snd(w, SFX_SWTCHN);
+                self.m_quick_load(w);
+                return true;
+            } else if ch == KEY_F10 {
+                snd(w, SFX_SWTCHN);
+                self.m_quit_doom(w);
+                return true;
+            } else if ch == KEY_F11 {
+                let mut g = self.usegamma.wrapping_add(1);
+                if g > 4 || g < 0 {
+                    g = 0;
+                }
+                self.usegamma = g;
+                let t = String::from(w.text(T_GAMMA_0.wrapping_add(g as usize)));
+                self.message(w, &t);
+                self.requests.push(Request::Gamma(g));
+                self.st_show_palette0();
+                return true;
+            }
+        }
+        // Pop-up menu.
+        if !w.menuactive {
+            if ch == KEY_ESCAPE {
+                self.m_start_control_panel(w);
+                snd(w, SFX_SWTCHN);
+                return true;
+            }
+            return false;
+        }
+        // Keys in a menu.
+        let n = self.menu.num_items();
+        if n == 0 {
+            return false;
+        }
+        if ch == KEY_DOWNARROW || ch == KEY_UPARROW {
+            let mut guard: usize = 0;
+            loop {
+                if ch == KEY_DOWNARROW {
+                    if self.menu.item_on.wrapping_add(1) >= n {
+                        self.menu.item_on = 0;
+                    } else {
+                        self.menu.item_on = self.menu.item_on.wrapping_add(1);
+                    }
+                } else if self.menu.item_on == 0 {
+                    self.menu.item_on = n.wrapping_sub(1);
+                } else {
+                    self.menu.item_on = self.menu.item_on.wrapping_sub(1);
+                }
+                snd(w, SFX_PSTOP);
+                guard = guard.wrapping_add(1);
+                if self.menu.item_at(self.menu.item_on).status != -1 || guard > n {
+                    break;
+                }
+            }
+            return true;
+        }
+        if ch == KEY_LEFTARROW || ch == KEY_RIGHTARROW {
+            if self.menu.item_at(self.menu.item_on).status == 2 {
+                snd(w, SFX_STNMOV);
+                let on = self.menu.item_on;
+                self.m_item(w, on, if ch == KEY_LEFTARROW { 0 } else { 1 });
+            }
+            return true;
+        }
+        if ch == KEY_ENTER {
+            let it = self.menu.item_at(self.menu.item_on);
+            // An empty item (−1) has no effect either: nothing happens and no sound plays.
+            if it.status > 0 {
+                self.menu.store_last_on();
+                let on = self.menu.item_on;
+                if it.status == 2 {
+                    self.m_item(w, on, 1);
+                    snd(w, SFX_STNMOV);
+                } else {
+                    self.m_item(w, on, crate::ii(on));
+                    snd(w, SFX_PISTOL);
+                }
+            }
+            return true;
+        }
+        if ch == KEY_ESCAPE {
+            self.menu.store_last_on();
+            self.m_clear_menus(w);
+            snd(w, SFX_SWTCHX);
+            return true;
+        }
+        if ch == KEY_BACKSPACE {
+            self.menu.store_last_on();
+            let prev = match self.menu.menus.get(self.menu.current) {
+                Some(m) => m.prev,
+                None => NOMENU,
+            };
+            if prev != NOMENU {
+                self.menu.setup_next(prev);
+                snd(w, SFX_SWTCHN);
+            }
+            return true;
+        }
+        // Letters.
+        let mut i = self.menu.item_on.wrapping_add(1);
+        while i < n {
+            if self.menu.item_at(i).letter == ch {
+                self.menu.item_on = i;
+                snd(w, SFX_PSTOP);
+                return true;
+            }
+            i += 1;
+        }
+        let mut j: usize = 0;
+        while j <= self.menu.item_on && j < n {
+            if self.menu.item_at(j).letter == ch {
+                self.menu.item_on = j;
+                snd(w, SFX_PSTOP);
+                return true;
+            }
+            j += 1;
+        }
+        false
+    }
+
+    fn m_save_string_key(&mut self, w: &mut World, ch: i32) {
+        let slot = self.menu.save_slot;
+        if ch == KEY_BACKSPACE {
+            if let Some(s) = self.menu.savegame_strings.get_mut(slot) {
+                s.pop();
+            }
+        } else if ch == KEY_ESCAPE {
+            self.menu.save_string_enter = false;
+            let old = self.menu.save_old_string.clone();
+            if let Some(s) = self.menu.savegame_strings.get_mut(slot) {
+                *s = old;
+            }
+        } else if ch == KEY_ENTER {
+            self.menu.save_string_enter = false;
+            if self.menu.save_string(slot).len() > 0 {
+                self.m_do_save_slot(w, slot);
+            }
+        } else {
+            let c = if ch >= b'a' as i32 && ch <= b'z' as i32 { ch - 32 } else { ch };
+            if c != 32 && (c < 33 || c > 95) {
+                return;
+            }
+            let width = self.font.string_width(&self.gfx, self.menu.save_string(slot).as_bytes());
+            let len = self.menu.save_string(slot).len();
+            if len < SAVESTRINGSIZE - 1 && width < ((SAVESTRINGSIZE - 2) * 8) as i32 {
+                if let Some(s) = self.menu.savegame_strings.get_mut(slot) {
+                    s.push(((c & 255) as u8) as char);
+                }
+            }
+        }
+    }
+
+    /// The answer to a question. True if the program quits.
+    fn m_message_routine(&mut self, w: &mut World, ch: i32) -> bool {
+        let yes = ch == b'y' as i32;
+        match self.menu.message_routine {
+            MsgRoutine::None => {}
+            MsgRoutine::Nightmare => {
+                if yes {
+                    self.requests.push(Request::NewGame { skill: 4, episode: self.menu.epi.wrapping_add(1), map: 1 });
+                    self.m_clear_menus(w);
+                }
+            }
+            MsgRoutine::EndGame => {
+                if yes {
+                    self.menu.store_last_on();
+                    self.m_clear_menus(w);
+                    self.requests.push(Request::EndGame);
+                }
+            }
+            MsgRoutine::Quit => {
+                if yes {
+                    if !w.netgame {
+                        let k = ((w.gametic >> 2) & 7) as usize;
+                        let d1 = [SFX_PLDETH, SFX_DMPAIN, SFX_POPAIN, SFX_SLOP, SFX_TELEPT, SFX_POSIT1, SFX_POSIT3, SFX_SGTATK];
+                        let d2 = [SFX_VILACT, SFX_GETPOW, SFX_BOSCUB, SFX_SLOP, SFX_SKESWG, SFX_KNTDTH, SFX_BSPACT, SFX_SGTATK];
+                        let s = if self.menu.commercial { d2.get(k) } else { d1.get(k) };
+                        if let Some(sfx) = s {
+                            snd(w, *sfx);
+                        }
+                    }
+                    self.requests.push(Request::Quit { wait: !w.netgame });
+                    return true;
+                }
+            }
+            MsgRoutine::QuickSave => {
+                if yes {
+                    let s = self.menu.quick_save_slot;
+                    if s >= 0 {
+                        self.m_do_save_slot(w, s as usize);
+                    }
+                    snd(w, SFX_SWTCHX);
+                }
+            }
+            MsgRoutine::QuickLoad => {
+                if yes {
+                    let s = self.menu.quick_save_slot;
+                    if s >= 0 {
+                        self.requests.push(Request::LoadGame { slot: s });
+                    }
+                    self.m_clear_menus(w);
+                    snd(w, SFX_SWTCHX);
+                }
+            }
+        }
+        false
+    }
+
+    fn m_start_message(&mut self, w: &mut World, text: String, routine: MsgRoutine, input: bool) {
+        self.menu.message_last_menu_active = w.menuactive;
+        self.menu.message_to_print = true;
+        self.menu.message_string = text;
+        self.menu.message_routine = routine;
+        self.menu.message_needs_input = input;
+        w.menuactive = true;
+    }
+
+    fn m_note(&mut self, w: &mut World, i: usize) {
+        let t = String::from(w.text(i));
+        self.m_start_message(w, t, MsgRoutine::None, false);
+    }
+
+    fn m_clear_menus(&mut self, w: &mut World) {
+        w.menuactive = false;
+    }
+
+    /// The effect of item `idx` of the current menu; `choice` is 0/1 for sliders.
+    fn m_item(&mut self, w: &mut World, idx: usize, choice: i32) {
+        let cur = self.menu.current;
+        if cur == MM_MAIN {
+            let l = self.menu.item_at(idx).letter;
+            if l == b'n' as i32 {
+                self.m_new_game(w);
+            } else if l == b'o' as i32 {
+                self.menu.setup_next(MM_OPT);
+            } else if l == b'l' as i32 {
+                self.m_load_game(w);
+            } else if l == b's' as i32 {
+                self.m_save_game(w);
+            } else if l == b'r' as i32 {
+                self.menu.setup_next(if self.menu.help_retail { MM_READ2 } else { MM_READ1 });
+            } else if l == b'q' as i32 {
+                self.m_quit_doom(w);
+            }
+        } else if cur == MM_EPI {
+            let mut c = crate::ii(idx);
+            if w.gamemode == GameMode::Shareware && c != 0 {
+                let t = String::from(w.text(T_NOTE_SHAREWARE));
+                self.m_start_message(w, t, MsgRoutine::None, false);
+                self.menu.setup_next(MM_READ1);
+                return;
+            }
+            if w.gamemode == GameMode::Registered && c > 2 {
+                c = 0;
+            }
+            self.menu.epi = c;
+            self.menu.setup_next(MM_NEW);
+        } else if cur == MM_NEW {
+            if idx == 4 {
+                let t = String::from(w.text(T_ASK_NIGHTMARE));
+                self.m_start_message(w, t, MsgRoutine::Nightmare, true);
+                return;
+            }
+            self.requests.push(Request::NewGame { skill: crate::ii(idx), episode: self.menu.epi.wrapping_add(1), map: 1 });
+            self.m_clear_menus(w);
+        } else if cur == MM_OPT {
+            if idx == 0 {
+                self.m_end_game(w);
+            } else if idx == 1 {
+                self.m_change_messages(w);
+            } else if idx == 2 {
+                self.m_change_detail(w);
+            } else if idx == 3 {
+                self.m_size_display(choice);
+            } else if idx == 5 {
+                if choice == 0 {
+                    if self.mouse_sensitivity > 0 {
+                        self.mouse_sensitivity = self.mouse_sensitivity.wrapping_sub(1);
+                    }
+                } else if self.mouse_sensitivity < 9 {
+                    self.mouse_sensitivity = self.mouse_sensitivity.wrapping_add(1);
+                }
+            } else if idx == 7 {
+                self.menu.setup_next(MM_SND);
+            }
+        } else if cur == MM_SND {
+            if idx == 0 {
+                if choice == 0 {
+                    if self.sfx_volume > 0 {
+                        self.sfx_volume = self.sfx_volume.wrapping_sub(1);
+                    }
+                } else if self.sfx_volume < 15 {
+                    self.sfx_volume = self.sfx_volume.wrapping_add(1);
+                }
+                self.requests.push(Request::SfxVolume(self.sfx_volume));
+            } else if idx == 2 {
+                if choice == 0 {
+                    if self.music_volume > 0 {
+                        self.music_volume = self.music_volume.wrapping_sub(1);
+                    }
+                } else if self.music_volume < 15 {
+                    self.music_volume = self.music_volume.wrapping_add(1);
+                }
+                self.requests.push(Request::MusicVolume(self.music_volume));
+            }
+        } else if cur == MM_LOAD {
+            self.requests.push(Request::LoadGame { slot: crate::ii(idx) });
+            self.m_clear_menus(w);
+        } else if cur == MM_SAVE {
+            self.menu.save_string_enter = true;
+            self.menu.save_slot = idx;
+            let old = String::from(self.menu.save_string(idx));
+            if old == self.menu.empty_slot {
+                if let Some(s) = self.menu.savegame_strings.get_mut(idx) {
+                    s.clear();
+                }
+            }
+            self.menu.save_old_string = old;
+        } else if cur == MM_READ1 {
+            if self.menu.commercial {
+                self.menu.setup_next(MM_MAIN);
+            } else {
+                self.menu.setup_next(MM_READ2);
+            }
+        } else if cur == MM_READ2 {
+            self.menu.setup_next(MM_MAIN);
+        }
+    }
+
+    fn m_new_game(&mut self, w: &mut World) {
+        if w.netgame && !w.demoplayback {
+            self.m_note(w, T_NOTE_NEW_GAME_IN_NETWORK_GAME);
+            return;
+        }
+        if self.menu.commercial || w.gameversion == GameVersion::Chex {
+            self.menu.setup_next(MM_NEW);
+        } else {
+            self.menu.setup_next(MM_EPI);
+        }
+    }
+
+    fn m_load_game(&mut self, w: &mut World) {
+        if w.netgame {
+            self.m_note(w, T_NOTE_LOAD_IN_NETWORK_GAME);
+            return;
+        }
+        self.menu.setup_next(MM_LOAD);
+        self.requests.push(Request::ReadSaveSlots);
+    }
+
+    fn m_save_game(&mut self, w: &mut World) {
+        if !w.usergame {
+            self.m_note(w, T_NOTE_SAVE_WITHOUT_GAME);
+            return;
+        }
+        if w.gamestate != GameState::Level {
+            return;
+        }
+        self.menu.setup_next(MM_SAVE);
+        self.requests.push(Request::ReadSaveSlots);
+    }
+
+    fn m_do_save_slot(&mut self, w: &mut World, slot: usize) {
+        let desc = String::from(self.menu.save_string(slot));
+        self.requests.push(Request::SaveGame { slot: crate::ii(slot), description: desc });
+        self.m_clear_menus(w);
+        if self.menu.quick_save_slot == -2 {
+            self.menu.quick_save_slot = crate::ii(slot);
+        }
+    }
+
+    fn m_quick_save(&mut self, w: &mut World) {
+        if !w.usergame {
+            snd(w, SFX_OOF);
+            return;
+        }
+        if w.gamestate != GameState::Level {
+            return;
+        }
+        if self.menu.quick_save_slot < 0 {
+            self.m_start_control_panel(w);
+            self.requests.push(Request::ReadSaveSlots);
+            self.menu.setup_next(MM_SAVE);
+            self.menu.quick_save_slot = -2;
+            return;
+        }
+        let name = String::from(self.menu.save_string(self.menu.quick_save_slot as usize));
+        let t = with_name(w, T_ASK_QUICKSAVE, &name);
+        self.m_start_message(w, t, MsgRoutine::QuickSave, true);
+    }
+
+    fn m_quick_load(&mut self, w: &mut World) {
+        if w.netgame {
+            self.m_note(w, T_NOTE_QUICKLOAD_IN_NETWORK_GAME);
+            return;
+        }
+        if self.menu.quick_save_slot < 0 {
+            self.m_note(w, T_NOTE_NO_QUICKSAVE_SLOT);
+            return;
+        }
+        let name = String::from(self.menu.save_string(self.menu.quick_save_slot as usize));
+        let t = with_name(w, T_ASK_QUICKLOAD, &name);
+        self.m_start_message(w, t, MsgRoutine::QuickLoad, true);
+    }
+
+    fn m_end_game(&mut self, w: &mut World) {
+        if !w.usergame {
+            snd(w, SFX_OOF);
+            return;
+        }
+        if w.netgame {
+            self.m_note(w, T_NOTE_END_NETWORK_GAME);
+            return;
+        }
+        let t = String::from(w.text(T_ASK_END_GAME));
+        self.m_start_message(w, t, MsgRoutine::EndGame, true);
+    }
+
+    fn m_quit_doom(&mut self, w: &mut World) {
+        let k = (w.gametic & 7) as usize;
+        let base = if self.menu.commercial { T_QUIT_DOOM_II_0 } else { T_QUIT_DOOM_I_0 };
+        let t = format!("{}\n\n{}", w.text(base.wrapping_add(k)), w.text(T_QUIT_ENDING));
+        self.m_start_message(w, t, MsgRoutine::Quit, true);
+    }
+
+    fn m_change_messages(&mut self, w: &mut World) {
+        self.show_messages = !self.show_messages;
+        let t = String::from(w.text(if self.show_messages { T_MESSAGES_ON } else { T_MESSAGES_OFF }));
+        self.message(w, &t);
+        self.hu.message_priority = true;
+    }
+
+    fn m_change_detail(&mut self, w: &mut World) {
+        self.detail = if self.detail == 0 { 1 } else { 0 };
+        self.requests.push(Request::SetViewSize { screenblocks: self.screenblocks, detail: self.detail });
+        let t = String::from(w.text(if self.detail == 0 { T_HIGH_DETAIL } else { T_LOW_DETAIL }));
+        self.message(w, &t);
+    }
+
+    fn m_size_display(&mut self, choice: i32) {
+        if choice == 0 {
+            if self.screenblocks > 3 {
+                self.screenblocks = self.screenblocks.wrapping_sub(1);
+            }
+        } else if self.screenblocks < 11 {
+            self.screenblocks = self.screenblocks.wrapping_add(1);
+        }
+        self.requests.push(Request::SetViewSize { screenblocks: self.screenblocks, detail: self.detail });
+    }
+
+    /// Once per tic: the skull (spec 10 §4.1).
+    pub fn m_ticker(&mut self, w: &mut World) {
+        let _ = w;
+        self.menu.skull_counter = self.menu.skull_counter.wrapping_sub(1);
+        if self.menu.skull_counter <= 0 {
+            self.menu.which_skull = 1 - (self.menu.which_skull & 1);
+            self.menu.skull_counter = 8;
+        }
+    }
+
+    /// Draws the menu, note or question on top of everything (spec 10 §0.4 step 8).
+    pub fn m_drawer(&mut self, w: &World, scr: &mut [u8]) -> Result<(), String> {
+        self.menu.inhelpscreens = false;
+        if self.menu.message_to_print {
+            let s = self.menu.message_string.as_bytes();
+            let mut lines: i32 = 1;
+            for b in s.iter() {
+                if *b == b'\n' {
+                    lines = lines.wrapping_add(1);
+                }
+            }
+            let h = self.font.height;
+            let mut y = 100i32.wrapping_sub(lines.wrapping_mul(h) / 2);
+            let mut start: usize = 0;
+            while start < s.len() {
+                let mut end = start;
+                while end < s.len() && s[end] != b'\n' {
+                    end += 1;
+                }
+                let line: &[u8] = if start <= end && end <= s.len() { &s[start..end] } else { &[] };
+                let x = 160i32.wrapping_sub(self.font.string_width(&self.gfx, line) / 2);
+                self.font.write_text(&self.gfx, scr, x, y, line, 12)?;
+                y = y.wrapping_add(h);
+                start = end.wrapping_add(1);
+            }
+            return Ok(());
+        }
+        if !w.menuactive {
+            return Ok(());
+        }
+        let cur = self.menu.current;
+        let m = &self.menu;
+        let g = &self.gfx;
+        if cur == MM_MAIN {
+            g.draw(scr, 94, 2, m.p_doom)?;
+        } else if cur == MM_EPI {
+            g.draw(scr, 54, 38, m.p_episod)?;
+        } else if cur == MM_NEW {
+            g.draw(scr, 96, 14, m.p_newg)?;
+            g.draw(scr, 54, 38, m.p_skill)?;
+        } else if cur == MM_OPT {
+            g.draw(scr, 108, 15, m.p_optttl)?;
+            g.draw(scr, 60 + 175, 37 + 16 * 2, if self.detail == 0 { m.p_detail[0] } else { m.p_detail[1] })?;
+            g.draw(scr, 60 + 120, 37 + 16, if self.show_messages { m.p_msg[1] } else { m.p_msg[0] })?;
+            self.m_draw_thermo(scr, 60, 37 + 16 * 6, 10, self.mouse_sensitivity)?;
+            self.m_draw_thermo(scr, 60, 37 + 16 * 4, 9, self.screenblocks.wrapping_sub(3))?;
+        } else if cur == MM_SND {
+            g.draw(scr, 60, 38, m.p_svol)?;
+            self.m_draw_thermo(scr, 80, 64 + 16, 16, self.sfx_volume)?;
+            self.m_draw_thermo(scr, 80, 64 + 16 * 3, 16, self.music_volume)?;
+        } else if cur == MM_LOAD || cur == MM_SAVE {
+            g.draw(scr, 72, 28, if cur == MM_LOAD { m.p_loadg } else { m.p_saveg })?;
+            let mut i: usize = 0;
+            while i < 6 {
+                let y = 54i32.wrapping_add(16i32.wrapping_mul(i as i32));
+                g.draw(scr, 72, y.wrapping_add(7), m.p_lsleft)?;
+                let mut k: i32 = 0;
+                while k < 24 {
+                    g.draw(scr, 80i32.wrapping_add(k.wrapping_mul(8)), y.wrapping_add(7), m.p_lscntr)?;
+                    k += 1;
+                }
+                g.draw(scr, 80 + 24 * 8, y.wrapping_add(7), m.p_lsrght)?;
+                self.font.write_text(g, scr, 80, y, m.save_string(i).as_bytes(), 12)?;
+                i += 1;
+            }
+            if cur == MM_SAVE && m.save_string_enter {
+                let wd = self.font.string_width(g, m.save_string(m.save_slot).as_bytes());
+                let y = 54i32.wrapping_add(16i32.wrapping_mul(crate::ii(m.save_slot)));
+                self.font.write_text(g, scr, 80i32.wrapping_add(wd), y, b"_", 12)?;
+            }
+        } else if cur == MM_READ1 {
+            g.draw_named(scr, 0, 0, if m.commercial { "HELP" } else { "HELP2" })?;
+        } else if cur == MM_READ2 {
+            g.draw_named(scr, 0, 0, if m.commercial { "HELP" } else { "HELP1" })?;
+        }
+        if cur == MM_READ1 || cur == MM_READ2 {
+            self.menu.inhelpscreens = true;
+        }
+        let m = &self.menu;
+        let (x, y0) = match m.menus.get(cur) {
+            Some(d) => (d.x, d.y),
+            None => (0, 0),
+        };
+        let n = m.num_items();
+        let mut i: usize = 0;
+        let mut y = y0;
+        while i < n {
+            let it = m.item_at(i);
+            if it.patch != NOPATCH {
+                self.gfx.draw_opt(scr, x, y, it.patch)?;
+            }
+            y = y.wrapping_add(LINEHEIGHT);
+            i += 1;
+        }
+        let skull = if m.which_skull == 0 { m.skulls[0] } else { m.skulls[1] };
+        let sy = y0.wrapping_sub(5).wrapping_add(crate::ii(m.item_on).wrapping_mul(LINEHEIGHT));
+        self.gfx.draw(scr, x.wrapping_add(SKULLXOFF), sy, skull)
+    }
+
+    fn m_draw_thermo(&self, scr: &mut [u8], x: i32, y: i32, width: i32, dot: i32) -> Result<(), String> {
+        let m = &self.menu;
+        let mut xx = x;
+        self.gfx.draw(scr, xx, y, m.p_therml)?;
+        xx = xx.wrapping_add(8);
+        let mut i: i32 = 0;
+        while i < width && i < 64 {
+            self.gfx.draw(scr, xx, y, m.p_thermm)?;
+            xx = xx.wrapping_add(8);
+            i += 1;
+        }
+        self.gfx.draw(scr, xx, y, m.p_thermr)?;
+        self.gfx.draw(scr, x.wrapping_add(8).wrapping_add(dot.wrapping_mul(8)), y, m.p_thermo)
+    }
+
+    /// Opens the main menu with its stored item (also used by the title loop, spec 01 §2.2 step 3).
+    pub fn m_start_control_panel(&mut self, w: &mut World) {
+        if w.menuactive {
+            return;
+        }
+        w.menuactive = true;
+        self.menu.setup_next(MM_MAIN);
+    }
+
+    /// The engine tells the description of saved game `slot` (0..5): `None` if there is no file
+    /// or it is shorter than 24 bytes, else the first 24 bytes up to a zero byte.
+    pub fn set_save_slot(&mut self, slot: usize, desc: Option<&str>) {
+        let (text, status) = match desc {
+            Some(d) => (String::from(d), 1),
+            None => (self.menu.empty_slot.clone(), 0),
+        };
+        if let Some(s) = self.menu.savegame_strings.get_mut(slot) {
+            *s = text;
+        }
+        if let Some(m) = self.menu.menus.get_mut(MM_LOAD) {
+            if let Some(it) = m.items.get_mut(slot) {
+                it.status = status;
+            }
+        }
+    }
+
+    /// A help page is shown (for the status bar's complete drawing, spec 10 §1.2).
+    pub fn in_help_screens(&self) -> bool {
+        self.menu.inhelpscreens
+    }
+
+    /// The program's window is closed: acts like quit; if the quit question is open, it counts
+    /// as yes (spec 10 §4.5).
+    pub fn m_window_close(&mut self, w: &mut World) {
+        if self.menu.message_to_print && self.menu.message_routine == MsgRoutine::Quit {
+            self.m_key(w, b'y' as i32);
+        } else {
+            self.m_quit_doom(w);
+        }
+    }
+}

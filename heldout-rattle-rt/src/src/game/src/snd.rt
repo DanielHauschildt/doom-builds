@@ -1,0 +1,177 @@
+//! The game's side of sound (chapter 11): where sounds come from, and the listener.
+//!
+//! When the engine calls what:
+//! - `snd_init(w, wad, sfx_device)` once after the game files are read (copies the `DS…` and `D_…` lumps).
+//! - `start_sound`, `stop_sound`, `change_music` from the game rules (the object removal must call
+//!   `stop_sound(w, SoundOrigin::Mobj(id))`, spec 11 §4).
+//! - `level_start(w)` when a level is loaded (spec 03 §3 step 3, 11 §5.2), also for saved games and recordings.
+//! - `update_sounds(w)` once per displayed picture, after the tics and before drawing (spec 01 §3.5 step 3),
+//!   not during a screen melt.
+//! - `sound_time(w, us)` with the time that passes when no mixer runs (headless: 1000000 / 35 per tic);
+//!   a platform with audio calls `w.snd.mix(out, rate)` instead, which lets the time pass itself.
+//! - `pause_music(w)` / `resume_music(w)` for pause; `set_sfx_volume` / `set_music_volume` from the menu.
+
+use crate::wad::Wad;
+use crate::world::{GameMode, World};
+pub use sound::{Listener, SoundOrigin};
+
+/// Reads the sound and music lumps from the game files. `sfx_device`: sound output is on
+/// (then a missing sound lump is a fatal error when it is first started).
+pub fn snd_init(w: &mut World, wad: &Wad, sfx_device: bool) {
+    w.snd.sfx_device = sfx_device;
+    let mut i: usize = 1;
+    while i < info::sounds::NUMSFX {
+        let name = lump_name(b"DS", sound_name(i));
+        let data = match wad.find8(&name) {
+            Some(l) => Some(wad.lump(l)),
+            None => None,
+        };
+        w.snd.set_sfx_lump(i, data);
+        i += 1;
+    }
+    let mut m: usize = 1;
+    while m < info::sounds::NUMMUSIC {
+        let name = lump_name(b"D_", music_name(m));
+        let data = match wad.find8(&name) {
+            Some(l) => Some(wad.lump(l)),
+            None => None,
+        };
+        w.snd.set_music_lump(m, data);
+        m += 1;
+    }
+}
+
+fn sound_name(i: usize) -> &'static str {
+    match info::sounds::SFX.get(i) {
+        Some(s) => s.name,
+        None => "",
+    }
+}
+
+fn music_name(i: usize) -> &'static str {
+    match info::sounds::MUSIC_NAMES.get(i) {
+        Some(s) => *s,
+        None => "",
+    }
+}
+
+/// `prefix` + `name`, upper case, as an 8-byte lump name.
+fn lump_name(prefix: &[u8], name: &str) -> [u8; 8] {
+    let mut out = [0u8; 8];
+    let mut k: usize = 0;
+    for c in prefix.iter() {
+        if k < 8 {
+            out[k] = c.to_ascii_uppercase();
+            k += 1;
+        }
+    }
+    for c in name.as_bytes().iter() {
+        if k < 8 {
+            out[k] = c.to_ascii_uppercase();
+            k += 1;
+        }
+    }
+    out
+}
+
+/// The listener: the local player's body (spec 11 §1).
+pub fn listener(w: &World) -> Listener {
+    let mo = match w.players.get(w.consoleplayer) {
+        Some(p) => p.mo,
+        None => crate::world::NONE,
+    };
+    match w.mobjs.get(mo as usize) {
+        Some(m) => Listener { mo, x: m.x, y: m.y, angle: m.angle },
+        None => Listener::nobody(),
+    }
+}
+
+/// Current position of a source (spec 11 §1, 08 §10 / 13 #29 for switches).
+pub fn origin_position(w: &World, origin: SoundOrigin) -> (i32, i32) {
+    match origin {
+        SoundOrigin::None => (0, 0),
+        SoundOrigin::Mobj(id) => match w.mobjs.get(id as usize) {
+            Some(m) => (m.x, m.y),
+            None => (0, 0),
+        },
+        SoundOrigin::Sector(s) => match w.sectors.get(s as usize) {
+            Some(sec) => (sec.soundorg_x, sec.soundorg_y),
+            None => (0, 0),
+        },
+        // A returning switch: x is raw the remaining time of the next place (0 for the last), y is 0.
+        SoundOrigin::Button(b) => match w.buttonlist.get((b as usize).wrapping_add(1)) {
+            Some(next) => (next.btimer, 0),
+            None => (0, 0),
+        },
+    }
+}
+
+/// Starts sound `sfx` (`info::sounds::SFX_*`) from `origin` (spec 11 §3). May make one display draw.
+pub fn start_sound(w: &mut World, origin: SoundOrigin, sfx: usize) {
+    let l = listener(w);
+    let (x, y) = origin_position(w, origin);
+    let map8 = w.gamemap == 8;
+    let _ = w.snd.start_sound(origin, x, y, sfx, &l, map8, &mut w.display_rng);
+}
+
+/// Stops the sound that `origin` is playing, if any.
+pub fn stop_sound(w: &mut World, origin: SoundOrigin) {
+    w.snd.stop_origin(origin);
+}
+
+/// Starts music `music` (`info::sounds::MUS_*`), repeating if `looping` (spec 11 §5.1).
+pub fn change_music(w: &mut World, music: usize, looping: bool) {
+    w.snd.change_music(music, looping);
+}
+
+/// A level is loaded (spec 03 §3 step 3): all sounds stop, the pause of the music ends, and the
+/// level's music starts (spec 11 §4, §5.2).
+pub fn level_start(w: &mut World) {
+    w.snd.stop_all();
+    w.snd.resume_music();
+    let doom2 = w.gamemode == GameMode::Commercial;
+    let m = sound::music::level_music(doom2, w.gameepisode, w.gamemap);
+    w.snd.change_music(m, true);
+}
+
+/// Once per displayed picture: volume and direction of all sounds for the listener (spec 11 §4).
+pub fn update_sounds(w: &mut World) {
+    let l = listener(w);
+    let mut positions: Vec<(i32, i32)> = Vec::new();
+    let mut i: usize = 0;
+    while i < w.snd.channels.len() {
+        let o = w.snd.channels[i].origin;
+        positions.push(origin_position(w, o));
+        i += 1;
+    }
+    let map8 = w.gamemap == 8;
+    w.snd.update(&l, &positions, map8);
+}
+
+/// Lets `us` microseconds pass for the playing sounds (when no mixer does it).
+pub fn sound_time(w: &mut World, us: u64) {
+    w.snd.advance_time(us);
+}
+
+/// Time of one tic in microseconds, for `sound_time` in runs without a clock.
+pub const TIC_US: u64 = 1_000_000 / 35;
+
+/// Pause: the music halts (sounds play to their end).
+pub fn pause_music(w: &mut World) {
+    w.snd.pause_music();
+}
+
+/// End of the pause: the music goes on.
+pub fn resume_music(w: &mut World) {
+    w.snd.resume_music();
+}
+
+/// Sound setting from the menu (0 to 15).
+pub fn set_sfx_volume(w: &mut World, setting: i32) {
+    w.snd.set_sfx_volume(setting);
+}
+
+/// Music setting from the menu (0 to 15).
+pub fn set_music_volume(w: &mut World, setting: i32) {
+    w.snd.set_music_volume(setting);
+}

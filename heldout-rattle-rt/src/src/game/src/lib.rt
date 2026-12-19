@@ -1,0 +1,34 @@
+//! The play simulation (spec chapters 03 to 08, 12, 15, 16): game files, maps, objects, monsters,
+//! weapons, sectors, saved games and patches.
+
+#![targets("x86_64-linux")]
+
+// Foundation (shared; changes by the lead only, or by agents in their marked sections).
+pub mod level;
+pub mod snd;
+pub mod tables;
+pub mod wad;
+pub mod world;
+
+// Agent A: objects, movement, collision, sight, weapons, items, damage, player, level start, tic.
+pub mod inter;
+pub mod map;
+pub mod maputl;
+pub mod mobj;
+pub mod pspr;
+pub mod setup;
+pub mod sight;
+pub mod tick;
+pub mod user;
+
+// Agent B: monsters, sectors and specials.
+pub mod ceiling;
+pub mod doors;
+pub mod enemy;
+pub mod floor;
+pub mod lights;
+pub mod plats;
+pub mod spec;
+pub mod switch;
+pub mod telept;
+pub mod input;

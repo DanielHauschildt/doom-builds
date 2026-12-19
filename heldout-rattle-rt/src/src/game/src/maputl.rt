@@ -1,0 +1,643 @@
+//! Map utilities: sides of lines, openings, block lists, traces (spec chapter 05 §1, §2, §7). OWNER: agent A.
+use crate::world::*;
+use fixed::{fixed_div_checked, fixed_mul, FRACBITS, FRACUNIT};
+
+/// One crossing of a trace (spec 05 §7.2): fraction along the trace, line or object, and its number.
+#[derive(Drop, Clone, Copy)]
+pub struct Intercept {
+    pub frac: i32,
+    pub isaline: bool,
+    pub d: u32,
+}
+
+/// Size of a block in fixed point.
+pub const MAPBLOCKSIZE: i32 = 128 * 65536;
+/// Shift from block coordinates in fixed point (spec 05 §7.1).
+pub const MAPBTOFRAC: i32 = 7;
+
+/// Traces: what to collect.
+pub const PT_ADDLINES: i32 = 1;
+pub const PT_ADDTHINGS: i32 = 2;
+
+/// A count as u32 (saturating; counts never get that large).
+pub fn u32_of(n: usize) -> u32 {
+    if n < 0x1_0000_0000 {
+        n as u32
+    } else {
+        u32::MAX
+    }
+}
+
+/// Draws a spread of `n` bits (spec 00 §3): two draws, the first minus the second, shifted.
+pub fn spread(w: &mut World, n: u32) -> i32 {
+    let a = w.p_random();
+    let b = w.p_random();
+    a.wrapping_sub(b).wrapping_shl(n)
+}
+
+/// Angle of a map entry (spec 04 §5.2 step 13): degrees ÷ 45 cut toward zero, times 45°, wrapping.
+pub fn mapthing_angle(deg: i16) -> u32 {
+    let d = (deg as i32).wrapping_div(45);
+    d.cast_unsigned().wrapping_mul(fixed::ANG45)
+}
+
+/// Fixed-point division as chapter 05 §0.1 uses it: it never fails. Chapter 02 §3 leaves only
+/// lowest number ÷ 0 without a result; by the sign rule of its step 1 (0 counts as positive) that
+/// is the lowest number.
+pub fn fdiv(a: i32, b: i32) -> i32 {
+    match fixed_div_checked(a, b) {
+        Some(v) => v,
+        None => i32::MIN,
+    }
+}
+
+/// Whole-unit shift (rounding down).
+pub fn whole(x: i32) -> i32 {
+    x >> FRACBITS
+}
+
+/// Line points.
+pub fn line_v1(w: &World, line: u32) -> (i32, i32) {
+    let v = w.vertex(w.line(line).v1);
+    (v.x, v.y)
+}
+
+/// Floor of the sector of a subsector.
+pub fn subsector_sector(w: &World, ss: u32) -> u32 {
+    match w.subsectors.get(ss as usize) {
+        Some(s) => s.sector,
+        None => panic!("bad subsector number"),
+    }
+}
+
+/// Sector in which an object was last linked.
+pub fn mobj_sector(w: &World, mo: u32) -> u32 {
+    subsector_sector(w, w.mo(mo).subsector)
+}
+
+/// Side of a point of a line (spec 05 §1.1): 0 front, 1 back.
+pub fn p_point_on_line_side(w: &World, x: i32, y: i32, line: u32) -> i32 {
+    let l = w.line(line);
+    let ldx = l.dx;
+    let ldy = l.dy;
+    let v = w.vertex(l.v1);
+    if ldx == 0 {
+        if x <= v.x {
+            return if ldy > 0 { 1 } else { 0 };
+        }
+        return if ldy < 0 { 1 } else { 0 };
+    }
+    if ldy == 0 {
+        if y <= v.y {
+            return if ldx < 0 { 1 } else { 0 };
+        }
+        return if ldx > 0 { 1 } else { 0 };
+    }
+    let dx = x.wrapping_sub(v.x);
+    let dy = y.wrapping_sub(v.y);
+    let left = fixed_mul(ldy >> FRACBITS, dx);
+    let right = fixed_mul(dy, ldx >> FRACBITS);
+    if right < left { 0 } else { 1 }
+}
+
+/// Side of a point of a trace or other line given by start and lengths (spec 05 §1.2).
+pub fn p_point_on_divline_side(x: i32, y: i32, lx: i32, ly: i32, ldx: i32, ldy: i32) -> i32 {
+    if ldx == 0 {
+        if x <= lx {
+            return if ldy > 0 { 1 } else { 0 };
+        }
+        return if ldy < 0 { 1 } else { 0 };
+    }
+    if ldy == 0 {
+        if y <= ly {
+            return if ldx < 0 { 1 } else { 0 };
+        }
+        return if ldx > 0 { 1 } else { 0 };
+    }
+    let dx = x.wrapping_sub(lx);
+    let dy = y.wrapping_sub(ly);
+    if (ldy ^ ldx ^ dx ^ dy) < 0 {
+        if (ldy ^ dx) < 0 {
+            return 1;
+        }
+        return 0;
+    }
+    let left = fixed_mul(ldy >> 8, dx >> 8);
+    let right = fixed_mul(dy >> 8, ldx >> 8);
+    if right < left { 0 } else { 1 }
+}
+
+/// Side of a point of a split line (spec 05 §1.3).
+pub fn r_point_on_side(x: i32, y: i32, node: &Node) -> u32 {
+    if node.dx == 0 {
+        if x <= node.x {
+            return if node.dy > 0 { 1 } else { 0 };
+        }
+        return if node.dy < 0 { 1 } else { 0 };
+    }
+    if node.dy == 0 {
+        if y <= node.y {
+            return if node.dx < 0 { 1 } else { 0 };
+        }
+        return if node.dx > 0 { 1 } else { 0 };
+    }
+    let dx = x.wrapping_sub(node.x);
+    let dy = y.wrapping_sub(node.y);
+    if (node.dy ^ node.dx ^ dx ^ dy) < 0 {
+        if (node.dy ^ dx) < 0 {
+            return 1;
+        }
+        return 0;
+    }
+    let left = fixed_mul(node.dy >> FRACBITS, dx);
+    let right = fixed_mul(dy, node.dx >> FRACBITS);
+    if right < left { 0 } else { 1 }
+}
+
+/// -1 if the box crosses the line, else its side.
+pub fn p_box_on_line_side(w: &World, bbox: &[i32; 4], line: u32) -> i32 {
+    let l = w.line(line);
+    let slopetype = l.slopetype;
+    let ldx = l.dx;
+    let ldy = l.dy;
+    let v = w.vertex(l.v1);
+    let mut p: i32;
+    let mut p2: i32;
+    if slopetype == ST_HORIZONTAL {
+        p = if bbox[BOXTOP] > v.y { 1 } else { 0 };
+        p2 = if bbox[BOXBOTTOM] > v.y { 1 } else { 0 };
+        if ldx < 0 {
+            p ^= 1;
+            p2 ^= 1;
+        }
+    } else if slopetype == ST_VERTICAL {
+        p = if bbox[BOXRIGHT] < v.x { 1 } else { 0 };
+        p2 = if bbox[BOXLEFT] < v.x { 1 } else { 0 };
+        if ldy < 0 {
+            p ^= 1;
+            p2 ^= 1;
+        }
+    } else if slopetype == ST_POSITIVE {
+        p = p_point_on_line_side(w, bbox[BOXLEFT], bbox[BOXTOP], line);
+        p2 = p_point_on_line_side(w, bbox[BOXRIGHT], bbox[BOXBOTTOM], line);
+    } else {
+        p = p_point_on_line_side(w, bbox[BOXRIGHT], bbox[BOXTOP], line);
+        p2 = p_point_on_line_side(w, bbox[BOXLEFT], bbox[BOXBOTTOM], line);
+    }
+    if p == p2 {
+        return p;
+    }
+    -1
+}
+
+/// Crossing fraction (spec 05 §1.4): trace (x, y, p, q), other line (u, v, r, s).
+pub fn p_intercept_vector(x: i32, y: i32, p: i32, q: i32, u: i32, v: i32, r: i32, s: i32) -> i32 {
+    let den = fixed_mul(s >> 8, p).wrapping_sub(fixed_mul(r >> 8, q));
+    if den == 0 {
+        return 0;
+    }
+    let num = fixed_mul(u.wrapping_sub(x) >> 8, s).wrapping_add(fixed_mul(y.wrapping_sub(v) >> 8, r));
+    fdiv(num, den)
+}
+
+/// Sets the last opening (w.opentop, w.openbottom, w.openrange, w.lowfloor) for a line (spec 05 §1.5).
+pub fn p_line_opening(w: &mut World, line: u32) {
+    let (s1, front, back) = {
+        let l = w.line(line);
+        (l.sidenum[1], l.frontsector, l.backsector)
+    };
+    if s1 == -1 || back == NONE {
+        w.openrange = 0;
+        return;
+    }
+    let (ff, fc) = {
+        let f = w.sector(front);
+        (f.floorheight, f.ceilingheight)
+    };
+    let (bf, bc) = {
+        let b = w.sector(back);
+        (b.floorheight, b.ceilingheight)
+    };
+    w.opentop = if fc < bc { fc } else { bc };
+    if ff > bf {
+        w.openbottom = ff;
+        w.lowfloor = bf;
+    } else {
+        w.openbottom = bf;
+        w.lowfloor = ff;
+    }
+    w.openrange = w.opentop.wrapping_sub(w.openbottom);
+}
+
+/// Index of block (bx, by) in the block lists, or None outside the grid.
+pub fn block_index(w: &World, bx: i32, by: i32) -> Option<usize> {
+    if bx < 0 || by < 0 || bx >= w.bmapwidth || by >= w.bmapheight {
+        return None;
+    }
+    let i = by.wrapping_mul(w.bmapwidth).wrapping_add(bx);
+    if i < 0 {
+        return None;
+    }
+    Some(i as usize)
+}
+
+/// Unlinks an object from its sector and block lists (spec 05 §2).
+pub fn p_unset_thing_position(w: &mut World, mo: u32) {
+    let (flags, snext, sprev, bnext, bprev, ss, x, y) = {
+        let m = w.mo(mo);
+        (m.flags, m.snext, m.sprev, m.bnext, m.bprev, m.subsector, m.x, m.y)
+    };
+    if flags & MF_NOSECTOR == 0 {
+        if snext != NONE {
+            w.mo_mut(snext).sprev = sprev;
+        }
+        if sprev != NONE {
+            w.mo_mut(sprev).snext = snext;
+        } else {
+            let sec = subsector_sector(w, ss);
+            w.sector_mut(sec).thinglist = snext;
+        }
+    }
+    if flags & MF_NOBLOCKMAP == 0 {
+        if bnext != NONE {
+            w.mo_mut(bnext).bprev = bprev;
+        }
+        if bprev != NONE {
+            w.mo_mut(bprev).bnext = bnext;
+        } else {
+            let bx = x.wrapping_sub(w.bmaporgx) >> MAPBLOCKSHIFT;
+            let by = y.wrapping_sub(w.bmaporgy) >> MAPBLOCKSHIFT;
+            if let Some(i) = block_index(w, bx, by) {
+                if let Some(link) = w.blocklinks.get_mut(i) {
+                    *link = bnext;
+                }
+            }
+        }
+    }
+}
+
+/// Links an object into the lists of its position (spec 05 §2).
+pub fn p_set_thing_position(w: &mut World, mo: u32) {
+    let (flags, x, y) = {
+        let m = w.mo(mo);
+        (m.flags, m.x, m.y)
+    };
+    let ss = r_point_in_subsector(w, x, y);
+    w.mo_mut(mo).subsector = ss;
+    if flags & MF_NOSECTOR == 0 {
+        let sec = subsector_sector(w, ss);
+        let first = w.sector(sec).thinglist;
+        {
+            let m = w.mo_mut(mo);
+            m.sprev = NONE;
+            m.snext = first;
+        }
+        if first != NONE {
+            w.mo_mut(first).sprev = mo;
+        }
+        w.sector_mut(sec).thinglist = mo;
+    }
+    if flags & MF_NOBLOCKMAP == 0 {
+        let bx = x.wrapping_sub(w.bmaporgx) >> MAPBLOCKSHIFT;
+        let by = y.wrapping_sub(w.bmaporgy) >> MAPBLOCKSHIFT;
+        let mut linked = false;
+        if let Some(i) = block_index(w, bx, by) {
+            if i < w.blocklinks.len() {
+                let first = w.blocklinks[i];
+                {
+                    let m = w.mo_mut(mo);
+                    m.bprev = NONE;
+                    m.bnext = first;
+                }
+                if first != NONE {
+                    w.mo_mut(first).bprev = mo;
+                }
+                if i < w.blocklinks.len() {
+                    w.blocklinks[i] = mo;
+                }
+                linked = true;
+            }
+        }
+        if !linked {
+            let m = w.mo_mut(mo);
+            m.bnext = NONE;
+            m.bprev = NONE;
+        }
+    }
+}
+
+/// Reads one entry of the blockmap lump, as an unsigned 16-bit number; None past its end.
+fn bmap_word(w: &World, i: usize) -> Option<u32> {
+    match w.blockmap.get(i) {
+        Some(v) => Some((*v & 0xffff).cast_unsigned()),
+        None => None,
+    }
+}
+
+/// Calls `f` for each line of block (bx, by) not yet visited this validcount; stops when f returns false.
+pub fn p_block_lines_iterator(w: &mut World, bx: i32, by: i32, f: fn(&mut World, u32) -> bool) -> bool
+where
+    fn(&mut World, u32) -> bool: Unconditional,
+{
+    let i = match block_index(w, bx, by) {
+        Some(i) => i,
+        None => return true,
+    };
+    let mut pos: usize = match bmap_word(w, i.wrapping_add(4)) {
+        Some(o) => o as usize,
+        None => return true,
+    };
+    loop {
+        let ld = match bmap_word(w, pos) {
+            Some(v) => v,
+            None => return true,
+        };
+        if ld == 0xffff {
+            return true;
+        }
+        pos = pos.wrapping_add(1);
+        if ld as usize >= w.lines.len() {
+            continue;
+        }
+        let vc = w.validcount;
+        if w.line(ld).validcount == vc {
+            continue;
+        }
+        w.line_mut(ld).validcount = vc;
+        if !f(w, ld) {
+            return false;
+        }
+    }
+}
+
+/// Calls `f` for each object in block (bx, by); stops when f returns false.
+pub fn p_block_things_iterator(w: &mut World, bx: i32, by: i32, f: fn(&mut World, u32) -> bool) -> bool
+where
+    fn(&mut World, u32) -> bool: Unconditional,
+{
+    let i = match block_index(w, bx, by) {
+        Some(i) => i,
+        None => return true,
+    };
+    let mut mo = match w.blocklinks.get(i) {
+        Some(m) => *m,
+        None => return true,
+    };
+    while mo != NONE {
+        if !f(w, mo) {
+            return false;
+        }
+        mo = w.mo(mo).bnext;
+    }
+    true
+}
+
+/// Subsector of a point (spec 05 §1.3).
+pub fn r_point_in_subsector(w: &World, x: i32, y: i32) -> u32 {
+    if w.nodes.len() == 0 {
+        return 0;
+    }
+    let mut nodenum: u32 = u32_of(w.nodes.len() - 1);
+    while nodenum & NF_SUBSECTOR == 0 {
+        let node = match w.nodes.get(nodenum as usize) {
+            Some(n) => n,
+            None => panic!("bad node number"),
+        };
+        let side = r_point_on_side(x, y, node);
+        nodenum = if side == 0 { node.children[0] } else { node.children[1] };
+    }
+    nodenum & !NF_SUBSECTOR
+}
+
+/// Sector at a point.
+pub fn sector_at(w: &World, x: i32, y: i32) -> u32 {
+    let ss = r_point_in_subsector(w, x, y);
+    subsector_sector(w, ss)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Traces (spec 05 §7).
+
+/// Records one crossing and applies the overflow emulation of spec 05 §14.2.
+fn add_intercept(w: &mut World, frac: i32, isaline: bool, d: u32) {
+    w.intercepts.push(Intercept { frac, isaline, d });
+    overflow_check(w, frac, isaline);
+}
+
+/// The overflow emulation of spec 05 §14.2, for the crossing just added to `w.intercepts`.
+pub fn overflow_check(w: &mut World, frac: i32, isaline: bool) {
+    let n = w.intercepts.len();
+    if n <= 130 {
+        return;
+    }
+    let kind: i32 = if isaline { 1 } else { 0 };
+    let bytes = frac.to_le_bytes();
+    let low: i16 = i16::from_le_bytes([bytes[0], bytes[1]]);
+    let high: i16 = i16::from_le_bytes([bytes[2], bytes[3]]);
+    let kind16: i16 = if isaline { 1 } else { 0 };
+    if n == 131 {
+        w.openbottom = kind;
+    } else if n == 143 {
+        w.bulletslope = kind;
+    } else if n == 145 {
+        w.playerstarts[0].angle = low;
+        w.playerstarts[0].kind = high;
+        w.playerstarts[0].options = kind16;
+        w.playerstarts[1].x = 0;
+    } else if n == 146 {
+        w.playerstarts[1].kind = low;
+        w.playerstarts[1].options = high;
+        w.playerstarts[2].x = kind16;
+        w.playerstarts[2].y = 0;
+    } else if n == 147 {
+        w.playerstarts[2].options = low;
+        w.playerstarts[3].x = high;
+        w.playerstarts[3].y = kind16;
+        w.playerstarts[3].angle = 0;
+    } else if n == 148 {
+        w.bmapwidth = kind;
+    } else if n == 149 {
+        w.bmaporgx = frac;
+        w.bmaporgy = kind;
+    } else if n == 150 {
+        w.bmapheight = frac;
+    }
+}
+
+/// Collects the crossing of a line (spec 05 §7.2).
+fn pit_add_line_intercepts(w: &mut World, ld: u32) -> bool {
+    let (tx, ty, tdx, tdy) = (w.trace_x, w.trace_y, w.trace_dx, w.trace_dy);
+    let (v1, v2, ldx, ldy) = {
+        let l = w.line(ld);
+        (w.vertex(l.v1), w.vertex(l.v2), l.dx, l.dy)
+    };
+    let s1: i32;
+    let s2: i32;
+    let lim = 16 * FRACUNIT;
+    if tdx > lim || tdy > lim || tdx < -lim || tdy < -lim {
+        s1 = p_point_on_divline_side(v1.x, v1.y, tx, ty, tdx, tdy);
+        s2 = p_point_on_divline_side(v2.x, v2.y, tx, ty, tdx, tdy);
+    } else {
+        s1 = p_point_on_line_side(w, tx, ty, ld);
+        s2 = p_point_on_line_side(w, tx.wrapping_add(tdx), ty.wrapping_add(tdy), ld);
+    }
+    if s1 == s2 {
+        return true;
+    }
+    let frac = p_intercept_vector(tx, ty, tdx, tdy, v1.x, v1.y, ldx, ldy);
+    if frac < 0 {
+        return true;
+    }
+    add_intercept(w, frac, true, ld);
+    true
+}
+
+/// Collects the crossing of an object (spec 05 §7.2).
+fn pit_add_thing_intercepts(w: &mut World, th: u32) -> bool {
+    let (tx, ty, tdx, tdy) = (w.trace_x, w.trace_y, w.trace_dx, w.trace_dy);
+    let (x, y, r) = {
+        let m = w.mo(th);
+        (m.x, m.y, m.radius)
+    };
+    let tracepositive = (tdx ^ tdy) > 0;
+    let (x1, y1, x2, y2) = if tracepositive {
+        (x.wrapping_sub(r), y.wrapping_add(r), x.wrapping_add(r), y.wrapping_sub(r))
+    } else {
+        (x.wrapping_sub(r), y.wrapping_sub(r), x.wrapping_add(r), y.wrapping_add(r))
+    };
+    let s1 = p_point_on_divline_side(x1, y1, tx, ty, tdx, tdy);
+    let s2 = p_point_on_divline_side(x2, y2, tx, ty, tdx, tdy);
+    if s1 == s2 {
+        return true;
+    }
+    let frac = p_intercept_vector(tx, ty, tdx, tdy, x1, y1, x2.wrapping_sub(x1), y2.wrapping_sub(y1));
+    if frac < 0 {
+        return true;
+    }
+    add_intercept(w, frac, false, th);
+    true
+}
+
+/// Walks a trace through the blocks (spec 05 §7.1), collecting crossings into `w.intercepts`
+/// with `lines_fn` (and the objects if `things`). Returns false if the line function stopped it.
+pub fn p_path_collect(w: &mut World, x1_in: i32, y1_in: i32, x2_in: i32, y2_in: i32, lines_fn: fn(&mut World, u32) -> bool, things: bool) -> bool
+where
+    fn(&mut World, u32) -> bool: Unconditional,
+{
+    w.validcount = w.validcount.wrapping_add(1);
+    w.intercepts.clear();
+    let mut x1 = x1_in;
+    let mut y1 = y1_in;
+    let mut x2 = x2_in;
+    let mut y2 = y2_in;
+    if (x1.wrapping_sub(w.bmaporgx) & (MAPBLOCKSIZE - 1)) == 0 {
+        x1 = x1.wrapping_add(FRACUNIT);
+    }
+    if (y1.wrapping_sub(w.bmaporgy) & (MAPBLOCKSIZE - 1)) == 0 {
+        y1 = y1.wrapping_add(FRACUNIT);
+    }
+    w.trace_x = x1;
+    w.trace_y = y1;
+    w.trace_dx = x2.wrapping_sub(x1);
+    w.trace_dy = y2.wrapping_sub(y1);
+    x1 = x1.wrapping_sub(w.bmaporgx);
+    y1 = y1.wrapping_sub(w.bmaporgy);
+    let xt1 = x1 >> MAPBLOCKSHIFT;
+    let yt1 = y1 >> MAPBLOCKSHIFT;
+    x2 = x2.wrapping_sub(w.bmaporgx);
+    y2 = y2.wrapping_sub(w.bmaporgy);
+    let xt2 = x2 >> MAPBLOCKSHIFT;
+    let yt2 = y2 >> MAPBLOCKSHIFT;
+    let mapxstep: i32;
+    let mapystep: i32;
+    let mut partial: i32;
+    let ystep: i32;
+    let xstep: i32;
+    if xt2 > xt1 {
+        mapxstep = 1;
+        partial = FRACUNIT - ((x1 >> MAPBTOFRAC) & (FRACUNIT - 1));
+        ystep = fdiv(y2.wrapping_sub(y1), x2.wrapping_sub(x1).wrapping_abs());
+    } else if xt2 < xt1 {
+        mapxstep = -1;
+        partial = (x1 >> MAPBTOFRAC) & (FRACUNIT - 1);
+        ystep = fdiv(y2.wrapping_sub(y1), x2.wrapping_sub(x1).wrapping_abs());
+    } else {
+        mapxstep = 0;
+        partial = FRACUNIT;
+        ystep = 256 * FRACUNIT;
+    }
+    let mut yintercept = (y1 >> MAPBTOFRAC).wrapping_add(fixed_mul(partial, ystep));
+    if yt2 > yt1 {
+        mapystep = 1;
+        partial = FRACUNIT - ((y1 >> MAPBTOFRAC) & (FRACUNIT - 1));
+        xstep = fdiv(x2.wrapping_sub(x1), y2.wrapping_sub(y1).wrapping_abs());
+    } else if yt2 < yt1 {
+        mapystep = -1;
+        partial = (y1 >> MAPBTOFRAC) & (FRACUNIT - 1);
+        xstep = fdiv(x2.wrapping_sub(x1), y2.wrapping_sub(y1).wrapping_abs());
+    } else {
+        mapystep = 0;
+        partial = FRACUNIT;
+        xstep = 256 * FRACUNIT;
+    }
+    let mut xintercept = (x1 >> MAPBTOFRAC).wrapping_add(fixed_mul(partial, xstep));
+    let mut mapx = xt1;
+    let mut mapy = yt1;
+    let mut count: i32 = 0;
+    while count < 64 {
+        if !p_block_lines_iterator(w, mapx, mapy, lines_fn) {
+            return false;
+        }
+        if things {
+            if !p_block_things_iterator(w, mapx, mapy, pit_add_thing_intercepts) {
+                return false;
+            }
+        }
+        if mapx == xt2 && mapy == yt2 {
+            break;
+        }
+        if (yintercept >> FRACBITS) == mapy {
+            yintercept = yintercept.wrapping_add(ystep);
+            mapx = mapx.wrapping_add(mapxstep);
+        } else if (xintercept >> FRACBITS) == mapx {
+            xintercept = xintercept.wrapping_add(xstep);
+            mapy = mapy.wrapping_add(mapystep);
+        }
+        count += 1;
+    }
+    true
+}
+
+/// Collects a trace of lines (and objects if `things`) and returns the crossings in the order in
+/// which they are handed over (spec 05 §7.3): rising fraction, ties in order of finding, only up
+/// to `maxfrac`.
+pub fn p_path_traverse(w: &mut World, x1: i32, y1: i32, x2: i32, y2: i32, things: bool) -> Vec<Intercept> {
+    p_path_collect(w, x1, y1, x2, y2, pit_add_line_intercepts, things);
+    sorted_intercepts(w, FRACUNIT)
+}
+
+/// The collected crossings sorted by fraction (stable), without those above `maxfrac`.
+pub fn sorted_intercepts(w: &World, maxfrac: i32) -> Vec<Intercept> {
+    let mut v: Vec<Intercept> = Vec::new();
+    let mut i: usize = 0;
+    while i < w.intercepts.len() {
+        let ic = w.intercepts[i];
+        if ic.frac <= maxfrac {
+            // Insert after all with a fraction at most this one (stable).
+            let mut k: usize = v.len();
+            while k > 0 {
+                let before = match v.get(k - 1) {
+                    Some(b) => b.frac,
+                    None => break,
+                };
+                if before <= ic.frac {
+                    break;
+                }
+                k -= 1;
+            }
+            v.insert(k, ic);
+        }
+        i += 1;
+    }
+    v
+}

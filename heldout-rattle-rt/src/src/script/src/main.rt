@@ -1,0 +1,200 @@
+//! Test program (unproved, not part of the product): the headless loop with scripted input, for
+//! checking menus, recording, saving and loading without a keyboard.
+//!   -keys "T:KEY[+N],..."  key KEY goes down before tic T and up N tics later (default 1).
+//!            KEY is a number, a single character, or one of esc enter up down left right
+//!            ctrl alt shift space tab f1..f12 pause bs
+//!   -shot/-shotdir/-maxtics/-trace as the headless program.
+//!   -roundtrip FILE  loads the saved game FILE and writes it again; reports whether the bytes match.
+
+use engine::Engine;
+use engine::input::*;
+
+#[unconfined]
+fn write_file(path: &str, data: &[u8]) -> bool {
+    std::fs::write(path, data).is_ok()
+}
+
+fn key_code(s: &str) -> i32 {
+    match s {
+        "esc" => KEY_ESCAPE,
+        "enter" => KEY_ENTER,
+        "up" => KEY_UPARROW,
+        "down" => KEY_DOWNARROW,
+        "left" => KEY_LEFTARROW,
+        "right" => KEY_RIGHTARROW,
+        "ctrl" => KEY_RCTRL,
+        "alt" => KEY_RALT,
+        "shift" => KEY_RSHIFT,
+        "space" => 32,
+        "tab" => KEY_TAB,
+        "pause" => KEY_PAUSE,
+        "bs" => KEY_BACKSPACE,
+        "comma" => 44,
+        _ => {
+            if s.len() >= 2 && s.starts_with('f') {
+                let n = engine::args::atoi(&s[1..]);
+                if n >= 1 && n <= 10 {
+                    return KEY_F1 + n - 1;
+                }
+                if n == 11 {
+                    return 0x80 + 0x57;
+                }
+                if n == 12 {
+                    return KEY_F12;
+                }
+            }
+            let b = s.as_bytes();
+            if b.len() == 1 {
+                return b[0] as i32;
+            }
+            engine::args::atoi(s)
+        }
+    }
+}
+
+/// (tic, key, down)
+fn parse_keys(s: &str) -> Vec<(i32, i32, bool)> {
+    let mut v: Vec<(i32, i32, bool)> = Vec::new();
+    for part in s.split(',') {
+        let mut it = part.splitn(2, ':');
+        let t = engine::args::atoi(it.next().unwrap_or("0"));
+        let rest = it.next().unwrap_or("");
+        let mut kp = rest.splitn(2, '+');
+        let k = key_code(kp.next().unwrap_or(""));
+        let n = match kp.next() {
+            Some(x) => engine::args::atoi(x),
+            None => 1,
+        };
+        v.push((t, k, true));
+        v.push((t + n, k, false));
+    }
+    v
+}
+
+#[unconfined]
+fn main() -> u8 {
+    let mut raw: Vec<String> = Vec::new();
+    let mut first = true;
+    for a in std::env::args() {
+        if first {
+            first = false;
+            continue;
+        }
+        raw.push(a);
+    }
+    let mut e = match Engine::start(raw) {
+        Ok(e) => e,
+        Err(msg) => {
+            eprintln!("{}", msg);
+            return 1;
+        }
+    };
+    // -roundtrip FILE: loads a saved game and writes it again; the bytes must be the same.
+    if let Some(f) = e.args.value("-roundtrip") {
+        let data = match std::fs::read(&f) {
+            Ok(d) => d,
+            Err(_) => {
+                eprintln!("can't read {}", f);
+                return 1;
+            }
+        };
+        let mut desc = String::new();
+        let mut k = 0usize;
+        while k < 24 && k < data.len() && data[k] != 0 {
+            desc.push(data[k] as char);
+            k += 1;
+        }
+        if let Err(m) = e.unarchive(&data) {
+            eprintln!("{}", m);
+            return 1;
+        }
+        e.savedescription = desc;
+        let again = e.archive();
+        if again == data {
+            println!("roundtrip same ({} bytes)", data.len());
+            return 0;
+        }
+        let mut k = 0usize;
+        while k < again.len() && k < data.len() && again[k] == data[k] {
+            k += 1;
+        }
+        println!("roundtrip differs at byte {} (lengths {} {})", k, data.len(), again.len());
+        return 1;
+    }
+    let keys = match e.args.value("-keys") {
+        Some(s) => parse_keys(&s),
+        None => Vec::new(),
+    };
+    let shots: Vec<i32> = match e.args.value("-shot") {
+        Some(s) => s.split(',').map(|x| engine::args::atoi(x)).collect(),
+        None => Vec::new(),
+    };
+    let shotdir = e.args.value("-shotdir").unwrap_or(String::from("."));
+    let maxtics = match e.args.value("-maxtics") {
+        Some(s) => engine::args::atoi(&s),
+        None => 100000,
+    };
+    let trace = e.args.has("-trace");
+    // -exit "T1,T2,..": the level is completed (normal exit) before these tics; -sexit: secret exit.
+    let exits: Vec<i32> = match e.args.value("-exit") {
+        Some(s) => s.split(',').map(|x| engine::args::atoi(x)).collect(),
+        None => Vec::new(),
+    };
+    let sexits: Vec<i32> = match e.args.value("-sexit") {
+        Some(s) => s.split(',').map(|x| engine::args::atoi(x)).collect(),
+        None => Vec::new(),
+    };
+    let mut n: i32 = 0;
+    while n < maxtics {
+        for (t, k, down) in keys.iter() {
+            if *t == n {
+                let ev = if *down { ui::Event::KeyDown(*k) } else { ui::Event::KeyUp(*k) };
+                engine::requests::process_event(&mut e, &ev);
+            }
+        }
+        if exits.contains(&n) {
+            game::spec::g_exit_level(&mut e.w);
+        }
+        if sexits.contains(&n) {
+            game::spec::g_secret_exit_level(&mut e.w);
+        }
+        if e.args.has("-phases") && n > 0 {
+            println!("n {} st {} ep {} map {} act {}", n, e.w.gamestate as i32, e.w.gameepisode, e.w.gamemap, e.w.gameaction as i32);
+        }
+        if trace && (n % 35 == 0 || e.args.has("-every")) {
+            let w = &e.w;
+            let p = w.player(w.consoleplayer);
+            if p.mo != game::world::NONE {
+                let m = w.mo(p.mo);
+                println!("n {} tic {} map {} st {} x {} y {} ang {} hp {} ammo {:?} k {} msg {:?}", n, w.gametic, w.gamemap, w.gamestate as i32, m.x >> 16, m.y >> 16, m.angle >> 24, p.health, p.ammo, p.killcount, p.message);
+            } else {
+                println!("n {} tic {} st {} menu {}", n, w.gametic, w.gamestate as i32, w.menuactive);
+            }
+        }
+        if let Err(msg) = e.run_tic() {
+            eprintln!("{}", msg);
+            return 1;
+        }
+        n += 1;
+        if let Some((status, msg)) = e.quit.take() {
+            if msg.len() > 0 {
+                println!("{}", msg);
+            }
+            return if status == 0 { 0 } else { 1 };
+        }
+        e.after_tics(game::snd::TIC_US);
+        if !e.nodrawers {
+            if let Err(msg) = e.display(false) {
+                eprintln!("{}", msg);
+                return 1;
+            }
+            if shots.contains(&n) {
+                let rgb = e.picture_rgb();
+                let bmp = render::image::bmp_bytes(&rgb, 320, 200);
+                let path = format!("{}/n_{:06}.bmp", shotdir, n);
+                write_file(&path, &bmp);
+            }
+        }
+    }
+    0
+}

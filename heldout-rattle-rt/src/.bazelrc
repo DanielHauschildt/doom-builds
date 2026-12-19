@@ -1,0 +1,2 @@
+build --keep_going
+common --repository_cache=/home/doombuild111/.cache/rattle-bazel-repo

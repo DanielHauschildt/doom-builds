@@ -1,0 +1,815 @@
+//! Status bar (spec 10 §1): parts, "only what changed is drawn", the face with its display draws,
+//! the palette choice (§1.5), and the effects of the cheats (spec 01 §9).
+
+use crate::video::{copy_rect, draw_patch, Gfx, NOPATCH, SCREENSIZE};
+use crate::{Event, Request, Ui};
+use game::tables::*;
+use game::wad::{uidx, Wad};
+use game::world::*;
+use info::texts::*;
+
+/// Top row of the bar.
+pub const ST_Y: i32 = 168;
+pub const ST_HEIGHT: i32 = 32;
+
+// Faces (spec 10 §1.4): 8 per pain level, then god and dead.
+const ST_FACESTRIDE: i32 = 8;
+const ST_TURNOFFSET: i32 = 3;
+const ST_OUCHOFFSET: i32 = 5;
+const ST_EVILGRINOFFSET: i32 = 6;
+const ST_RAMPAGEOFFSET: i32 = 7;
+const ST_GODFACE: i32 = 40;
+const ST_DEADFACE: i32 = 41;
+const ST_NUMFACES: usize = 42;
+
+#[derive(Drop)]
+pub struct StatusBar {
+    // ---- Pictures.
+    pub tallnum: [usize; 10],
+    pub shortnum: [usize; 10],
+    pub tallpercent: usize,
+    pub minus: usize,
+    pub keys: [usize; 6],
+    pub armsbg: usize,
+    /// Weapon numbers 2..7, not owned (gray).
+    pub arms_gray: [usize; 6],
+    pub faceback: usize,
+    pub sbar: usize,
+    pub sbar_l: usize,
+    pub sbar_r: usize,
+    pub faces: Vec<usize>,
+    /// The empty bar, in rows 168..199 of a screen-sized buffer (BG).
+    pub bg: Vec<u8>,
+
+    // ---- State.
+    /// The next picture draws the bar completely.
+    pub firsttime: bool,
+    pub statusbaron: bool,
+    pub stopped: bool,
+    /// Palette set last; −1 = forgotten.
+    pub palette: i32,
+    pub faceindex: i32,
+    /// Time left of the face.
+    pub facecount: i32,
+    /// Rank of the face.
+    pub priority: i32,
+    /// Fire count; −1 = none.
+    pub lastattackdown: i32,
+    pub oldhealth: i32,
+    pub oldweaponsowned: [bool; NUMWEAPONS],
+    pub randomnumber: i32,
+    pub keyboxes: [i32; 3],
+    pub fragscount: i32,
+    /// Ammo type of the carried weapon, chosen once per tic; −1 for none (1994 is drawn).
+    pub ready_ammo: i32,
+
+    // ---- What was drawn last (the widgets of the original).
+    pub armsbg_old: bool,
+    pub arms_old: [i32; 6],
+    pub face_old: i32,
+    pub keys_old: [i32; 3],
+}
+
+fn load_req(gfx: &mut Gfx, wad: &Wad, name: &str) -> Result<usize, String> {
+    let id = gfx.load(wad, name);
+    if id == NOPATCH {
+        return Err(format!("W_GetNumForName: {} not found!", name));
+    }
+    Ok(id)
+}
+
+impl StatusBar {
+    pub fn new(gfx: &mut Gfx, wad: &Wad, w: &World) -> Result<StatusBar, String> {
+        let mut tallnum = [NOPATCH; 10];
+        let mut shortnum = [NOPATCH; 10];
+        let mut i: usize = 0;
+        while i < 10 {
+            tallnum[i] = load_req(gfx, wad, &format!("STTNUM{}", i))?;
+            shortnum[i] = load_req(gfx, wad, &format!("STYSNUM{}", i))?;
+            i += 1;
+        }
+        let tallpercent = load_req(gfx, wad, "STTPRCNT")?;
+        let minus = gfx.load(wad, "STTMINUS");
+        let mut keys = [NOPATCH; 6];
+        i = 0;
+        while i < 6 {
+            keys[i] = load_req(gfx, wad, &format!("STKEYS{}", i))?;
+            i += 1;
+        }
+        let armsbg = load_req(gfx, wad, "STARMS")?;
+        let mut arms_gray = [NOPATCH; 6];
+        i = 0;
+        while i < 6 {
+            arms_gray[i] = load_req(gfx, wad, &format!("STGNUM{}", i + 2))?;
+            i += 1;
+        }
+        // The face background: the local player's number when the program started (spec 13 #31).
+        let faceback = load_req(gfx, wad, &format!("STFB{}", w.consoleplayer & 3))?;
+        let sbar = gfx.load(wad, "STBAR");
+        let mut sbar_l = NOPATCH;
+        let mut sbar_r = NOPATCH;
+        if sbar == NOPATCH {
+            sbar_l = load_req(gfx, wad, "STMBARL")?;
+            sbar_r = load_req(gfx, wad, "STMBARR")?;
+        }
+        let mut faces: Vec<usize> = Vec::new();
+        let mut p: usize = 0;
+        while p < 5 {
+            let mut j: usize = 0;
+            while j < 3 {
+                faces.push(load_req(gfx, wad, &format!("STFST{}{}", p, j))?);
+                j += 1;
+            }
+            faces.push(load_req(gfx, wad, &format!("STFTR{}0", p))?);
+            faces.push(load_req(gfx, wad, &format!("STFTL{}0", p))?);
+            faces.push(load_req(gfx, wad, &format!("STFOUCH{}", p))?);
+            faces.push(load_req(gfx, wad, &format!("STFEVL{}", p))?);
+            faces.push(load_req(gfx, wad, &format!("STFKILL{}", p))?);
+            p += 1;
+        }
+        faces.push(load_req(gfx, wad, "STFGOD0")?);
+        faces.push(load_req(gfx, wad, "STFDEAD0")?);
+        let mut bg: Vec<u8> = Vec::new();
+        bg.resize(SCREENSIZE, 0);
+        Ok(StatusBar {
+            tallnum,
+            shortnum,
+            tallpercent,
+            minus,
+            keys,
+            armsbg,
+            arms_gray,
+            faceback,
+            sbar,
+            sbar_l,
+            sbar_r,
+            faces,
+            bg,
+            firsttime: true,
+            statusbaron: true,
+            stopped: true,
+            palette: -1,
+            faceindex: 0,
+            facecount: 0,
+            priority: 0,
+            lastattackdown: -1,
+            oldhealth: -1,
+            oldweaponsowned: [false; NUMWEAPONS],
+            randomnumber: 0,
+            keyboxes: [-1; 3],
+            fragscount: 0,
+            ready_ammo: -1,
+            armsbg_old: false,
+            arms_old: [-1; 6],
+            face_old: -1,
+            keys_old: [-1; 3],
+        })
+    }
+
+    fn face_pic(&self, i: i32) -> usize {
+        if i < 0 {
+            return NOPATCH;
+        }
+        match self.faces.get(uidx(i)) {
+            Some(p) => *p,
+            None => NOPATCH,
+        }
+    }
+}
+
+/// Pain level × 8 (spec 10 §1.4).
+fn pain_offset(health: i32) -> i32 {
+    let mut h = health;
+    if h > 100 {
+        h = 100;
+    }
+    if h < 0 {
+        h = 0;
+    }
+    ST_FACESTRIDE * (((100 - h) * 5) / 101)
+}
+
+/// Draws a number right-aligned at x (spec 10 §1.3), after restoring its field from the empty bar.
+/// `v12`: version 1.2, where a number below 0 isn't drawn and 1994 is drawn (spec 16 §16.6).
+fn draw_num(gfx: &Gfx, bg: &[u8], scr: &mut [u8], x: i32, y: i32, digits: i32, value: i32, pics: &[usize; 10], minus: usize, v12: bool) -> Result<(), String> {
+    let w = gfx.width(pics[0]);
+    let h = gfx.height(pics[0]);
+    let mut num = value;
+    if v12 && num < 0 {
+        let x0 = x.wrapping_sub(digits.wrapping_mul(w));
+        copy_rect(bg, x0, y, w.wrapping_mul(digits), h, scr, x0, y);
+        return Ok(());
+    }
+    let neg = num < 0;
+    if neg {
+        if digits == 2 && num < -9 {
+            num = -9;
+        } else if digits == 3 && num < -99 {
+            num = -99;
+        }
+        num = num.wrapping_neg();
+    }
+    let x0 = x.wrapping_sub(digits.wrapping_mul(w));
+    copy_rect(bg, x0, y, w.wrapping_mul(digits), h, scr, x0, y);
+    if num == 1994 && !v12 {
+        return Ok(());
+    }
+    let mut cx = x;
+    if num == 0 {
+        gfx.draw(scr, cx.wrapping_sub(w), y, pics[0])?;
+    }
+    let mut left = digits;
+    while num > 0 && left > 0 {
+        cx = cx.wrapping_sub(w);
+        let d = num % 10;
+        let pic = match pics.get(uidx(d)) {
+            Some(p) => *p,
+            None => NOPATCH,
+        };
+        gfx.draw(scr, cx, y, pic)?;
+        num = num / 10;
+        left -= 1;
+    }
+    if neg && gfx.exists(minus) {
+        gfx.draw(scr, cx.wrapping_sub(8), y, minus)?;
+    }
+    Ok(())
+}
+
+/// Restores the field of picture `pic` drawn at (x, y) from the empty bar.
+fn restore_field(gfx: &Gfx, bg: &[u8], scr: &mut [u8], x: i32, y: i32, pic: usize) {
+    let x0 = x.wrapping_sub(gfx.leftoffset(pic));
+    let y0 = y.wrapping_sub(gfx.topoffset(pic));
+    copy_rect(bg, x0, y0, gfx.width(pic), gfx.height(pic), scr, x0, y0);
+}
+
+/// Gives a power as its item does (spec 07; P_GivePower).
+pub fn give_power(w: &mut World, p: usize, power: usize) {
+    let mo = w.player(p).mo;
+    match power {
+        PW_INVULNERABILITY => w.player_mut(p).powers[PW_INVULNERABILITY] = 30 * 35,
+        PW_INVISIBILITY => {
+            w.player_mut(p).powers[PW_INVISIBILITY] = 60 * 35;
+            if mo != NONE {
+                let f = w.mo(mo).flags;
+                w.mo_mut(mo).flags = f | MF_SHADOW;
+            }
+        }
+        PW_INFRARED => w.player_mut(p).powers[PW_INFRARED] = 120 * 35,
+        PW_IRONFEET => w.player_mut(p).powers[PW_IRONFEET] = 60 * 35,
+        PW_STRENGTH => {
+            // P_GiveBody(player, 100).
+            let h = w.player(p).health;
+            if h < 100 {
+                let mut nh = h.wrapping_add(100);
+                if nh > 100 {
+                    nh = 100;
+                }
+                w.player_mut(p).health = nh;
+                if mo != NONE {
+                    w.mo_mut(mo).health = nh;
+                }
+            }
+            w.player_mut(p).powers[PW_STRENGTH] = 1;
+        }
+        _ => {
+            if power < NUMPOWERS && w.player(p).powers[power] == 0 {
+                w.player_mut(p).powers[power] = 1;
+            }
+        }
+    }
+}
+
+/// Lower-case hexadecimal of a 32-bit value.
+fn hex(v: u32) -> String {
+    format!("{:x}", v)
+}
+
+/// Replaces the `%x` markers of `fmt` one after another by `vals`.
+fn fill_hex(fmt: &str, vals: &[u32]) -> String {
+    let b = fmt.as_bytes();
+    let mut out = String::new();
+    let mut k: usize = 0;
+    let mut i: usize = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 1 < b.len() && b[i + 1] == b'x' {
+            if let Some(v) = vals.get(k) {
+                out.push_str(&hex(*v));
+            }
+            k = k.wrapping_add(1);
+            i += 2;
+            continue;
+        }
+        out.push(b[i] as char);
+        i += 1;
+    }
+    out
+}
+
+impl Ui {
+    /// The local player's body was created (ST_Start; spec 10 §1.2, §1.4, §1.5). The engine calls it,
+    /// together with `hu_start`, right after the body is created (level start, rebirth).
+    pub fn st_start(&mut self, w: &mut World) {
+        if !self.st.stopped {
+            self.st_stop();
+        }
+        let p = w.consoleplayer;
+        self.st.firsttime = true;
+        self.st.faceindex = 0;
+        self.st.palette = -1;
+        self.st.oldhealth = -1;
+        self.st.oldweaponsowned = w.player(p).weaponowned;
+        self.st.keyboxes = [-1; 3];
+        self.st.arms_old = [-1; 6];
+        self.st.face_old = -1;
+        self.st.keys_old = [-1; 3];
+        self.st.armsbg_old = false;
+        self.st.stopped = false;
+    }
+
+    /// The end of a level (and ST_Start): palette 0, and the number set last is forgotten.
+    pub fn st_stop(&mut self) {
+        if self.st.stopped {
+            return;
+        }
+        self.palette_change = Some(0);
+        self.st.palette = -1;
+        self.st.stopped = true;
+    }
+
+    /// The automap opened: the next picture draws the bar completely (spec 10 §3.2 step 3).
+    pub fn st_am_entered(&mut self) {
+        self.st.firsttime = true;
+    }
+
+    /// Gamma changed: palette 0 is shown without changing the remembered number (spec 10 §1.5).
+    pub fn st_show_palette0(&mut self) {
+        self.palette_change = Some(0);
+    }
+
+    /// Cheats (spec 01 §9). Looks at keys going down during a level and never uses them up.
+    pub fn st_responder(&mut self, w: &mut World, ev: &Event) -> bool {
+        let key = match *ev {
+            Event::KeyDown(k) => k,
+            _ => return false,
+        };
+        let p = w.consoleplayer;
+        if !w.netgame && w.gameskill != 4 {
+            if self.cheats.check(CHEAT_GOD, key) {
+                let c = w.player(p).cheats ^ CF_GODMODE;
+                w.player_mut(p).cheats = c;
+                if c & CF_GODMODE != 0 {
+                    let mo = w.player(p).mo;
+                    if mo != NONE {
+                        w.mo_mut(mo).health = 100;
+                    }
+                    w.player_mut(p).health = 100;
+                    self.msg(w, T_CHEAT_GOD_MODE_ON);
+                } else {
+                    self.msg(w, T_CHEAT_GOD_MODE_OFF);
+                }
+            } else if self.cheats.check(CHEAT_AMMONOKEY, key) {
+                self.give_all(w, false);
+                self.msg(w, T_CHEAT_WEAPONS);
+            } else if self.cheats.check(CHEAT_AMMO, key) {
+                self.give_all(w, true);
+                self.msg(w, T_CHEAT_WEAPONS_AND_KEYS);
+            } else if self.cheats.check(CHEAT_MUS, key) {
+                self.msg(w, T_CHEAT_MUSIC);
+                self.cheat_music(w);
+            } else if (w.gamemode != GameMode::Commercial && self.cheats.check(CHEAT_NOCLIP, key))
+                || (w.gamemode == GameMode::Commercial && self.cheats.check(CHEAT_COMMERCIAL_NOCLIP, key))
+            {
+                let c = w.player(p).cheats ^ CF_NOCLIP;
+                w.player_mut(p).cheats = c;
+                if c & CF_NOCLIP != 0 {
+                    self.msg(w, T_CHEAT_NO_CLIPPING_ON);
+                } else {
+                    self.msg(w, T_CHEAT_NO_CLIPPING_OFF);
+                }
+            }
+            // idbehold v, s, i, r, a, l: all six get the key.
+            let order = [CHEAT_POWERUP_V, CHEAT_POWERUP_S, CHEAT_POWERUP_I, CHEAT_POWERUP_R, CHEAT_POWERUP_A, CHEAT_POWERUP_L];
+            let mut i: usize = 0;
+            while i < 6 {
+                if self.cheats.check(order[i], key) {
+                    if w.player(p).powers[i] == 0 {
+                        give_power(w, p, i);
+                    } else if i != PW_STRENGTH {
+                        w.player_mut(p).powers[i] = 1;
+                    } else {
+                        w.player_mut(p).powers[i] = 0;
+                    }
+                    self.msg(w, T_CHEAT_POWER_UP_TOGGLED);
+                }
+                i += 1;
+            }
+            if self.cheats.check(CHEAT_BEHOLD, key) {
+                self.msg(w, T_CHEAT_POWER_UP_LIST);
+            } else if self.cheats.check(CHEAT_CHOPPERS, key) {
+                w.player_mut(p).weaponowned[WP_CHAINSAW] = true;
+                w.player_mut(p).powers[PW_INVULNERABILITY] = 1;
+                self.msg(w, T_CHEAT_CHAINSAW);
+            } else if self.cheats.check(CHEAT_MYPOS, key) {
+                let mo = w.player(p).mo;
+                let (a, x, y) = if mo != NONE {
+                    let m = w.mo(mo);
+                    (m.angle, m.x.cast_unsigned(), m.y.cast_unsigned())
+                } else {
+                    (0, 0, 0)
+                };
+                let s = fill_hex(w.text(T_CHEAT_POSITION), &[a, x, y]);
+                w.player_mut(p).message = Some(s);
+            }
+        }
+        if !w.netgame && self.cheats.check(CHEAT_CLEV, key) {
+            self.cheat_clev(w);
+        }
+        false
+    }
+
+    fn msg(&self, w: &mut World, t: usize) {
+        let s = String::from(w.text(t));
+        let p = w.consoleplayer;
+        w.player_mut(p).message = Some(s);
+    }
+
+    /// idfa / idkfa (spec 01 §9.4).
+    fn give_all(&mut self, w: &mut World, keys: bool) {
+        let p = w.consoleplayer;
+        let pl = w.player_mut(p);
+        pl.armorpoints = 200;
+        pl.armortype = 2;
+        pl.weaponowned = [true; NUMWEAPONS];
+        let mut i: usize = 0;
+        while i < NUMAMMO {
+            pl.ammo[i] = pl.maxammo[i];
+            i += 1;
+        }
+        if keys {
+            pl.cards = [true; NUMCARDS];
+        }
+    }
+
+    /// idmus (spec 01 §9.5, 16 §16.6).
+    fn cheat_music(&mut self, w: &mut World) {
+        let k = self.cheats.params(CHEAT_MUS);
+        let a = (k[0] as i32) - ('0' as i32);
+        let b = (k[1] as i32) - ('0' as i32);
+        let ultimate = (w.gameversion as i32) >= (GameVersion::Ultimate as i32);
+        let music: i32;
+        if w.gamemode == GameMode::Commercial || !ultimate {
+            let n = a.wrapping_mul(10).wrapping_add(b);
+            if n > 35 && (w.gameversion as i32) >= (GameVersion::V1_8 as i32) {
+                self.msg(w, T_CHEAT_NO_SUCH_MUSIC);
+                return;
+            }
+            music = (info::sounds::MUS_RUNNIN as i32).wrapping_add(n).wrapping_sub(1);
+        } else {
+            let n = a.wrapping_sub(1).wrapping_mul(9).wrapping_add(b.wrapping_sub(1));
+            if n > 31 {
+                self.msg(w, T_CHEAT_NO_SUCH_MUSIC);
+                return;
+            }
+            music = (info::sounds::MUS_E1M1 as i32).wrapping_add(n);
+        }
+        if music < 1 || music >= info::sounds::NUMMUSIC as i32 {
+            panic!("Bad music number");
+        }
+        game::snd::change_music(w, uidx(music), true);
+    }
+
+    /// idclev (spec 01 §9.6, 13 #12).
+    fn cheat_clev(&mut self, w: &mut World) {
+        let k = self.cheats.params(CHEAT_CLEV);
+        let a = (k[0] as i32) - ('0' as i32);
+        let b = (k[1] as i32) - ('0' as i32);
+        let epsd: i32;
+        let map: i32;
+        if w.gamemode == GameMode::Commercial {
+            epsd = 0;
+            map = a.wrapping_mul(10).wrapping_add(b);
+            if map < 1 || map > 40 {
+                return;
+            }
+        } else {
+            epsd = a;
+            map = b;
+            if epsd < 1 || epsd > 4 || map < 1 || map > 9 {
+                return;
+            }
+            if epsd == 4 && (w.gameversion as i32) < (GameVersion::Ultimate as i32) {
+                return;
+            }
+        }
+        self.msg(w, T_CHEAT_CHANGING_LEVEL);
+        self.requests.push(Request::NewGame { skill: w.gameskill, episode: epsd, map });
+    }
+
+    /// Once per tic of a level, also while paused or halted by the menu (spec 10 §1.4).
+    pub fn st_ticker(&mut self, w: &mut World) {
+        self.st.randomnumber = w.m_random();
+        let p = w.consoleplayer;
+        // Values read once per tic: carried weapon's ammo type, keys, frags, face.
+        let rw = w.player(p).readyweapon;
+        let ammo = match w.tables.weaponinfo.get(rw) {
+            Some(wi) => wi.ammo,
+            None => 5,
+        };
+        self.st.ready_ammo = if ammo >= 0 && ammo < NUMAMMO as i32 { ammo } else { -1 };
+        let mut i: usize = 0;
+        while i < 3 {
+            let pl = w.player(p);
+            self.st.keyboxes[i] = if pl.cards[i] { i as i32 } else { -1 };
+            if pl.cards[i + 3] {
+                self.st.keyboxes[i] = (i + 3) as i32;
+            }
+            i += 1;
+        }
+        let mut f: i32 = 0;
+        i = 0;
+        while i < MAXPLAYERS {
+            let v = w.player(p).frags[i];
+            if i != p {
+                f = f.wrapping_add(v);
+            } else {
+                f = f.wrapping_sub(v);
+            }
+            i += 1;
+        }
+        self.st.fragscount = f;
+        self.update_face(w);
+        self.st.oldhealth = w.player(p).health;
+    }
+
+    fn update_face(&mut self, w: &World) {
+        let p = w.consoleplayer;
+        let pl = w.player(p);
+        let health = pl.health;
+        if self.st.priority < 10 && health == 0 {
+            self.st.priority = 9;
+            self.st.faceindex = ST_DEADFACE;
+            self.st.facecount = 1;
+        }
+        if self.st.priority < 9 && pl.bonuscount != 0 {
+            let mut grin = false;
+            let mut i: usize = 0;
+            while i < NUMWEAPONS {
+                if self.st.oldweaponsowned[i] != pl.weaponowned[i] {
+                    grin = true;
+                    self.st.oldweaponsowned[i] = pl.weaponowned[i];
+                }
+                i += 1;
+            }
+            if grin {
+                self.st.priority = 8;
+                self.st.facecount = 70;
+                self.st.faceindex = pain_offset(health).wrapping_add(ST_EVILGRINOFFSET);
+            }
+        }
+        if self.st.priority < 8 && pl.damagecount != 0 && pl.attacker != NONE && pl.attacker != pl.mo {
+            self.st.priority = 7;
+            if health.wrapping_sub(self.st.oldhealth) > 20 {
+                self.st.facecount = 35;
+                self.st.faceindex = pain_offset(health).wrapping_add(ST_OUCHOFFSET);
+            } else if pl.mo != NONE {
+                let me = w.mo(pl.mo);
+                let them = w.mo(pl.attacker);
+                let badguyangle = fixed::point_to_angle2(me.x, me.y, them.x, them.y);
+                let diffang: u32;
+                let turn_a: bool;
+                if badguyangle > me.angle {
+                    diffang = badguyangle.wrapping_sub(me.angle);
+                    turn_a = diffang > fixed::ANG180;
+                } else {
+                    diffang = me.angle.wrapping_sub(badguyangle);
+                    turn_a = diffang <= fixed::ANG180;
+                }
+                self.st.facecount = 35;
+                self.st.faceindex = pain_offset(health);
+                if diffang < fixed::ANG45 {
+                    self.st.faceindex = self.st.faceindex.wrapping_add(ST_RAMPAGEOFFSET);
+                } else if turn_a {
+                    self.st.faceindex = self.st.faceindex.wrapping_add(ST_TURNOFFSET);
+                } else {
+                    self.st.faceindex = self.st.faceindex.wrapping_add(ST_TURNOFFSET + 1);
+                }
+            }
+        }
+        if self.st.priority < 7 && pl.damagecount != 0 {
+            if health.wrapping_sub(self.st.oldhealth) > 20 {
+                self.st.priority = 7;
+                self.st.facecount = 35;
+                self.st.faceindex = pain_offset(health).wrapping_add(ST_OUCHOFFSET);
+            } else {
+                self.st.priority = 6;
+                self.st.facecount = 35;
+                self.st.faceindex = pain_offset(health).wrapping_add(ST_RAMPAGEOFFSET);
+            }
+        }
+        if self.st.priority < 6 {
+            if pl.attackdown {
+                if self.st.lastattackdown == -1 {
+                    self.st.lastattackdown = 70;
+                } else {
+                    self.st.lastattackdown = self.st.lastattackdown.wrapping_sub(1);
+                    if self.st.lastattackdown == 0 {
+                        self.st.priority = 5;
+                        self.st.faceindex = pain_offset(health).wrapping_add(ST_RAMPAGEOFFSET);
+                        self.st.facecount = 1;
+                        self.st.lastattackdown = 1;
+                    }
+                }
+            } else {
+                self.st.lastattackdown = -1;
+            }
+        }
+        if self.st.priority < 5 && ((pl.cheats & CF_GODMODE) != 0 || pl.powers[PW_INVULNERABILITY] != 0) {
+            self.st.priority = 4;
+            self.st.faceindex = ST_GODFACE;
+            self.st.facecount = 1;
+        }
+        if self.st.facecount == 0 {
+            self.st.faceindex = pain_offset(health).wrapping_add((self.st.randomnumber % 3));
+            self.st.facecount = 17;
+            self.st.priority = 0;
+        }
+        self.st.facecount = self.st.facecount.wrapping_sub(1);
+    }
+
+    /// The palette for this picture (spec 10 §1.5); sets `palette_change` if it differs from the
+    /// one set last.
+    fn st_palette_stuff(&mut self, w: &World) {
+        let pl = w.player(w.consoleplayer);
+        let mut cnt = pl.damagecount;
+        if pl.powers[PW_STRENGTH] != 0 {
+            let bzc = 12 - (pl.powers[PW_STRENGTH] >> 6);
+            if bzc > cnt {
+                cnt = bzc;
+            }
+        }
+        let palette: i32;
+        if cnt != 0 {
+            let mut x = cnt.wrapping_add(7) >> 3;
+            if x >= 8 {
+                x = 7;
+            }
+            // Chex Quest shows the green palette instead (spec 16 §16.6).
+            palette = if w.gameversion == GameVersion::Chex { 13 } else { x.wrapping_add(1) };
+        } else if pl.bonuscount != 0 {
+            let mut x = pl.bonuscount.wrapping_add(7) >> 3;
+            if x >= 4 {
+                x = 3;
+            }
+            palette = x.wrapping_add(9);
+        } else if pl.powers[PW_IRONFEET] > 4 * 32 || (pl.powers[PW_IRONFEET] & 8) != 0 {
+            palette = 13;
+        } else {
+            palette = 0;
+        }
+        if palette != self.st.palette {
+            self.st.palette = palette;
+            self.palette_change = Some(palette);
+        }
+    }
+
+    /// Draws the bar (ST_Drawer; spec 10 §1.2). `fullscreen`: view size 11. `refresh`: the engine
+    /// asks for a complete drawing (melt, view got smaller than full screen, second picture after a
+    /// help page). Also chooses the palette (§1.5), in every picture of a level.
+    pub fn st_drawer(&mut self, w: &World, scr: &mut [u8], fullscreen: bool, refresh: bool) -> Result<(), String> {
+        self.st.statusbaron = !fullscreen || w.automapactive;
+        self.st.firsttime = self.st.firsttime || refresh;
+        self.st_palette_stuff(w);
+        if self.st.firsttime {
+            self.st.firsttime = false;
+            if self.st.statusbaron {
+                self.st_refresh_background(w)?;
+                copy_rect(&self.st.bg, 0, ST_Y, 320, ST_HEIGHT, scr, 0, ST_Y);
+            }
+            self.st_draw_widgets(w, scr, true)
+        } else {
+            self.st_draw_widgets(w, scr, false)
+        }
+    }
+
+    /// The empty bar into BG.
+    fn st_refresh_background(&mut self, w: &World) -> Result<(), String> {
+        let st = &mut self.st;
+        let gfx = &self.gfx;
+        match gfx.get(st.sbar) {
+            Some(p) => draw_patch(&mut st.bg, 0, ST_Y, p)?,
+            None => {
+                gfx.draw(&mut st.bg, 0, ST_Y, st.sbar_l)?;
+                gfx.draw(&mut st.bg, 104, ST_Y, st.sbar_r)?;
+            }
+        }
+        if w.netgame {
+            gfx.draw(&mut st.bg, 143, ST_Y, st.faceback)?;
+        }
+        Ok(())
+    }
+
+    fn st_draw_widgets(&mut self, w: &World, scr: &mut [u8], refresh: bool) -> Result<(), String> {
+        let on = self.st.statusbaron;
+        let armson = on && w.deathmatch == 0;
+        let fragson = w.deathmatch != 0 && on;
+        let pl = w.player(w.consoleplayer);
+        let v12 = w.gameversion == GameVersion::V1_2;
+        let st = &mut self.st;
+        let gfx = &self.gfx;
+        let bg: &[u8] = &st.bg;
+        if on {
+            // Ammo of the carried weapon.
+            let ready = if st.ready_ammo >= 0 {
+                match pl.ammo.get(uidx(st.ready_ammo)) {
+                    Some(a) => *a,
+                    None => 1994,
+                }
+            } else {
+                1994
+            };
+            draw_num(gfx, bg, scr, 44, 171, 3, ready, &st.tallnum, st.minus, v12)?;
+            // Ammo list: bullets 173, shells 179, cells 191, rockets 185.
+            let rows = [173, 179, 191, 185];
+            let mut i: usize = 0;
+            while i < NUMAMMO {
+                draw_num(gfx, bg, scr, 288, rows[i], 3, pl.ammo[i], &st.shortnum, st.minus, v12)?;
+                draw_num(gfx, bg, scr, 314, rows[i], 3, pl.maxammo[i], &st.shortnum, st.minus, v12)?;
+                i += 1;
+            }
+            if refresh {
+                gfx.draw(scr, 90, 171, st.tallpercent)?;
+            }
+            draw_num(gfx, bg, scr, 90, 171, 3, pl.health, &st.tallnum, st.minus, v12)?;
+            if refresh {
+                gfx.draw(scr, 221, 171, st.tallpercent)?;
+            }
+            draw_num(gfx, bg, scr, 221, 171, 3, pl.armorpoints, &st.tallnum, st.minus, v12)?;
+            // Arms panel (a binary icon: shown when not deathmatch).
+            let notdm = w.deathmatch == 0;
+            if st.armsbg_old != notdm || refresh {
+                if notdm {
+                    gfx.draw(scr, 104, 168, st.armsbg)?;
+                } else {
+                    restore_field(gfx, bg, scr, 104, 168, st.armsbg);
+                }
+                st.armsbg_old = notdm;
+            }
+        }
+        if armson {
+            let mut i: usize = 0;
+            while i < 6 {
+                let x = 111 + 12 * ((i % 3) as i32);
+                let y = 172 + 10 * ((i / 3) as i32);
+                let owned: i32 = if pl.weaponowned[i + 1] { 1 } else { 0 };
+                let old = st.arms_old[i];
+                if old != owned || refresh {
+                    if old != -1 {
+                        let op = if old == 1 { st.shortnum[i + 2] } else { st.arms_gray[i] };
+                        restore_field(gfx, bg, scr, x, y, op);
+                    }
+                    let np = if owned == 1 { st.shortnum[i + 2] } else { st.arms_gray[i] };
+                    gfx.draw(scr, x, y, np)?;
+                    st.arms_old[i] = owned;
+                }
+                i += 1;
+            }
+        }
+        if on {
+            let fi = st.faceindex;
+            if (st.face_old != fi || refresh) && fi != -1 {
+                if st.face_old != -1 {
+                    restore_field(gfx, bg, scr, 143, 168, st.face_pic(st.face_old));
+                }
+                gfx.draw(scr, 143, 168, st.face_pic(fi))?;
+                st.face_old = fi;
+            }
+            let mut i: usize = 0;
+            while i < 3 {
+                let k = st.keyboxes[i];
+                let y = 171 + 10 * (i as i32);
+                let old = st.keys_old[i];
+                if (old != k || refresh) && k != -1 {
+                    if old != -1 {
+                        let op = match st.keys.get(uidx(old)) {
+                            Some(p) => *p,
+                            None => NOPATCH,
+                        };
+                        restore_field(gfx, bg, scr, 239, y, op);
+                    }
+                    let np = match st.keys.get(uidx(k)) {
+                        Some(p) => *p,
+                        None => NOPATCH,
+                    };
+                    gfx.draw(scr, 239, y, np)?;
+                    st.keys_old[i] = k;
+                }
+                i += 1;
+            }
+        }
+        if fragson {
+            draw_num(gfx, bg, scr, 138, 171, 2, st.fragscount, &st.tallnum, st.minus, v12)?;
+        }
+        Ok(())
+    }
+}

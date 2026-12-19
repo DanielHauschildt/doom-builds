@@ -1,0 +1,416 @@
+//! Drawing on the 320 × 200 screen (spec 09 §1.2, 10 §0.2): pictures, mirrored pictures, rectangles,
+//! flats, and the cache of all pictures that the UI uses.
+
+use game::wad::{name8s, rd_i16, rd_i32, rd_u8, uidx, Wad};
+
+pub const SCREENWIDTH: i32 = 320;
+pub const SCREENHEIGHT: i32 = 200;
+/// Pixels of a whole screen.
+pub const SCREENSIZE: usize = 64000;
+
+/// "No picture": a graphic that the game file doesn't have.
+pub const NOPATCH: usize = usize::MAX;
+
+/// A picture in the format of spec 03 §4.1. `data` is the whole lump.
+#[derive(Drop)]
+pub struct Patch {
+    pub width: i32,
+    pub height: i32,
+    pub leftoffset: i32,
+    pub topoffset: i32,
+    pub data: Vec<u8>,
+}
+
+impl Patch {
+    pub fn from_lump(d: &[u8]) -> Patch {
+        let mut data: Vec<u8> = Vec::new();
+        data.extend_from_slice(d);
+        Patch { width: rd_i16(d, 0), height: rd_i16(d, 2), leftoffset: rd_i16(d, 4), topoffset: rd_i16(d, 6), data }
+    }
+}
+
+/// Index of pixel (x, y) of a 320-wide screen, if both lie on it.
+pub fn pix(x: i32, y: i32) -> Option<usize> {
+    if x < 0 || y < 0 || x >= SCREENWIDTH || y >= SCREENHEIGHT {
+        return None;
+    }
+    Some(uidx(y).wrapping_mul(320).wrapping_add(uidx(x)))
+}
+
+/// Sets one pixel if it lies on the screen.
+pub fn put(scr: &mut [u8], x: i32, y: i32, c: u8) {
+    if let Some(i) = pix(x, y) {
+        if i < scr.len() {
+            scr[i] = c;
+        }
+    }
+}
+
+/// Draws column `col` of `p` with its top at screen (x, y0).
+fn draw_column(scr: &mut [u8], p: &Patch, col: i32, x: i32, y0: i32) {
+    let d: &[u8] = &p.data;
+    let mut ofs = uidx(rd_i32(d, uidx(col).wrapping_mul(4).wrapping_add(8)));
+    let mut guard: i32 = 0;
+    while guard < 256 {
+        guard += 1;
+        let top = rd_u8(d, ofs);
+        if top == 255 {
+            break;
+        }
+        let len = rd_u8(d, ofs.wrapping_add(1)) as i32;
+        let mut i: i32 = 0;
+        while i < len {
+            let c = rd_u8(d, ofs.wrapping_add(3).wrapping_add(uidx(i)));
+            put(scr, x, y0.wrapping_add(top as i32).wrapping_add(i), c);
+            i += 1;
+        }
+        ofs = ofs.wrapping_add(uidx(len)).wrapping_add(4);
+    }
+}
+
+/// Whether `p` drawn at (x, y) lies completely on the screen.
+pub fn fits(p: &Patch, x: i32, y: i32) -> bool {
+    let x0 = x.wrapping_sub(p.leftoffset);
+    let y0 = y.wrapping_sub(p.topoffset);
+    !(x0 < 0 || y0 < 0 || x0.wrapping_add(p.width) > SCREENWIDTH || y0.wrapping_add(p.height) > SCREENHEIGHT)
+}
+
+/// Draws `p` at (x, y) (spec 09 §1.2). Not completely on the screen: fatal error.
+pub fn draw_patch(scr: &mut [u8], x: i32, y: i32, p: &Patch) -> Result<(), String> {
+    if !fits(p, x, y) {
+        return Err(format!("Bad V_DrawPatch at {} {}", x, y));
+    }
+    let x0 = x.wrapping_sub(p.leftoffset);
+    let y0 = y.wrapping_sub(p.topoffset);
+    let mut col: i32 = 0;
+    while col < p.width && col < 1024 {
+        draw_column(scr, p, col, x0.wrapping_add(col), y0);
+        col += 1;
+    }
+    Ok(())
+}
+
+/// Draws `p` mirrored: columns from right to left, the same corner.
+pub fn draw_patch_flipped(scr: &mut [u8], x: i32, y: i32, p: &Patch) -> Result<(), String> {
+    if !fits(p, x, y) {
+        return Err(format!("Bad V_DrawPatchFlipped at {} {}", x, y));
+    }
+    let x0 = x.wrapping_sub(p.leftoffset);
+    let y0 = y.wrapping_sub(p.topoffset);
+    let mut col: i32 = 0;
+    while col < p.width && col < 1024 {
+        draw_column(scr, p, p.width.wrapping_sub(1).wrapping_sub(col), x0.wrapping_add(col), y0);
+        col += 1;
+    }
+    Ok(())
+}
+
+/// Copies a rectangle between two buffers that are each `SCREENWIDTH` wide (V_CopyRect). Pixels
+/// outside either buffer are left out.
+pub fn copy_rect(src: &[u8], sx: i32, sy: i32, w: i32, h: i32, dst: &mut [u8], dx: i32, dy: i32) {
+    let mut j: i32 = 0;
+    while j < h && j < 200 {
+        let mut i: i32 = 0;
+        while i < w && i < 320 {
+            if let (Some(a), Some(b)) = (pix(sx.wrapping_add(i), sy.wrapping_add(j)), pix(dx.wrapping_add(i), dy.wrapping_add(j))) {
+                if a < src.len() && b < dst.len() {
+                    dst[b] = src[a];
+                }
+            }
+            i += 1;
+        }
+        j += 1;
+    }
+}
+
+/// Fills a rectangle with one color.
+pub fn fill_rect(scr: &mut [u8], x: i32, y: i32, w: i32, h: i32, c: u8) {
+    let mut j: i32 = 0;
+    while j < h && j < 200 {
+        let mut i: i32 = 0;
+        while i < w && i < 320 {
+            put(scr, x.wrapping_add(i), y.wrapping_add(j), c);
+            i += 1;
+        }
+        j += 1;
+    }
+}
+
+/// Covers the whole screen with a 64 × 64 flat (4096 bytes), tiled from the top left corner.
+pub fn tile_flat(scr: &mut [u8], flat: &[u8]) {
+    let mut y: i32 = 0;
+    while y < SCREENHEIGHT {
+        let mut x: i32 = 0;
+        while x < SCREENWIDTH {
+            let k = uidx((y & 63).wrapping_mul(64).wrapping_add(x & 63));
+            let c = rd_u8(flat, k);
+            put(scr, x, y, c);
+            x += 1;
+        }
+        y += 1;
+    }
+}
+
+/// All pictures that the UI uses, loaded once by name. A handle is an index, or NOPATCH.
+#[derive(Drop)]
+pub struct Gfx {
+    pub names: Vec<[u8; 8]>,
+    pub patches: Vec<Patch>,
+    /// Raw lumps that aren't pictures (flats), by name.
+    pub raw_names: Vec<[u8; 8]>,
+    pub raws: Vec<Vec<u8>>,
+}
+
+impl Gfx {
+    pub fn new() -> Gfx {
+        Gfx { names: Vec::new(), patches: Vec::new(), raw_names: Vec::new(), raws: Vec::new() }
+    }
+
+    /// Handle of an already loaded picture, or NOPATCH.
+    pub fn find(&self, name: &str) -> usize {
+        let key = name8s(name);
+        let mut i: usize = 0;
+        while i < self.names.len() {
+            if self.names[i] == key {
+                return i;
+            }
+            i += 1;
+        }
+        NOPATCH
+    }
+
+    /// Loads a picture by lump name (the last lump of that name). NOPATCH if the file lacks it.
+    pub fn load(&mut self, wad: &Wad, name: &str) -> usize {
+        let have = self.find(name);
+        if have != NOPATCH {
+            return have;
+        }
+        match wad.check_num_for_name(name) {
+            Some(i) => self.add(name8s(name), Patch::from_lump(wad.lump(i))),
+            None => NOPATCH,
+        }
+    }
+
+    /// Loads lump number `lump` as a picture under its own name plus a tag (used for sprites,
+    /// whose lumps are found by number).
+    pub fn add(&mut self, key: [u8; 8], p: Patch) -> usize {
+        let n = self.patches.len();
+        self.names.push(key);
+        self.patches.push(p);
+        n
+    }
+
+    /// Loads a raw lump (a flat) by name. Returns false if missing.
+    pub fn load_raw(&mut self, wad: &Wad, name: &str) -> bool {
+        let key = name8s(name);
+        for k in self.raw_names.iter() {
+            if *k == key {
+                return true;
+            }
+        }
+        match wad.check_num_for_name(name) {
+            Some(i) => {
+                let mut v: Vec<u8> = Vec::new();
+                v.extend_from_slice(wad.lump(i));
+                self.raw_names.push(key);
+                self.raws.push(v);
+                true
+            }
+            None => false,
+        }
+    }
+
+    pub fn raw(&self, name: &str) -> Option<&[u8]> {
+        let key = name8s(name);
+        let mut i: usize = 0;
+        while i < self.raw_names.len() && i < self.raws.len() {
+            if self.raw_names[i] == key {
+                return Some(&self.raws[i]);
+            }
+            i += 1;
+        }
+        None
+    }
+
+    pub fn get(&self, id: usize) -> Option<&Patch> {
+        self.patches.get(id)
+    }
+
+    pub fn exists(&self, id: usize) -> bool {
+        id < self.patches.len()
+    }
+
+    pub fn width(&self, id: usize) -> i32 {
+        match self.patches.get(id) {
+            Some(p) => p.width,
+            None => 0,
+        }
+    }
+
+    pub fn height(&self, id: usize) -> i32 {
+        match self.patches.get(id) {
+            Some(p) => p.height,
+            None => 0,
+        }
+    }
+
+    pub fn leftoffset(&self, id: usize) -> i32 {
+        match self.patches.get(id) {
+            Some(p) => p.leftoffset,
+            None => 0,
+        }
+    }
+
+    pub fn topoffset(&self, id: usize) -> i32 {
+        match self.patches.get(id) {
+            Some(p) => p.topoffset,
+            None => 0,
+        }
+    }
+
+    /// Draws picture `id` at (x, y). A missing picture is a fatal error.
+    pub fn draw(&self, scr: &mut [u8], x: i32, y: i32, id: usize) -> Result<(), String> {
+        match self.patches.get(id) {
+            Some(p) => draw_patch(scr, x, y, p),
+            None => Err(String::from("missing graphic")),
+        }
+    }
+
+    /// Draws picture `id` if the file has it; nothing otherwise.
+    pub fn draw_opt(&self, scr: &mut [u8], x: i32, y: i32, id: usize) -> Result<(), String> {
+        match self.patches.get(id) {
+            Some(p) => draw_patch(scr, x, y, p),
+            None => Ok(()),
+        }
+    }
+
+    pub fn draw_flipped(&self, scr: &mut [u8], x: i32, y: i32, id: usize) -> Result<(), String> {
+        match self.patches.get(id) {
+            Some(p) => draw_patch_flipped(scr, x, y, p),
+            None => Err(String::from("missing graphic")),
+        }
+    }
+
+    /// Draws a picture by name (it must have been loaded); used for pages such as TITLEPIC.
+    pub fn draw_named(&self, scr: &mut [u8], x: i32, y: i32, name: &str) -> Result<(), String> {
+        let id = self.find(name);
+        match self.patches.get(id) {
+            Some(p) => draw_patch(scr, x, y, p),
+            None => Err(format!("W_GetNumForName: {} not found!", name)),
+        }
+    }
+
+    /// Whether a picture fits completely on the screen at (x, y).
+    pub fn fits(&self, x: i32, y: i32, id: usize) -> bool {
+        match self.patches.get(id) {
+            Some(p) => fits(p, x, y),
+            None => false,
+        }
+    }
+}
+
+/// The font of spec 10 §0.3: `stcfn033` to `stcfn095`.
+pub const HU_FONTSTART: i32 = 33;
+pub const HU_FONTEND: i32 = 95;
+pub const HU_FONTSIZE: usize = 63;
+
+#[derive(Drop)]
+pub struct Font {
+    pub chars: Vec<usize>,
+    /// Height of `!`.
+    pub height: i32,
+}
+
+impl Font {
+    pub fn load(gfx: &mut Gfx, wad: &Wad) -> Result<Font, String> {
+        let mut chars: Vec<usize> = Vec::new();
+        let mut c: i32 = HU_FONTSTART;
+        while c <= HU_FONTEND {
+            let name = if c < 100 { format!("STCFN0{}", c) } else { format!("STCFN{}", c) };
+            let id = gfx.load(wad, &name);
+            if id == NOPATCH {
+                return Err(format!("W_GetNumForName: {} not found!", name));
+            }
+            chars.push(id);
+            c += 1;
+        }
+        let h = match chars.get(0) {
+            Some(i) => gfx.height(*i),
+            None => 0,
+        };
+        Ok(Font { chars, height: h })
+    }
+
+    /// Picture of character `c` (already upper case), or NOPATCH for characters outside the font.
+    pub fn glyph(&self, c: i32) -> usize {
+        if c < HU_FONTSTART || c > HU_FONTEND {
+            return NOPATCH;
+        }
+        match self.chars.get(uidx(c.wrapping_sub(HU_FONTSTART))) {
+            Some(i) => *i,
+            None => NOPATCH,
+        }
+    }
+
+    /// Width of a text (spec 10 §0.3): small letters as capitals, others 4.
+    pub fn string_width(&self, gfx: &Gfx, s: &[u8]) -> i32 {
+        let mut w: i32 = 0;
+        for b in s.iter() {
+            let g = self.glyph(upper(*b));
+            if g == NOPATCH {
+                w = w.wrapping_add(4);
+            } else {
+                w = w.wrapping_add(gfx.width(g));
+            }
+        }
+        w
+    }
+
+    /// Draws a text the way of the menu and the finale: a line break goes back to `x` and
+    /// `line_step` pixels down; a character that would go beyond column 320 ends the text.
+    pub fn write_text(&self, gfx: &Gfx, scr: &mut [u8], x: i32, y: i32, s: &[u8], line_step: i32) -> Result<(), String> {
+        let mut cx = x;
+        let mut cy = y;
+        for b in s.iter() {
+            if *b == b'\n' {
+                cx = x;
+                cy = cy.wrapping_add(line_step);
+                continue;
+            }
+            let g = self.glyph(upper(*b));
+            if g == NOPATCH {
+                cx = cx.wrapping_add(4);
+                continue;
+            }
+            let w = gfx.width(g);
+            if cx.wrapping_add(w) > SCREENWIDTH {
+                break;
+            }
+            gfx.draw(scr, cx, cy, g)?;
+            cx = cx.wrapping_add(w);
+        }
+        Ok(())
+    }
+}
+
+/// ASCII upper case of a byte, as a number.
+pub fn upper(b: u8) -> i32 {
+    if b >= b'a' && b <= b'z' { (b as i32) - 32 } else { b as i32 }
+}
+
+/// A screen-sized buffer, all 0.
+pub fn new_screen() -> Vec<u8> {
+    let mut v: Vec<u8> = Vec::new();
+    v.resize(SCREENSIZE, 0);
+    v
+}
+
+/// Converts a lump name to the 8-byte key, for callers that build names.
+pub fn key(name: &str) -> [u8; 8] {
+    name8s(name)
+}
+
+/// Index of a lump by name, for callers that need the lump number.
+pub fn lump_index(wad: &Wad, name: &str) -> Option<usize> {
+    wad.check_num_for_name(name)
+}

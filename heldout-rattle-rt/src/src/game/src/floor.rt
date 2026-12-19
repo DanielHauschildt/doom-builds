@@ -1,0 +1,317 @@
+//! Floors, stairs and the donut (spec chapter 08 §6). OWNER: agent B.
+use crate::snd::{start_sound, SoundOrigin};
+use crate::spec::*;
+use crate::wad::uidx;
+use crate::world::*;
+use fixed::{FRACUNIT, MAXINT};
+use info::sounds;
+
+// Floor types (spec 08 §6.2).
+pub const FLOOR_LOWER: i32 = 0;
+pub const FLOOR_LOWER_TO_LOWEST: i32 = 1;
+pub const FLOOR_TURBO_LOWER: i32 = 2;
+pub const FLOOR_RAISE: i32 = 3;
+pub const FLOOR_RAISE_TO_NEAREST: i32 = 4;
+pub const FLOOR_RAISE_TO_TEXTURE: i32 = 5;
+pub const FLOOR_LOWER_AND_CHANGE: i32 = 6;
+pub const FLOOR_RAISE_24: i32 = 7;
+pub const FLOOR_RAISE_24_CHANGE: i32 = 8;
+pub const FLOOR_RAISE_CRUSH: i32 = 9;
+pub const FLOOR_RAISE_TURBO: i32 = 10;
+pub const FLOOR_DONUT_RAISE: i32 = 11;
+pub const FLOOR_RAISE_512: i32 = 12;
+
+pub const FLOORSPEED: i32 = FRACUNIT;
+
+fn floor_mut(w: &mut World, n: u32) -> &mut Floor {
+    match w.floors.get_mut(n as usize) {
+        Some(f) => f,
+        None => panic!("bad floor number"),
+    }
+}
+
+/// Creates a floor attached to `sec` (all values 0 but the sector and kind). Returns its number.
+fn new_floor(w: &mut World, sec: u32, kind: i32) -> u32 {
+    let n = idx32(w.floors.len());
+    w.floors.push(Floor {
+        kind,
+        crush: 0,
+        sector: sec,
+        direction: 0,
+        newspecial: 0,
+        texture: 0,
+        floordestheight: 0,
+        speed: 0,
+        removed: false,
+    });
+    crate::tick::add_thinker(w, Thinker::Floor(n));
+    attach(w, sec, Thinker::Floor(n));
+    n
+}
+
+/// A floor's turn (spec 08 §6.1).
+pub fn t_move_floor(w: &mut World, n: u32) {
+    let f = match w.floors.get(n as usize) {
+        Some(f) => f.clone(),
+        None => return,
+    };
+    if f.removed {
+        return;
+    }
+    let sec = f.sector;
+    let res = t_move_plane(w, sec, f.speed, f.floordestheight, f.crush, false, f.direction);
+    if (w.leveltime & 7) == 0 {
+        start_sound(w, SoundOrigin::Sector(sec), sounds::SFX_STNMOV);
+    }
+    if res == MoveResult::PastDest {
+        detach(w, sec);
+        if (f.direction == 1 && f.kind == FLOOR_DONUT_RAISE) || (f.direction == -1 && f.kind == FLOOR_LOWER_AND_CHANGE) {
+            let s = w.sector_mut(sec);
+            s.special = f.newspecial;
+            s.floorpic = f.texture;
+        }
+        floor_mut(w, n).removed = true;
+        if (w.gameversion as i32) > (GameVersion::V1_2 as i32) {
+            start_sound(w, SoundOrigin::Sector(sec), sounds::SFX_PSTOP);
+        }
+    }
+}
+
+fn texture_height(w: &World, tex: i32) -> i32 {
+    match w.textureheight.get(uidx(tex)) {
+        Some(h) => *h,
+        None => 0,
+    }
+}
+
+/// Starts floors of `kind` in the sectors tagged by `line` (spec 08 §6.2).
+pub fn ev_do_floor(w: &mut World, line: u32, kind: i32) -> bool {
+    let tag = w.line(line).tag;
+    ev_do_floor_tag(w, line, tag, kind)
+}
+
+/// As `ev_do_floor`, with the tag given. `line` may be NONE for kinds that don't read the line (the
+/// last boss rules use a made-up line, spec 06 §7.1).
+pub fn ev_do_floor_tag(w: &mut World, line: u32, tag: i32, kind: i32) -> bool {
+    let mut rtn = false;
+    let mut s = p_find_sector_from_tag(w, tag, NONE);
+    while s != NONE {
+        if !has_mover(w, s) {
+            rtn = true;
+            start_floor(w, line, s, kind);
+        }
+        s = p_find_sector_from_tag(w, tag, s);
+    }
+    rtn
+}
+
+fn start_floor(w: &mut World, line: u32, s: u32, kind: i32) {
+    let n = new_floor(w, s, kind);
+    let floorh = w.sector(s).floorheight;
+    let ceilh = w.sector(s).ceilingheight;
+    let (dir, speed, dest): (i32, i32, i32) = match kind {
+        FLOOR_LOWER => (-1, FLOORSPEED, p_find_highest_floor_surrounding(w, s)),
+        FLOOR_LOWER_TO_LOWEST => (-1, FLOORSPEED, p_find_lowest_floor_surrounding(w, s)),
+        FLOOR_TURBO_LOWER => {
+            let mut d = p_find_highest_floor_surrounding(w, s);
+            if (w.gameversion as i32) <= (GameVersion::V1_2 as i32) || d != floorh {
+                d = d.wrapping_add(8 * FRACUNIT);
+            }
+            (-1, FLOORSPEED * 4, d)
+        }
+        FLOOR_RAISE | FLOOR_RAISE_CRUSH => {
+            let mut d = p_find_lowest_ceiling_surrounding(w, s);
+            if d > ceilh {
+                d = ceilh;
+            }
+            if kind == FLOOR_RAISE_CRUSH {
+                d = d.wrapping_sub(8 * FRACUNIT);
+                floor_mut(w, n).crush = 1;
+            }
+            (1, FLOORSPEED, d)
+        }
+        FLOOR_RAISE_TURBO => (1, FLOORSPEED * 4, p_find_next_highest_floor(w, s, floorh)),
+        FLOOR_RAISE_TO_NEAREST => (1, FLOORSPEED, p_find_next_highest_floor(w, s, floorh)),
+        FLOOR_RAISE_24 => (1, FLOORSPEED, floorh.wrapping_add(24 * FRACUNIT)),
+        FLOOR_RAISE_512 => (1, FLOORSPEED, floorh.wrapping_add(512 * FRACUNIT)),
+        FLOOR_RAISE_24_CHANGE => {
+            let front = w.line(line).frontsector;
+            let pic = w.sector(front).floorpic;
+            let sp = w.sector(front).special;
+            let sm = w.sector_mut(s);
+            sm.floorpic = pic;
+            sm.special = sp;
+            (1, FLOORSPEED, floorh.wrapping_add(24 * FRACUNIT))
+        }
+        FLOOR_RAISE_TO_TEXTURE => {
+            let mut minsize: i32 = MAXINT;
+            let cnt = sector_line_count(w, s);
+            let mut i: u32 = 0;
+            while i < cnt {
+                let l = w.sector_line(s, i);
+                if (w.line(l).flags & ML_TWOSIDED) != 0 {
+                    let mut k: usize = 0;
+                    while k < 2 {
+                        let sd = w.line(l).sidenum[k];
+                        if sd >= 0 {
+                            let h = texture_height(w, w.side(sd.cast_unsigned()).bottomtexture);
+                            if h < minsize {
+                                minsize = h;
+                            }
+                        }
+                        k += 1;
+                    }
+                }
+                i += 1;
+            }
+            (1, FLOORSPEED, floorh.wrapping_add(minsize))
+        }
+        FLOOR_LOWER_AND_CHANGE => {
+            let dest = p_find_lowest_floor_surrounding(w, s);
+            lower_and_change(w, n, s, dest);
+            (-1, FLOORSPEED, dest)
+        }
+        _ => (0, 0, 0),
+    };
+    let f = floor_mut(w, n);
+    f.direction = dir;
+    f.speed = speed;
+    f.floordestheight = dest;
+}
+
+/// "Lower to lowest and change": the new flat and special, with the mistakes of spec 08 §6.2,
+/// 13 #32 and 16 §16.5.13.
+fn lower_and_change(w: &mut World, n: u32, s: u32, dest: i32) {
+    let mut texture = w.sector(s).floorpic;
+    let mut newspecial: i32 = 0;
+    let old = (w.gameversion as i32) <= (GameVersion::V1_2 as i32);
+    let mut count_sec = s;
+    let mut i: u32 = 0;
+    while i < sector_line_count(w, count_sec) {
+        let l = w.sector_line(s, i);
+        if l == NONE {
+            break;
+        }
+        if (w.line(l).flags & ML_TWOSIDED) != 0 {
+            let s0 = side_sector(w, w.line(l).sidenum[0]);
+            let other = if s0 == s { side_sector(w, w.line(l).sidenum[1]) } else { s0 };
+            if other != NONE {
+                count_sec = other;
+                if old || w.sector(other).floorheight == dest {
+                    texture = w.sector(other).floorpic;
+                    newspecial = w.sector(other).special;
+                    break;
+                }
+            }
+        }
+        i += 1;
+    }
+    let f = floor_mut(w, n);
+    f.texture = texture;
+    f.newspecial = newspecial;
+}
+
+/// Stairs (spec 08 §6.3). `turbo`: fast stairs.
+pub fn ev_build_stairs(w: &mut World, tag: i32, turbo: bool) -> bool {
+    let (speed, stairsize) = if turbo { (FLOORSPEED * 4, 16 * FRACUNIT) } else { (FLOORSPEED / 4, 8 * FRACUNIT) };
+    let mut rtn = false;
+    let mut secnum = p_find_sector_from_tag(w, tag, NONE);
+    while secnum != NONE {
+        if !has_mover(w, secnum) {
+            rtn = true;
+            let mut sec = secnum;
+            let mut height = w.sector(sec).floorheight.wrapping_add(stairsize);
+            new_step(w, sec, speed, height);
+            let texture = w.sector(sec).floorpic;
+            loop {
+                let mut ok = false;
+                let cnt = sector_line_count(w, sec);
+                let mut i: u32 = 0;
+                while i < cnt {
+                    let l = w.sector_line(sec, i);
+                    i += 1;
+                    if (w.line(l).flags & ML_TWOSIDED) == 0 {
+                        continue;
+                    }
+                    if w.line(l).frontsector != secnum {
+                        continue;
+                    }
+                    let tsec = w.line(l).backsector;
+                    if tsec == NONE {
+                        continue;
+                    }
+                    if w.sector(tsec).floorpic != texture {
+                        continue;
+                    }
+                    height = height.wrapping_add(stairsize);
+                    if has_mover(w, tsec) {
+                        continue;
+                    }
+                    sec = tsec;
+                    secnum = tsec;
+                    new_step(w, sec, speed, height);
+                    ok = true;
+                    break;
+                }
+                if !ok {
+                    break;
+                }
+            }
+        }
+        secnum = p_find_sector_from_tag(w, tag, secnum);
+    }
+    rtn
+}
+
+fn new_step(w: &mut World, sec: u32, speed: i32, height: i32) {
+    let n = new_floor(w, sec, FLOOR_LOWER);
+    let f = floor_mut(w, n);
+    f.direction = 1;
+    f.speed = speed;
+    f.floordestheight = height;
+    f.crush = 10;
+}
+
+/// The donut (spec 08 §6.4, 13 #23).
+pub fn ev_do_donut(w: &mut World, tag: i32) -> bool {
+    let mut rtn = false;
+    let mut s1 = p_find_sector_from_tag(w, tag, NONE);
+    while s1 != NONE {
+        if !has_mover(w, s1) {
+            rtn = true;
+            let first = w.sector_line(s1, 0);
+            let s2 = if first == NONE || sector_line_count(w, s1) == 0 { NONE } else { get_next_sector(w, first, s1) };
+            if s2 == NONE {
+                break;
+            }
+            let cnt = sector_line_count(w, s2);
+            let mut i: u32 = 0;
+            while i < cnt {
+                let l = w.sector_line(s2, i);
+                let s3 = w.line(l).backsector;
+                if s3 == s1 {
+                    i += 1;
+                    continue;
+                }
+                let (h, pic) = if s3 == NONE { (0, 22) } else { (w.sector(s3).floorheight, w.sector(s3).floorpic) };
+                let r = new_floor(w, s2, FLOOR_DONUT_RAISE);
+                {
+                    let f = floor_mut(w, r);
+                    f.direction = 1;
+                    f.speed = FLOORSPEED / 2;
+                    f.texture = pic;
+                    f.newspecial = 0;
+                    f.floordestheight = h;
+                }
+                let hole = new_floor(w, s1, FLOOR_LOWER);
+                let f = floor_mut(w, hole);
+                f.direction = -1;
+                f.speed = FLOORSPEED / 2;
+                f.floordestheight = h;
+                break;
+            }
+        }
+        s1 = p_find_sector_from_tag(w, tag, s1);
+    }
+    rtn
+}

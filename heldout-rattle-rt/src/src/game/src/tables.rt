@@ -1,0 +1,466 @@
+//! The game's tables as the running game uses them, and the patch inside game files (spec chapter 15).
+
+use crate::world::Tables;
+use info::text_of;
+use info::texts::NUMTEXTS;
+
+// Cheats, in the order of spec 15 §5.
+pub const CHEAT_MUS: usize = 0;
+pub const CHEAT_CHOPPERS: usize = 1;
+pub const CHEAT_GOD: usize = 2;
+pub const CHEAT_AMMO: usize = 3;
+pub const CHEAT_AMMONOKEY: usize = 4;
+pub const CHEAT_NOCLIP: usize = 5;
+pub const CHEAT_COMMERCIAL_NOCLIP: usize = 6;
+pub const CHEAT_POWERUP_V: usize = 7;
+pub const CHEAT_POWERUP_S: usize = 8;
+pub const CHEAT_POWERUP_I: usize = 9;
+pub const CHEAT_POWERUP_R: usize = 10;
+pub const CHEAT_POWERUP_A: usize = 11;
+pub const CHEAT_POWERUP_L: usize = 12;
+pub const CHEAT_BEHOLD: usize = 13;
+pub const CHEAT_CLEV: usize = 14;
+pub const CHEAT_MYPOS: usize = 15;
+pub const CHEAT_AUTOMAP: usize = 16;
+pub const NUMCHEATS: usize = 17;
+
+/// (patch name, original code) of each cheat.
+pub const CHEAT_DEFS: [(&str, &str); NUMCHEATS] = [
+    ("Change music", "idmus"),
+    ("Chainsaw", "idchoppers"),
+    ("God mode", "iddqd"),
+    ("Ammo & Keys", "idkfa"),
+    ("Ammo", "idfa"),
+    ("No Clipping 1", "idspispopd"),
+    ("No Clipping 2", "idclip"),
+    ("Invincibility", "idbeholdv"),
+    ("Berserk", "idbeholds"),
+    ("Invisibility", "idbeholdi"),
+    ("Radiation Suit", "idbeholdr"),
+    ("Auto-map", "idbeholda"),
+    ("Lite-Amp Goggles", "idbeholdl"),
+    ("BEHOLD menu", "idbehold"),
+    ("Level Warp", "idclev"),
+    ("Player Position", "idmypos"),
+    ("Map cheat", "iddt"),
+];
+
+/// Finale background names that a patch may set (spec 15 §4).
+pub const BACKGROUND_NAMES: [&str; 11] = [
+    "BGFLATE1", "BGFLATE2", "BGFLATE3", "BGFLATE4", "BGFLAT06", "BGFLAT11", "BGFLAT20", "BGFLAT30", "BGFLAT15", "BGFLAT31",
+    "BGCASTCALL",
+];
+
+impl Tables {
+    /// The tables of `../data`, unpatched.
+    pub fn new() -> Tables {
+        let mut texts: Vec<String> = Vec::new();
+        let mut i: usize = 0;
+        while i < info::texts::NUMTEXTS {
+            texts.push(String::from(info::text_of(i).1));
+            i += 1;
+        }
+        let mut cheats: Vec<Vec<u8>> = Vec::new();
+        for c in CHEAT_DEFS.iter() {
+            let mut v: Vec<u8> = Vec::new();
+            v.extend_from_slice(c.1.as_bytes());
+            cheats.push(v);
+        }
+        let mut states = Vec::new();
+        let mut k: usize = 0;
+        while k < info::states::NUMSTATES {
+            states.push(info::state_of(k));
+            k += 1;
+        }
+        let mut mobjinfo = Vec::new();
+        k = 0;
+        while k < info::things::NUMMOBJTYPES {
+            mobjinfo.push(info::mobjinfo_of(k));
+            k += 1;
+        }
+        let mut weaponinfo = Vec::new();
+        k = 0;
+        while k < info::weapons::NUMWEAPONS {
+            weaponinfo.push(info::weaponinfo_of(k));
+            k += 1;
+        }
+        Tables { states, mobjinfo, weaponinfo, texts, cheats, backgrounds: Vec::new() }
+    }
+
+    /// Text by number (`info::texts::T_*`).
+    pub fn text(&self, i: usize) -> &str {
+        match self.texts.get(i) {
+            Some(s) => s.as_str(),
+            None => "",
+        }
+    }
+
+    /// Background lump that a patch set for a finale name such as `BGFLATE1`, if any.
+    pub fn background(&self, name: &str) -> Option<&str> {
+        let mut found: Option<&str> = None;
+        for b in self.backgrounds.iter() {
+            if b.0 == name {
+                found = Some(b.1.as_str());
+            }
+        }
+        found
+    }
+
+    /// Applies a patch (spec 15). `nocheats` ignores the cheat codes. Errors end the reading but
+    /// keep the changes made so far.
+    pub fn apply_dehacked(&mut self, data: &[u8], nocheats: bool) {
+        // Split into lines: LF ends a line, CR before LF and zero bytes are dropped.
+        let mut lines: Vec<Vec<u8>> = Vec::new();
+        let mut cur: Vec<u8> = Vec::new();
+        for b in data.iter() {
+            if *b == b'\n' {
+                if cur.last() == Some(&b'\r') {
+                    cur.pop();
+                }
+                lines.push(cur);
+                cur = Vec::new();
+            } else if *b != 0 {
+                cur.push(*b);
+            }
+        }
+        if cur.len() > 0 {
+            if cur.last() == Some(&b'\r') {
+                cur.pop();
+            }
+            lines.push(cur);
+        }
+        if lines.len() == 0 {
+            return;
+        }
+        let first = &lines[0];
+        if first.as_slice() != b"Patch File for DeHackEd v3.0".as_slice() && first.as_slice() != b"Patch File for DeHackEd v2.3".as_slice() {
+            return;
+        }
+        // Block kinds: 0 none, 1 frame (valid number in `frame`), 2 frame without effect, 3 strings,
+        // 4 cheat, 5 skipped.
+        let mut block: i32 = 0;
+        let mut frame: usize = 0;
+        let mut extended = false;
+        let mut i: usize = 1;
+        while i < lines.len() {
+            let mut line: Vec<u8> = lines[i].clone();
+            i += 1;
+            if block == 3 {
+                // Join lines that end with a backslash, then resolve escapes (spec 15 §4).
+                while line.last() == Some(&b'\\') && i < lines.len() {
+                    line.pop();
+                    let next = &lines[i];
+                    i += 1;
+                    let mut k: usize = 0;
+                    while k < next.len() && is_space(next[k]) {
+                        k += 1;
+                    }
+                    line.extend_from_slice(tail(next, k));
+                }
+                let mut out: Vec<u8> = Vec::new();
+                let mut k: usize = 0;
+                while k < line.len() {
+                    let c = line[k];
+                    if c == b'\\' && k + 1 < line.len() {
+                        let n = line[k + 1];
+                        if n == b'n' {
+                            out.push(b'\n');
+                        } else {
+                            out.push(n);
+                        }
+                        k += 2;
+                    } else {
+                        if c != b'\\' {
+                            out.push(c);
+                        }
+                        k += 1;
+                    }
+                }
+                line = out;
+            }
+            let mut s: usize = 0;
+            while s < line.len() && is_space(line[s]) {
+                s += 1;
+            }
+            let body: &[u8] = tail(&line, s);
+            if body.len() > 0 && body[0] == b'#' {
+                if contains(body, b"*allow-extended-strings*") {
+                    extended = true;
+                }
+                continue;
+            }
+            if body.len() == 0 {
+                block = 0;
+                continue;
+            }
+            if block == 0 {
+                let word = first_word(body);
+                if eq_ignore_case(&word, b"frame") {
+                    let rest = tail(body, word.len());
+                    let n = parse_int(trim(rest));
+                    let has_digits = starts_with_number(trim(rest));
+                    if word.as_slice() == b"Frame".as_slice() && has_digits && n >= 0 && n <= 966 {
+                        block = 1;
+                        frame = n as usize;
+                    } else {
+                        block = 2;
+                    }
+                } else if word.as_slice() == b"[STRINGS]".as_slice() || eq_ignore_case(&word, b"[strings]") {
+                    block = if extended { 3 } else { 0 };
+                } else if eq_ignore_case(&word, b"cheat") {
+                    block = 4;
+                } else if eq_ignore_case(&word, b"thing")
+                    || eq_ignore_case(&word, b"weapon")
+                    || eq_ignore_case(&word, b"ammo")
+                    || eq_ignore_case(&word, b"misc")
+                    || eq_ignore_case(&word, b"sound")
+                    || eq_ignore_case(&word, b"text")
+                    || eq_ignore_case(&word, b"pointer")
+                {
+                    block = 5;
+                }
+                continue;
+            }
+            // A line inside a block: name = value.
+            let eq = match body.iter().position(|c| *c == b'=') {
+                Some(p) => p,
+                None => continue,
+            };
+            let name = trim(head(body, eq));
+            let value = trim(tail(body, eq.wrapping_add(1)));
+            if block == 1 {
+                if !self.frame_line(frame, name, value) {
+                    return;
+                }
+            } else if block == 3 {
+                self.text_line(name, value);
+            } else if block == 4 && !nocheats {
+                self.cheat_line(name, value);
+            }
+        }
+    }
+
+    /// One line of a `Frame` block. Returns false for an error that ends the patch.
+    fn frame_line(&mut self, frame: usize, name: &[u8], value: &[u8]) -> bool {
+        let v = parse_int(value);
+        if frame == 966 {
+            let w = match self.weaponinfo.get_mut(0) {
+                Some(x) => x,
+                None => return false,
+            };
+            if eq_ignore_case(name, b"duration") {
+                w.ammo = v;
+            } else if eq_ignore_case(name, b"codep frame") {
+                w.upstate = to_u16(v);
+            } else if eq_ignore_case(name, b"next frame") {
+                w.downstate = to_u16(v);
+            } else if eq_ignore_case(name, b"unknown 1") {
+                w.readystate = to_u16(v);
+            } else if eq_ignore_case(name, b"unknown 2") {
+                w.atkstate = to_u16(v);
+            } else {
+                return false;
+            }
+            return true;
+        }
+        let st = match self.states.get_mut(frame) {
+            Some(s) => s,
+            None => return true,
+        };
+        if eq_ignore_case(name, b"sprite number") {
+            st.sprite = to_u16(v);
+        } else if eq_ignore_case(name, b"sprite subnumber") {
+            st.frame = to_u16(v);
+        } else if eq_ignore_case(name, b"duration") {
+            st.tics = v;
+        } else if eq_ignore_case(name, b"next frame") {
+            st.next = to_u16(v);
+        } else if eq_ignore_case(name, b"unknown 1") {
+            st.misc1 = v;
+        } else if eq_ignore_case(name, b"unknown 2") {
+            st.misc2 = v;
+        }
+        true
+    }
+
+    fn text_line(&mut self, name: &[u8], value: &[u8]) {
+        let val = String::from_utf8_lossy(value).into_owned();
+        for b in BACKGROUND_NAMES.iter() {
+            if name == b.as_bytes() {
+                self.backgrounds.push((String::from(*b), val));
+                return;
+            }
+        }
+        if name == b"EMPTYSTRING".as_slice() {
+            return;
+        }
+        if name.len() == 16 && name.starts_with(b"HUSTR_CHATMACRO") {
+            return;
+        }
+        let mut found: Option<usize> = None;
+        let mut k: usize = 0;
+        while k < NUMTEXTS {
+            if text_of(k).2.as_bytes() == name && text_of(k).2.len() > 0 {
+                found = Some(k);
+            }
+            k += 1;
+        }
+        let idx = match found {
+            Some(x) => x,
+            None => return,
+        };
+        let key = text_of(idx).0;
+        if key == "startup CD-ROM" {
+            return;
+        }
+        if key == "ask quicksave" || key == "ask quickload" {
+            // At most one %s and no other marker; otherwise the English text stays.
+            let vb = value;
+            let mut count_s: i32 = 0;
+            let mut other = false;
+            let mut j: usize = 0;
+            while j < vb.len() {
+                if vb[j] == b'%' && j.wrapping_add(1) < vb.len() {
+                    if vb.get(j.wrapping_add(1)) == Some(&b's') {
+                        count_s = count_s.wrapping_add(1);
+                    } else {
+                        other = true;
+                    }
+                    j = j.wrapping_add(2);
+                } else {
+                    j = j.wrapping_add(1);
+                }
+            }
+            if count_s > 1 || other {
+                return;
+            }
+        }
+        let original = text_of(idx).1;
+        let mut k2: usize = 0;
+        while k2 < NUMTEXTS {
+            if text_of(k2).1 == original {
+                let skip = text_of(k2).0 == "empty slot" || text_of(k2).0 == "startup CD-ROM" || text_of(k2).0.starts_with("chat macro");
+                if !skip {
+                    if let Some(t) = self.texts.get_mut(k2) {
+                        *t = val.clone();
+                    }
+                }
+            }
+            k2 += 1;
+        }
+    }
+
+    fn cheat_line(&mut self, name: &[u8], value: &[u8]) {
+        let mut k: usize = 0;
+        while k < NUMCHEATS {
+            let (pname, orig) = CHEAT_DEFS[k];
+            if eq_ignore_case(name, pname.as_bytes()) {
+                let mut code: Vec<u8> = Vec::new();
+                for c in value.iter() {
+                    if *c == 255 || code.len() >= orig.len() {
+                        break;
+                    }
+                    code.push(*c);
+                }
+                if let Some(c) = self.cheats.get_mut(k) {
+                    *c = code;
+                }
+            }
+            k += 1;
+        }
+    }
+}
+
+/// The bytes from `k` on (empty if `k` is past the end).
+fn tail(s: &[u8], k: usize) -> &[u8] {
+    if k <= s.len() { s.split_at(k).1 } else { s.split_at(s.len()).1 }
+}
+
+/// The first `k` bytes (all if `k` is past the end).
+fn head(s: &[u8], k: usize) -> &[u8] {
+    if k <= s.len() { s.split_at(k).0 } else { s }
+}
+
+fn to_u16(v: i32) -> u16 {
+    (v & 0xffff) as u16
+}
+
+fn is_space(c: u8) -> bool {
+    c == b' ' || c == b'\t' || c == b'\r' || c == 11 || c == 12
+}
+
+fn trim(s: &[u8]) -> &[u8] {
+    let mut a: usize = 0;
+    while a < s.len() && is_space(s[a]) {
+        a += 1;
+    }
+    let mut r: &[u8] = tail(s, a);
+    while r.len() > 0 && is_space(r[r.len() - 1]) {
+        r = r.split_at(r.len() - 1).0;
+    }
+    r
+}
+
+fn first_word(s: &[u8]) -> Vec<u8> {
+    let mut w: Vec<u8> = Vec::new();
+    for c in s.iter() {
+        if is_space(*c) {
+            break;
+        }
+        w.push(*c);
+    }
+    w
+}
+
+fn eq_ignore_case(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut i: usize = 0;
+    while i < a.len() {
+        if a[i].to_ascii_lowercase() != b[i].to_ascii_lowercase() {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+fn contains(hay: &[u8], needle: &[u8]) -> bool {
+    let mut rest: &[u8] = hay;
+    while rest.len() >= needle.len() {
+        if rest.starts_with(needle) {
+            return true;
+        }
+        if rest.len() == 0 {
+            return false;
+        }
+        rest = rest.split_at(1).1;
+    }
+    false
+}
+
+/// Does `s` start with a number (an optional sign, then at least one digit)? (spec 15 §3: "the number is missing")
+fn starts_with_number(s: &[u8]) -> bool {
+    let mut i: usize = 0;
+    if i < s.len() && (s[i] == b'-' || s[i] == b'+') {
+        i += 1;
+    }
+    i < s.len() && s[i] >= b'0' && s[i] <= b'9'
+}
+
+/// An optional sign and digits; stops at the first other character; no digits give 0.
+pub fn parse_int(s: &[u8]) -> i32 {
+    let mut i: usize = 0;
+    let mut neg = false;
+    if i < s.len() && (s[i] == b'-' || s[i] == b'+') {
+        neg = s[i] == b'-';
+        i += 1;
+    }
+    let mut v: i32 = 0;
+    while i < s.len() && s[i] >= b'0' && s[i] <= b'9' {
+        v = v.wrapping_mul(10).wrapping_add((s[i] - b'0') as i32);
+        i += 1;
+    }
+    if neg { v.wrapping_neg() } else { v }
+}

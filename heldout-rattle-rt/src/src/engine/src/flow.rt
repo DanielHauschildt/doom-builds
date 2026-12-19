@@ -1,0 +1,517 @@
+//! Starting games and levels, one tic, pending changes, finishing levels, the title loop
+//! (spec chapter 01 §3–§7).
+
+use crate::hooks;
+use crate::startup::version_rank;
+use crate::{Engine, CPARS, PARS};
+use game::world::*;
+use info::sounds::{MUS_DM2TTL, MUS_INTRO};
+
+fn ultimate_or_later(e: &Engine) -> bool {
+    version_rank(e.w.gameversion) >= version_rank(GameVersion::Ultimate)
+}
+
+impl Engine {
+    /// Starts a game (spec 01 §4.1).
+    pub fn init_new(&mut self, skill_in: i32, episode_in: i32, map_in: i32) -> Result<(), String> {
+        if self.w.paused {
+            self.w.paused = false;
+            hooks::pause_music(self, false);
+        }
+        let mut skill = skill_in;
+        let mut episode = episode_in;
+        let mut map = map_in;
+        if skill > 4 {
+            skill = 4;
+        }
+        if ultimate_or_later(self) {
+            if episode == 0 {
+                episode = 4;
+            }
+        } else {
+            if episode < 1 {
+                episode = 1;
+            }
+            if episode > 3 {
+                episode = 3;
+            }
+        }
+        if self.w.gamemode == GameMode::Shareware && episode > 1 {
+            episode = 1;
+        }
+        if map < 1 {
+            map = 1;
+        }
+        if self.w.gamemode != GameMode::Commercial && map > 9 {
+            map = 9;
+        }
+        self.w.rng.clear();
+        self.w.display_rng.clear();
+        self.w.respawnmonsters = skill == 4 || self.w.respawnparm;
+        self.fast_monsters(skill);
+        let mut i: usize = 0;
+        while i < MAXPLAYERS {
+            self.w.players[i].playerstate = PST_REBORN;
+            i += 1;
+        }
+        self.w.usergame = true;
+        self.w.paused = false;
+        self.w.demoplayback = false;
+        self.w.automapactive = false;
+        self.w.viewactive = true;
+        self.w.gameepisode = episode;
+        self.w.gamemap = map;
+        self.w.gameskill = skill;
+        self.prev_skill = skill;
+        let skyname = if self.w.gamemode == GameMode::Commercial {
+            if map < 12 {
+                "SKY1"
+            } else if map < 21 {
+                "SKY2"
+            } else {
+                "SKY3"
+            }
+        } else {
+            match episode {
+                2 => "SKY2",
+                3 => "SKY3",
+                4 => "SKY4",
+                _ => "SKY1",
+            }
+        };
+        self.w.skytexture = self.gfx.texture_num(skyname.as_bytes())?;
+        self.do_load_level()
+    }
+
+    /// The Doom II sky by map number (spec 01 §4.1 step 10).
+    fn doom2_sky(&self, map: i32) -> Result<i32, String> {
+        let name = if map < 12 {
+            "SKY1"
+        } else if map < 21 {
+            "SKY2"
+        } else {
+            "SKY3"
+        };
+        self.gfx.texture_num(name.as_bytes())
+    }
+
+    /// Fast monsters (spec 01 §4.4).
+    fn fast_monsters(&mut self, skill: i32) {
+        let old = self.prev_skill;
+        if self.w.fastparm || (skill == 4 && old != 4) {
+            let mut s: usize = 477;
+            while s <= 489 {
+                if let Some(st) = self.w.tables.states.get_mut(s) {
+                    st.tics = st.tics >> 1;
+                }
+                s += 1;
+            }
+            self.set_missile_speed(info::things::MT_BARON_SHOT, 20);
+            self.set_missile_speed(info::things::MT_CACODEMON_SHOT, 20);
+            self.set_missile_speed(info::things::MT_IMP_SHOT, 20);
+        } else if skill != 4 && old == 4 {
+            let mut s: usize = 477;
+            while s <= 489 {
+                if let Some(st) = self.w.tables.states.get_mut(s) {
+                    st.tics = st.tics.wrapping_shl(1);
+                }
+                s += 1;
+            }
+            self.set_missile_speed(info::things::MT_BARON_SHOT, 15);
+            self.set_missile_speed(info::things::MT_CACODEMON_SHOT, 10);
+            self.set_missile_speed(info::things::MT_IMP_SHOT, 10);
+        }
+    }
+
+    fn set_missile_speed(&mut self, kind: usize, units: i32) {
+        if let Some(m) = self.w.tables.mobjinfo.get_mut(kind) {
+            m.speed = units.wrapping_mul(65536);
+        }
+    }
+
+    /// Starts a level (spec 01 §4.2).
+    pub fn do_load_level(&mut self) -> Result<(), String> {
+        self.w.gamestate = GameState::Level;
+        self.wipe_pending = true;
+        self.w.levelstarttic = self.w.gametic;
+        let mut i: usize = 0;
+        while i < MAXPLAYERS {
+            if self.w.playeringame[i] && self.w.players[i].playerstate == PST_DEAD {
+                self.w.players[i].playerstate = PST_REBORN;
+            }
+            self.w.players[i].frags = [0; MAXPLAYERS];
+            self.turbo_mark[i] = false;
+            i += 1;
+        }
+        // The later release of Final Doom chooses the Doom II sky at every level start (16 §16.6).
+        if self.w.gamemode == GameMode::Commercial && self.w.gameversion == GameVersion::Final2 {
+            let m = self.w.gamemap;
+            self.w.skytexture = self.doom2_sky(m)?;
+        }
+        hooks::level_sound(self);
+        hooks::setup_level(self)?;
+        self.w.displayplayer = self.w.consoleplayer;
+        self.w.gameaction = GameAction::Nothing;
+        self.input.clear();
+        self.w.paused = false;
+        Ok(())
+    }
+
+    /// One tic (spec 01 §3.1), steps 2–8.
+    #[unconfined]
+    pub fn ticker(&mut self) -> Result<(), String> {
+        if self.advancedemo {
+            self.do_advance_demo();
+        }
+        // 3. Rebirth.
+        let mut i: usize = 0;
+        while i < MAXPLAYERS {
+            if self.w.playeringame[i] && self.w.players[i].playerstate == PST_REBORN {
+                if self.w.netgame {
+                    hooks::net_reborn(self, i);
+                } else {
+                    self.w.gameaction = GameAction::LoadLevel;
+                }
+            }
+            i += 1;
+        }
+        // 4. Pending changes.
+        while self.w.gameaction != GameAction::Nothing {
+            let a = self.w.gameaction;
+            match a {
+                GameAction::LoadLevel => self.do_load_level()?,
+                GameAction::NewGame => self.do_new_game()?,
+                GameAction::LoadGame => {
+                    self.w.gameaction = GameAction::Nothing;
+                    hooks::load_game(self)?;
+                }
+                GameAction::SaveGame => {
+                    self.w.gameaction = GameAction::Nothing;
+                    hooks::save_game(self)?;
+                }
+                GameAction::PlayDemo => self.do_play_demo()?,
+                GameAction::Completed => self.do_completed(),
+                GameAction::Victory => {
+                    self.w.gameaction = GameAction::Nothing;
+                    hooks::finale_start(self);
+                }
+                GameAction::WorldDone => self.do_world_done()?,
+                GameAction::Screenshot => {
+                    self.w.gameaction = GameAction::Nothing;
+                    self.save_screenshot();
+                    let t = self.text(info::texts::T_SCREENSHOT);
+                    let cp = self.w.consoleplayer;
+                    self.w.player_mut(cp).message = Some(t);
+                }
+                GameAction::Nothing => {}
+            }
+            if self.quit.is_some() {
+                return Ok(());
+            }
+        }
+        // 5. Commands.
+        let mut i: usize = 0;
+        while i < MAXPLAYERS {
+            if self.w.playeringame[i] {
+                self.w.players[i].cmd = self.netcmds[i];
+                if self.w.demoplayback {
+                    self.read_demo_ticcmd(i);
+                }
+                if self.w.demorecording {
+                    self.write_demo_ticcmd(i);
+                }
+                if self.quit.is_some() {
+                    return Ok(());
+                }
+                let fm = self.w.players[i].cmd.forwardmove as i32;
+                if fm > 50 {
+                    self.turbo_mark[i] = true;
+                }
+                let gt = self.w.gametic;
+                if gt & 31 == 0 && ((gt >> 5) & 3) as usize == i && self.turbo_mark[i] {
+                    let name = self.text(info::texts::T_CHAT_PLAYER_0 + i);
+                    let msg = self.text(info::texts::T_TURBO).replace("%s", &name);
+                    let cp = self.w.consoleplayer;
+                    self.w.player_mut(cp).message = Some(msg);
+                    self.turbo_mark[i] = false;
+                }
+                // 4. Check value in a network game, except during playback (§10.4).
+                if self.w.netgame && !self.w.demoplayback {
+                    self.consist_check(i)?;
+                }
+            }
+            i += 1;
+        }
+        // 6. Pause and save buttons.
+        let mut i: usize = 0;
+        while i < MAXPLAYERS {
+            if self.w.playeringame[i] {
+                let b = self.w.players[i].cmd.buttons;
+                if b & BT_SPECIAL != 0 {
+                    let kind = b & BT_SPECIALMASK;
+                    if kind == BTS_PAUSE {
+                        self.w.paused = !self.w.paused;
+                        let p = self.w.paused;
+                        hooks::pause_music(self, p);
+                    } else if kind == BTS_SAVEGAME {
+                        if self.savedescription.len() == 0 {
+                            self.savedescription = String::from("NET GAME");
+                        }
+                        self.savegameslot = ((b & BTS_SAVEMASK) >> BTS_SAVESHIFT) as i32;
+                        self.w.gameaction = GameAction::SaveGame;
+                    }
+                }
+            }
+            i += 1;
+        }
+        // 7. The phase.
+        match self.w.gamestate {
+            GameState::Level => {
+                let stands = self.w.paused
+                    || (!self.w.netgame
+                        && self.w.menuactive
+                        && !self.w.demoplayback
+                        && self.w.player(self.w.consoleplayer).viewz != 1);
+                if !stands {
+                    hooks::level_ticker(self);
+                }
+                hooks::level_ui_tickers(self);
+            }
+            GameState::Intermission => hooks::intermission_ticker(self),
+            GameState::Finale => hooks::finale_ticker(self),
+            GameState::DemoScreen => self.page_ticker(),
+        }
+        Ok(())
+    }
+
+    /// New game from the menu or a cheat (spec 01 §4.3).
+    fn do_new_game(&mut self) -> Result<(), String> {
+        self.w.demoplayback = false;
+        self.netdemo = false;
+        self.w.netgame = false;
+        self.w.deathmatch = 0;
+        self.w.playeringame[1] = false;
+        self.w.playeringame[2] = false;
+        self.w.playeringame[3] = false;
+        self.w.respawnparm = false;
+        self.w.fastparm = false;
+        self.w.nomonsters = false;
+        self.w.consoleplayer = 0;
+        let (s, ep, m) = (self.d_skill, self.d_episode, self.d_map);
+        self.init_new(s, ep, m)?;
+        self.w.gameaction = GameAction::Nothing;
+        Ok(())
+    }
+
+    /// Asks for a new game (spec 01 §4.3).
+    pub fn defered_init_new(&mut self, skill: i32, episode: i32, map: i32) {
+        self.d_skill = skill;
+        self.d_episode = episode;
+        self.d_map = map;
+        self.w.gameaction = GameAction::NewGame;
+    }
+
+    /// An exit line or similar asked for the end of the level (spec 01 §6.1).
+    pub fn exit_level(&mut self, secret: bool) {
+        self.w.secretexit = secret;
+        self.w.gameaction = GameAction::Completed;
+    }
+
+    /// Level completed (spec 01 §6.2).
+    fn do_completed(&mut self) {
+        self.w.gameaction = GameAction::Nothing;
+        if self.w.secretexit && self.w.gamemode == GameMode::Commercial && self.wad.check_num_for_name("MAP31").is_none() {
+            self.w.secretexit = false;
+        }
+        let mut i: usize = 0;
+        while i < MAXPLAYERS {
+            if self.w.playeringame[i] {
+                let mo = self.w.players[i].mo;
+                {
+                    let p = &mut self.w.players[i];
+                    p.powers = [0; NUMPOWERS];
+                    p.cards = [false; NUMCARDS];
+                    p.extralight = 0;
+                    p.fixedcolormap = 0;
+                    p.damagecount = 0;
+                    p.bonuscount = 0;
+                }
+                if mo != NONE {
+                    let m = self.w.mo_mut(mo);
+                    m.flags &= !MF_SHADOW;
+                }
+            }
+            i += 1;
+        }
+        if self.w.automapactive {
+            hooks::automap_stop(self);
+        }
+        let gm = self.w.gamemap;
+        let commercial = self.w.gamemode == GameMode::Commercial;
+        if !commercial && gm == 8 {
+            self.w.gameaction = GameAction::Victory;
+            return;
+        }
+        if !commercial && gm == 9 {
+            let mut i: usize = 0;
+            while i < MAXPLAYERS {
+                self.w.players[i].didsecret = true;
+                i += 1;
+            }
+        }
+        let cp = self.w.consoleplayer;
+        self.w.wminfo.didsecret = self.w.player(cp).didsecret;
+        self.w.wminfo.epsd = self.w.gameepisode.wrapping_sub(1);
+        self.w.wminfo.last = gm.wrapping_sub(1);
+        if commercial {
+            if self.w.secretexit {
+                if gm == 15 {
+                    self.w.wminfo.next = 30;
+                } else if gm == 31 {
+                    self.w.wminfo.next = 31;
+                }
+            } else if gm == 31 || gm == 32 {
+                self.w.wminfo.next = 15;
+            } else {
+                self.w.wminfo.next = gm;
+            }
+        } else if self.w.secretexit {
+            self.w.wminfo.next = 8;
+        } else if gm == 9 {
+            match self.w.gameepisode {
+                1 => self.w.wminfo.next = 3,
+                2 => self.w.wminfo.next = 5,
+                3 => self.w.wminfo.next = 6,
+                4 => self.w.wminfo.next = 2,
+                _ => {}
+            }
+        } else {
+            self.w.wminfo.next = gm;
+        }
+        self.w.wminfo.maxkills = self.w.totalkills;
+        self.w.wminfo.maxitems = self.w.totalitems;
+        self.w.wminfo.maxsecret = self.w.totalsecret;
+        self.w.wminfo.maxfrags = 0;
+        self.w.wminfo.partime = if commercial {
+            if gm >= 1 && gm <= 32 {
+                CPARS[(gm - 1) as usize].wrapping_mul(35)
+            } else {
+                -168538955
+            }
+        } else {
+            let ep = self.w.gameepisode;
+            if ep >= 1 && ep <= 3 && gm >= 1 && gm <= 9 {
+                PARS[ep as usize][gm as usize].wrapping_mul(35)
+            } else if ep == 4 && gm >= 1 && gm <= 9 {
+                CPARS[gm as usize].wrapping_mul(35)
+            } else {
+                0
+            }
+        };
+        self.w.wminfo.pnum = fixed::i32_of(cp);
+        let mut i: usize = 0;
+        while i < MAXPLAYERS {
+            let p = &self.w.players[i];
+            let wp = WbPlayer {
+                in_game: self.w.playeringame[i],
+                skills: p.killcount,
+                sitems: p.itemcount,
+                ssecret: p.secretcount,
+                stime: self.w.leveltime,
+                frags: p.frags,
+                score: 0,
+            };
+            self.w.wminfo.plyr[i] = wp;
+            i += 1;
+        }
+        self.w.gamestate = GameState::Intermission;
+        self.w.viewactive = false;
+        self.w.automapactive = false;
+        hooks::intermission_start(self);
+    }
+
+    /// The intermission ended (spec 01 §6.4).
+    pub fn world_done(&mut self) {
+        self.w.gameaction = GameAction::WorldDone;
+        if self.w.secretexit {
+            let cp = self.w.consoleplayer;
+            self.w.player_mut(cp).didsecret = true;
+        }
+        if self.w.gamemode == GameMode::Commercial {
+            let gm = self.w.gamemap;
+            let finale = match gm {
+                15 | 31 => self.w.secretexit,
+                6 | 11 | 20 | 30 => true,
+                _ => false,
+            };
+            if finale {
+                hooks::finale_start(self);
+            }
+        }
+    }
+
+    fn do_world_done(&mut self) -> Result<(), String> {
+        self.w.gamestate = GameState::Level;
+        self.w.gamemap = self.w.wminfo.next.wrapping_add(1);
+        self.do_load_level()?;
+        self.w.gameaction = GameAction::Nothing;
+        self.w.viewactive = true;
+        Ok(())
+    }
+
+    // ---- The title loop (spec 01 §7).
+
+    pub fn start_title(&mut self) {
+        self.w.gameaction = GameAction::Nothing;
+        self.demosequence = -1;
+        self.advancedemo = true;
+    }
+
+    fn page_ticker(&mut self) {
+        self.pagetic = self.pagetic.wrapping_sub(1);
+        if self.pagetic < 0 {
+            self.advancedemo = true;
+        }
+    }
+
+    fn do_advance_demo(&mut self) {
+        let cp = self.w.consoleplayer;
+        self.w.player_mut(cp).playerstate = PST_LIVE;
+        self.advancedemo = false;
+        self.w.usergame = false;
+        self.w.paused = false;
+        self.w.gameaction = GameAction::Nothing;
+        let v = self.w.gameversion;
+        let steps = if v == GameVersion::Ultimate || v == GameVersion::Final { 7 } else { 6 };
+        self.demosequence = (self.demosequence.wrapping_add(1)).wrapping_rem(steps);
+        let commercial = self.w.gamemode == GameMode::Commercial;
+        match self.demosequence {
+            0 => {
+                self.pagetic = if commercial { 35 * 11 } else { 170 };
+                self.w.gamestate = GameState::DemoScreen;
+                self.pagename = String::from("TITLEPIC");
+                hooks::change_music_by_name(self, if commercial { MUS_DM2TTL } else { MUS_INTRO });
+            }
+            1 => self.defered_play_demo("demo1"),
+            2 => {
+                self.pagetic = 200;
+                self.w.gamestate = GameState::DemoScreen;
+                self.pagename = String::from("CREDIT");
+            }
+            3 => self.defered_play_demo("demo2"),
+            4 => {
+                self.w.gamestate = GameState::DemoScreen;
+                if commercial {
+                    self.pagetic = 35 * 11;
+                    self.pagename = String::from("TITLEPIC");
+                    hooks::change_music_by_name(self, MUS_DM2TTL);
+                } else {
+                    self.pagetic = 200;
+                    self.pagename = String::from(if ultimate_or_later(self) { "CREDIT" } else { "HELP2" });
+                }
+            }
+            5 => self.defered_play_demo("demo3"),
+            _ => self.defered_play_demo("demo4"),
+        }
+    }
+}

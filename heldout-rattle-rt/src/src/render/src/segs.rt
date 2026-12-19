@@ -1,0 +1,625 @@
+//! Walls (spec 09 §5.2 to §5.5) and walls with holes (§10).
+
+use crate::draw::{draw_column, draw_masked_column, ColParams, ColSrc};
+use crate::{Clip, DrawSeg, Renderer, MAXDRAWSEGS};
+use fixed::{finetangent, fixed_mul, sin_angle, ANG180, ANG90, MAXINT, MININT};
+use game::wad::uidx;
+use game::world::{Sector, World, ML_DONTPEGBOTTOM, ML_DONTPEGTOP, NONE};
+
+pub const SIL_BOTTOM: i32 = 1;
+pub const SIL_TOP: i32 = 2;
+pub const SIL_BOTH: i32 = 3;
+pub const MAXSHORT: i16 = 0x7fff;
+
+/// A 32-bit number kept as a signed 16-bit one.
+pub fn wrap16(v: i32) -> i16 {
+    ((v & 0xffff) as u16).cast_signed()
+}
+
+/// The state of R_RenderSegLoop.
+#[derive(Drop, Clone, Copy)]
+struct SegLoop {
+    rw_x: i32,
+    rw_stopx: i32,
+    rw_scale: i32,
+    rw_scalestep: i32,
+    topfrac: i32,
+    topstep: i32,
+    bottomfrac: i32,
+    bottomstep: i32,
+    pixhigh: i32,
+    pixhighstep: i32,
+    pixlow: i32,
+    pixlowstep: i32,
+    markfloor: bool,
+    markceiling: bool,
+    segtextured: bool,
+    midtexture: i32,
+    toptexture: i32,
+    bottomtexture: i32,
+    maskedtexture: bool,
+    maskedbase: i32,
+    rw_midtexturemid: i32,
+    rw_toptexturemid: i32,
+    rw_bottomtexturemid: i32,
+    rw_offset: i32,
+    rw_distance: i32,
+    rw_centerangle: u32,
+    lightrow: i32,
+}
+
+impl Renderer {
+    /// R_PointToDist (spec 02 §7).
+    pub fn point_to_dist(&self, x: i32, y: i32) -> i32 {
+        let mut dx = x.wrapping_sub(self.viewx).wrapping_abs();
+        let mut dy = y.wrapping_sub(self.viewy).wrapping_abs();
+        if dy > dx {
+            let t = dx;
+            dx = dy;
+            dy = t;
+        }
+        if dx == 0 && dy == 0 {
+            return 0;
+        }
+        let q = fixed::fixed_div(dy, dx) >> 5;
+        let angle = fixed::tantoangle(uidx(q)).wrapping_add(ANG90);
+        fixed::fixed_div(dx, sin_angle(angle))
+    }
+
+    /// R_ScaleFromGlobalAngle (spec 09 §5.2, 13 #30).
+    fn scale_from_global_angle(&self, visangle: u32, normalangle: u32, distance: i32) -> i32 {
+        let anglea = ANG90.wrapping_add(visangle.wrapping_sub(self.viewangle));
+        let angleb = ANG90.wrapping_add(visangle.wrapping_sub(normalangle));
+        let sinea = sin_angle(anglea);
+        let sineb = sin_angle(angleb);
+        let num = fixed_mul(self.view.projection, sineb).wrapping_shl(crate::draw::dshift(&self.view));
+        let den = fixed_mul(distance, sinea);
+        if den > (num >> 16) {
+            let mut scale = fixed::fixed_div(num, den);
+            if scale > 64 * 65536 {
+                scale = 64 * 65536;
+            } else if scale < 256 {
+                scale = 256;
+            }
+            scale
+        } else {
+            64 * 65536
+        }
+    }
+
+    fn translate_texture(w: &World, t: i32) -> i32 {
+        if t < 0 {
+            return t;
+        }
+        match w.texturetranslation.get(uidx(t)) {
+            Some(v) => *v,
+            None => t,
+        }
+    }
+
+    pub fn texture_height(&self, t: i32) -> i32 {
+        if t < 0 {
+            return 0;
+        }
+        match self.textures.get(uidx(t)) {
+            Some(tx) => tx.height.wrapping_shl(16),
+            None => 0,
+        }
+    }
+
+    /// R_StoreWallRange: one stretch of the current wall piece, columns start..stop.
+    pub fn store_wall_range(&mut self, w: &World, screen: &mut [u8], start: i32, stop: i32) -> Result<(), String> {
+        if self.drawsegs.len() >= MAXDRAWSEGS {
+            return Ok(());
+        }
+        if start >= self.view.viewwidth || start > stop {
+            return Err(format!("Bad R_RenderWallRange: {} to {}", start, stop));
+        }
+        let seg = match w.segs.get(self.curline as usize) {
+            Some(s) => s.clone(),
+            None => return Err(String::from("R_StoreWallRange: bad wall piece")),
+        };
+        let side = w.side(seg.sidedef).clone();
+        let line_flags = w.line(seg.linedef).flags;
+        self.mapped_lines.push(seg.linedef);
+        let front: Sector = w.sector(self.frontsector).clone();
+        let hasback = self.backsector != NONE;
+        let back: Sector = if hasback { w.sector(self.backsector).clone() } else { front.clone() };
+        let viewz = self.viewz;
+
+        let normalangle = seg.angle.wrapping_add(ANG90);
+        let mut offsetangle = normalangle.wrapping_sub(self.rw_angle1).cast_signed().wrapping_abs().cast_unsigned();
+        if offsetangle > ANG90 {
+            offsetangle = ANG90;
+        }
+        let distangle = ANG90.wrapping_sub(offsetangle);
+        let v1 = w.vertex(seg.v1);
+        let v2 = w.vertex(seg.v2);
+        let hyp = self.point_to_dist(v1.x, v1.y);
+        let rw_distance = fixed_mul(hyp, sin_angle(distangle));
+
+        let mut ds = DrawSeg {
+            curline: self.curline,
+            x1: start,
+            x2: stop,
+            scale1: 0,
+            scale2: 0,
+            scalestep: 0,
+            silhouette: 0,
+            bsilheight: 0,
+            tsilheight: 0,
+            sprtopclip: Clip::Nothing,
+            sprbottomclip: Clip::Nothing,
+            maskedtexturecol: Clip::Nothing,
+        };
+        let mut sl = SegLoop {
+            rw_x: start,
+            rw_stopx: stop.wrapping_add(1),
+            rw_scale: 0,
+            rw_scalestep: 0,
+            topfrac: 0,
+            topstep: 0,
+            bottomfrac: 0,
+            bottomstep: 0,
+            pixhigh: 0,
+            pixhighstep: 0,
+            pixlow: 0,
+            pixlowstep: 0,
+            markfloor: false,
+            markceiling: false,
+            segtextured: false,
+            midtexture: 0,
+            toptexture: 0,
+            bottomtexture: 0,
+            maskedtexture: false,
+            maskedbase: 0,
+            rw_midtexturemid: 0,
+            rw_toptexturemid: 0,
+            rw_bottomtexturemid: 0,
+            rw_offset: 0,
+            rw_distance,
+            rw_centerangle: 0,
+            lightrow: 0,
+        };
+        let a1 = self.viewangle.wrapping_add(self.x_to_angle(start));
+        sl.rw_scale = self.scale_from_global_angle(a1, normalangle, rw_distance);
+        ds.scale1 = sl.rw_scale;
+        if stop > start {
+            let a2 = self.viewangle.wrapping_add(self.x_to_angle(stop));
+            ds.scale2 = self.scale_from_global_angle(a2, normalangle, rw_distance);
+            sl.rw_scalestep = ds.scale2.wrapping_sub(sl.rw_scale).wrapping_div(stop.wrapping_sub(start));
+            ds.scalestep = sl.rw_scalestep;
+        } else {
+            ds.scale2 = ds.scale1;
+        }
+
+        let mut worldtop = front.ceilingheight.wrapping_sub(viewz);
+        let mut worldbottom = front.floorheight.wrapping_sub(viewz);
+        let mut worldhigh: i32 = 0;
+        let mut worldlow: i32 = 0;
+
+        if !hasback {
+            sl.midtexture = Self::translate_texture(w, side.midtexture);
+            sl.markfloor = true;
+            sl.markceiling = true;
+            if line_flags & ML_DONTPEGBOTTOM != 0 {
+                let vtop = front.floorheight.wrapping_add(self.texture_height(side.midtexture));
+                sl.rw_midtexturemid = vtop.wrapping_sub(viewz);
+            } else {
+                sl.rw_midtexturemid = worldtop;
+            }
+            sl.rw_midtexturemid = sl.rw_midtexturemid.wrapping_add(side.rowoffset);
+            ds.silhouette = SIL_BOTH;
+            ds.sprtopclip = Clip::ScreenHeight;
+            ds.sprbottomclip = Clip::NegOne;
+            ds.bsilheight = MAXINT;
+            ds.tsilheight = MININT;
+        } else {
+            if front.floorheight > back.floorheight {
+                ds.silhouette = SIL_BOTTOM;
+                ds.bsilheight = front.floorheight;
+            } else if back.floorheight > viewz {
+                ds.silhouette = SIL_BOTTOM;
+                ds.bsilheight = MAXINT;
+            }
+            if front.ceilingheight < back.ceilingheight {
+                ds.silhouette |= SIL_TOP;
+                ds.tsilheight = front.ceilingheight;
+            } else if back.ceilingheight < viewz {
+                ds.silhouette |= SIL_TOP;
+                ds.tsilheight = MININT;
+            }
+            if back.ceilingheight <= front.floorheight {
+                ds.sprbottomclip = Clip::NegOne;
+                ds.bsilheight = MAXINT;
+                ds.silhouette |= SIL_BOTTOM;
+            }
+            if back.floorheight >= front.ceilingheight {
+                ds.sprtopclip = Clip::ScreenHeight;
+                ds.tsilheight = MININT;
+                ds.silhouette |= SIL_TOP;
+            }
+            worldhigh = back.ceilingheight.wrapping_sub(viewz);
+            worldlow = back.floorheight.wrapping_sub(viewz);
+            // Between two skies (spec 09 §5.3).
+            if front.ceilingpic == self.skyflatnum && back.ceilingpic == self.skyflatnum {
+                worldtop = worldhigh;
+            }
+            sl.markfloor = worldlow != worldbottom || back.floorpic != front.floorpic || back.lightlevel != front.lightlevel;
+            sl.markceiling = worldhigh != worldtop || back.ceilingpic != front.ceilingpic || back.lightlevel != front.lightlevel;
+            if back.ceilingheight <= front.floorheight || back.floorheight >= front.ceilingheight {
+                sl.markceiling = true;
+                sl.markfloor = true;
+            }
+            if worldhigh < worldtop {
+                sl.toptexture = Self::translate_texture(w, side.toptexture);
+                if line_flags & ML_DONTPEGTOP != 0 {
+                    sl.rw_toptexturemid = worldtop;
+                } else {
+                    let vtop = back.ceilingheight.wrapping_add(self.texture_height(side.toptexture));
+                    sl.rw_toptexturemid = vtop.wrapping_sub(viewz);
+                }
+            }
+            if worldlow > worldbottom {
+                sl.bottomtexture = Self::translate_texture(w, side.bottomtexture);
+                if line_flags & ML_DONTPEGBOTTOM != 0 {
+                    sl.rw_bottomtexturemid = worldtop;
+                } else {
+                    sl.rw_bottomtexturemid = worldlow;
+                }
+            }
+            sl.rw_toptexturemid = sl.rw_toptexturemid.wrapping_add(side.rowoffset);
+            sl.rw_bottomtexturemid = sl.rw_bottomtexturemid.wrapping_add(side.rowoffset);
+            if side.midtexture != 0 {
+                sl.maskedtexture = true;
+                let base = crate::ilen(self.openings.len()).wrapping_sub(sl.rw_x);
+                sl.maskedbase = base;
+                ds.maskedtexturecol = Clip::Open(base);
+                let mut k = sl.rw_x;
+                while k < sl.rw_stopx {
+                    self.openings.push(0);
+                    k += 1;
+                }
+            }
+        }
+
+        sl.segtextured = sl.midtexture != 0 || sl.toptexture != 0 || sl.bottomtexture != 0 || sl.maskedtexture;
+        if sl.segtextured {
+            let mut oa = normalangle.wrapping_sub(self.rw_angle1);
+            if oa > ANG180 {
+                oa = 0u32.wrapping_sub(oa);
+            }
+            if oa > ANG90 {
+                oa = ANG90;
+            }
+            sl.rw_offset = fixed_mul(hyp, sin_angle(oa));
+            if normalangle.wrapping_sub(self.rw_angle1) < ANG180 {
+                sl.rw_offset = sl.rw_offset.wrapping_neg();
+            }
+            sl.rw_offset = sl.rw_offset.wrapping_add(side.textureoffset).wrapping_add(seg.offset);
+            sl.rw_centerangle = ANG90.wrapping_add(self.viewangle).wrapping_sub(normalangle);
+            let mut lightnum = (front.lightlevel >> 4).wrapping_add(self.extralight);
+            if v1.y == v2.y {
+                lightnum = lightnum.wrapping_sub(1);
+            } else if v1.x == v2.x {
+                lightnum = lightnum.wrapping_add(1);
+            }
+            sl.lightrow = lightnum;
+        }
+
+        if front.floorheight >= viewz {
+            sl.markfloor = false;
+        }
+        if front.ceilingheight <= viewz && front.ceilingpic != self.skyflatnum {
+            sl.markceiling = false;
+        }
+
+        worldtop = worldtop >> 4;
+        worldbottom = worldbottom >> 4;
+        let cy4 = self.view.centeryfrac >> 4;
+        sl.topstep = fixed_mul(sl.rw_scalestep, worldtop).wrapping_neg();
+        sl.topfrac = cy4.wrapping_sub(fixed_mul(worldtop, sl.rw_scale));
+        sl.bottomstep = fixed_mul(sl.rw_scalestep, worldbottom).wrapping_neg();
+        sl.bottomfrac = cy4.wrapping_sub(fixed_mul(worldbottom, sl.rw_scale));
+        if hasback {
+            worldhigh = worldhigh >> 4;
+            worldlow = worldlow >> 4;
+            if worldhigh < worldtop {
+                sl.pixhigh = cy4.wrapping_sub(fixed_mul(worldhigh, sl.rw_scale));
+                sl.pixhighstep = fixed_mul(sl.rw_scalestep, worldhigh).wrapping_neg();
+            }
+            if worldlow > worldbottom {
+                sl.pixlow = cy4.wrapping_sub(fixed_mul(worldlow, sl.rw_scale));
+                sl.pixlowstep = fixed_mul(sl.rw_scalestep, worldlow).wrapping_neg();
+            }
+        }
+
+        if sl.markceiling && self.ceilingplane != usize::MAX {
+            self.ceilingplane = self.check_plane(self.ceilingplane, sl.rw_x, sl.rw_stopx.wrapping_sub(1))?;
+        }
+        if sl.markfloor && self.floorplane != usize::MAX {
+            self.floorplane = self.check_plane(self.floorplane, sl.rw_x, sl.rw_stopx.wrapping_sub(1))?;
+        }
+
+        self.render_seg_loop(screen, &mut sl)?;
+
+        // Save the clipping of objects.
+        let silh = ds.silhouette;
+        if ((silh & SIL_TOP) != 0 || sl.maskedtexture) && ds.sprtopclip == Clip::Nothing {
+            let base = crate::ilen(self.openings.len()).wrapping_sub(start);
+            let mut x = start;
+            while x < sl.rw_stopx {
+                let v = match self.ceilingclip.get(uidx(x)) {
+                    Some(v) => *v,
+                    None => 0,
+                };
+                self.openings.push(v);
+                x += 1;
+            }
+            ds.sprtopclip = Clip::Open(base);
+        }
+        if ((silh & SIL_BOTTOM) != 0 || sl.maskedtexture) && ds.sprbottomclip == Clip::Nothing {
+            let base = crate::ilen(self.openings.len()).wrapping_sub(start);
+            let mut x = start;
+            while x < sl.rw_stopx {
+                let v = match self.floorclip.get(uidx(x)) {
+                    Some(v) => *v,
+                    None => 0,
+                };
+                self.openings.push(v);
+                x += 1;
+            }
+            ds.sprbottomclip = Clip::Open(base);
+        }
+        if sl.maskedtexture && (ds.silhouette & SIL_TOP) == 0 {
+            ds.silhouette |= SIL_TOP;
+            ds.tsilheight = MININT;
+        }
+        if sl.maskedtexture && (ds.silhouette & SIL_BOTTOM) == 0 {
+            ds.silhouette |= SIL_BOTTOM;
+            ds.bsilheight = MAXINT;
+        }
+        self.drawsegs.push(ds);
+        Ok(())
+    }
+
+    fn clip_at(v: &Vec<i16>, x: i32) -> i32 {
+        match v.get(uidx(x)) {
+            Some(c) => *c as i32,
+            None => 0,
+        }
+    }
+
+    fn set_clip(v: &mut Vec<i16>, x: i32, val: i32) {
+        if x >= 0 {
+            if let Some(c) = v.get_mut(uidx(x)) {
+                *c = wrap16(val);
+            }
+        }
+    }
+
+    fn draw_wall_column(&self, screen: &mut [u8], tex: i32, texturecolumn: i32, x: i32, yl: i32, yh: i32, colormap: i32, texturemid: i32, iscale: i32) -> Result<(), String> {
+        let t = match self.textures.get(uidx(tex)) {
+            Some(t) => t,
+            None => return Ok(()),
+        };
+        if tex < 0 {
+            return Ok(());
+        }
+        let col = texturecolumn & t.widthmask;
+        let start = uidx(col).wrapping_mul(128);
+        let src: &[u8] = if start < t.wallcols.len() { &t.wallcols[start..] } else { &[] };
+        let p = ColParams { x, yl, yh, colormap, texturemid, iscale, translation: 0 };
+        draw_column(&self.view, &self.colormaps, screen, ColSrc { data: src, base: 0 }, p)
+    }
+
+    /// R_RenderSegLoop (spec 09 §5.4).
+    fn render_seg_loop(&mut self, screen: &mut [u8], sl: &mut SegLoop) -> Result<(), String> {
+        let vh = self.view.viewheight;
+        while sl.rw_x < sl.rw_stopx {
+            let x = sl.rw_x;
+            let cclip = Self::clip_at(&self.ceilingclip, x);
+            let fclip = Self::clip_at(&self.floorclip, x);
+            let mut yl = (sl.topfrac.wrapping_add(4095)) >> 12;
+            if yl < cclip.wrapping_add(1) {
+                yl = cclip.wrapping_add(1);
+            }
+            if sl.markceiling {
+                let top = cclip.wrapping_add(1);
+                let mut bottom = yl.wrapping_sub(1);
+                if bottom >= fclip {
+                    bottom = fclip.wrapping_sub(1);
+                }
+                if top <= bottom {
+                    self.set_plane_rows(self.ceilingplane, x, top, bottom);
+                }
+            }
+            let mut yh = sl.bottomfrac >> 12;
+            if yh >= fclip {
+                yh = fclip.wrapping_sub(1);
+            }
+            if sl.markfloor {
+                let mut top = yh.wrapping_add(1);
+                let bottom = fclip.wrapping_sub(1);
+                if top <= cclip {
+                    top = cclip.wrapping_add(1);
+                }
+                if top <= bottom {
+                    self.set_plane_rows(self.floorplane, x, top, bottom);
+                }
+            }
+            let mut texturecolumn: i32 = 0;
+            let mut colormap: i32 = 0;
+            let mut iscale: i32 = 0;
+            if sl.segtextured {
+                let angle = sl.rw_centerangle.wrapping_add(self.x_to_angle(x)) >> 19;
+                texturecolumn = sl.rw_offset.wrapping_sub(fixed_mul(finetangent(angle as usize), sl.rw_distance));
+                texturecolumn = texturecolumn >> 16;
+                colormap = self.scale_light(sl.lightrow, sl.rw_scale.cast_unsigned() >> 12);
+                let s = sl.rw_scale.cast_unsigned();
+                iscale = (if s == 0 { u32::MAX } else { u32::MAX / s }).cast_signed();
+            }
+            if sl.midtexture != 0 {
+                self.draw_wall_column(screen, sl.midtexture, texturecolumn, x, yl, yh, colormap, sl.rw_midtexturemid, iscale)?;
+                Self::set_clip(&mut self.ceilingclip, x, vh);
+                Self::set_clip(&mut self.floorclip, x, -1);
+            } else {
+                if sl.toptexture != 0 {
+                    let mut mid = sl.pixhigh >> 12;
+                    sl.pixhigh = sl.pixhigh.wrapping_add(sl.pixhighstep);
+                    if mid >= fclip {
+                        mid = fclip.wrapping_sub(1);
+                    }
+                    if mid >= yl {
+                        self.draw_wall_column(screen, sl.toptexture, texturecolumn, x, yl, mid, colormap, sl.rw_toptexturemid, iscale)?;
+                        Self::set_clip(&mut self.ceilingclip, x, mid);
+                    } else {
+                        Self::set_clip(&mut self.ceilingclip, x, yl.wrapping_sub(1));
+                    }
+                } else if sl.markceiling {
+                    Self::set_clip(&mut self.ceilingclip, x, yl.wrapping_sub(1));
+                }
+                if sl.bottomtexture != 0 {
+                    let mut mid = (sl.pixlow.wrapping_add(4095)) >> 12;
+                    sl.pixlow = sl.pixlow.wrapping_add(sl.pixlowstep);
+                    let cc = Self::clip_at(&self.ceilingclip, x);
+                    if mid <= cc {
+                        mid = cc.wrapping_add(1);
+                    }
+                    if mid <= yh {
+                        self.draw_wall_column(screen, sl.bottomtexture, texturecolumn, x, mid, yh, colormap, sl.rw_bottomtexturemid, iscale)?;
+                        Self::set_clip(&mut self.floorclip, x, mid);
+                    } else {
+                        Self::set_clip(&mut self.floorclip, x, yh.wrapping_add(1));
+                    }
+                } else if sl.markfloor {
+                    Self::set_clip(&mut self.floorclip, x, yh.wrapping_add(1));
+                }
+                if sl.maskedtexture {
+                    let i = sl.maskedbase.wrapping_add(x);
+                    if i >= 0 {
+                        if let Some(o) = self.openings.get_mut(uidx(i)) {
+                            *o = wrap16(texturecolumn);
+                        }
+                    }
+                }
+            }
+            sl.rw_scale = sl.rw_scale.wrapping_add(sl.rw_scalestep);
+            sl.topfrac = sl.topfrac.wrapping_add(sl.topstep);
+            sl.bottomfrac = sl.bottomfrac.wrapping_add(sl.bottomstep);
+            sl.rw_x = sl.rw_x.wrapping_add(1);
+        }
+        Ok(())
+    }
+
+    /// The value of a clipping list in column x.
+    pub fn clip_value(&self, c: Clip, x: i32, dflt: i32) -> i32 {
+        match c {
+            Clip::Nothing => dflt,
+            Clip::ScreenHeight => self.view.viewheight,
+            Clip::NegOne => -1,
+            Clip::Open(base) => {
+                let i = base.wrapping_add(x);
+                if i < 0 {
+                    return dflt;
+                }
+                match self.openings.get(uidx(i)) {
+                    Some(v) => *v as i32,
+                    None => dflt,
+                }
+            }
+        }
+    }
+
+    /// R_RenderMaskedSegRange (spec 09 §10): columns x1..x2 of the wall with holes of stretch `dsi`.
+    pub fn render_masked_seg_range(&mut self, w: &World, screen: &mut [u8], dsi: usize, x1: i32, x2: i32) -> Result<(), String> {
+        let ds = match self.drawsegs.get(dsi) {
+            Some(d) => *d,
+            None => return Ok(()),
+        };
+        let mbase = match ds.maskedtexturecol {
+            Clip::Open(b) => b,
+            _ => return Ok(()),
+        };
+        let seg = match w.segs.get(ds.curline as usize) {
+            Some(s) => s.clone(),
+            None => return Ok(()),
+        };
+        let front = w.sector(seg.frontsector).clone();
+        let back = if seg.backsector != NONE { w.sector(seg.backsector).clone() } else { front.clone() };
+        let side = w.side(seg.sidedef).clone();
+        let line_flags = w.line(seg.linedef).flags;
+        let texnum = Self::translate_texture(w, side.midtexture);
+        let v1 = w.vertex(seg.v1);
+        let v2 = w.vertex(seg.v2);
+        let mut lightnum = (front.lightlevel >> 4).wrapping_add(self.extralight);
+        if v1.y == v2.y {
+            lightnum = lightnum.wrapping_sub(1);
+        } else if v1.x == v2.x {
+            lightnum = lightnum.wrapping_add(1);
+        }
+        let mut spryscale = ds.scale1.wrapping_add(x1.wrapping_sub(ds.x1).wrapping_mul(ds.scalestep));
+        let mut texturemid = if line_flags & ML_DONTPEGBOTTOM != 0 {
+            let f = if front.floorheight > back.floorheight { front.floorheight } else { back.floorheight };
+            f.wrapping_add(self.texture_height(texnum)).wrapping_sub(self.viewz)
+        } else {
+            let c = if front.ceilingheight < back.ceilingheight { front.ceilingheight } else { back.ceilingheight };
+            c.wrapping_sub(self.viewz)
+        };
+        texturemid = texturemid.wrapping_add(side.rowoffset);
+        let mut x = x1;
+        while x <= x2 {
+            let mi = mbase.wrapping_add(x);
+            let col = if mi >= 0 {
+                match self.openings.get(uidx(mi)) {
+                    Some(v) => *v,
+                    None => MAXSHORT,
+                }
+            } else {
+                MAXSHORT
+            };
+            if col != MAXSHORT {
+                let colormap = self.scale_light(lightnum, spryscale.cast_unsigned() >> 12);
+                let sprtopscreen = self.view.centeryfrac.wrapping_sub(fixed_mul(texturemid, spryscale));
+                let s = spryscale.cast_unsigned();
+                let iscale = (if s == 0 { u32::MAX } else { u32::MAX / s }).cast_signed();
+                let fclip = self.clip_value(ds.sprbottomclip, x, self.view.viewheight);
+                let cclip = self.clip_value(ds.sprtopclip, x, -1);
+                if texnum >= 0 {
+                    if let Some(t) = self.textures.get(uidx(texnum)) {
+                        let c = (col as i32) & t.widthmask;
+                        let (data, start, composite) = crate::data::column_source(t, &self.lumps, c);
+                        let skip = composite && start == 0;
+                        let limit: i64 = if composite { t.compositesize as i64 } else { data.len() as i64 };
+                        if !skip {
+                            draw_masked_column(
+                                &self.view,
+                                &self.colormaps,
+                                screen,
+                                &mut self.fuzzpos,
+                                data,
+                                start.wrapping_sub(3),
+                                limit,
+                                x,
+                                fclip,
+                                cclip,
+                                sprtopscreen,
+                                spryscale,
+                                texturemid,
+                                iscale,
+                                colormap,
+                                0,
+                            )?;
+                        }
+                    }
+                }
+                if let Some(o) = self.openings.get_mut(uidx(mi)) {
+                    *o = MAXSHORT;
+                }
+            }
+            spryscale = spryscale.wrapping_add(ds.scalestep);
+            x = x.wrapping_add(1);
+        }
+        Ok(())
+    }
+}
