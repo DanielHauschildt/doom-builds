@@ -1,0 +1,8 @@
+hellgate
+hellgate.steps*/
+*.lmp
+*.dsg
+HELL*.png
+default.cfg
+hellgate.cfg
+hellgate.steps-o3/

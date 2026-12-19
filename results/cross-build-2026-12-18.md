@@ -102,3 +102,32 @@ forth is different:
    - rust, fast and forth finish the melt at once, which 09 §14.2 allows.
    - It is display-only, but 09 §14.2 / 01 §3.6 leave the melt step count in `-timedemo` open. That is a spec gap if
      picture counts should be comparable.
+
+## Addendum 2026-12-19: seventh build, Rattle
+
+The Rattle build (`heldout-rattle`, engine name "Hellgate") was built in a sandbox from `BUILD.md`:
+- It took 84 minutes and $41.70 of the $100 budget, and wrote about 24,800 lines in Rattle's Rust dialect (`.rs`
+  files).
+- It was built with Anthropic's Rattle compiler (`anthropics/rattle` `3237c1496`, bootstrapped from source),
+  without proofs. SDL2 goes through `rattle-ffi-build`.
+- The transcript shows no use of `rustc` or `cargo`.
+- Its `-shot` pictures are keyed by game tic, and the ±1 neighbours differ by 27–60 %, so the alignment is right.
+  It writes the same RGB as fortran, forth and prolog (gamma table 0, then `& 252`).
+
+**End state** (`-logevents`): equal to the majority on both demos.
+- freedoom2: the player dies at tic 2601; at the end, health 0, kills 33/73, items 22/29, position (1468, −316).
+- freedoom1: the player dies at tic 7041; at the end, health 0, armor 23, kills 86/192, items 18/60, position
+  (−1548, −1503).
+
+**Pictures:**
+- freedoom2: identical (0 %) to rust, fast, fortran and forth at all 6 tics. It differs from prolog by 1.416 % (the
+  bevel) and from fast-relaxed by 0.011–0.111 %, like the other four.
+- freedoom1: identical to rust, fast and fortran at 7 of 8 tics. At tic 5000 it differs by 5.9 %.
+  - Tic by tic, the difference runs from tic 4990 (or earlier) to 5000, is 0 for tics 5001–5008, and is 0.3–0.4 %
+    at tics 5009–5010.
+  - The pixels are all on the nukage floor, rows 107–155. rust and the others draw the slime with long horizontal
+    streaks (small texture steps); Rattle draws it with normal steps.
+  - The same source compiled with `rustc` gives pictures identical to the Rattle-compiled binary. So this is the
+    engine's rule, not the Rattle compiler.
+  - The likely cause is the plane height used for this floor (spec 09, visplanes and spans), for example while a
+    floor near the view height moves. It is not pinned down yet.
