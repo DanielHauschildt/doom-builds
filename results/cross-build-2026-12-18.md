@@ -190,3 +190,18 @@ evidence that the spec pins these rules down.
 **Results**
 - DEMO1, both IWADs: the end states are unchanged.
 - The pictures are identical (0 %) to rust and to phase 1 at all 14 sampled tics.
+
+## Addendum 2026-12-20: the original DOOM shareware file
+
+`doom1.wad` (DOOM shareware 1.9, sha256 `1d7d43be…c771`, from Ubuntu's `doom-wad-shareware`) has three demos. It is real
+id Software data that no build had seen, since all were tested on Freedoom. End states with `-timedemo -nodraw`:
+
+| Demo | rust, fast, fortran, rattle-rt | forth |
+|---|---|---|
+| DEMO1 (E1M5, 5026 tics) | player dead at (1333, 1287); 61/91 kills, 7 items, 1 secret | out of step: the level restarted after an early death |
+| DEMO2 (E1M3, 3836 tics) | player dead at (−143, −1297); 41/74 kills, 14 items | out of step, as in DEMO1 |
+| DEMO3 (E1M7, 2134 tics) | player dead at (−1395, −2513); 20/84 kills, 9 items | same as the others |
+
+Four builds agree exactly on the original game data too. The rust row comes from its random index, position and
+health; the kills and items are those that fast, fortran and rattle-rt print. Forth's desync isn't specific to
+Freedoom. Pictures weren't compared.
