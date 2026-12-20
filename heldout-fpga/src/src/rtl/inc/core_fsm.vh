@@ -1,7 +1,0 @@
-`include "core_util.vh"
-`include "core_mobj.vh"
-`include "core_move.vh"
-`include "core_player.vh"
-`include "core_level.vh"
-`include "core_game.vh"
-`include "core_deh.vh"
