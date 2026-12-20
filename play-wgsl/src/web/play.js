@@ -151,12 +151,19 @@ $("start").addEventListener("click", async () => {
   try {
     await sound().catch(() => {});
     if (!running) { await load($("game").value, false); const [ep, map] = $("map").value.split(",").map(Number); reset({ skill: +$("skill").value, ep, map }); shown = -1; running = true; }
-    status(""); $("menu").hidden = true; playing = true; next = performance.now(); mouse = 0;
+    status(""); $("menu").hidden = true; $("stage").classList.add("on"); playing = true; next = performance.now(); mouse = 0;
     if (!document.body.classList.contains("t")) $("c").requestPointerLock?.()?.catch?.(() => {});
     requestAnimationFrame(loop);
   } catch (e) { stop(); status(e.message); }
   $("start").disabled = false;
 });
+// ?embed: inside the article. The selection is hidden, so "Play" starts the first level at normal skill.
+if (new URLSearchParams(location.search).has("embed")) {
+  document.body.classList.add("e"); $("start").textContent = "Play the first level"; status("Loads 33 MB, then prepares the shaders for your graphics card. That can take a minute.");
+  if (!navigator.gpu) { $("start").hidden = true; status("This game needs WebGPU, and this browser doesn't have it. Use a recent Chrome or Edge, or Safari 26 or newer."); }
+  if (location.protocol === "file:") { $("start").hidden = true; status("The game only runs on the website, not in this offline copy."); }
+  new IntersectionObserver(([x]) => { if (!x.isIntersecting) pause(); }).observe($("stage")); // scrolled away: pause
+}
 // Test hook: plays a built-in demo and returns its hash lines.
 window.testDemo = async (game, demo, max) => { await load(game, true); reset({ demo }); const out = [];
   while (out.length < max) { const r = await tic([0, 0, 0, 0]); if (r.err) throw Error("engine error " + r.err); if (r.done) break; const l = r.hash, x = v => v.toString(16).padStart(8, "0");

@@ -6,4 +6,6 @@ only in syntax (parentheses in `14_spec.wgsl`), because Chrome's WGSL parser rej
 
 `./publish.sh` builds it into `videos/play/`, served at `/doom/play/`.
 
+`?embed` shows it as it is in the article: one button that starts the first level.
+
 Missing: music, automap, savegames, and the pictures of the intermission and finale screens.

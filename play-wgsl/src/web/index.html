@@ -10,7 +10,9 @@ select,button{font:inherit;color:#eee;background:#222;border:1px solid #555;bord
 #keys{color:#bbb;font-size:14px;max-width:560px;margin:0}#status{min-height:24px}#note{position:absolute;bottom:20%;width:100%;text-align:center;pointer-events:none;text-shadow:0 1px 3px #000}
 .touch{display:none}body.t .touch{display:block}#pad,#look{position:fixed;bottom:0;height:60dvh;width:50vw}#pad{left:0}#look{right:0}
 .b{position:fixed;width:72px;height:72px;border-radius:50%;background:#fff3;border:1px solid #fff6;padding:0;touch-action:none}#fire{right:20px;bottom:96px}#use{right:108px;bottom:32px}#wpn{right:20px;bottom:192px;width:56px;height:56px}#esc{left:12px;top:12px;bottom:auto;width:56px;height:56px}
-[hidden]{display:none!important}
+[hidden],#stage:has(#menu:not([hidden])) ~ .touch{display:none!important}
+/* ?embed: inside the article. One button, which starts the first level */
+body.e .row{display:none}body.e{background:#000}body.e #stage:not(.on) canvas{visibility:hidden}body.e #stage:not(.on){background:url(poster.jpg) center/cover}body.e #keys{font-size:13px}
 </style></head><body>
 <div id="stage"><canvas id="c" width="320" height="200"></canvas><div id="note"></div>
 <div id="menu"><h1>Freedoom, running in WebGPU shaders</h1>
