@@ -1,0 +1,46 @@
+{
+ "uitic": [
+  "defs.wgsl",
+  "ui_defs.wgsl",
+  "r_defs.wgsl",
+  "sim_core.wgsl",
+  "game_shared.wgsl",
+  "sound.wgsl",
+  "ui_common.wgsl",
+  "ui_tic.wgsl"
+ ],
+ "uidec": [
+  "defs.wgsl",
+  "ui_defs.wgsl",
+  "r_defs.wgsl",
+  "ui_common.wgsl",
+  "ui_dec.wgsl"
+ ],
+ "uipar": [
+  "defs.wgsl",
+  "ui_defs.wgsl",
+  "r_defs.wgsl",
+  "ui_common.wgsl",
+  "ui_par.wgsl"
+ ],
+ "uidraw": [
+  "defs.wgsl",
+  "ui_defs.wgsl",
+  "r_defs.wgsl",
+  "sim_core.wgsl",
+  "game_shared.wgsl",
+  "sound.wgsl",
+  "ui_common.wgsl",
+  "ui_draw.wgsl"
+ ],
+ "uimenu": [
+  "defs.wgsl",
+  "ui_defs.wgsl",
+  "r_defs.wgsl",
+  "sim_core.wgsl",
+  "game_shared.wgsl",
+  "sound.wgsl",
+  "ui_common.wgsl",
+  "ui_menu.wgsl"
+ ]
+}

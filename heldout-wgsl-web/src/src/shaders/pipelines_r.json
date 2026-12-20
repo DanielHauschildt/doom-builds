@@ -1,0 +1,8 @@
+{
+ "r_prep": ["defs.wgsl", "ui_defs.wgsl", "r_defs.wgsl", "r_common.wgsl", "r_prep.wgsl"],
+ "r_bsp": ["defs.wgsl", "ui_defs.wgsl", "r_defs.wgsl", "r_common.wgsl", "r_bsp.wgsl"],
+ "r_walls": ["defs.wgsl", "ui_defs.wgsl", "r_defs.wgsl", "r_common.wgsl", "r_walls.wgsl"],
+ "r_planes": ["defs.wgsl", "ui_defs.wgsl", "r_defs.wgsl", "r_common.wgsl", "r_planes.wgsl"],
+ "r_masked": ["defs.wgsl", "ui_defs.wgsl", "r_defs.wgsl", "r_common.wgsl", "r_masked.wgsl"],
+ "r_sort": ["defs.wgsl", "ui_defs.wgsl", "r_defs.wgsl", "r_common.wgsl", "r_sort.wgsl"]
+}

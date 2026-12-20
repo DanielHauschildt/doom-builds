@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lumen — a WebGPU engine for Freedoom</title>
+<style>
+html,body{margin:0;height:100%;background:#000;color:#ddd;font:14px/1.4 system-ui,sans-serif;overflow:hidden}
+#start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8px;box-sizing:border-box;background:radial-gradient(#3a1810,#000 70%)}
+#start h1{margin:0 0 6px;font-size:clamp(18px,5vw,34px);letter-spacing:.08em;color:#f0c090}
+#startbtn{font-size:clamp(16px,4vw,24px);padding:.4em 1.6em;margin:10px;border:2px solid #f0c090;background:#2a0d05;color:#f0c090;border-radius:6px;cursor:pointer}
+#startbtn:hover{background:#4a1a0a}
+#controls{font-size:clamp(10px,2.2vw,13px);color:#bbb;max-width:34em}
+#controls b{color:#eee}
+#screen{display:none;width:100%;height:100%;outline:none;image-rendering:pixelated}
+#status{position:absolute;left:0;right:0;bottom:6px;text-align:center;color:#f0c090;pointer-events:none;font-size:13px}
+</style></head><body>
+<div id="start"><h1>LUMEN</h1><div>A game engine running on the graphics card, with the Freedoom game files</div>
+<button id="startbtn">Play</button>
+<div id="controls"><b>Arrows</b> move and turn · <b>Ctrl</b> fire · <b>Space</b> open doors · <b>Shift</b> run · <b>Alt</b> or <b>, .</b> step sideways ·
+<b>1–7</b> weapons · <b>Tab</b> map · <b>Esc</b> menu · <b>Enter</b> select · <b>Y/N</b> answer. Click the picture first so it receives the keys.</div></div>
+<canvas id="screen"></canvas><div id="status"></div>
+<script src="r_schedule.js"></script>
+<script src="ui_schedule.js"></script>
+<script src="schedule.js"></script>
+<script src="main.js"></script>
+</body></html>

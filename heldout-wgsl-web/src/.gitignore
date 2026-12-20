@@ -1,0 +1,8 @@
+dist/freedoom2.wad
+dist/*.wad
+node_modules/
+.claude/
+dist/*.wgsl
+dist/glue.json
+dist/pipelines.json
+dist/ctest.html
