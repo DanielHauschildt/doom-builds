@@ -13,6 +13,7 @@ const IWAD_NAMES: [&str; 11] = [
 ];
 
 #[unconfined]
+#[partial]
 fn exists(path: &str) -> bool {
     match fs::metadata(path) {
         Ok(m) => m.is_file(),
@@ -21,6 +22,7 @@ fn exists(path: &str) -> bool {
 }
 
 #[unconfined]
+#[partial]
 fn search_dirs() -> Vec<String> {
     let mut dirs: Vec<String> = Vec::new();
     dirs.push(String::from("."));
@@ -50,6 +52,7 @@ fn search_dirs() -> Vec<String> {
 
 /// The game file to use (spec 01 §1.3).
 #[unconfined]
+#[partial]
 pub fn find_iwad(args: &Args) -> Result<String, String> {
     let dirs = search_dirs();
     if let Some(name) = args.value("-iwad") {
@@ -100,6 +103,7 @@ pub fn version_rank(v: GameVersion) -> i32 {
 }
 
 /// Lump in the IWAD with this name that isn't the very first lump of the file.
+#[partial]
 fn iwad_has(wad: &Wad, name: &str) -> bool {
     match wad.check_num_for_name(name) {
         Some(i) => i > 0,
@@ -108,6 +112,7 @@ fn iwad_has(wad: &Wad, name: &str) -> bool {
 }
 
 /// Chooses game, edition and version once the IWAD alone is loaded (spec 16 §16.2).
+#[partial]
 pub fn identify(wad: &Wad, iwad_path: &str, args: &Args) -> Result<Identity, String> {
     // The name without its folder, ignoring upper and lower case (spec 16 §16.2.1).
     let full = match wad.file_names.get(0) {
@@ -235,6 +240,7 @@ pub fn identify(wad: &Wad, iwad_path: &str, args: &Args) -> Result<Identity, Str
 }
 
 /// Applies the patches of spec 16 §16.2.4 to the tables.
+#[partial]
 pub fn apply_patches(wad: &Wad, id: &Identity, args: &Args, tables: &mut Tables) -> Result<(), String> {
     if args.has("-nodeh") {
         return Ok(());
@@ -258,6 +264,7 @@ pub fn apply_patches(wad: &Wad, id: &Identity, args: &Args, tables: &mut Tables)
 }
 
 /// Checks of spec 01 §1.4 for added files.
+#[partial]
 pub fn check_added_files(wad: &Wad, id: &Identity) -> Result<(), String> {
     if id.mode == GameMode::Shareware {
         return Err(String::from("You cannot -file with the shareware version. Register!"));

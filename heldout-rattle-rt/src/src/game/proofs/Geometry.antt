@@ -1,0 +1,151 @@
+-- Lemmas for the side tests and the other helpers of spec 05 §1 (specs/Geometry.antt).
+
+from Prim.Native.Nat use bit_and, bit_xor, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from RattleIntegers.Integer use floor_div, leb_ℤ, ltb_ℤ, eqb_ℤ, modulo, negsuc, pos, ℤ, ◌<ℤ◌, ◌≤ℤ◌
+from RattleTyping.Scalars {0} use InRange, arithmetic, int_sort
+from RattleLanguage.Syntax use bit_xor as op_xor, i32
+from RattleLanguage.Value use from_bits
+from native.Bool use eqb
+from Rattle.game.specs.Geometry use bsp_walk, is_subsector, node_back, odd_negatives, sign_back
+from Rattle.game.types use world-Node
+from native.Bits use bit_and-bit_not-add, bit_and-two-pow, bit_not, test_bit_def, bit_xor-div-two-pow, bit_xor-lt-two-pow, bit_xor_step, zero-bit_xor
+from std.Bool use Bool, beq, cond, false, not, true
+from native.List use get_elem?, get_or
+from std.List use List, [], ◌∷◌
+from std.Option use none, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+-- Of two digits, `bit_xor` is their sum modulo 2.
+pub xor_digits : (p q : ℕ) → p < 2 → q < 2 → bit_xor p q ≡ (p + q) % 2
+xor_digits p q lp lq =
+    let step = bit_xor_step p q in
+    let p0 : p / 2 ≡ 0 = omega in
+    let q0 : q / 2 ≡ 0 = omega in
+    let zero_xor : bit_xor (p / 2) (q / 2) ≡ 0 =
+      ap (λ n. bit_xor n (q / 2)) p0 ∙ ap (λ n. bit_xor 0 n) q0 ∙ zero-bit_xor 0 in
+    omega (step, zero_xor)
+
+-- A remainder is less than the divisor.
+pub modulo_below : (a : ℤ) (n : ℕ) → 0 < n → modulo a n < n
+modulo_below (pos m) n h = omega
+modulo_below (negsuc m) n h = omega
+
+-- The top digit (2³¹) of the 32-bit pattern of an i32 is set if and only if it is negative.
+pub top_digit : (a : ℤ) → InRange (int_sort i32) a
+    → modulo a 4294967296 / 2147483648 ≡ cond (ltb_ℤ a (pos 0)) 1 0
+top_digit (pos m) r = let small : m ≤ 2147483647 = omega (r.1.by_parts) in grind
+top_digit (negsuc m) r = let small : m ≤ 2147483647 = omega (r.0.by_parts) in grind
+
+-- A 32-bit pattern read as an i32 is negative if and only if its top digit is set.
+pub sign_of_bits : (z : ℕ) → z < 2 ^ 32 → ltb_ℤ (from_bits i32 z) (pos 0) ≡ eqb (z / 2147483648) 1
+sign_of_bits z zs = grind
+
+-- Read as an i32, a 32-bit pattern is in range.
+pub bits_in_range : (z : ℕ) → z < 2 ^ 32 → InRange (int_sort i32) (from_bits i32 z)
+bits_in_range z zs = (grind, grind)
+
+-- `a ^ b` on i32 is in range.
+pub xor_in_range : (a b : ℤ) → InRange (int_sort i32) (arithmetic op_xor (int_sort i32) a b).result
+xor_in_range a b =
+    bits_in_range (bit_xor (modulo a 4294967296) (modulo b 4294967296))
+      (bit_xor-lt-two-pow 32 _ _ (modulo_below a 4294967296 omega) (modulo_below b 4294967296 omega))
+
+-- The sign of `a ^ b` on i32: negative if and only if exactly one of a and b is.
+pub xor_negative : (a b : ℤ) → InRange (int_sort i32) a → InRange (int_sort i32) b
+    → ltb_ℤ (arithmetic op_xor (int_sort i32) a b).result (pos 0)
+      ≡ not (beq (ltb_ℤ a (pos 0)) (ltb_ℤ b (pos 0)))
+xor_negative a b ra rb =
+    let x = modulo a 4294967296 in
+    let y = modulo b 4294967296 in
+    let xs : x < 2 ^ 32 = modulo_below a 4294967296 omega in
+    let ys : y < 2 ^ 32 = modulo_below b 4294967296 omega in
+    let z = bit_xor x y in
+    let zs : z < 2 ^ 32 = bit_xor-lt-two-pow 32 x y xs ys in
+    let top : z / 2 ^ 31 ≡ bit_xor (x / 2 ^ 31) (y / 2 ^ 31) = bit_xor-div-two-pow 31 x y in
+    let tx = top_digit a ra in
+    let ty = top_digit b rb in
+    let digits = xor_digits (x / 2 ^ 31) (y / 2 ^ 31) (omega tx) (omega ty) in
+    let sign = sign_of_bits z zs in
+    let both : eqb (z / 2147483648) 1 ≡ not (beq (ltb_ℤ a (pos 0)) (ltb_ℤ b (pos 0))) =
+      elim (ltb_ℤ a (pos 0)) as (λ s. x / 2147483648 ≡ cond s 1 0 → eqb (z / 2147483648) 1 ≡ not (beq s (ltb_ℤ b (pos 0)))) [
+        true ↦ λ e. elim (ltb_ℤ b (pos 0)) as (λ t. y / 2147483648 ≡ cond t 1 0 → eqb (z / 2147483648) 1 ≡ not (beq true t)) [
+            true ↦ λ f. grind
+          | false ↦ λ f. grind ] ty
+      | false ↦ λ e. elim (ltb_ℤ b (pos 0)) as (λ t. y / 2147483648 ≡ cond t 1 0 → eqb (z / 2147483648) 1 ≡ not (beq false t)) [
+            true ↦ λ f. grind
+          | false ↦ λ f. grind ] ty ] tx in
+    sign ∙ both
+
+-- An element that `get_elem?` finds is the one that `get_or` reads.
+pub get_or_of_elem : {A : Type 0} (xs : List A) (n : ℕ) (d a : A) → get_elem? xs n ≡ some a → get_or xs n d ≡ a
+get_or_of_elem [] n d a h = absurd (cc h)
+get_or_of_elem (x ∷ xs) zero d a h = cc h
+get_or_of_elem (x ∷ xs) (suc n) d a h = get_or_of_elem xs n d a h
+
+-- `a ^ b` on i32, as the goals write it.
+abbrev pub xor32 : ℤ → ℤ → ℤ
+xor32 a b = (arithmetic op_xor (int_sort i32) a b).result
+
+-- Step 1 of spec 05 §1.2 as the code tests it: the count of negatives among four numbers is odd
+-- if and only if their `^` is negative.
+pub odd_is_xor : (dx dy ldx ldy : ℤ)
+    → InRange (int_sort i32) dx → InRange (int_sort i32) dy
+    → InRange (int_sort i32) ldx → InRange (int_sort i32) ldy
+    → odd_negatives dx dy ldx ldy ≡ ltb_ℤ (xor32 (xor32 (xor32 ldy ldx) dx) dy) (pos 0)
+odd_is_xor dx dy ldx ldy rdx rdy rldx rldy =
+    let e1 = xor_negative ldy ldx rldy rldx in
+    let e2 = xor_negative (xor32 ldy ldx) dx (xor_in_range ldy ldx) rdx in
+    let e3 = xor_negative (xor32 (xor32 ldy ldx) dx) dy (xor_in_range (xor32 ldy ldx) dx) rdy in
+    grind (e1, e2, e3)
+
+-- Its side: exactly one of y length and x offset is negative.
+pub sign_is_xor : (dx ldy : ℤ) → InRange (int_sort i32) dx → InRange (int_sort i32) ldy
+    → sign_back dx ldy ≡ ltb_ℤ (xor32 ldy dx) (pos 0)
+sign_is_xor dx ldy rdx rldy = grind (xor_negative ldy dx rldy rdx)
+
+-- `p ^= 1` on a side, 0 or 1.
+pub xor_zero_one : xor32 (pos 0) (pos 1) ≡ pos 1
+xor_zero_one = refl
+
+pub xor_one_one : xor32 (pos 1) (pos 1) ≡ pos 0
+xor_one_one = refl
+
+-- ---- The walk down the tree (spec 05 §1.3)
+
+-- A walk that ends took at least one step.
+pub walk_took_a_step : (f : ℕ) (nodes : List world-Node) (x y : ℤ) (n s : ℕ)
+    → bsp_walk f nodes x y n ≡ some s → 0 < f
+walk_took_a_step zero nodes x y n s h = absurd (cc h)
+walk_took_a_step (suc f) nodes x y n s h = omega
+
+-- At a subsector, the walk ends there.
+pub walk_at_subsector : (f : ℕ) (nodes : List world-Node) (x y : ℤ) (n s : ℕ)
+    → is_subsector n ≡ true → bsp_walk f nodes x y n ≡ some s → s ≡ n - 32768
+walk_at_subsector zero nodes x y n s sub h = absurd (cc h)
+walk_at_subsector (suc f) nodes x y n s sub h = let h2 = rw sub at h in cc h2
+
+-- At a split, the walk goes on in the part that the point lies in.
+pub walk_at_split : (f : ℕ) (nodes : List world-Node) (x y : ℤ) (n s : ℕ) (node : world-Node)
+    → is_subsector n ≡ false → get_elem? nodes n ≡ some node → bsp_walk f nodes x y n ≡ some s
+    → bsp_walk (f - 1) nodes x y
+        (get_or node.children (cond (node_back x y node.x node.y node.dx node.dy) 1 0) 0) ≡ some s
+walk_at_split zero nodes x y n s node sub at h = absurd (cc h)
+walk_at_split (suc f) nodes x y n s node sub at h =
+    let h2 = rw (sub, at) at h in
+    let back : suc f - 1 ≡ f = omega in
+    ap (λ k. bsp_walk k nodes x y (get_or node.children (cond (node_back x y node.x node.y node.dx node.dy) 1 0) 0)) back ∙ h2
+
+-- At a split that doesn't exist, the walk doesn't end.
+pub walk_at_missing : (f : ℕ) (nodes : List world-Node) (x y : ℤ) (n s : ℕ)
+    → is_subsector n ≡ false → get_elem? nodes n ≡ none → bsp_walk f nodes x y n ≡ some s → ⊥
+walk_at_missing zero nodes x y n s sub at h = cc h
+walk_at_missing (suc f) nodes x y n s sub at h = let h2 = rw (sub, at) at h in cc h2
+
+-- `n & !32768` on a u32 whose bit 32768 is set takes 32768 away.
+pub clear_subsector_bit : (n : ℕ) → n < 2 ^ 32 → is_subsector n ≡ true
+    → bit_and n (2 ^ 32 - 1 - 32768) ≡ n - 32768
+clear_subsector_bit n small sub =
+    let parts = bit_and-bit_not-add 32 n 32768 in
+    let bit = bit_and-two-pow 15 n in
+    let digit = test_bit_def n 15 in
+    grind (parts, bit, digit)

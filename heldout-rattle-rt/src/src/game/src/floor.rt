@@ -23,11 +23,193 @@ pub const FLOOR_RAISE_512: i32 = 12;
 
 pub const FLOORSPEED: i32 = FRACUNIT;
 
-fn floor_mut(w: &mut World, n: u32) -> &mut Floor {
-    match w.floors.get_mut(n as usize) {
-        Some(f) => f,
-        None => panic!("bad floor number"),
+ghost { from native.List use get_elem?, length };
+ghost {
+    from Rattle.game.specs.Movers use
+        beyond, blocked_stays, every_8th, version_1_2, floor_arrives, floor_gives, floor_heights, floor_next,
+        floor_sound_1, floor_sound_2, moved_heights, moved_result, sector_at, sector_heights, stepped, with_plane
+};
+
+// ---------------------------------------------------------------------------------------------
+// Pieces shared by all movers (spec 08 §5.1), with contracts in terms of specs/Movers.antt.
+
+/// The sounds of movers' turns (spec 08 §5 to §8). The turns return them; the thinkers play them
+/// from the middle of the sector.
+#[derive(Drop, Clone, Copy, PartialEq, Eq)]
+pub enum MoverSound {
+    Quiet,
+    Dorcls,
+    Doropn,
+    Bdcls,
+    Bdopn,
+    Pstart,
+    Pstop,
+    Stnmov,
+}
+
+/// Plays `s` from the middle of sector `sec` (nothing for `Quiet`).
+pub fn play_mover_sound(w: &mut World, sec: u32, s: MoverSound) {
+    let sfx = match s {
+        MoverSound::Quiet => return,
+        MoverSound::Dorcls => sounds::SFX_DORCLS,
+        MoverSound::Doropn => sounds::SFX_DOROPN,
+        MoverSound::Bdcls => sounds::SFX_BDCLS,
+        MoverSound::Bdopn => sounds::SFX_BDOPN,
+        MoverSound::Pstart => sounds::SFX_PSTART,
+        MoverSound::Pstop => sounds::SFX_PSTOP,
+        MoverSound::Stnmov => sounds::SFX_STNMOV,
+    };
+    start_sound(w, SoundOrigin::Sector(sec), sfx);
+}
+
+/// "Every 8th tic" (spec 08 §0.1): the level clock is divisible by 8.
+pub fn eighth_tic(clock: i32) -> bool
+    ensures { result ≡ every_8th clock }
+{
+    (clock & 7) == 0
+}
+
+/// Version 1.2, the first of the versions (spec 16).
+pub fn early_version(w: &World) -> bool
+    ensures { result ≡ version_1_2 w.now.gameversion }
+{
+    match w.gameversion {
+        GameVersion::V1_2 => true,
+        _ => false,
     }
+}
+
+/// The heights (floor, ceiling) of sector `sec`, read as `World::sector` reads them.
+pub fn sector_planes(w: &World, sec: u32) -> (i32, i32)
+    ensures { result ≡ sector_heights w.now sec }
+{
+    if sec == BOGUS_SECTOR {
+        return (w.bogus_sector.floorheight, w.bogus_sector.ceilingheight);
+    }
+    let i = sec as usize;
+    if i < w.sectors.len() {
+        let s = &w.sectors[i];
+        (s.floorheight, s.ceilingheight)
+    } else {
+        (w.spare_sector.floorheight, w.spare_sector.ceilingheight)
+    }
+}
+
+/// Sets the heights of sector `sec`, as `World::sector_mut` writes them (a bad number is a fatal
+/// error, and the spare sector takes the values).
+pub fn set_sector_planes(w: &mut World, sec: u32, floor: i32, ceiling: i32)
+    ensures { sector_heights w.new sec ≡ (floor, ceiling) }
+{
+    if sec == BOGUS_SECTOR {
+        w.bogus_sector.floorheight = floor;
+        w.bogus_sector.ceilingheight = ceiling;
+        return;
+    }
+    let i = sec as usize;
+    if i < w.sectors.len() {
+        let s = &mut w.sectors[i];
+        s.floorheight = floor;
+        s.ceilingheight = ceiling;
+    } else {
+        w.fatal = Some(String::from("bad sector number"));
+        w.spare_sector.floorheight = floor;
+        w.spare_sector.ceilingheight = ceiling;
+    }
+}
+
+/// Ends the attachment of sector `sec` (spec 08 §0.3), as `spec::detach` does. Its heights stay.
+pub fn detach_mover(w: &mut World, sec: u32)
+    ensures { sector_heights w.new sec ≡ sector_heights w.old sec }
+    ensures { (sector_at w.new sec).specialdata ≡ types.world-NONE }
+{
+    if sec == BOGUS_SECTOR {
+        w.bogus_sector.specialdata = NONE;
+        return;
+    }
+    let i = sec as usize;
+    if i < w.sectors.len() {
+        w.sectors[i].specialdata = NONE;
+    } else {
+        w.fatal = Some(String::from("bad sector number"));
+        w.spare_sector.specialdata = NONE;
+    }
+}
+
+/// Sets the floor (`ceiling` false) or the ceiling of sector `sec` to `v`, the other plane to its
+/// value in (`floor`, `ceil`).
+fn set_plane(w: &mut World, sec: u32, ceiling: bool, floor: i32, ceil: i32, v: i32)
+    ensures { sector_heights w.new sec ≡ with_plane ceiling (floor, ceil) v }
+{
+    if ceiling {
+        set_sector_planes(w, sec, floor, v);
+    } else {
+        set_sector_planes(w, sec, v, ceil);
+    }
+}
+
+/// The height that a step from `lastpos` tries, and whether it is the last step (spec 08 §5.1).
+fn step_target(lastpos: i32, speed: i32, dest: i32, up: bool) -> (i32, bool)
+    ensures {
+        result ≡ (cond (beyond up lastpos speed dest) dest (stepped up lastpos speed), beyond up lastpos speed dest)
+    }
+{
+    let next = if up { lastpos.wrapping_add(speed) } else { lastpos.wrapping_sub(speed) };
+    let last = if up { next > dest } else { next < dest };
+    (if last { dest } else { next }, last)
+}
+
+/// Whether the tried height stays, and the result, from the squeeze check's answer (spec 08 §5.1).
+fn step_outcome(last: bool, stuck: bool, up: bool, ceiling: bool, crush: i32) -> (bool, MoveResult)
+    ensures {
+        result ≡ (cond last (not stuck) (not stuck || blocked_stays up ceiling crush),
+                  cond last types.PastDest (cond (stuck && not (up && ceiling)) types.Crushed types.Moved))
+    }
+{
+    if last {
+        (!stuck, MoveResult::PastDest)
+    } else if !stuck {
+        (true, MoveResult::Moved)
+    } else if up && ceiling {
+        (true, MoveResult::Moved)
+    } else if (up || ceiling) && crush == 1 {
+        (true, MoveResult::Crushed)
+    } else {
+        (false, MoveResult::Crushed)
+    }
+}
+
+/// Moves the floor (`ceiling` false) or ceiling of `sector` by `speed` toward `dest` in `direction`
+/// (1 up, -1 down) with crushing value `crush` (spec 08 §5.1). Returns the result and the answer of
+/// the (first) squeeze check, `p_change_sector`. The heights are written once more at the end, to
+/// the values they already have: the squeeze check moves objects, never planes.
+pub fn move_plane(w: &mut World, sector: u32, speed: i32, dest: i32, crush: i32, ceiling: bool, direction: i32) -> (MoveResult, bool)
+    ensures planes {
+        sector_heights w.new sector ≡ moved_heights (sector_heights w.old sector) speed dest crush ceiling direction result.1
+    }
+    ensures outcome { result.0 ≡ moved_result (sector_heights w.old sector) speed dest ceiling direction result.1 }
+{
+    if direction != -1 && direction != 1 {
+        return (MoveResult::Moved, false);
+    }
+    let crunch = crush != 0;
+    let (f0, c0) = sector_planes(w, sector);
+    let up = direction == 1;
+    let lastpos = if ceiling { c0 } else { f0 };
+    let (tried, last) = step_target(lastpos, speed, dest, up);
+    set_plane(w, sector, ceiling, f0, c0, tried);
+    let stuck = crate::map::p_change_sector(w, sector, crunch);
+    let (keep, res) = step_outcome(last, stuck, up, ceiling, crush);
+    if !keep {
+        set_plane(w, sector, ceiling, f0, c0, lastpos);
+        crate::map::p_change_sector(w, sector, crunch);
+    }
+    set_plane(w, sector, ceiling, f0, c0, if keep { tried } else { lastpos });
+    (res, stuck)
+}
+
+/// Floor `n` (None for a bad number, which can't happen).
+fn floor_mut(w: &mut World, n: u32) -> Option<&mut Floor> {
+    w.floors.get_mut(n as usize)
 }
 
 /// Creates a floor attached to `sec` (all values 0 but the sector and kind). Returns its number.
@@ -49,32 +231,134 @@ fn new_floor(w: &mut World, sec: u32, kind: i32) -> u32 {
     n
 }
 
-/// A floor's turn (spec 08 §6.1).
-pub fn t_move_floor(w: &mut World, n: u32) {
-    let f = match w.floors.get(n as usize) {
-        Some(f) => f.clone(),
-        None => return,
-    };
-    if f.removed {
+/// Gives sector `sec` the special and the floor flat of a floor that ends (spec 08 §6.1), as
+/// `World::sector_mut` writes them. Its heights and its attached mover stay.
+fn give_floor(w: &mut World, sec: u32, special: i32, pic: i32)
+    ensures heights { sector_heights w.new sec ≡ sector_heights w.old sec }
+    ensures attached { (sector_at w.new sec).specialdata ≡ (sector_at w.old sec).specialdata }
+    ensures given { (sector_at w.new sec).special ≡ special × (sector_at w.new sec).floorpic ≡ pic }
+{
+    if sec == BOGUS_SECTOR {
+        w.bogus_sector.special = special;
+        w.bogus_sector.floorpic = pic;
         return;
     }
+    let i = sec as usize;
+    if i < w.sectors.len() {
+        let s = &mut w.sectors[i];
+        s.special = special;
+        s.floorpic = pic;
+    } else {
+        w.fatal = Some(String::from("bad sector number"));
+        w.spare_sector.special = special;
+        w.spare_sector.floorpic = pic;
+    }
+}
+
+/// A copy of floor `f`.
+fn copy_floor(f: &Floor) -> Floor
+    ensures { result ≡ f.now }
+{
+    Floor {
+        kind: f.kind,
+        crush: f.crush,
+        sector: f.sector,
+        direction: f.direction,
+        newspecial: f.newspecial,
+        texture: f.texture,
+        floordestheight: f.floordestheight,
+        speed: f.speed,
+        removed: f.removed,
+    }
+}
+
+/// Whether floor `f` gives its sector the new special and flat when it ends (spec 08 §6.1).
+fn floor_gives_sector(f: &Floor) -> bool
+    ensures { result ≡ floor_gives f.now }
+{
+    (f.direction == 1 && f.kind == FLOOR_DONUT_RAISE) || (f.direction == -1 && f.kind == FLOOR_LOWER_AND_CHANGE)
+}
+
+/// Floor `f` after its turn: removed if it arrived.
+fn floor_ended(f: &Floor, arrived: bool) -> Floor
+    ensures { result ≡ cond arrived (record f.now { removed = true }) f.now }
+{
+    let mut e = copy_floor(f);
+    if arrived {
+        e.removed = true;
+    }
+    e
+}
+
+/// Floor `n`'s turn without its sounds (spec 08 §6.1; the steps of stairs too, §6.3): its effect on
+/// the floor and its sector is the model's, with the squeeze check's answer (returned third) as the
+/// oracle. Returns the two sounds and the sector.
+pub fn floor_turn(w: &mut World, n: u32) -> (MoverSound, MoverSound, bool, u32)
+    ensures floor {
+        (f : types.world-Floor) → get_elem? w.old.floors n ≡ Some f → n < length w.new.floors
+          → get_elem? w.new.floors n ≡ Some (floor_next f (sector_heights w.old f.sector) result.2)
+    }
+    ensures planes {
+        (f : types.world-Floor) → get_elem? w.old.floors n ≡ Some f
+          → sector_heights w.new f.sector ≡ floor_heights f (sector_heights w.old f.sector) result.2
+    }
+    ensures sounds {
+        (f : types.world-Floor) → get_elem? w.old.floors n ≡ Some f
+          → result.0 ≡ floor_sound_1 f (every_8th w.old.leveltime)
+          × result.1 ≡ floor_sound_2 f (sector_heights w.old f.sector) result.2 (version_1_2 w.old.gameversion)
+          × result.3 ≡ f.sector
+    }
+    ensures detached {
+        (f : types.world-Floor) → get_elem? w.old.floors n ≡ Some f
+          → floor_arrives f (sector_heights w.old f.sector) result.2 ≡ true
+          → (sector_at w.new f.sector).specialdata ≡ types.world-NONE
+    }
+    ensures gives {
+        (f : types.world-Floor) → get_elem? w.old.floors n ≡ Some f
+          → floor_arrives f (sector_heights w.old f.sector) result.2 ≡ true → floor_gives f ≡ true
+          → (sector_at w.new f.sector).special ≡ f.newspecial × (sector_at w.new f.sector).floorpic ≡ f.texture
+    }
+    ensures missing { get_elem? w.old.floors n ≡ None → w.new ≡ w.old × result.1 ≡ types.Quiet }
+{
+    let i = n as usize;
+    if i >= w.floors.len() {
+        return (MoverSound::Quiet, MoverSound::Quiet, false, NONE);
+    }
+    let f = copy_floor(&w.floors[i]);
     let sec = f.sector;
-    let res = t_move_plane(w, sec, f.speed, f.floordestheight, f.crush, false, f.direction);
-    if (w.leveltime & 7) == 0 {
-        start_sound(w, SoundOrigin::Sector(sec), sounds::SFX_STNMOV);
+    if f.removed {
+        return (MoverSound::Quiet, MoverSound::Quiet, false, sec);
     }
-    if res == MoveResult::PastDest {
-        detach(w, sec);
-        if (f.direction == 1 && f.kind == FLOOR_DONUT_RAISE) || (f.direction == -1 && f.kind == FLOOR_LOWER_AND_CHANGE) {
-            let s = w.sector_mut(sec);
-            s.special = f.newspecial;
-            s.floorpic = f.texture;
+    let early = early_version(w);
+    let eighth = eighth_tic(w.leveltime);
+    let (res, stuck) = move_plane(w, sec, f.speed, f.floordestheight, f.crush, false, f.direction);
+    let s1 = if eighth { MoverSound::Stnmov } else { MoverSound::Quiet };
+    let arrived = match res {
+        MoveResult::PastDest => true,
+        _ => false,
+    };
+    let mut s2 = MoverSound::Quiet;
+    if arrived {
+        detach_mover(w, sec);
+        if floor_gives_sector(&f) {
+            give_floor(w, sec, f.newspecial, f.texture);
         }
-        floor_mut(w, n).removed = true;
-        if (w.gameversion as i32) > (GameVersion::V1_2 as i32) {
-            start_sound(w, SoundOrigin::Sector(sec), sounds::SFX_PSTOP);
+        if !early {
+            s2 = MoverSound::Pstop;
         }
     }
+    let e = floor_ended(&f, arrived);
+    if i < w.floors.len() {
+        w.floors[i] = e;
+    }
+    (s1, s2, stuck, sec)
+}
+
+/// A floor's turn (spec 08 §6.1): `floor_turn`, then its sounds.
+pub fn t_move_floor(w: &mut World, n: u32) {
+    let (s1, s2, _, sec) = floor_turn(w, n);
+    play_mover_sound(w, sec, s1);
+    play_mover_sound(w, sec, s2);
 }
 
 fn texture_height(w: &World, tex: i32) -> i32 {
@@ -126,7 +410,9 @@ fn start_floor(w: &mut World, line: u32, s: u32, kind: i32) {
             }
             if kind == FLOOR_RAISE_CRUSH {
                 d = d.wrapping_sub(8 * FRACUNIT);
-                floor_mut(w, n).crush = 1;
+                if let Some(x_) = floor_mut(w, n) {
+                    x_.crush = 1;
+                }
             }
             (1, FLOORSPEED, d)
         }
@@ -173,10 +459,11 @@ fn start_floor(w: &mut World, line: u32, s: u32, kind: i32) {
         }
         _ => (0, 0, 0),
     };
-    let f = floor_mut(w, n);
-    f.direction = dir;
-    f.speed = speed;
-    f.floordestheight = dest;
+    if let Some(f) = floor_mut(w, n) {
+        f.direction = dir;
+        f.speed = speed;
+        f.floordestheight = dest;
+    }
 }
 
 /// "Lower to lowest and change": the new flat and special, with the mistakes of spec 08 §6.2,
@@ -206,9 +493,10 @@ fn lower_and_change(w: &mut World, n: u32, s: u32, dest: i32) {
         }
         i += 1;
     }
-    let f = floor_mut(w, n);
-    f.texture = texture;
-    f.newspecial = newspecial;
+    if let Some(f) = floor_mut(w, n) {
+        f.texture = texture;
+        f.newspecial = newspecial;
+    }
 }
 
 /// Stairs (spec 08 §6.3). `turbo`: fast stairs.
@@ -216,14 +504,19 @@ pub fn ev_build_stairs(w: &mut World, tag: i32, turbo: bool) -> bool {
     let (speed, stairsize) = if turbo { (FLOORSPEED * 4, 16 * FRACUNIT) } else { (FLOORSPEED / 4, 8 * FRACUNIT) };
     let mut rtn = false;
     let mut secnum = p_find_sector_from_tag(w, tag, NONE);
-    while secnum != NONE {
+    // (Step-bounded: each round attaches a new step to a sector without a mover, so it ends, but
+    // `secnum` may go back.)
+    for _step in 0..usize::MAX {
+        if !(secnum != NONE) {
+            break;
+        }
         if !has_mover(w, secnum) {
             rtn = true;
             let mut sec = secnum;
             let mut height = w.sector(sec).floorheight.wrapping_add(stairsize);
             new_step(w, sec, speed, height);
             let texture = w.sector(sec).floorpic;
-            loop {
+            for _step2 in 0..usize::MAX {
                 let mut ok = false;
                 let cnt = sector_line_count(w, sec);
                 let mut i: u32 = 0;
@@ -265,11 +558,12 @@ pub fn ev_build_stairs(w: &mut World, tag: i32, turbo: bool) -> bool {
 
 fn new_step(w: &mut World, sec: u32, speed: i32, height: i32) {
     let n = new_floor(w, sec, FLOOR_LOWER);
-    let f = floor_mut(w, n);
-    f.direction = 1;
-    f.speed = speed;
-    f.floordestheight = height;
-    f.crush = 10;
+    if let Some(f) = floor_mut(w, n) {
+        f.direction = 1;
+        f.speed = speed;
+        f.floordestheight = height;
+        f.crush = 10;
+    }
 }
 
 /// The donut (spec 08 §6.4, 13 #23).
@@ -296,18 +590,20 @@ pub fn ev_do_donut(w: &mut World, tag: i32) -> bool {
                 let (h, pic) = if s3 == NONE { (0, 22) } else { (w.sector(s3).floorheight, w.sector(s3).floorpic) };
                 let r = new_floor(w, s2, FLOOR_DONUT_RAISE);
                 {
-                    let f = floor_mut(w, r);
-                    f.direction = 1;
-                    f.speed = FLOORSPEED / 2;
-                    f.texture = pic;
-                    f.newspecial = 0;
-                    f.floordestheight = h;
+                    if let Some(f) = floor_mut(w, r) {
+                        f.direction = 1;
+                        f.speed = FLOORSPEED / 2;
+                        f.texture = pic;
+                        f.newspecial = 0;
+                        f.floordestheight = h;
+                    }
                 }
                 let hole = new_floor(w, s1, FLOOR_LOWER);
-                let f = floor_mut(w, hole);
-                f.direction = -1;
-                f.speed = FLOORSPEED / 2;
-                f.floordestheight = h;
+                if let Some(f) = floor_mut(w, hole) {
+                    f.direction = -1;
+                    f.speed = FLOORSPEED / 2;
+                    f.floordestheight = h;
+                }
                 break;
             }
         }

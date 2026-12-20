@@ -1,0 +1,368 @@
+-- Answers for the movers' contracts (specs/Movers.antt): the sector helpers and the plane move.
+
+from RattleGenerated.Prelude use ThisTarget
+mod Movers ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌≥◌, ◌⊎◌
+from native.List use elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, get_or-eq_default, lengths, set
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.game.crate.proofs.Geometry use get_or_of_elem
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_set_same, at_set_other
+from RattleIntegers.Integer use eqb_ℤ, modulo, negsuc
+from RattleTyping.Scalars {0} use arithmetic, int_sort
+from RattleLanguage.Syntax use bit_and as op_and, i32
+from native.Bits use bit_and-two-pow-sub-one
+from Rattle.game.crate.needs use
+    floor-give_floor-returns-clause-heights-goal, floor-give_floor-returns-clause-attached-goal,
+    floor-give_floor-returns-clause-given-goal,
+    floor-floor_turn-returns-then-i-len-clause-planes-goal, floor-floor_turn-returns-then-i-len-clause-sounds-goal,
+    floor-floor_turn-returns-then-i-len-clause-detached-goal, floor-floor_turn-returns-then-i-len-clause-gives-goal,
+    floor-floor_turn-returns-clause-floor-goal,
+    ceiling-unlist_ceiling-returns-then-deref-n-clause-found-goal, ceiling-unlist_ceiling-returns-clause-found-goal,
+    ceiling-ceiling_turn-returns-then-i-len-clause-planes-goal, ceiling-ceiling_turn-returns-then-i-len-clause-sounds-goal,
+    ceiling-ceiling_turn-returns-clause-ceiling-goal, ceiling-ceiling_turn-returns-clause-planes-goal,
+    floor-eighth_tic-returns-goal,
+    plats-unlist_plat-returns-then-deref-n-clause-found-goal, plats-unlist_plat-returns-clause-found-goal,
+    plats-plat_turn-returns-then-i-len-clause-planes-goal, plats-plat_turn-returns-then-i-len-clause-sounds-goal,
+    plats-plat_turn-returns-then-i-len-clause-detached-goal,
+    plats-plat_turn-returns-clause-plat-goal, plats-plat_turn-returns-clause-planes-goal,
+    doors-door_turn-returns-then-i-len-clause-planes-goal, doors-door_turn-returns-then-i-len-clause-sound-goal,
+    doors-door_turn-returns-then-i-len-clause-detached-goal, doors-door_turn-returns-clause-door-goal,
+    floor-sector_planes-returns-goal, floor-set_sector_planes-returns-goal,
+    floor-detach_mover-returns-goal, floor-detach_mover-returns-clause-unnamed-2-goal
+from Rattle.game.specs.Movers use
+    ceiling_heights, ceiling_move, ceiling_next, door_next, every_8th, floor_next, listed, plat_change, plat_heights, plat_move, plat_next, sector_at, sector_heights, version_1_2
+
+pub floor-sector_planes-returns {𝓁} : floor-sector_planes-returns-goal {𝓁}
+floor-sector_planes-returns known =
+    elim known.if-i-len.branch [
+      inl way ↦ grind (get_or_of_elem)
+    | inr way ↦ grind (get_or-eq_default) ]
+
+pub floor-set_sector_planes-returns {𝓁} : floor-set_sector_planes-returns-goal {𝓁}
+floor-set_sector_planes-returns known =
+    elim known.if-i-len.branch [
+      inl way ↦ grind (elements)
+    | inr way ↦ grind (get_or-eq_default) ]
+
+pub floor-detach_mover-returns {𝓁} : floor-detach_mover-returns-goal {𝓁}
+floor-detach_mover-returns known =
+    elim known.if-i-len.branch [
+      inl way ↦ grind (elements, get_or_of_elem)
+    | inr way ↦ grind (get_or-eq_default) ]
+
+pub floor-detach_mover-returns-clause-unnamed-2 {𝓁} : floor-detach_mover-returns-clause-unnamed-2-goal {𝓁}
+floor-detach_mover-returns-clause-unnamed-2 known =
+    elim known.if-i-len.branch [
+      inl way ↦ grind (elements)
+    | inr way ↦ grind (get_or-eq_default) ]
+
+-- ---- Doors
+
+pub doors-door_turn-returns-then-i-len-clause-planes {𝓁} : doors-door_turn-returns-then-i-len-clause-planes-goal {𝓁}
+doors-door_turn-returns-then-i-len-clause-planes known d h = absurd (grind (get_elem?-eq-none))
+
+pub doors-door_turn-returns-then-i-len-clause-sound {𝓁} : doors-door_turn-returns-then-i-len-clause-sound-goal {𝓁}
+doors-door_turn-returns-then-i-len-clause-sound known d h = absurd (grind (get_elem?-eq-none))
+
+pub doors-door_turn-returns-then-i-len-clause-detached {𝓁} : doors-door_turn-returns-then-i-len-clause-detached-goal {𝓁}
+doors-door_turn-returns-then-i-len-clause-detached known d h r e = absurd (grind (get_elem?-eq-none))
+
+pub doors-door_turn-returns-clause-door {𝓁} : doors-door_turn-returns-clause-door-goal {𝓁}
+doors-door_turn-returns-clause-door known d h lt =
+    let same : d ≡ known.copy_door-d.result =
+      grind_qf only (h, known.element-value.is, known.deref.ensures.value, known.copy_door-d.ensures.value, known.i.is) in
+    let next : known.door_after-e.result.0 ≡ door_next d (sector_heights known.args.w.old d.sector) known.if-direction-eq.value-field-1 =
+      grind in
+    elim known.if-i-len-2.branch [
+      inl way ↦
+        let doors : known.args.w.new.doors ≡ set way.deref_mut.result.old known.i.result known.door_after-e.result.0 =
+          grind only (known.end-w, way.w-doors-is, way.deref_mut.ensures.after, way.end-value) in
+        let long : known.i.result < length way.deref_mut.result.old =
+          grind only (way.if-i-len-2.is, known.len-2.ensures.value, way.deref_mut.ensures.before) in
+        grind only (doors, at_set_same way.deref_mut.result.old known.i.result known.door_after-e.result.0 long, next, known.i.is)
+    | inr way ↦ absurd (grind only (lt, known.end-w, way.w-doors-is, way.if-i-len-2.is, known.len-2.ensures.value, known.i.is)) ]
+
+-- ---- Lifts
+
+-- A number that a list holds is listed; one that it doesn't hold isn't.
+pub listed_at : (n : ℕ) (xs : List ℕ) (i : ℕ) → get_elem? xs i ≡ Some n → listed n xs ≡ true
+listed_at n [] i h = absurd (cc h)
+listed_at n (m ∷ rest) zero h = let e : m ≡ n = cc h in grind
+listed_at n (m ∷ rest) (suc i) h = grind (listed_at n rest i h)
+
+pub unlisted_all : (n : ℕ) (xs : List ℕ) → ((j : ℕ) → j < length xs → get_elem? xs j ≢ Some n) → listed n xs ≡ false
+unlisted_all n [] h = refl
+unlisted_all n (m ∷ rest) h =
+    let first : eqb m n ≡ false = grind (h zero (grind)) in
+    let others = unlisted_all n rest (λ j lt. h (suc j) (grind)) in
+    grind (first, others)
+
+pub plats-unlist_plat-returns-then-deref-n-clause-found {𝓁} : plats-unlist_plat-returns-then-deref-n-clause-found-goal {𝓁}
+plats-unlist_plat-returns-then-deref-n-clause-found known = grind (listed_at)
+
+pub plats-unlist_plat-returns-clause-found {𝓁} : plats-unlist_plat-returns-clause-found-goal {𝓁}
+plats-unlist_plat-returns-clause-found known = grind (unlisted_all)
+
+-- ---- Every 8th tic
+
+pub modulo_8_of_32 : (a : ℤ) → modulo a 4294967296 % 8 ≡ modulo a 8
+modulo_8_of_32 (pos m) = omega
+modulo_8_of_32 (negsuc m) = grind
+
+pub and7_is_mod8 : (a : ℤ) → eqb_ℤ (arithmetic op_and (int_sort i32) a (pos 7)).result (pos 0) ≡ eqb (modulo a 8) 0
+and7_is_mod8 a =
+    let low : bit_and (modulo a 4294967296) 7 ≡ modulo a 4294967296 % 8 = bit_and-two-pow-sub-one 3 (modulo a 4294967296) in
+    grind (low, modulo_8_of_32 a)
+
+pub floor-eighth_tic-returns {𝓁} : floor-eighth_tic-returns-goal {𝓁}
+floor-eighth_tic-returns known = and7_is_mod8 known.args.clock
+
+pub plats-plat_turn-returns-then-i-len-clause-planes {𝓁} : plats-plat_turn-returns-then-i-len-clause-planes-goal {𝓁}
+plats-plat_turn-returns-then-i-len-clause-planes known p h = absurd (grind (get_elem?-eq-none))
+
+pub plats-plat_turn-returns-then-i-len-clause-sounds {𝓁} : plats-plat_turn-returns-then-i-len-clause-sounds-goal {𝓁}
+plats-plat_turn-returns-then-i-len-clause-sounds known p h = absurd (grind (get_elem?-eq-none))
+
+pub plats-plat_turn-returns-then-i-len-clause-detached {𝓁} : plats-plat_turn-returns-then-i-len-clause-detached-goal {𝓁}
+plats-plat_turn-returns-then-i-len-clause-detached known p h r e = absurd (grind (get_elem?-eq-none))
+
+pub plats-plat_turn-returns-clause-planes {𝓁} : plats-plat_turn-returns-clause-planes-goal {𝓁}
+plats-plat_turn-returns-clause-planes known p h =
+    let same : p ≡ known.copy_plat-p.result =
+      grind_qf only (h, known.element-value.is, known.deref.ensures.value, known.copy_plat-p.ensures.value, known.i.is) in
+    let sec = known.copy_plat-p.result.sector in
+    let a : sector_heights known.if-plat_ending.w sec ≡ sector_heights known.if-status-eq0.w sec =
+      elim known.if-plat_ending.branch [
+        inl way ↦ grind only (way.unlist_plat-unlisted.ensures.sectors sec, way.w-is)
+      | inr way ↦ grind only (way.w-is) ] in
+    let b : sector_heights known.if-unlisted.w sec ≡ sector_heights known.if-plat_ending.w sec =
+      elim known.if-unlisted.branch [
+        inl way ↦ grind only (way.detach_mover.ensures.value, way.w-is)
+      | inr way ↦ grind only (way.w-is) ] in
+    let c : sector_heights known.args.w.new sec ≡ sector_heights known.if-unlisted.w sec =
+      grind only (known.end-w) in
+    let P = known.copy_plat-p.result in
+    let hs = sector_heights known.args.w.old P.sector in
+    let moved : (sector_heights known.if-status-eq0.w P.sector ≡ plat_heights P hs known.if-status-eq0.value-field-1)
+        × (known.if-status-eq0.value-field-0 ≡ plat_move P hs known.if-status-eq0.value-field-1) =
+      elim known.if-status-eq0.branch [
+        inl way ↦
+          (grind only (way.move_plane-res.ensures.planes, way.w-is, way.value-field-1-is, way.if-status-eq0.is,
+             known.if-removed.is, known.if-paused.is),
+           grind only (way.move_plane-res.ensures.outcome, way.value-field-0-is, way.value-field-1-is, way.if-status-eq0.is))
+      | inr way ↦
+          elim way.if-status-eq1.branch [
+            inl way2 ↦
+              (grind only (way2.move_plane-res-then-status-eq1.ensures.planes, way2.w-is, way2.value-field-1-is,
+                 way2.if-status-eq1.is, way.if-status-eq0.is, way.w-is, way.value-field-1-is, known.if-removed.is,
+                 known.if-paused.is),
+               grind only (way2.move_plane-res-then-status-eq1.ensures.outcome, way2.value-field-0-is,
+                 way2.value-field-1-is, way2.if-status-eq1.is, way.if-status-eq0.is, way.value-field-0-is,
+                 way.value-field-1-is))
+          | inr way2 ↦
+              (grind only (way2.w-is, way2.value-field-1-is, way2.if-status-eq1.is, way.if-status-eq0.is, way.w-is,
+                 way.value-field-1-is, known.if-removed.is, known.if-paused.is),
+               grind only (way2.value-field-0-is, way2.value-field-1-is, way2.if-status-eq1.is, way.if-status-eq0.is,
+                 way.value-field-0-is, way.value-field-1-is)) ] ] in
+    grind only (same, a, b, c, moved.0)
+
+pub plats-plat_turn-returns-clause-plat {𝓁} : plats-plat_turn-returns-clause-plat-goal {𝓁}
+plats-plat_turn-returns-clause-plat known p h lt =
+    let same : p ≡ known.copy_plat-p.result =
+      grind_qf only (h, known.element-value.is, known.deref.ensures.value, known.copy_plat-p.ensures.value, known.i.is) in
+    let P = known.copy_plat-p.result in
+    let hs = sector_heights known.args.w.old P.sector in
+    let moved : (sector_heights known.if-status-eq0.w P.sector ≡ plat_heights P hs known.if-status-eq0.value-field-1)
+        × (known.if-status-eq0.value-field-0 ≡ plat_move P hs known.if-status-eq0.value-field-1) =
+      elim known.if-status-eq0.branch [
+        inl way ↦
+          (grind only (way.move_plane-res.ensures.planes, way.w-is, way.value-field-1-is, way.if-status-eq0.is,
+             known.if-removed.is, known.if-paused.is),
+           grind only (way.move_plane-res.ensures.outcome, way.value-field-0-is, way.value-field-1-is, way.if-status-eq0.is))
+      | inr way ↦
+          elim way.if-status-eq1.branch [
+            inl way2 ↦
+              (grind only (way2.move_plane-res-then-status-eq1.ensures.planes, way2.w-is, way2.value-field-1-is,
+                 way2.if-status-eq1.is, way.if-status-eq0.is, way.w-is, way.value-field-1-is, known.if-removed.is,
+                 known.if-paused.is),
+               grind only (way2.move_plane-res-then-status-eq1.ensures.outcome, way2.value-field-0-is,
+                 way2.value-field-1-is, way2.if-status-eq1.is, way.if-status-eq0.is, way.value-field-0-is,
+                 way.value-field-1-is))
+          | inr way2 ↦
+              (grind only (way2.w-is, way2.value-field-1-is, way2.if-status-eq1.is, way.if-status-eq0.is, way.w-is,
+                 way.value-field-1-is, known.if-removed.is, known.if-paused.is),
+               grind only (way2.value-field-0-is, way2.value-field-1-is, way2.if-status-eq1.is, way.if-status-eq0.is,
+                 way.value-field-0-is, way.value-field-1-is)) ] ] in
+    let next0 : known.plat_after-e.result.0
+        ≡ plat_next P hs known.if-status-eq0.value-field-1 (version_1_2 known.args.w.old.gameversion) known.if-plat_ending.unlisted =
+      grind only (known.plat_after-e.ensures.next, moved.1, known.sector_planes-floor.ensures.value,
+        known.early_version-early.ensures.value, known.if-removed.is, known.if-paused.is) in
+    let next : known.plat_after-e.result.0
+        ≡ plat_next p (sector_heights known.args.w.old p.sector) known.if-status-eq0.value-field-1
+            (version_1_2 known.args.w.old.gameversion) known.if-plat_ending.unlisted =
+      grind only (next0, same) in
+    elim known.if-i-len-2.branch [
+      inl way ↦
+        let plats : known.args.w.new.plats ≡ set way.deref_mut.result.old known.i.result known.plat_after-e.result.0 =
+          grind only (known.end-w, way.w-plats-is, way.deref_mut.ensures.after, way.end-value) in
+        let long : known.i.result < length way.deref_mut.result.old =
+          grind only (way.if-i-len-2.is, known.len-2.ensures.value, way.deref_mut.ensures.before) in
+        grind only (plats, at_set_same way.deref_mut.result.old known.i.result known.plat_after-e.result.0 long, next, known.i.is)
+    | inr way ↦ absurd (grind only (lt, known.end-w, way.w-plats-is, way.if-i-len-2.is, known.len-2.ensures.value, known.i.is)) ]
+
+-- ---- Floors
+
+pub floor-give_floor-returns-clause-heights {𝓁} : floor-give_floor-returns-clause-heights-goal {𝓁}
+floor-give_floor-returns-clause-heights known =
+    elim known.if-i-len.branch [
+      inl way ↦ grind (elements, get_or_of_elem)
+    | inr way ↦ grind (get_or-eq_default) ]
+
+pub floor-give_floor-returns-clause-attached {𝓁} : floor-give_floor-returns-clause-attached-goal {𝓁}
+floor-give_floor-returns-clause-attached known =
+    elim known.if-i-len.branch [
+      inl way ↦ grind (elements, get_or_of_elem)
+    | inr way ↦ grind (get_or-eq_default) ]
+
+pub floor-give_floor-returns-clause-given {𝓁} : floor-give_floor-returns-clause-given-goal {𝓁}
+floor-give_floor-returns-clause-given known =
+    elim known.if-i-len.branch [
+      inl way ↦ (grind (elements), grind (elements))
+    | inr way ↦ (grind (get_or-eq_default), grind (get_or-eq_default)) ]
+
+pub floor-floor_turn-returns-then-i-len-clause-planes {𝓁} : floor-floor_turn-returns-then-i-len-clause-planes-goal {𝓁}
+floor-floor_turn-returns-then-i-len-clause-planes known f h = absurd (grind (get_elem?-eq-none))
+
+pub floor-floor_turn-returns-then-i-len-clause-sounds {𝓁} : floor-floor_turn-returns-then-i-len-clause-sounds-goal {𝓁}
+floor-floor_turn-returns-then-i-len-clause-sounds known f h = absurd (grind (get_elem?-eq-none))
+
+pub floor-floor_turn-returns-then-i-len-clause-detached {𝓁} : floor-floor_turn-returns-then-i-len-clause-detached-goal {𝓁}
+floor-floor_turn-returns-then-i-len-clause-detached known f h a = absurd (grind (get_elem?-eq-none))
+
+pub floor-floor_turn-returns-then-i-len-clause-gives {𝓁} : floor-floor_turn-returns-then-i-len-clause-gives-goal {𝓁}
+floor-floor_turn-returns-then-i-len-clause-gives known f h a g = absurd (grind (get_elem?-eq-none))
+
+pub floor-floor_turn-returns-clause-floor {𝓁} : floor-floor_turn-returns-clause-floor-goal {𝓁}
+floor-floor_turn-returns-clause-floor known f h lt =
+    let same : f ≡ known.copy_floor-f.result =
+      grind_qf only (h, known.element-value.is, known.deref.ensures.value, known.copy_floor-f.ensures.value, known.i.is) in
+    let F = known.copy_floor-f.result in
+    let next0 : known.floor_ended-e.result ≡ floor_next F (sector_heights known.args.w.old F.sector) known.move_plane-res.result.1 =
+      elim known.match-res.branch [
+        inl way ↦ grind only (known.floor_ended-e.ensures.value, known.move_plane-res.ensures.outcome, way.in-PastDest.is,
+          way.arrived-is, known.if-removed.is)
+      | inr way ↦ elim way.in_default.is [
+            inl m ↦ grind only (known.floor_ended-e.ensures.value, known.move_plane-res.ensures.outcome, m.is,
+              way.arrived-is, known.if-removed.is)
+          | inr m ↦ grind only (known.floor_ended-e.ensures.value, known.move_plane-res.ensures.outcome, m.is,
+              way.arrived-is, known.if-removed.is) ] ] in
+    let next : known.floor_ended-e.result ≡ floor_next f (sector_heights known.args.w.old f.sector) known.move_plane-res.result.1 =
+      grind only (next0, same) in
+    elim known.if-i-len-2.branch [
+      inl way ↦
+        let floors : known.args.w.new.floors ≡ set way.deref_mut.result.old known.i.result known.floor_ended-e.result =
+          grind only (known.end-w, way.w-floors-is, way.deref_mut.ensures.after, way.end-value) in
+        let long : known.i.result < length way.deref_mut.result.old =
+          grind only (way.if-i-len-2.is, known.len-2.ensures.value, way.deref_mut.ensures.before) in
+        grind only (floors, at_set_same way.deref_mut.result.old known.i.result known.floor_ended-e.result long, next, known.i.is)
+    | inr way ↦ absurd (grind only (lt, known.end-w, way.w-floors-is, way.if-i-len-2.is, known.len-2.ensures.value, known.i.is)) ]
+
+-- ---- Ceilings
+
+pub ceiling-unlist_ceiling-returns-then-deref-n-clause-found {𝓁} : ceiling-unlist_ceiling-returns-then-deref-n-clause-found-goal {𝓁}
+ceiling-unlist_ceiling-returns-then-deref-n-clause-found known = grind (listed_at)
+
+pub ceiling-unlist_ceiling-returns-clause-found {𝓁} : ceiling-unlist_ceiling-returns-clause-found-goal {𝓁}
+ceiling-unlist_ceiling-returns-clause-found known = grind (unlisted_all)
+
+pub ceiling-ceiling_turn-returns-then-i-len-clause-planes {𝓁} : ceiling-ceiling_turn-returns-then-i-len-clause-planes-goal {𝓁}
+ceiling-ceiling_turn-returns-then-i-len-clause-planes known c h = absurd (grind (get_elem?-eq-none))
+
+pub ceiling-ceiling_turn-returns-then-i-len-clause-sounds {𝓁} : ceiling-ceiling_turn-returns-then-i-len-clause-sounds-goal {𝓁}
+ceiling-ceiling_turn-returns-then-i-len-clause-sounds known c h = absurd (grind (get_elem?-eq-none))
+
+pub ceiling-ceiling_turn-returns-clause-planes {𝓁} : ceiling-ceiling_turn-returns-clause-planes-goal {𝓁}
+ceiling-ceiling_turn-returns-clause-planes known c h =
+    let same : c ≡ known.copy_ceiling-c.result =
+      grind_qf only (h, known.element-value.is, known.deref.ensures.value, known.copy_ceiling-c.ensures.value, known.i.is) in
+    let sec = known.copy_ceiling-c.result.sector in
+    let a : sector_heights known.if-ceiling_ending.w sec ≡ sector_heights known.if-direction-eq1.w sec =
+      elim known.if-ceiling_ending.branch [
+        inl way ↦ grind only (way.unlist_ceiling-unlisted.ensures.sectors sec, way.w-is)
+      | inr way ↦ grind only (way.w-is) ] in
+    let b : sector_heights known.if-unlisted.w sec ≡ sector_heights known.if-ceiling_ending.w sec =
+      elim known.if-unlisted.branch [
+        inl way ↦ grind only (way.detach_mover.ensures.value, way.w-is)
+      | inr way ↦ grind only (way.w-is) ] in
+    let c2 : sector_heights known.args.w.new sec ≡ sector_heights known.if-unlisted.w sec =
+      grind only (known.end-w) in
+    let C = known.copy_ceiling-c.result in
+    let hs = sector_heights known.args.w.old C.sector in
+    let moved : (sector_heights known.if-direction-eq1.w C.sector ≡ ceiling_heights C hs known.if-direction-eq1.value-field-1)
+        × (known.if-direction-eq1.value-field-0 ≡ ceiling_move C hs known.if-direction-eq1.value-field-1) =
+      elim known.if-direction-eq1.branch [
+        inl way ↦
+          (grind only (way.move_plane-res.ensures.planes, way.w-is, way.value-field-1-is, way.if-direction-eq1.is,
+             known.if-removed.is, known.if-paused.is),
+           grind only (way.move_plane-res.ensures.outcome, way.value-field-0-is, way.value-field-1-is, way.if-direction-eq1.is))
+      | inr way ↦
+          elim way.if-direction-eq.branch [
+            inl way2 ↦
+              (grind only (way2.move_plane-res-then-direction-eq.ensures.planes, way2.w-is, way2.value-field-1-is,
+                 way2.if-direction-eq.is, way.if-direction-eq1.is, way.w-is, way.value-field-1-is, known.if-removed.is,
+                 known.if-paused.is),
+               grind only (way2.move_plane-res-then-direction-eq.ensures.outcome, way2.value-field-0-is,
+                 way2.value-field-1-is, way2.if-direction-eq.is, way.if-direction-eq1.is, way.value-field-0-is,
+                 way.value-field-1-is))
+          | inr way2 ↦
+              (grind only (way2.w-is, way2.value-field-1-is, way2.if-direction-eq.is, way.if-direction-eq1.is, way.w-is,
+                 way.value-field-1-is, known.if-removed.is, known.if-paused.is),
+               grind only (way2.value-field-0-is, way2.value-field-1-is, way2.if-direction-eq.is, way.if-direction-eq1.is,
+                 way.value-field-0-is, way.value-field-1-is)) ] ] in
+    grind only (same, a, b, c2, moved.0)
+
+pub ceiling-ceiling_turn-returns-clause-ceiling {𝓁} : ceiling-ceiling_turn-returns-clause-ceiling-goal {𝓁}
+ceiling-ceiling_turn-returns-clause-ceiling known c h lt =
+    let same : c ≡ known.copy_ceiling-c.result =
+      grind_qf only (h, known.element-value.is, known.deref.ensures.value, known.copy_ceiling-c.ensures.value, known.i.is) in
+    let C = known.copy_ceiling-c.result in
+    let hs = sector_heights known.args.w.old C.sector in
+    let moved : (sector_heights known.if-direction-eq1.w C.sector ≡ ceiling_heights C hs known.if-direction-eq1.value-field-1)
+        × (known.if-direction-eq1.value-field-0 ≡ ceiling_move C hs known.if-direction-eq1.value-field-1) =
+      elim known.if-direction-eq1.branch [
+        inl way ↦
+          (grind only (way.move_plane-res.ensures.planes, way.w-is, way.value-field-1-is, way.if-direction-eq1.is,
+             known.if-removed.is, known.if-paused.is),
+           grind only (way.move_plane-res.ensures.outcome, way.value-field-0-is, way.value-field-1-is, way.if-direction-eq1.is))
+      | inr way ↦
+          elim way.if-direction-eq.branch [
+            inl way2 ↦
+              (grind only (way2.move_plane-res-then-direction-eq.ensures.planes, way2.w-is, way2.value-field-1-is,
+                 way2.if-direction-eq.is, way.if-direction-eq1.is, way.w-is, way.value-field-1-is, known.if-removed.is,
+                 known.if-paused.is),
+               grind only (way2.move_plane-res-then-direction-eq.ensures.outcome, way2.value-field-0-is,
+                 way2.value-field-1-is, way2.if-direction-eq.is, way.if-direction-eq1.is, way.value-field-0-is,
+                 way.value-field-1-is))
+          | inr way2 ↦
+              (grind only (way2.w-is, way2.value-field-1-is, way2.if-direction-eq.is, way.if-direction-eq1.is, way.w-is,
+                 way.value-field-1-is, known.if-removed.is, known.if-paused.is),
+               grind only (way2.value-field-0-is, way2.value-field-1-is, way2.if-direction-eq.is, way.if-direction-eq1.is,
+                 way.value-field-0-is, way.value-field-1-is)) ] ] in
+    let next0 : known.ceiling_after-e.result.0 ≡ ceiling_next C hs known.if-direction-eq1.value-field-1 known.if-ceiling_ending.unlisted =
+      grind only (known.ceiling_after-e.ensures.next, moved.1, known.if-removed.is, known.if-paused.is) in
+    let next : known.ceiling_after-e.result.0
+        ≡ ceiling_next c (sector_heights known.args.w.old c.sector) known.if-direction-eq1.value-field-1 known.if-ceiling_ending.unlisted =
+      grind only (next0, same) in
+    elim known.if-i-len-2.branch [
+      inl way ↦
+        let ceilings : known.args.w.new.ceilings ≡ set way.deref_mut.result.old known.i.result known.ceiling_after-e.result.0 =
+          grind only (known.end-w, way.w-ceilings-is, way.deref_mut.ensures.after, way.end-value) in
+        let long : known.i.result < length way.deref_mut.result.old =
+          grind only (way.if-i-len-2.is, known.len-2.ensures.value, way.deref_mut.ensures.before) in
+        grind only (ceilings, at_set_same way.deref_mut.result.old known.i.result known.ceiling_after-e.result.0 long, next, known.i.is)
+    | inr way ↦ absurd (grind only (lt, known.end-w, way.w-ceilings-is, way.if-i-len-2.is, known.len-2.ensures.value, known.i.is)) ]

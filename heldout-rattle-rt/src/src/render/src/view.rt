@@ -1,7 +1,8 @@
 //! Size of the view (spec 09 §2), columns and angles (§3.1), light tables (§4).
 
 use crate::{Renderer, SBARHEIGHT, SCREENHEIGHT, SCREENWIDTH};
-use fixed::{finecosine, finetangent, fixed_div, fixed_mul, ANG90, FRACUNIT};
+use fixed::{finecosine, finetangent, fixed_mul, ANG90, FRACUNIT};
+use game::maputl::fdiv;
 use game::wad::uidx;
 
 impl Renderer {
@@ -58,13 +59,14 @@ impl Renderer {
         self.init_texture_mapping();
         // Rows: yslope.
         let mut ys: Vec<i32> = vec![0; 200];
-        let mut i: i32 = 0;
-        while i < vh && i < 200 {
+        for i in 0..vh {
+            if !(i < 200) {
+                break;
+            }
             let dy = (i.wrapping_sub(vh / 2).wrapping_shl(16).wrapping_add(FRACUNIT / 2)).wrapping_abs();
             if let Some(slot) = ys.get_mut(uidx(i)) {
-                *slot = fixed_div(((vw << ds) / 2).wrapping_mul(FRACUNIT), dy);
+                *slot = fdiv(((vw << ds) / 2).wrapping_mul(FRACUNIT), dy);
             }
-            i += 1;
         }
         self.yslope = ys;
         // Columns: distscale.
@@ -77,7 +79,7 @@ impl Renderer {
             };
             let cosadj = finecosine(fixed::fine_index(a)).wrapping_abs();
             if let Some(slot) = dsc.get_mut(x) {
-                *slot = fixed_div(FRACUNIT, cosadj);
+                *slot = fdiv(FRACUNIT, cosadj);
             }
             x += 1;
         }
@@ -112,7 +114,7 @@ impl Renderer {
     fn init_texture_mapping(&mut self) {
         let vw = self.view.viewwidth;
         let centerxfrac = self.view.centerxfrac;
-        let focallength = fixed_div(centerxfrac, finetangent(3072));
+        let focallength = fdiv(centerxfrac, finetangent(3072));
         let mut vtox: Vec<i32> = vec![0; 4096];
         let mut i: usize = 0;
         while i < 4096 && i < vtox.len() {
@@ -135,8 +137,10 @@ impl Renderer {
             i += 1;
         }
         let mut xtoa: Vec<u32> = vec![0; 321];
-        let mut x: i32 = 0;
-        while x >= 0 && x <= vw && x <= 320 {
+        for x in 0..=320 {
+            if !(x <= vw) {
+                break;
+            }
             let mut k: usize = 0;
             while k < 4095 && k < vtox.len() && vtox[k] > x {
                 k += 1;
@@ -144,7 +148,6 @@ impl Renderer {
             if let Some(slot) = xtoa.get_mut(uidx(x)) {
                 *slot = (((k & 0xfff) as u32) << 19).wrapping_sub(ANG90);
             }
-            x += 1;
         }
         let mut j: usize = 0;
         while j < vtox.len() {
@@ -166,12 +169,10 @@ impl Renderer {
     /// R_InitLightTables: light tables for floors and ceilings (spec 09 §4).
     pub fn init_light_tables(&mut self) {
         let mut zl: Vec<i32> = vec![0; 16 * 128];
-        let mut i: i32 = 0;
-        while i >= 0 && i < 16 {
+        for i in 0..16i32 {
             let startmap = (15 - i) * 4;
-            let mut j: i32 = 0;
-            while j >= 0 && j < 128 {
-                let mut scale = fixed_div(160 * FRACUNIT, (j + 1) << 20);
+            for j in 0..128i32 {
+                let mut scale = fdiv(160 * FRACUNIT, (j + 1) << 20);
                 scale = scale >> 12;
                 let mut level = startmap.wrapping_sub(scale / 2);
                 if level < 0 {
@@ -183,9 +184,7 @@ impl Renderer {
                 if let Some(slot) = zl.get_mut(uidx(i).wrapping_mul(128).wrapping_add(uidx(j))) {
                     *slot = level;
                 }
-                j += 1;
             }
-            i += 1;
         }
         self.zlight = zl;
     }

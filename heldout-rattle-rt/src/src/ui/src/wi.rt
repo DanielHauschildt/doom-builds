@@ -123,26 +123,21 @@ impl Intermission {
         // Animation pictures: wia<e><nn><pp>.
         let counts: [(i32, i32); 3] = [(10, 3), (9, 3), (6, 3)];
         let mut anim_pics: Vec<Vec<[usize; 3]>> = Vec::new();
-        let mut e: i32 = 0;
-        while e < 3 {
+        for e in 0..3i32 {
             let (n, np) = match counts.get(game::wad::uidx(e)) { Some(c) => *c, None => (0, 0) };
             let mut list: Vec<[usize; 3]> = Vec::new();
-            let mut a: i32 = 0;
-            while a < n {
+            let nk = if np < 3 { np } else { 3 };
+            for a in 0..n {
                 let mut pics = [NOPATCH; 3];
-                let mut k: i32 = 0;
-                while k < np && k < 3 {
+                for k in 0..nk {
                     let id = gfx.load(wad, &format!("WIA{}{}{}", e, two(a), two(k)));
                     if let Some(slot) = pics.get_mut(game::wad::uidx(k)) {
                         *slot = id;
                     }
-                    k += 1;
                 }
                 list.push(pics);
-                a += 1;
             }
             anim_pics.push(list);
-            e += 1;
         }
         let mut num = [NOPATCH; 10];
         let mut i: usize = 0;
@@ -159,20 +154,14 @@ impl Intermission {
         let mut lnames: Vec<usize> = Vec::new();
         let mut cnames: Vec<usize> = Vec::new();
         if w.gamemode == GameMode::Commercial {
-            let mut m: i32 = 0;
-            while m < 32 {
+            for m in 0..32i32 {
                 cnames.push(gfx.load(wad, &format!("CWILV{}", two(m))));
-                m += 1;
             }
         } else {
-            let mut e: i32 = 0;
-            while e < 4 {
-                let mut m: i32 = 0;
-                while m < 9 {
+            for e in 0..4i32 {
+                for m in 0..9i32 {
                     lnames.push(gfx.load(wad, &format!("WILV{}{}", e, m)));
-                    m += 1;
                 }
-                e += 1;
             }
         }
         let wiobj = gfx.load(wad, "WIOBJ");
@@ -665,9 +654,12 @@ impl Intermission {
             } else {
                 digits = 0;
                 let mut temp = n;
-                while temp != 0 && digits < 12 {
+                for _d in 0..12 {
+                    if temp == 0 {
+                        break;
+                    }
                     temp = temp.wrapping_div(10);
-                    digits += 1;
+                    digits = digits.wrapping_add(1);
                 }
             }
         }
@@ -677,8 +669,7 @@ impl Intermission {
             return Ok(0);
         }
         let mut x = x;
-        while digits > 0 {
-            digits -= 1;
+        for _d in 0..digits {
             x = x.wrapping_sub(fontwidth);
             let d = n.wrapping_rem(10);
             let d = if d < 0 { d.wrapping_neg() } else { d };
@@ -712,7 +703,7 @@ impl Intermission {
         if t <= 61 * 59 {
             let mut x = x;
             let mut div: i32 = 1;
-            loop {
+            for _step in 0..usize::MAX {
                 let n = t.wrapping_div(div).wrapping_rem(60);
                 x = self.draw_num(gfx, scr, x, y, n, 2)?.wrapping_sub(gfx.width(self.colon));
                 div = div.wrapping_mul(60);
@@ -846,10 +837,9 @@ impl Intermission {
                 return self.draw_el(gfx, w, scr);
             }
             let last = if self.wbs.last == 8 { self.wbs.next.wrapping_sub(1) } else { self.wbs.last };
-            let mut i: i32 = 0;
-            while i <= last && i < 9 {
+            let nl = if last < 8 { last + 1 } else { 9 };
+            for i in 0..nl {
                 self.draw_on_lnode(gfx, scr, i, &[self.splat])?;
-                i += 1;
             }
             if self.wbs.didsecret {
                 self.draw_on_lnode(gfx, scr, 8, &[self.splat])?;

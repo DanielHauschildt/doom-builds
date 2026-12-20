@@ -2,10 +2,17 @@
 //! distances and the two random sequences.
 
 #![targets("x86_64-linux")]
+#![total]
 
 pub mod tables;
 
 use tables::{FINESINE, FINETANGENT, RNDTABLE, TANTOANGLE};
+
+ghost {
+    from Rattle.fixed.specs.Angles use
+        angle_between, arctangent_entry, cosine_of, direction_angle, sine_entry, sine_of, table_index,
+        tangent_entry
+};
 
 pub const FRACBITS: i32 = 16;
 pub const FRACUNIT: i32 = 65536;
@@ -62,6 +69,7 @@ pub fn fixed_div_checked(a: i32, b: i32) -> Option<i32>
 }
 
 /// Fixed-point division. The single fatal case (lowest number ÷ 0) aborts.
+#[partial]
 pub fn fixed_div(a: i32, b: i32) -> i32
     ensures value { result ≡ specs.fixed_quotient a b }
     ensures not_fatal { specs.division_fatal a b ≡ false }
@@ -74,21 +82,30 @@ pub fn fixed_div(a: i32, b: i32) -> i32
 }
 
 /// Sine table entry `i` (0..10240). Out-of-range indices give 0.
-pub fn finesine(i: usize) -> i32 {
+#[total]
+pub fn finesine(i: usize) -> i32
+    ensures { result ≡ sine_entry i }
+{
     match FINESINE.get(i) {
         Some(v) => *v,
         None => 0,
     }
 }
 
-/// Cosine table entry `i` (0..8192): sine entry i + 2048.
-pub fn finecosine(i: usize) -> i32 {
+/// Cosine table entry `i` (0..8192): sine entry i + 2048 (the index wraps as a usize).
+#[total]
+pub fn finecosine(i: usize) -> i32
+    ensures { result ≡ sine_entry ((i + 2048) % 18446744073709551616) }
+{
     finesine(i.wrapping_add(2048))
 }
 
 /// Tangent table entry `i`, where indices 4096 and above read on into the sine table
 /// (spec 02 §4). Indices past both give 0.
-pub fn finetangent(i: usize) -> i32 {
+#[total]
+pub fn finetangent(i: usize) -> i32
+    ensures { result ≡ tangent_entry i }
+{
     if i < 4096 {
         match FINETANGENT.get(i) {
             Some(v) => *v,
@@ -100,7 +117,10 @@ pub fn finetangent(i: usize) -> i32 {
 }
 
 /// Arctangent table entry `i` (0..=2048).
-pub fn tantoangle(i: usize) -> u32 {
+#[total]
+pub fn tantoangle(i: usize) -> u32
+    ensures { result ≡ arctangent_entry i }
+{
     match TANTOANGLE.get(i) {
         Some(v) => *v,
         None => 0,
@@ -109,17 +129,26 @@ pub fn tantoangle(i: usize) -> u32 {
 
 /// Table index of an angle: 0..8191.
 #[total]
-pub fn fine_index(angle: u32) -> usize {
+pub fn fine_index(angle: u32) -> usize
+    ensures value { result ≡ table_index angle }
+    ensures below { result < 8192 }
+{
     (angle >> ANGLETOFINESHIFT) as usize
 }
 
 /// Sine of an angle.
-pub fn sin_angle(angle: u32) -> i32 {
+#[total]
+pub fn sin_angle(angle: u32) -> i32
+    ensures { result ≡ sine_of angle }
+{
     finesine(fine_index(angle))
 }
 
 /// Cosine of an angle.
-pub fn cos_angle(angle: u32) -> i32 {
+#[total]
+pub fn cos_angle(angle: u32) -> i32
+    ensures { result ≡ cosine_of angle }
+{
     finecosine(fine_index(angle))
 }
 
@@ -136,7 +165,10 @@ pub fn slope_div(num: u32, den: u32) -> u32
 }
 
 /// Angle of the direction (dx, dy) (spec 02 §5).
-pub fn point_to_angle(dx: i32, dy: i32) -> u32 {
+#[total]
+pub fn point_to_angle(dx: i32, dy: i32) -> u32
+    ensures { result ≡ direction_angle dx dy }
+{
     if dx == 0 && dy == 0 {
         return 0;
     }
@@ -175,7 +207,10 @@ pub fn point_to_angle(dx: i32, dy: i32) -> u32 {
 }
 
 /// Angle from (x1, y1) to (x2, y2).
-pub fn point_to_angle2(x1: i32, y1: i32, x2: i32, y2: i32) -> u32 {
+#[total]
+pub fn point_to_angle2(x1: i32, y1: i32, x2: i32, y2: i32) -> u32
+    ensures { result ≡ angle_between x1 y1 x2 y2 }
+{
     point_to_angle(x2.wrapping_sub(x1), y2.wrapping_sub(y1))
 }
 

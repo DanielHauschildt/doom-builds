@@ -10,34 +10,42 @@
 //! - `sound_time(w, us)` with the time that passes when no mixer runs (headless: 1000000 / 35 per tic);
 //!   a platform with audio calls `w.snd.mix(out, rate)` instead, which lets the time pass itself.
 //! - `pause_music(w)` / `resume_music(w)` for pause; `set_sfx_volume` / `set_music_volume` from the menu.
+//!
+//! Fatal errors of the sound code (bad sound or music number, missing lump, bad volume) are
+//! recorded by `sound` in `w.snd.fatal`; each function here moves them to `w.fatal`.
 
 use crate::wad::Wad;
 use crate::world::{GameMode, World};
 pub use sound::{Listener, SoundOrigin};
 
+/// Moves a fatal error recorded by the sound code to `w.fatal` (the first one counts).
+fn take_fatal(w: &mut World) {
+    if let Some(msg) = w.snd.fatal.take() {
+        if w.fatal.is_none() {
+            w.fatal = Some(msg);
+        }
+    }
+}
+
 /// Reads the sound and music lumps from the game files. `sfx_device`: sound output is on
 /// (then a missing sound lump is a fatal error when it is first started).
 pub fn snd_init(w: &mut World, wad: &Wad, sfx_device: bool) {
     w.snd.sfx_device = sfx_device;
-    let mut i: usize = 1;
-    while i < info::sounds::NUMSFX {
+    for i in 1..info::sounds::NUMSFX {
         let name = lump_name(b"DS", sound_name(i));
         let data = match wad.find8(&name) {
             Some(l) => Some(wad.lump(l)),
             None => None,
         };
         w.snd.set_sfx_lump(i, data);
-        i += 1;
     }
-    let mut m: usize = 1;
-    while m < info::sounds::NUMMUSIC {
+    for m in 1..info::sounds::NUMMUSIC {
         let name = lump_name(b"D_", music_name(m));
         let data = match wad.find8(&name) {
             Some(l) => Some(wad.lump(l)),
             None => None,
         };
         w.snd.set_music_lump(m, data);
-        m += 1;
     }
 }
 
@@ -112,6 +120,7 @@ pub fn start_sound(w: &mut World, origin: SoundOrigin, sfx: usize) {
     let (x, y) = origin_position(w, origin);
     let map8 = w.gamemap == 8;
     let _ = w.snd.start_sound(origin, x, y, sfx, &l, map8, &mut w.display_rng);
+    take_fatal(w);
 }
 
 /// Stops the sound that `origin` is playing, if any.
@@ -122,6 +131,7 @@ pub fn stop_sound(w: &mut World, origin: SoundOrigin) {
 /// Starts music `music` (`info::sounds::MUS_*`), repeating if `looping` (spec 11 §5.1).
 pub fn change_music(w: &mut World, music: usize, looping: bool) {
     w.snd.change_music(music, looping);
+    take_fatal(w);
 }
 
 /// A level is loaded (spec 03 §3 step 3): all sounds stop, the pause of the music ends, and the
@@ -130,22 +140,29 @@ pub fn level_start(w: &mut World) {
     w.snd.stop_all();
     w.snd.resume_music();
     let doom2 = w.gamemode == GameMode::Commercial;
-    let m = sound::music::level_music(doom2, w.gameepisode, w.gamemap);
-    w.snd.change_music(m, true);
+    match sound::music::level_music(doom2, w.gameepisode, w.gamemap) {
+        Ok(m) => {
+            w.snd.change_music(m, true);
+            take_fatal(w);
+        }
+        Err(msg) => {
+            if w.fatal.is_none() {
+                w.fatal = Some(msg);
+            }
+        }
+    }
 }
 
 /// Once per displayed picture: volume and direction of all sounds for the listener (spec 11 §4).
 pub fn update_sounds(w: &mut World) {
     let l = listener(w);
     let mut positions: Vec<(i32, i32)> = Vec::new();
-    let mut i: usize = 0;
-    while i < w.snd.channels.len() {
-        let o = w.snd.channels[i].origin;
-        positions.push(origin_position(w, o));
-        i += 1;
+    for c in w.snd.channels.iter() {
+        positions.push(origin_position(w, c.origin));
     }
     let map8 = w.gamemap == 8;
     w.snd.update(&l, &positions, map8);
+    take_fatal(w);
 }
 
 /// Lets `us` microseconds pass for the playing sounds (when no mixer does it).
@@ -169,9 +186,11 @@ pub fn resume_music(w: &mut World) {
 /// Sound setting from the menu (0 to 15).
 pub fn set_sfx_volume(w: &mut World, setting: i32) {
     w.snd.set_sfx_volume(setting);
+    take_fatal(w);
 }
 
 /// Music setting from the menu (0 to 15).
 pub fn set_music_volume(w: &mut World, setting: i32) {
     w.snd.set_music_volume(setting);
+    take_fatal(w);
 }

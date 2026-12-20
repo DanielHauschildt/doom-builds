@@ -1,0 +1,375 @@
+-- The movers of spec chapter 08: the plane-move step (§5.1) and the turns of doors (§5.3), lifts
+-- (§8.2), floors (§6.1, also the steps of stairs, §6.3) and ceilings (§7.2), written from the
+-- spec's text.
+--
+-- A turn is a function of the mover's record, the heights (floor, ceiling) of its sector and the
+-- answer of the squeeze check (chapter 05, sector height changes) at the height that the step
+-- tries: `stuck` is "something doesn't fit". The answer of the second squeeze check, after a
+-- plane went back, changes nothing here. A turn gives the next record, the next heights and its
+-- sounds; a mover that ends gets `removed`.
+--
+-- Numbers are integers (ℤ); sums and differences wrap at 32 bits (`plus`, `minus`, spec 00 §2).
+-- Directions and kinds are the numbers of the tables of 08. Values the spec doesn't give (a
+-- direction or kind outside the tables) do what the "others" rows say, or nothing.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from RattleIntegers.Integer use eqb_ℤ, ltb_ℤ, modulo, negsuc, pos, ℤ
+from native.Bool use eqb
+from std.Bool use Bool, beq, cond, false, true, ◌&&◌, ◌||◌, not
+from native.List use get_elem?, get_or, length
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from Rattle.game.specs.Geometry use minus, plus
+from Rattle.game.types use
+    world-World, world-Sector, world-Door, world-Plat, world-Floor, world-Ceiling, world-GameVersion, V1_2,
+    spec-MoveResult, Moved, Crushed, PastDest,
+    floor-MoverSound, Quiet, Dorcls, Doropn, Bdcls, Bdopn, Pstart, Pstop, Stnmov
+
+-- ---- The sector of a mover
+
+-- Sector `i` as the game reads it: the made-up back sector for its number (chapter 03 §2.5),
+-- and a spare sector for a number without a sector (which a mover never has).
+abbrev pub bogus_number : ℕ
+bogus_number = 4294967294
+
+abbrev pub sector_at : world-World → ℕ → world-Sector
+sector_at w i = cond (eqb i bogus_number) w.bogus_sector (get_or w.sectors i w.spare_sector)
+
+-- Its heights, (floor, ceiling).
+abbrev pub sector_heights : world-World → ℕ → ℤ × ℤ
+sector_heights w i = ((sector_at w i).floorheight, (sector_at w i).ceilingheight)
+
+-- "The sector has no attached mover" (§0.3): the number NONE.
+abbrev pub no_mover : ℕ
+no_mover = 4294967295
+
+-- Whether mover number `n` has a place in a list of 30 places (§7.3, §8.3); free places hold NONE.
+abbrev pub listed : ℕ → List ℕ → Bool
+listed n [] = false
+listed n (m ∷ rest) = eqb m n || listed n rest
+
+-- "Every 8th tic": the level clock is divisible by 8 (§0.1).
+abbrev pub every_8th : ℤ → Bool
+every_8th clock = eqb (modulo clock 8) 0
+
+-- Version 1.2 (chapter 16), the first of the versions.
+abbrev pub version_1_2 : world-GameVersion → Bool
+version_1_2 V1_2 = true
+version_1_2 _ = false
+
+-- ---- §5.1 Moving a floor or ceiling
+
+-- The height after one step at `speed` from `h`, up or down.
+abbrev pub stepped : (up : Bool) (h speed : ℤ) → ℤ
+stepped up h speed = cond up (plus h speed) (minus h speed)
+
+-- Last step: one step would go beyond the goal (not merely reach it).
+abbrev pub beyond : (up : Bool) (h speed goal : ℤ) → Bool
+beyond up h speed goal = cond up (ltb_ℤ goal (plus h speed)) (ltb_ℤ (minus h speed) goal)
+
+-- A normal step that doesn't fit: the new height stays for a ceiling going up, and for a floor
+-- going up or a ceiling going down with crushing exactly 1; otherwise the plane goes back.
+abbrev pub blocked_stays : (up ceiling : Bool) (crush : ℤ) → Bool
+blocked_stays up ceiling crush = (up && ceiling) || ((up || ceiling) && eqb_ℤ crush (pos 1))
+
+-- The plane's height after the step from `h`.
+abbrev pub plane_after : (up ceiling : Bool) (h speed goal crush : ℤ) (stuck : Bool) → ℤ
+plane_after up ceiling h speed goal crush stuck =
+    cond (beyond up h speed goal)
+      (cond stuck h goal)
+      (cond (stuck && not (blocked_stays up ceiling crush)) h (stepped up h speed))
+
+-- The result: arrived after a last step (also a blocked one); after a normal step moved if
+-- everything fits, and if not, moved for a ceiling going up, otherwise blocked.
+abbrev pub plane_result : (up ceiling : Bool) (h speed goal : ℤ) (stuck : Bool) → spec-MoveResult
+plane_result up ceiling h speed goal stuck =
+    cond (beyond up h speed goal) PastDest (cond (stuck && not (up && ceiling)) Crushed Moved)
+
+-- Directions: 1 up, −1 down. Any other direction moves nothing.
+abbrev pub moves : ℤ → Bool
+moves direction = eqb_ℤ direction (pos 1) || eqb_ℤ direction (negsuc 0)
+
+abbrev pub plane_of : Bool → ℤ × ℤ → ℤ
+plane_of ceiling hs = cond ceiling hs.1 hs.0
+
+abbrev pub with_plane : Bool → ℤ × ℤ → ℤ → ℤ × ℤ
+with_plane ceiling hs v = cond ceiling (hs.0, v) (v, hs.1)
+
+-- The step on the heights `hs` of a sector: the floor (`ceiling` false) or the ceiling moves
+-- toward `goal` in `direction` with crushing value `crush`.
+abbrev pub moved_heights : (hs : ℤ × ℤ) (speed goal crush : ℤ) (ceiling : Bool) (direction : ℤ) (stuck : Bool) → ℤ × ℤ
+moved_heights hs speed goal crush ceiling direction stuck =
+    cond (moves direction)
+      (with_plane ceiling hs
+        (plane_after (eqb_ℤ direction (pos 1)) ceiling (plane_of ceiling hs) speed goal crush stuck))
+      hs
+
+abbrev pub moved_result : (hs : ℤ × ℤ) (speed goal : ℤ) (ceiling : Bool) (direction : ℤ) (stuck : Bool) → spec-MoveResult
+moved_result hs speed goal ceiling direction stuck =
+    cond (moves direction)
+      (plane_result (eqb_ℤ direction (pos 1)) ceiling (plane_of ceiling hs) speed goal stuck)
+      Moved
+
+abbrev pub is_arrived : spec-MoveResult → Bool
+is_arrived PastDest = true
+is_arrived _ = false
+
+abbrev pub is_blocked : spec-MoveResult → Bool
+is_blocked Crushed = true
+is_blocked _ = false
+
+-- ---- §5.3 A door's turn
+
+abbrev pub kind_is : ℤ → ℕ → Bool
+kind_is k n = eqb_ℤ k (pos n)
+
+-- Closing (−1) goes toward the sector's floor, opening (1) toward the top height. Doors never
+-- crush.
+abbrev pub door_goal : world-Door → ℤ × ℤ → ℤ
+door_goal d hs = cond (eqb_ℤ d.direction (pos 1)) d.topheight hs.0
+
+abbrev pub door_move : world-Door → ℤ × ℤ → Bool → spec-MoveResult
+door_move d hs stuck = moved_result hs d.speed (door_goal d hs) true d.direction stuck
+
+-- Waiting (0): the remaining wait drops by 1; at exactly 0, types 0 and 5 close, type 1 opens.
+abbrev pub door_waiting : world-Door → world-Door
+door_waiting d =
+    cond (eqb_ℤ (minus d.topcountdown (pos 1)) (pos 0))
+      (cond (kind_is d.kind 0 || kind_is d.kind 5)
+        (record d { topcountdown = minus d.topcountdown (pos 1); direction = negsuc 0 })
+        (cond (kind_is d.kind 1)
+          (record d { topcountdown = minus d.topcountdown (pos 1); direction = pos 1 })
+          (record d { topcountdown = minus d.topcountdown (pos 1) })))
+      (record d { topcountdown = minus d.topcountdown (pos 1) })
+
+-- First wait (2): the same countdown; at 0 a type 4 door becomes type 0 and opens.
+abbrev pub door_first_wait : world-Door → world-Door
+door_first_wait d =
+    cond (eqb_ℤ (minus d.topcountdown (pos 1)) (pos 0) && kind_is d.kind 4)
+      (record d { topcountdown = minus d.topcountdown (pos 1); direction = pos 1; kind = pos 0 })
+      (record d { topcountdown = minus d.topcountdown (pos 1) })
+
+-- Closing (−1): arrived, types 0, 2, 5 and 7 end, type 1 waits 1050 tics; blocked, all but 2 and
+-- 7 open again.
+abbrev pub door_closing : world-Door → spec-MoveResult → world-Door
+door_closing d r =
+    cond (is_arrived r)
+      (cond (kind_is d.kind 0 || kind_is d.kind 2 || kind_is d.kind 5 || kind_is d.kind 7)
+        (record d { removed = true })
+        (cond (kind_is d.kind 1) (record d { direction = pos 0; topcountdown = pos 1050 }) d))
+      (cond (is_blocked r && not (kind_is d.kind 2 || kind_is d.kind 7))
+        (record d { direction = pos 1 })
+        d)
+
+-- Opening (1): arrived, types 0 and 5 wait with the remaining wait set to the wait, types 1, 3
+-- and 6 end.
+abbrev pub door_opening : world-Door → spec-MoveResult → world-Door
+door_opening d r =
+    cond (is_arrived r)
+      (cond (kind_is d.kind 0 || kind_is d.kind 5)
+        (record d { direction = pos 0; topcountdown = d.topwait })
+        (cond (kind_is d.kind 1 || kind_is d.kind 3 || kind_is d.kind 6) (record d { removed = true }) d))
+      d
+
+-- The record after the turn, given the plane's result `r`.
+abbrev pub door_change : world-Door → spec-MoveResult → world-Door
+door_change d r =
+    cond (eqb_ℤ d.direction (pos 0)) (door_waiting d)
+      (cond (eqb_ℤ d.direction (pos 2)) (door_first_wait d)
+        (cond (eqb_ℤ d.direction (negsuc 0)) (door_closing d r)
+          (cond (eqb_ℤ d.direction (pos 1)) (door_opening d r) d)))
+
+-- The sound of the turn.
+abbrev pub door_noise : world-Door → spec-MoveResult → floor-MoverSound
+door_noise d r =
+    cond (eqb_ℤ d.direction (pos 0))
+      (cond (eqb_ℤ (minus d.topcountdown (pos 1)) (pos 0))
+        (cond (kind_is d.kind 0) Dorcls (cond (kind_is d.kind 5) Bdcls (cond (kind_is d.kind 1) Doropn Quiet)))
+        Quiet)
+      (cond (eqb_ℤ d.direction (pos 2))
+        (cond (eqb_ℤ (minus d.topcountdown (pos 1)) (pos 0) && kind_is d.kind 4) Doropn Quiet)
+        (cond (eqb_ℤ d.direction (negsuc 0))
+          (cond (is_arrived r)
+            (cond (kind_is d.kind 5 || kind_is d.kind 7) Bdcls Quiet)
+            (cond (is_blocked r && not (kind_is d.kind 2 || kind_is d.kind 7)) Doropn Quiet))
+          Quiet))
+
+-- A door's turn. A door that has ended takes none.
+abbrev pub door_next : world-Door → ℤ × ℤ → Bool → world-Door
+door_next d hs stuck = cond d.removed d (door_change d (door_move d hs stuck))
+
+abbrev pub door_heights : world-Door → ℤ × ℤ → Bool → ℤ × ℤ
+door_heights d hs stuck =
+    cond d.removed hs (moved_heights hs d.speed (door_goal d hs) (pos 0) true d.direction stuck)
+
+abbrev pub door_sound : world-Door → ℤ × ℤ → Bool → floor-MoverSound
+door_sound d hs stuck = cond d.removed Quiet (door_noise d (door_move d hs stuck))
+
+-- ---- §8.2 A lift's turn
+
+-- Phases: 0 up, 1 down, 2 waiting, 3 paused. Up goes to the high height with the lift's crushing
+-- value (always 0, §8.1), down to the low height with crushing 0.
+abbrev pub plat_goal : world-Plat → ℤ
+plat_goal p = cond (eqb_ℤ p.status (pos 0)) p.high p.low
+
+abbrev pub plat_direction : world-Plat → ℤ
+plat_direction p =
+    cond (eqb_ℤ p.status (pos 0)) (pos 1) (cond (eqb_ℤ p.status (pos 1)) (negsuc 0) (pos 0))
+
+abbrev pub plat_crush : world-Plat → ℤ
+plat_crush p = cond (eqb_ℤ p.status (pos 0)) p.crush (pos 0)
+
+abbrev pub plat_move : world-Plat → ℤ × ℤ → Bool → spec-MoveResult
+plat_move p hs stuck = moved_result hs p.speed (plat_goal p) false (plat_direction p) stuck
+
+-- A lift ends after arriving up, all types except 0 (in version 1.2 only types 1 and 4).
+abbrev pub plat_ends : world-Plat → (early : Bool) → Bool
+plat_ends p early =
+    kind_is p.kind 1 || kind_is p.kind 4 || (not early && (kind_is p.kind 2 || kind_is p.kind 3))
+
+-- The record after the turn, given the plane's result `r`, the floor height `floor` before it, the
+-- version and whether the lift is listed (it always is, §8.3: else a fatal error, and it stays).
+abbrev pub plat_change : world-Plat → spec-MoveResult → (floor : ℤ) (early listed : Bool) → world-Plat
+plat_change p r floor early listed =
+    cond (eqb_ℤ p.status (pos 0))
+      (cond (is_blocked r && eqb_ℤ p.crush (pos 0))
+        (record p { count = p.wait; status = pos 1 })
+        (cond (is_arrived r)
+          (cond (plat_ends p early && listed)
+            (record p { count = p.wait; status = pos 2; removed = true })
+            (record p { count = p.wait; status = pos 2 }))
+          p))
+      (cond (eqb_ℤ p.status (pos 1))
+        (cond (is_arrived r) (record p { count = p.wait; status = pos 2 }) p)
+        (cond (eqb_ℤ p.status (pos 2))
+          (cond (eqb_ℤ (minus p.count (pos 1)) (pos 0))
+            (record p { count = minus p.count (pos 1); status = cond (eqb_ℤ floor p.low) (pos 0) (pos 1) })
+            (record p { count = minus p.count (pos 1) }))
+          p))
+
+-- The turn's sounds: first `stnmov` of types 2 and 3 going up every 8th tic, then `pstart` or
+-- `pstop`.
+abbrev pub plat_noise_1 : world-Plat → (eighth : Bool) → floor-MoverSound
+plat_noise_1 p eighth =
+    cond (eqb_ℤ p.status (pos 0) && (kind_is p.kind 2 || kind_is p.kind 3) && eighth) Stnmov Quiet
+
+abbrev pub plat_noise_2 : world-Plat → spec-MoveResult → floor-MoverSound
+plat_noise_2 p r =
+    cond (eqb_ℤ p.status (pos 0))
+      (cond (is_blocked r && eqb_ℤ p.crush (pos 0)) Pstart (cond (is_arrived r) Pstop Quiet))
+      (cond (eqb_ℤ p.status (pos 1))
+        (cond (is_arrived r) Pstop Quiet)
+        (cond (eqb_ℤ p.status (pos 2) && eqb_ℤ (minus p.count (pos 1)) (pos 0)) Pstart Quiet))
+
+-- A lift's turn. A lift that has ended, or is paused, takes none.
+abbrev pub plat_idle : world-Plat → Bool
+plat_idle p = p.removed || p.paused
+
+abbrev pub plat_next : world-Plat → ℤ × ℤ → Bool → (early listed : Bool) → world-Plat
+plat_next p hs stuck early listed =
+    cond (plat_idle p) p (plat_change p (plat_move p hs stuck) hs.0 early listed)
+
+abbrev pub plat_heights : world-Plat → ℤ × ℤ → Bool → ℤ × ℤ
+plat_heights p hs stuck =
+    cond (plat_idle p) hs (moved_heights hs p.speed (plat_goal p) (plat_crush p) false (plat_direction p) stuck)
+
+abbrev pub plat_sound_1 : world-Plat → (eighth : Bool) → floor-MoverSound
+plat_sound_1 p eighth = cond (plat_idle p) Quiet (plat_noise_1 p eighth)
+
+abbrev pub plat_sound_2 : world-Plat → ℤ × ℤ → Bool → floor-MoverSound
+plat_sound_2 p hs stuck = cond (plat_idle p) Quiet (plat_noise_2 p (plat_move p hs stuck))
+
+-- ---- §6.1 A floor's turn (also a step of stairs, §6.3: type 0 with crushing 10)
+
+-- The floor moves toward its goal in its direction with its own crushing value.
+abbrev pub floor_move : world-Floor → ℤ × ℤ → Bool → spec-MoveResult
+floor_move f hs stuck = moved_result hs f.speed f.floordestheight false f.direction stuck
+
+-- On arriving, a floor of type 11 going up or of type 6 going down gives its sector the new special
+-- and the new flat.
+abbrev pub floor_gives : world-Floor → Bool
+floor_gives f =
+    (eqb_ℤ f.direction (pos 1) && kind_is f.kind 11) || (eqb_ℤ f.direction (negsuc 0) && kind_is f.kind 6)
+
+-- A floor that has ended takes no turn; one that arrives ends.
+abbrev pub floor_arrives : world-Floor → ℤ × ℤ → Bool → Bool
+floor_arrives f hs stuck = not f.removed && is_arrived (floor_move f hs stuck)
+
+abbrev pub floor_next : world-Floor → ℤ × ℤ → Bool → world-Floor
+floor_next f hs stuck = cond (floor_arrives f hs stuck) (record f { removed = true }) f
+
+abbrev pub floor_heights : world-Floor → ℤ × ℤ → Bool → ℤ × ℤ
+floor_heights f hs stuck =
+    cond f.removed hs (moved_heights hs f.speed f.floordestheight f.crush false f.direction stuck)
+
+-- Sounds: `stnmov` every 8th tic, then `pstop` on arriving (not in version 1.2).
+abbrev pub floor_sound_1 : world-Floor → (eighth : Bool) → floor-MoverSound
+floor_sound_1 f eighth = cond (not f.removed && eighth) Stnmov Quiet
+
+abbrev pub floor_sound_2 : world-Floor → ℤ × ℤ → Bool → (early : Bool) → floor-MoverSound
+floor_sound_2 f hs stuck early = cond (floor_arrives f hs stuck && not early) Pstop Quiet
+
+-- ---- §7.2 A ceiling's turn
+
+-- Up (1) toward the top height with crushing 0; down (−1) toward the bottom height with its own
+-- crushing value. Paused (0) ceilings do nothing.
+abbrev pub ceiling_goal : world-Ceiling → ℤ
+ceiling_goal c = cond (eqb_ℤ c.direction (pos 1)) c.topheight c.bottomheight
+
+abbrev pub ceiling_crush : world-Ceiling → ℤ
+ceiling_crush c = cond (eqb_ℤ c.direction (pos 1)) (pos 0) c.crush
+
+abbrev pub ceiling_move : world-Ceiling → ℤ × ℤ → Bool → spec-MoveResult
+ceiling_move c hs stuck = moved_result hs c.speed (ceiling_goal c) true c.direction stuck
+
+-- It ends: type 1 at the top, types 0 and 2 at the bottom.
+abbrev pub ceiling_ends : world-Ceiling → spec-MoveResult → Bool
+ceiling_ends c r =
+    is_arrived r
+      && ((eqb_ℤ c.direction (pos 1) && kind_is c.kind 1)
+          || (eqb_ℤ c.direction (negsuc 0) && (kind_is c.kind 0 || kind_is c.kind 2)))
+
+-- The record after the turn, given the plane's result `r` and whether the ceiling is listed (an
+-- unlisted ceiling that should end stays, §7.3).
+abbrev pub ceiling_change : world-Ceiling → spec-MoveResult → (listed : Bool) → world-Ceiling
+ceiling_change c r listed =
+    cond (eqb_ℤ c.direction (pos 1))
+      (cond (is_arrived r)
+        (cond (kind_is c.kind 1)
+          (cond listed (record c { removed = true }) c)
+          (cond (kind_is c.kind 3 || kind_is c.kind 4 || kind_is c.kind 5) (record c { direction = negsuc 0 }) c))
+        c)
+      (cond (eqb_ℤ c.direction (negsuc 0))
+        (cond (is_arrived r)
+          (cond (kind_is c.kind 3 || kind_is c.kind 5)
+            (record c { speed = pos 65536; direction = pos 1 })
+            (cond (kind_is c.kind 4)
+              (record c { direction = pos 1 })
+              (cond (kind_is c.kind 0 || kind_is c.kind 2) (cond listed (record c { removed = true }) c) c)))
+          (cond (is_blocked r && (kind_is c.kind 2 || kind_is c.kind 3 || kind_is c.kind 5))
+            (record c { speed = pos 8192 })
+            c))
+        c)
+
+-- Sounds: `stnmov` every 8th tic while it moves, except type 5; type 5 plays `pstop` on arriving.
+abbrev pub ceiling_noise_1 : world-Ceiling → (eighth : Bool) → floor-MoverSound
+ceiling_noise_1 c eighth = cond (moves c.direction && eighth && not (kind_is c.kind 5)) Stnmov Quiet
+
+abbrev pub ceiling_noise_2 : world-Ceiling → spec-MoveResult → floor-MoverSound
+ceiling_noise_2 c r = cond (moves c.direction && is_arrived r && kind_is c.kind 5) Pstop Quiet
+
+abbrev pub ceiling_idle : world-Ceiling → Bool
+ceiling_idle c = c.removed || c.paused
+
+abbrev pub ceiling_next : world-Ceiling → ℤ × ℤ → Bool → (listed : Bool) → world-Ceiling
+ceiling_next c hs stuck listed = cond (ceiling_idle c) c (ceiling_change c (ceiling_move c hs stuck) listed)
+
+abbrev pub ceiling_heights : world-Ceiling → ℤ × ℤ → Bool → ℤ × ℤ
+ceiling_heights c hs stuck =
+    cond (ceiling_idle c) hs (moved_heights hs c.speed (ceiling_goal c) (ceiling_crush c) true c.direction stuck)
+
+abbrev pub ceiling_sound_1 : world-Ceiling → (eighth : Bool) → floor-MoverSound
+ceiling_sound_1 c eighth = cond (ceiling_idle c) Quiet (ceiling_noise_1 c eighth)
+
+abbrev pub ceiling_sound_2 : world-Ceiling → ℤ × ℤ → Bool → floor-MoverSound
+ceiling_sound_2 c hs stuck = cond (ceiling_idle c) Quiet (ceiling_noise_2 c (ceiling_move c hs stuck))

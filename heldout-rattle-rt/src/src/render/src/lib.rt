@@ -9,6 +9,7 @@
 //! Every `Err` is a fatal error of the original.
 
 #![targets("x86_64-linux")]
+#![total]
 
 pub mod bsp;
 pub mod border;
@@ -360,7 +361,9 @@ impl Renderer {
             self.subsector(w, screen, 0)?;
         } else {
             let root = ilen(w.nodes.len()).wrapping_sub(1).cast_unsigned();
-            self.render_bsp_node(w, screen, root)?;
+            // Every path from the root passes each node at most once in a tree: depth n + 1 suffices.
+            let depth = ilen(w.nodes.len()).cast_unsigned().wrapping_add(1);
+            self.render_bsp_node(w, screen, root, depth)?;
         }
         if self.openings.len() > MAXOPENINGS {
             return Err(format!("R_DrawPlanes: opening overflow ({})", self.openings.len()));

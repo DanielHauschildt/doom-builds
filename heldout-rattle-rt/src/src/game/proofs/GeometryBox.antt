@@ -1,0 +1,112 @@
+from RattleGenerated.Prelude use ThisTarget
+mod GeometryBox ⦃this_target : ThisTarget⦄ where
+
+-- Answers to the goals of p_box_on_line_side (spec 05 §3.3): one case for each slope.
+
+from Rattle.game.crate.proofs.Geometry use get_or_of_elem
+from Rattle.game.crate.needs use
+    maputl-p_box_on_line_side-returns-then-p-p2-goal, maputl-p_box_on_line_side-returns-goal,
+    maputl-p_box_on_line_side-returns-in-None-goal, maputl-p_box_on_line_side-returns-in-None-2-goal
+from std.Logic use inl, inr
+from native.List use get_elem?, get_elem?-eq-none, length
+from Prim.Native.Nat use ◌≤◌
+from native.List use get_or
+from RattleIntegers.Integer use pos
+from std.Path use ◌≡◌
+
+pub maputl-p_box_on_line_side-returns-then-p-p2 {𝓁} : maputl-p_box_on_line_side-returns-then-p-p2-goal {𝓁}
+maputl-p_box_on_line_side-returns-then-p-p2 known l v hl hv =
+    let same_line : known.in-Some.field-0.now ≡ l =
+      grind only (known.deref.ensures.value, known.get.ensures.value, known.in-Some.is, hl) in
+    let same_point : known.in-Some-get.field-0.now ≡ v =
+      grind only (known.deref-2.ensures.value, known.get-2.ensures.value, known.in-Some-get.is, hv, same_line) in
+    elim known.if-slopetype-eq0.branch [
+        inl w0 ↦
+          let top = get_or_of_elem _ 0 (pos 0) _ w0.element-bbox.is in
+          let bottom = get_or_of_elem _ 1 (pos 0) _ w0.element-bbox-2.is in
+          grind only (same_line, same_point, top, bottom, w0.flip_side-p.ensures.value, w0.flip_side-p2.ensures.value,
+            w0.p-is, w0.p2-is, w0.if-slopetype-eq0.is, known.if-p-p2.is)
+      | inr w0 ↦ elim w0.if-slopetype-eq1.branch [
+            inl w1 ↦
+              let right = get_or_of_elem _ 3 (pos 0) _ w1.element-bbox.is in
+              let left = get_or_of_elem _ 2 (pos 0) _ w1.element-bbox-2.is in
+              grind only (same_line, same_point, right, left, w1.flip_side-p-then-slopetype-eq1.ensures.value,
+                w1.flip_side-p2-then-slopetype-eq1.ensures.value, w1.p-is, w1.p2-is, w0.p-is, w0.p2-is,
+                w0.if-slopetype-eq0.is, w1.if-slopetype-eq1.is, known.if-p-p2.is)
+          | inr w1 ↦ elim w1.if-slopetype-eq2.branch [
+                inl w2 ↦
+                  let left = get_or_of_elem _ 2 (pos 0) _ w2.element-bbox.is in
+                  let top = get_or_of_elem _ 0 (pos 0) _ w2.element-bbox-2.is in
+                  let right = get_or_of_elem _ 3 (pos 0) _ w2.element-bbox-3.is in
+                  let bottom = get_or_of_elem _ 1 (pos 0) _ w2.element-bbox-4.is in
+                  grind only (same_line, same_point, left, top, right, bottom,
+                    w2.p_point_on_line_side-p.ensures.value l v hl hv,
+                    w2.p_point_on_line_side-p2.ensures.value l v hl hv, w2.p-is, w2.p2-is, w1.p-is, w1.p2-is,
+                    w0.p-is, w0.p2-is, w0.if-slopetype-eq0.is, w1.if-slopetype-eq1.is, w2.if-slopetype-eq2.is,
+                    known.if-p-p2.is)
+              | inr w2 ↦
+                  let right = get_or_of_elem _ 3 (pos 0) _ w2.element-bbox.is in
+                  let top = get_or_of_elem _ 0 (pos 0) _ w2.element-bbox-2.is in
+                  let left = get_or_of_elem _ 2 (pos 0) _ w2.element-bbox-3.is in
+                  let bottom = get_or_of_elem _ 1 (pos 0) _ w2.element-bbox-4.is in
+                  grind only (same_line, same_point, left, top, right, bottom,
+                    w2.p_point_on_line_side-p-else-slopetype-eq2.ensures.value l v hl hv,
+                    w2.p_point_on_line_side-p2-else-slopetype-eq2.ensures.value l v hl hv, w2.p-is, w2.p2-is,
+                    w1.p-is, w1.p2-is, w0.p-is, w0.p2-is, w0.if-slopetype-eq0.is, w1.if-slopetype-eq1.is,
+                    w2.if-slopetype-eq2.is, known.if-p-p2.is) ] ] ]
+
+pub maputl-p_box_on_line_side-returns {𝓁} : maputl-p_box_on_line_side-returns-goal {𝓁}
+maputl-p_box_on_line_side-returns known l v hl hv =
+    let same_line : known.in-Some.field-0.now ≡ l =
+      grind only (known.deref.ensures.value, known.get.ensures.value, known.in-Some.is, hl) in
+    let same_point : known.in-Some-get.field-0.now ≡ v =
+      grind only (known.deref-2.ensures.value, known.get-2.ensures.value, known.in-Some-get.is, hv, same_line) in
+    elim known.if-slopetype-eq0.branch [
+        inl w0 ↦
+          let top = get_or_of_elem _ 0 (pos 0) _ w0.element-bbox.is in
+          let bottom = get_or_of_elem _ 1 (pos 0) _ w0.element-bbox-2.is in
+          grind only (same_line, same_point, top, bottom, w0.flip_side-p.ensures.value, w0.flip_side-p2.ensures.value,
+            w0.p-is, w0.p2-is, w0.if-slopetype-eq0.is, known.if-p-p2.is)
+      | inr w0 ↦ elim w0.if-slopetype-eq1.branch [
+            inl w1 ↦
+              let right = get_or_of_elem _ 3 (pos 0) _ w1.element-bbox.is in
+              let left = get_or_of_elem _ 2 (pos 0) _ w1.element-bbox-2.is in
+              grind only (same_line, same_point, right, left, w1.flip_side-p-then-slopetype-eq1.ensures.value,
+                w1.flip_side-p2-then-slopetype-eq1.ensures.value, w1.p-is, w1.p2-is, w0.p-is, w0.p2-is,
+                w0.if-slopetype-eq0.is, w1.if-slopetype-eq1.is, known.if-p-p2.is)
+          | inr w1 ↦ elim w1.if-slopetype-eq2.branch [
+                inl w2 ↦
+                  let left = get_or_of_elem _ 2 (pos 0) _ w2.element-bbox.is in
+                  let top = get_or_of_elem _ 0 (pos 0) _ w2.element-bbox-2.is in
+                  let right = get_or_of_elem _ 3 (pos 0) _ w2.element-bbox-3.is in
+                  let bottom = get_or_of_elem _ 1 (pos 0) _ w2.element-bbox-4.is in
+                  grind only (same_line, same_point, left, top, right, bottom,
+                    w2.p_point_on_line_side-p.ensures.value l v hl hv,
+                    w2.p_point_on_line_side-p2.ensures.value l v hl hv, w2.p-is, w2.p2-is, w1.p-is, w1.p2-is,
+                    w0.p-is, w0.p2-is, w0.if-slopetype-eq0.is, w1.if-slopetype-eq1.is, w2.if-slopetype-eq2.is,
+                    known.if-p-p2.is)
+              | inr w2 ↦
+                  let right = get_or_of_elem _ 3 (pos 0) _ w2.element-bbox.is in
+                  let top = get_or_of_elem _ 0 (pos 0) _ w2.element-bbox-2.is in
+                  let left = get_or_of_elem _ 2 (pos 0) _ w2.element-bbox-3.is in
+                  let bottom = get_or_of_elem _ 1 (pos 0) _ w2.element-bbox-4.is in
+                  grind only (same_line, same_point, left, top, right, bottom,
+                    w2.p_point_on_line_side-p-else-slopetype-eq2.ensures.value l v hl hv,
+                    w2.p_point_on_line_side-p2-else-slopetype-eq2.ensures.value l v hl hv, w2.p-is, w2.p2-is,
+                    w1.p-is, w1.p2-is, w0.p-is, w0.p2-is, w0.if-slopetype-eq0.is, w1.if-slopetype-eq1.is,
+                    w2.if-slopetype-eq2.is, known.if-p-p2.is) ] ] ]
+
+-- A bad line or vertex number: there is no line or point for the contract to speak of.
+pub maputl-p_box_on_line_side-returns-in-None {𝓁} : maputl-p_box_on_line_side-returns-in-None-goal {𝓁}
+maputl-p_box_on_line_side-returns-in-None known l v hl hv =
+    let g = rw known.in-None.is at known.get.ensures.value in
+    let past : length known.deref.result.now ≤ known.args.line = omega (g) in
+    absurd (grind only (known.deref.ensures.value, get_elem?-eq-none known.deref.result.now past, hl))
+
+pub maputl-p_box_on_line_side-returns-in-None-2 {𝓁} : maputl-p_box_on_line_side-returns-in-None-2-goal {𝓁}
+maputl-p_box_on_line_side-returns-in-None-2 known l v hl hv =
+    let same_line : known.in-Some.field-0.now ≡ l =
+      grind only (known.deref.ensures.value, known.get.ensures.value, known.in-Some.is, hl) in
+    let g = rw known.in-None-get.is at known.get-2.ensures.value in
+    let past : length known.deref-2.result.now ≤ known.in-Some.field-0.now.v1 = omega (g) in
+    absurd (grind only (known.deref-2.ensures.value, get_elem?-eq-none known.deref-2.result.now past, hv, same_line))

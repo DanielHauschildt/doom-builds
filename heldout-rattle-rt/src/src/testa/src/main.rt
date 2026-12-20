@@ -356,7 +356,7 @@ fn rules() {
         let lines = overflow_lines(*n);
         synthetic_map(&mut w, &lines);
         let mo = game::mobj::p_spawn_mobj(&mut w, 0, 0, ONFLOORZ, info::things::MT_ZOMBIEMAN);
-        let free = game::map::p_check_position(&mut w, mo, 0, 0);
+        let free = game::map::p_check_position(&mut w, mo, 0, 0, game::world::MAXDEPTH);
         check(&format!("{} lines: place free", n), free, &mut fails);
         check(&format!("{} lines: all touched (count {})", n, w.numspechit), w.numspechit == *n as i32, &mut fails);
         let b = w.tmbbox;

@@ -1,0 +1,19 @@
+-- Reading lists by `get_or`.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌≤◌
+from native.List use get_elem?, get_or, length
+from std.List use List, [], ◌∷◌
+from std.Option use some
+from std.Path use refl, ◌≡◌
+
+-- An element that `get_elem?` finds is the one that `get_or` reads.
+pub get_or_of_elem : {A : Type 0} (xs : List A) (n : ℕ) (d a : A) → get_elem? xs n ≡ some a → get_or xs n d ≡ a
+get_or_of_elem [] n d a h = absurd (cc h)
+get_or_of_elem (x ∷ xs) zero d a h = cc h
+get_or_of_elem (x ∷ xs) (suc n) d a h = get_or_of_elem xs n d a h
+
+-- Past the end, `get_or` reads the default.
+pub get_or_past : {A : Type 0} (xs : List A) (n : ℕ) (d : A) → length xs ≤ n → get_or xs n d ≡ d
+get_or_past [] n d h = refl
+get_or_past (x ∷ xs) zero d h = absurd omega
+get_or_past (x ∷ xs) (suc n) d h = get_or_past xs n d omega

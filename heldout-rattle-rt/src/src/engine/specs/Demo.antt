@@ -1,0 +1,164 @@
+-- Recordings (spec chapter 12 §1–§3): the header, the 4-byte commands and the end mark, written
+-- from the spec's text. The code in `src/demo.rt` is proved to compute exactly these functions;
+-- `proofs/Demo.antt` proves that decoding what was encoded gives back what the spec says.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], cond, eqb, false, leb, length, ltb, not,
+    true, ⊤, ◌&&◌, ◌||◌, ◌++◌, ◌∷◌, ◌≡◌, ◌≢◌
+from RattleIntegers.Integer use floor_div, negsuc, pos, ℤ, ◌+ℤ◌, ◌*ℤ◌
+from Rattle.core.specs.Numbers.Int use Fits, signed, unsigned, wrapped
+from Rattle.engine.types use demo-DemoCmd, demo-DemoHeader
+from Rattle.game.types use world-TicCmd
+from native.List use get_or
+from std.List use map
+
+-- ---- Bytes
+
+-- Yes is 1 and no is 0.
+abbrev pub flag : Bool → ℕ
+flag b = cond b 1 0
+
+-- "0 no, anything else yes".
+abbrev pub nonzero : ℕ → Bool
+nonzero n = not (eqb n 0)
+
+-- A byte of the file; past its end a reader sees 0.
+abbrev pub at : List ℕ → ℕ → ℕ
+at d k = get_or d k 0
+
+-- ---- §1.1 Header
+
+-- The 4 bytes that say which players are in the game.
+abbrev pub ingame_bytes : List Bool → List ℕ
+ingame_bytes g =
+    flag (get_or g 0 false) ∷ flag (get_or g 1 false) ∷ flag (get_or g 2 false) ∷ flag (get_or g 3 false) ∷ []
+
+-- The 13 bytes of §1.1. Version 0 (that of 1.2, chapter 16) writes the short header of 1.2:
+-- skill, episode, map, then the 4 players in the game (7 bytes).
+abbrev pub encode_header : demo-DemoHeader → List ℕ
+encode_header h =
+    cond (eqb h.version 0)
+      (h.skill ∷ h.episode ∷ h.map ∷ ingame_bytes h.playeringame)
+      (h.version ∷ h.skill ∷ h.episode ∷ h.map ∷ h.deathmatch ∷ flag h.respawn ∷ flag h.fast
+        ∷ flag h.nomonsters ∷ h.consoleplayer ∷ ingame_bytes h.playeringame)
+
+abbrev pub ingame_at : List ℕ → ℕ → List Bool
+ingame_at d p =
+    nonzero (at d p) ∷ nonzero (at d (p + 1)) ∷ nonzero (at d (p + 2)) ∷ nonzero (at d (p + 3)) ∷ []
+
+-- The short header: what it doesn't hold is "no" and the local player is 0.
+abbrev pub short_header : List ℕ → demo-DemoHeader
+short_header d = record {
+  version = 0; skill = at d 0; episode = at d 1; map = at d 2; deathmatch = 0; respawn = false;
+  fast = false; nomonsters = false; consoleplayer = 0; playeringame = ingame_at d 3;
+}
+
+-- The local player is read as its lowest 2 bits.
+abbrev pub long_header : List ℕ → demo-DemoHeader
+long_header d = record {
+  version = at d 0; skill = at d 1; episode = at d 2; map = at d 3; deathmatch = at d 4;
+  respawn = nonzero (at d 5); fast = nonzero (at d 6); nomonsters = nonzero (at d 7);
+  consoleplayer = at d 8 % 4; playeringame = ingame_at d 9;
+}
+
+-- A game of version `want` (its number, 0 for 1.2) reads a short header if the first byte is a
+-- skill (0 to 4) and it is 1.2 itself.
+abbrev pub is_short : ℕ → ℕ → Bool
+is_short want b0 = leb b0 4 && eqb want 0
+
+-- Otherwise the version byte must be its own; 1.2 also takes 109 (§1.4, chapter 16).
+abbrev pub accepted : ℕ → ℕ → Bool
+accepted want b0 = ltb 4 b0 && (eqb b0 want || (eqb want 0 && eqb b0 109))
+
+-- The header and the offset of the first command; or the version byte that was refused.
+abbrev pub decode_header : ℕ → List ℕ → Result (demo-DemoHeader × ℕ) ℕ
+decode_header want d =
+    cond (is_short want (at d 0)) (Ok (short_header d, 7))
+      (cond (accepted want (at d 0)) (Ok (long_header d, 13)) (Err (at d 0)))
+
+-- What the format can hold: bytes, a local player 0 to 3, 4 players.
+abbrev pub HeaderFits : demo-DemoHeader → Type 0
+HeaderFits h =
+    (h.version < 256) × (h.skill < 256) × (h.episode < 256) × (h.map < 256)
+    × (h.deathmatch < 256) × (h.consoleplayer < 4) × (length h.playeringame ≡ 4)
+
+-- What a short header gives back of a header.
+abbrev pub as_short : demo-DemoHeader → demo-DemoHeader
+as_short h = record h {
+  deathmatch = 0; respawn = false; fast = false; nomonsters = false; consoleplayer = 0;
+}
+
+-- ---- §1.2 Commands
+
+abbrev pub encode_cmd : demo-DemoCmd → List ℕ
+encode_cmd c = unsigned 8 c.forward ∷ unsigned 8 c.side ∷ c.turn ∷ c.buttons ∷ []
+
+abbrev pub decode_cmd : List ℕ → demo-DemoCmd
+decode_cmd b = record {
+  forward = signed 8 (at b 0); side = signed 8 (at b 1); turn = at b 2; buttons = at b 3;
+}
+
+abbrev pub CmdFits : demo-DemoCmd → Type 0
+CmdFits c = Fits 8 c.forward × Fits 8 c.side × (c.turn < 256) × (c.buttons < 256)
+
+-- §1.3: a forward value of −128 is the end mark 0x80, so the recorder never writes it.
+abbrev pub Recordable : demo-DemoCmd → Type 0
+Recordable c = CmdFits c × (c.forward ≢ negsuc 127)
+
+-- The turn's upper byte: that of the 16-bit turn value plus 128 (§2: rounded to the nearest
+-- multiple of 256, a value in the middle upward).
+abbrev pub turn_byte : ℤ → ℕ
+turn_byte a = (unsigned 16 a + 128) / 256 % 256
+
+-- The turn that a stored byte stands for: the byte is the upper byte, the lower byte is 0.
+abbrev pub turn_value : ℕ → ℤ
+turn_value t = signed 16 (t * 256 % 65536)
+
+-- The nearest multiple of 256, a value in the middle upward, kept to 16 bits.
+abbrev pub rounded_turn : ℤ → ℤ
+rounded_turn a = wrapped 16 (floor_div (a +ℤ pos 128) 256 *ℤ pos 256)
+
+-- What a recording stores of a command.
+abbrev pub demo_cmd_of : world-TicCmd → demo-DemoCmd
+demo_cmd_of c = record {
+  forward = c.forwardmove; side = c.sidemove; turn = turn_byte c.angleturn; buttons = c.buttons;
+}
+
+-- §3.2: the 4 values replace forward, sideways, turn and buttons; consistency value and chat
+-- character stay.
+abbrev pub apply_cmd : world-TicCmd → demo-DemoCmd → world-TicCmd
+apply_cmd c d = record c {
+  forwardmove = d.forward; sidemove = d.side; angleturn = turn_value d.turn; buttons = d.buttons;
+}
+
+-- ---- §1.3 End, §3.2 reading
+
+-- The next command at offset p, and the offset after it; none at the end mark or the end of the
+-- file. A command cut off by the end of the file is read with zeros.
+abbrev pub next_cmd : List ℕ → ℕ → Option (demo-DemoCmd × ℕ)
+next_cmd d p =
+    cond (eqb (at d p) 128 || leb (length d) p) None
+      (Some (decode_cmd (at d p ∷ at d (p + 1) ∷ at d (p + 2) ∷ at d (p + 3) ∷ []), p + 4))
+
+-- The commands from offset p on, as a playback reads them one after the other (at most `fuel`).
+abbrev pub read_cmds : ℕ → List ℕ → ℕ → List demo-DemoCmd
+read_cmds zero _ _ = []
+read_cmds (suc fuel) d p = elim (next_cmd d p) [ None ↦ [] | Some r ↦ r.0 ∷ read_cmds fuel d r.1 ]
+
+abbrev pub encode_cmds : List demo-DemoCmd → List ℕ
+encode_cmds [] = []
+encode_cmds (c ∷ cs) = encode_cmd c ++ encode_cmds cs
+
+-- A whole recording: header, commands, end mark.
+abbrev pub encode_recording : demo-DemoHeader → List demo-DemoCmd → List ℕ
+encode_recording h cs = encode_header h ++ (encode_cmds cs ++ (128 ∷ []))
+
+-- Header and commands of a file, read by a game of version `want`.
+abbrev pub decode_recording : ℕ → List ℕ → Result (demo-DemoHeader × List demo-DemoCmd) ℕ
+decode_recording want d =
+    elim (decode_header want d) [ Ok r ↦ Ok (r.0, read_cmds (length d) d r.1) | Err b ↦ Err b ]
+
+abbrev pub AllRecordable : List demo-DemoCmd → Type 0
+AllRecordable [] = ⊤
+AllRecordable (c ∷ cs) = Recordable c × AllRecordable cs

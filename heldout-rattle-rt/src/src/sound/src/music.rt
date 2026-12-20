@@ -77,8 +77,8 @@ impl MusicState {
 }
 
 /// The music of a level (spec 11 §5.2). `doom2`: the game is Doom II (commercial). A track outside
-/// 1 to 67 is a fatal error.
-pub fn level_music(doom2: bool, episode: i32, map: i32) -> usize {
+/// 1 to 67 is a fatal error (`Err` with the message).
+pub fn level_music(doom2: bool, episode: i32, map: i32) -> Result<usize, String> {
     let n: i32 = if doom2 {
         (info::sounds::MUS_RUNNIN as i32).wrapping_add(map).wrapping_sub(1)
     } else if episode < 4 {
@@ -99,16 +99,18 @@ pub fn level_music(doom2: bool, episode: i32, map: i32) -> usize {
         if i >= 0 && i < 9 { e4[i as usize] as i32 } else { -1 }
     };
     if n < 1 || n >= NUMMUSIC as i32 {
-        panic!("Bad music number");
+        return Err(String::from("Bad music number"));
     }
-    n as usize
+    Ok(n as usize)
 }
 
 impl SoundState {
-    /// Changes the music (spec 11 §5.1). The same track goes on unchanged.
+    /// Changes the music (spec 11 §5.1). The same track goes on unchanged. A bad number or a
+    /// missing lump is a fatal error (recorded; nothing changes).
     pub fn change_music(&mut self, music: usize, looping: bool) {
         if music < 1 || music >= NUMMUSIC {
-            panic!("Bad music number");
+            self.fail("Bad music number");
+            return;
         }
         if music == self.music.current {
             return;
@@ -121,7 +123,10 @@ impl SoundState {
         }
         match self.music_present.get(lump) {
             Some(true) => {}
-            _ => panic!("Music lump missing"),
+            _ => {
+                self.fail("Music lump missing");
+                return;
+            }
         }
         // The old track ends.
         self.music.silence();
@@ -180,8 +185,8 @@ impl SoundState {
         }
         // Time in units of 1/(140 × 1000000) s.
         let mut budget: u64 = us.saturating_mul(140);
-        let mut steps: usize = 0;
-        loop {
+        // A score without waiting time would loop forever: at most 1000001 steps.
+        for _step in 0..1_000_001usize {
             if self.music.wait > budget {
                 self.music.wait = self.music.wait - budget;
                 return;
@@ -208,13 +213,8 @@ impl SoundState {
                 self.music.pos = self.music.pos.wrapping_add(1);
                 self.music.wait = (e.delay as u64).saturating_mul(US_PER_SECOND);
             }
-            // A score without waiting time would loop forever.
-            steps = steps.wrapping_add(1);
-            if steps > 1_000_000 {
-                self.music.finished = true;
-                return;
-            }
         }
+        self.music.finished = true;
     }
 }
 

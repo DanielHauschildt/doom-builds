@@ -74,8 +74,10 @@ pub fn load_textures(wad: &Wad, lumps: &Vec<Vec<u8>>, warnings: &mut Vec<String>
     };
     let nummappatches = rd_i32(pn, 0);
     let mut patchlookup: Vec<u32> = Vec::new();
-    let mut i: i32 = 0;
-    while i < nummappatches && uidx(i).wrapping_mul(8) < pn.len() {
+    for i in 0..nummappatches {
+        if !(uidx(i).wrapping_mul(8) < pn.len()) {
+            break;
+        }
         let off = uidx(i).wrapping_mul(8).wrapping_add(4);
         let mut nm = [0u8; 8];
         let mut k: usize = 0;
@@ -88,7 +90,6 @@ pub fn load_textures(wad: &Wad, lumps: &Vec<Vec<u8>>, warnings: &mut Vec<String>
             None => u32::MAX,
         };
         patchlookup.push(l);
-        i = i.wrapping_add(1);
     }
     let mut lists: Vec<usize> = Vec::new();
     match wad.check_num_for_name("TEXTURE1") {
@@ -102,8 +103,7 @@ pub fn load_textures(wad: &Wad, lumps: &Vec<Vec<u8>>, warnings: &mut Vec<String>
     for li in lists.iter() {
         let d = wad.lump(*li);
         let n = rd_i32(d, 0);
-        let mut t: i32 = 0;
-        while t < n {
+        for t in 0..n {
             let off = rd_i32(d, uidx(t).wrapping_mul(4).wrapping_add(4));
             if off < 0 || uidx(off) > d.len() {
                 return Err(String::from("R_InitTextures: bad texture directory"));
@@ -119,8 +119,7 @@ pub fn load_textures(wad: &Wad, lumps: &Vec<Vec<u8>>, warnings: &mut Vec<String>
             let height = rd_i16(d, o.wrapping_add(14));
             let patchcount = rd_i16(d, o.wrapping_add(20));
             let mut patches: Vec<TexPatch> = Vec::new();
-            let mut p: i32 = 0;
-            while p < patchcount {
+            for p in 0..patchcount {
                 let po = o.wrapping_add(22).wrapping_add(uidx(p).wrapping_mul(10));
                 let pidx = rd_i16(d, po.wrapping_add(4));
                 let lump = if pidx < 0 {
@@ -135,10 +134,13 @@ pub fn load_textures(wad: &Wad, lumps: &Vec<Vec<u8>>, warnings: &mut Vec<String>
                     return Err(format!("R_InitTextures: Missing patch in texture {}", game::wad::name_str(&name8(&nm))));
                 }
                 patches.push(TexPatch { originx: rd_i16(d, po), originy: rd_i16(d, po.wrapping_add(2)), lump });
-                p = p.wrapping_add(1);
             }
             let mut j: i32 = 1;
-            while j < 0x4000_0000 && j.wrapping_mul(2) <= width {
+            // j doubles from 1 and stops at 2^30 at the latest: at most 30 steps.
+            for _step in 0..31 {
+                if !(j < 0x4000_0000 && j.wrapping_mul(2) <= width) {
+                    break;
+                }
                 j = j.wrapping_mul(2);
             }
             let mut tex = Texture {
@@ -158,7 +160,6 @@ pub fn load_textures(wad: &Wad, lumps: &Vec<Vec<u8>>, warnings: &mut Vec<String>
             generate_composite(&mut tex, lumps);
             make_wall_columns(&mut tex, lumps);
             textures.push(tex);
-            t = t.wrapping_add(1);
         }
     }
     Ok(textures)
@@ -174,11 +175,11 @@ fn generate_lookup(tex: &mut Texture, lumps: &Vec<Vec<u8>>, warnings: &mut Vec<S
         let pd = lump_of(lumps, p.lump);
         let x1 = p.originx;
         let mut x2 = x1.wrapping_add(rd_i16(pd, 0));
-        let mut x = if x1 < 0 { 0 } else { x1 };
+        let x0 = if x1 < 0 { 0 } else { x1 };
         if x2 > tex.width {
             x2 = tex.width;
         }
-        while x < x2 {
+        for x in x0..x2 {
             let xi = uidx(x);
             let co = rd_i32(pd, uidx(x.wrapping_sub(x1)).wrapping_mul(4).wrapping_add(8));
             if let Some(c) = patchcount.get_mut(xi) {
@@ -190,7 +191,6 @@ fn generate_lookup(tex: &mut Texture, lumps: &Vec<Vec<u8>>, warnings: &mut Vec<S
             if let Some(c) = colofs.get_mut(xi) {
                 *c = (co.wrapping_add(3) & 0xffff).cast_unsigned();
             }
-            x = x.wrapping_add(1);
         }
     }
     let mut size: i32 = 0;
@@ -229,11 +229,11 @@ fn generate_composite(tex: &mut Texture, lumps: &Vec<Vec<u8>>) {
         let pd = lump_of(lumps, p.lump);
         let x1 = p.originx;
         let mut x2 = x1.wrapping_add(rd_i16(pd, 0));
-        let mut x = if x1 < 0 { 0 } else { x1 };
+        let x0 = if x1 < 0 { 0 } else { x1 };
         if x2 > tex.width {
             x2 = tex.width;
         }
-        while x < x2 {
+        for x in x0..x2 {
             let xi = uidx(x);
             let is_comp = match tex.collump.get(xi) {
                 Some(l) => *l == COMPOSITE,
@@ -247,7 +247,6 @@ fn generate_composite(tex: &mut Texture, lumps: &Vec<Vec<u8>>) {
                 let co = rd_i32(pd, uidx(x.wrapping_sub(x1)).wrapping_mul(4).wrapping_add(8));
                 draw_column_in_cache(pd, co, &mut buf, ofs, p.originy, tex.height, size);
             }
-            x = x.wrapping_add(1);
         }
     }
     tex.composite = buf;
@@ -268,9 +267,7 @@ fn put32(buf: &mut Vec<u8>, at: usize, v: u32) {
 /// texture are cut off in number, keeping the first ones of the strip (spec 03 §4.2).
 fn draw_column_in_cache(pd: &[u8], colstart: i32, buf: &mut Vec<u8>, ofs: u32, originy: i32, cacheheight: i32, size: i32) {
     let mut pos: i64 = colstart as i64;
-    let mut guard: i32 = 0;
-    while guard < 10000 {
-        guard += 1;
+    for _guard in 0..10000 {
         if pos < 0 || pos >= pd.len() as i64 {
             break;
         }
@@ -288,8 +285,7 @@ fn draw_column_in_cache(pd: &[u8], colstart: i32, buf: &mut Vec<u8>, ofs: u32, o
         if position.wrapping_add(count) > cacheheight {
             count = cacheheight.wrapping_sub(position);
         }
-        let mut k: i32 = 0;
-        while k < count {
+        for k in 0..count {
             let dst = (ofs as i64).wrapping_add(position as i64).wrapping_add(k as i64);
             if dst >= 0 && dst < size as i64 {
                 let di = dst as usize;
@@ -297,7 +293,6 @@ fn draw_column_in_cache(pd: &[u8], colstart: i32, buf: &mut Vec<u8>, ofs: u32, o
                     buf[di] = byte_at(pd, pos.wrapping_add(3).wrapping_add(k as i64));
                 }
             }
-            k += 1;
         }
         pos = pos.wrapping_add(len as i64).wrapping_add(4);
     }
@@ -448,8 +443,7 @@ pub fn load_sprites(wad: &Wad) -> Result<Vec<SpriteDef>, String> {
             l += 1;
         }
         let mut frames: Vec<SpriteFrame> = Vec::new();
-        let mut f: i32 = 0;
-        while f <= maxframe {
+        for f in 0..=maxframe {
             let fr = match tmp.get(uidx(f)) {
                 Some(x) => *x,
                 None => empty,
@@ -467,7 +461,6 @@ pub fn load_sprites(wad: &Wad) -> Result<Vec<SpriteDef>, String> {
                 }
             }
             frames.push(SpriteFrame { rotate: fr.rotate == 1, lump: fr.lump, flip: fr.flip });
-            f = f.wrapping_add(1);
         }
         defs.push(SpriteDef { frames });
     }

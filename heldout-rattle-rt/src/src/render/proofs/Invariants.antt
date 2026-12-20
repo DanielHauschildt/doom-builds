@@ -1,0 +1,281 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+use Rattle.render.crate.given as given
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌≥◌, ◌⊎◌
+
+from Rattle.render.crate.given use things-impl-Renderer-draw_masked-given
+from Rattle.render.crate.given use data-generate_lookup-given
+from Rattle.render.crate.given use planes-impl-Renderer-clear_planes-given
+from Rattle.render.crate.given use planes-impl-Renderer-draw_planes-given
+from Rattle.render.crate.given use border-impl-Renderer-2-video_erase-given
+from Rattle.render.crate.given use bsp-impl-Renderer-subsector-given
+from Rattle.render.crate.given use border-impl-Renderer-lump_by_name-given
+from Rattle.render.crate.given use planes-impl-Renderer-find_plane-given
+from Rattle.render.crate.given use border-impl-Renderer-fill_back_screen-given
+from Rattle.render.crate.given use planes-impl-Renderer-new_plane-given
+from Rattle.render.crate.given use bsp-impl-Renderer-check_bbox-given
+from Rattle.render.crate.given use impl-Renderer-setup_frame-given
+from Rattle.render.crate.given use data-load_textures-given
+from Rattle.render.crate.given use view-impl-Renderer-execute_set_view_size-given
+from Rattle.render.crate.given use things-impl-Renderer-add_sprites-given
+from Rattle.render.crate.given use data-load_sprites-given
+from Rattle.render.crate.given use impl-Renderer-render_player_view-given
+from Rattle.render.crate.given use things-impl-Renderer-draw_sprite-given
+from Rattle.render.crate.given use impl-Renderer-check_texture_num-given
+from Rattle.render.crate.given use data-put32-given
+from Rattle.render.crate.given use data-make_wall_columns-given
+from Rattle.render.crate.given use image-palette_to_rgb-given
+from Rattle.render.crate.given use things-impl-Renderer-draw_player_sprites-given
+from Rattle.render.crate.given use bsp-impl-Renderer-clip_solid_wall_segment-given
+from Rattle.render.crate.given use bsp-impl-Renderer-clip_pass_wall_segment-given
+from Rattle.render.crate.given use data-load_colormaps-given
+from Rattle.render.crate.given use view-impl-Renderer-init_texture_mapping-given
+from Rattle.render.crate.given use border-draw_devparm_dots-given
+from Rattle.render.crate.given use image-bmp_bytes-given
+from Rattle.render.crate.given use data-install_sprite_lump-given
+
+abbrev pub things-impl-Renderer-draw_masked {𝓁} : things-impl-Renderer-draw_masked-given {𝓁, _}
+things-impl-Renderer-draw_masked = record {
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. now.n - now.k;
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. now.n - now.i;
+  loop-j = λ now. ⊤;
+  loop-j-measure = λ now. length now.order - now.j;
+  loop-d = λ now. ⊤;
+  loop-d-measure = λ now. now.d;
+}
+
+abbrev pub data-generate_lookup {𝓁} : data-generate_lookup-given {𝓁, _}
+data-generate_lookup = record {
+  loop-p = λ now. ⊤;
+  loop-x = λ now. ⊤;
+  loop-x-2 = λ now. ⊤;
+  loop-x-2-measure = λ now. now.n - now.x;
+}
+
+abbrev pub planes-impl-Renderer-clear_planes {𝓁} : planes-impl-Renderer-clear_planes-given {𝓁, _}
+planes-impl-Renderer-clear_planes = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.self.floorclip - now.i;
+}
+
+abbrev pub planes-impl-Renderer-draw_planes {𝓁} : planes-impl-Renderer-draw_planes-given {𝓁, _}
+planes-impl-Renderer-draw_planes = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. now.n - now.i;
+}
+
+abbrev pub border-impl-Renderer-2-video_erase {𝓁} : border-impl-Renderer-2-video_erase-given {𝓁, _}
+border-impl-Renderer-2-video_erase = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. now.count - now.i;
+}
+
+abbrev pub bsp-impl-Renderer-subsector {𝓁} : bsp-impl-Renderer-subsector-given {𝓁, _}
+bsp-impl-Renderer-subsector = record {
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. now.ss.numlines - now.k;
+}
+
+abbrev pub border-impl-Renderer-lump_by_name {𝓁} : border-impl-Renderer-lump_by_name-given {𝓁, _}
+border-impl-Renderer-lump_by_name = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. now.i;
+}
+
+abbrev pub planes-impl-Renderer-find_plane {𝓁} : planes-impl-Renderer-find_plane-given {𝓁, _}
+planes-impl-Renderer-find_plane = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. now.self.lastvisplane - now.i;
+}
+
+abbrev pub border-impl-Renderer-fill_back_screen {𝓁} : border-impl-Renderer-fill_back_screen-given {𝓁, _}
+border-impl-Renderer-fill_back_screen = record {
+  loop-y = λ now. ⊤;
+  loop-y-measure = λ now. 168 - now.y;
+  loop-x = λ now. ⊤;
+  loop-x-measure = λ now. 320 - now.x;
+  loop-n = λ now. ⊤;
+  loop-_step = λ now. ⊤;
+  loop-_step-2 = λ now. ⊤;
+  loop-_step-3 = λ now. ⊤;
+  loop-_step-4 = λ now. ⊤;
+}
+
+abbrev pub planes-impl-Renderer-new_plane {𝓁} : planes-impl-Renderer-new_plane-given {𝓁, _}
+planes-impl-Renderer-new_plane = record {
+  loop-self = λ now. ⊤;
+  loop-self-measure = λ now. (now.k + 1) - length now.self.visplanes;
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.pl.top - now.i;
+}
+
+abbrev pub bsp-impl-Renderer-check_bbox {𝓁} : bsp-impl-Renderer-check_bbox-given {𝓁, _}
+bsp-impl-Renderer-check_bbox = record {
+  loop-start = λ now. ⊤;
+  loop-start-measure = λ now. length now.self.solidsegs - now.start;
+}
+
+abbrev pub impl-Renderer-setup_frame {𝓁} : impl-Renderer-setup_frame-given {𝓁, _}
+impl-Renderer-setup_frame = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.self.sector_frame - now.i;
+}
+
+abbrev pub data-load_textures {𝓁} : data-load_textures-given {𝓁, _}
+data-load_textures = record {
+  loop-i = λ now. ⊤;
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. 8 - now.k;
+  loop-li = λ now. ⊤;
+  loop-t = λ now. ⊤;
+  loop-k-2 = λ now. ⊤;
+  loop-k-2-measure = λ now. 8 - now.k;
+  loop-p = λ now. ⊤;
+  loop-_step = λ now. ⊤;
+}
+
+abbrev pub view-impl-Renderer-execute_set_view_size {𝓁} : view-impl-Renderer-execute_set_view_size-given {𝓁, _}
+view-impl-Renderer-execute_set_view_size = record {
+  loop-i = λ now. ⊤;
+  loop-x = λ now. ⊤;
+  loop-x-measure = λ now. 320 - now.x;
+  loop-li = λ now. ⊤;
+  loop-li-measure = λ now. 16 - now.li;
+  loop-j = λ now. ⊤;
+  loop-j-measure = λ now. 48 - now.j;
+}
+
+abbrev pub things-impl-Renderer-add_sprites {𝓁} : things-impl-Renderer-add_sprites-given {𝓁, _}
+things-impl-Renderer-add_sprites = record {
+  loop-thing = λ now. ⊤;
+  loop-thing-measure = λ now. (length now.w.mobjs + 1) - now.guard;
+}
+
+abbrev pub data-load_sprites {𝓁} : data-load_sprites-given {𝓁, _}
+data-load_sprites = record {
+  loop-sname = λ now. ⊤;
+  loop-l = λ now. ⊤;
+  loop-l-measure = λ now. now.end - now.l;
+  loop-f = λ now. ⊤;
+  loop-r = λ now. ⊤;
+  loop-r-measure = λ now. 8 - now.r;
+}
+
+abbrev pub impl-Renderer-render_player_view {𝓁} : impl-Renderer-render_player_view-given {𝓁, _}
+impl-Renderer-render_player_view = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.self.mapped_lines - now.i;
+}
+
+abbrev pub things-impl-Renderer-draw_sprite {𝓁} : things-impl-Renderer-draw_sprite-given {𝓁, _}
+things-impl-Renderer-draw_sprite = record {
+  loop-x = λ now. ⊤;
+  loop-d = λ now. ⊤;
+  loop-d-measure = λ now. now.d;
+  loop-x-2 = λ now. ⊤;
+  loop-x-3 = λ now. ⊤;
+}
+
+abbrev pub impl-Renderer-check_texture_num {𝓁} : impl-Renderer-check_texture_num-given {𝓁, _}
+impl-Renderer-check_texture_num = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.self.textures - now.i;
+}
+
+abbrev pub data-put32 {𝓁} : data-put32-given {𝓁, _}
+data-put32 = record {
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. 4 - now.k;
+}
+
+abbrev pub data-make_wall_columns {𝓁} : data-make_wall_columns-given {𝓁, _}
+data-make_wall_columns = record {
+  loop-c = λ now. ⊤;
+  loop-c-measure = λ now. now.ncols - now.c;
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. 128 - now.k;
+}
+
+abbrev pub image-palette_to_rgb {𝓁} : image-palette_to_rgb-given {𝓁, _}
+image-palette_to_rgb = record {
+  loop-c = λ now. ⊤;
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. 3 - now.k;
+}
+
+abbrev pub things-impl-Renderer-draw_player_sprites {𝓁} : things-impl-Renderer-draw_player_sprites-given {𝓁, _}
+things-impl-Renderer-draw_player_sprites = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. 2 - now.i;
+}
+
+abbrev pub bsp-impl-Renderer-clip_solid_wall_segment {𝓁} : bsp-impl-Renderer-clip_solid_wall_segment-given {𝓁, _}
+bsp-impl-Renderer-clip_solid_wall_segment = record {
+  loop-start = λ now. ⊤;
+  loop-start-measure = λ now. now.n - now.start;
+  loop-next = λ now. ⊤;
+  loop-next-measure = λ now. now.next;
+  loop-next-2 = λ now. ⊤;
+  loop-next-2-measure = λ now. now.n - now.next;
+  loop-guard = λ now. ⊤;
+  loop-guard-measure = λ now. now.n - now.guard;
+}
+
+abbrev pub bsp-impl-Renderer-clip_pass_wall_segment {𝓁} : bsp-impl-Renderer-clip_pass_wall_segment-given {𝓁, _}
+bsp-impl-Renderer-clip_pass_wall_segment = record {
+  loop-start = λ now. ⊤;
+  loop-start-measure = λ now. now.n - now.start;
+  loop-start-2 = λ now. ⊤;
+  loop-start-2-measure = λ now. now.n - now.start;
+}
+
+abbrev pub data-load_colormaps {𝓁} : data-load_colormaps-given {𝓁, _}
+data-load_colormaps = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.d - now.i;
+}
+
+abbrev pub view-impl-Renderer-init_texture_mapping {𝓁} : view-impl-Renderer-init_texture_mapping-given {𝓁, _}
+view-impl-Renderer-init_texture_mapping = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. 4096 - now.i;
+  loop-x = λ now. ⊤;
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. 4095 - now.k;
+  loop-j = λ now. ⊤;
+  loop-j-measure = λ now. length now.vtox - now.j;
+}
+
+abbrev pub border-draw_devparm_dots {𝓁} : border-draw_devparm_dots-given {𝓁, _}
+border-draw_devparm_dots = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. 20 - now.i;
+}
+
+abbrev pub image-bmp_bytes {𝓁} : image-bmp_bytes-given {𝓁, _}
+image-bmp_bytes = record {
+  loop-row = λ now. ⊤;
+  loop-row-measure = λ now. now.row;
+  loop-x = λ now. ⊤;
+  loop-x-measure = λ now. now.w - now.x;
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. now.k;
+  loop-p = λ now. ⊤;
+  loop-p-measure = λ now. now.rowbytes - now.p;
+}
+
+abbrev pub data-install_sprite_lump {𝓁} : data-install_sprite_lump-given {𝓁, _}
+data-install_sprite_lump = record {
+  loop-r = λ now. ⊤;
+  loop-r-measure = λ now. 8 - now.r;
+}
+
+abbrev pub bsp-impl-Renderer-render_bsp_node-size {𝓁} : given.bsp-impl-Renderer-render_bsp_node-size-type {𝓁}
+bsp-impl-Renderer-render_bsp_node-size _ _ _ _ depth = depth

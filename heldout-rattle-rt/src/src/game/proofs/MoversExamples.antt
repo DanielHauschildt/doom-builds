@@ -1,0 +1,47 @@
+-- The consequences that spec 08 §5.1, §6.3 and §13 draw from the mover rules, checked on the
+-- model (specs/Movers.antt).
+
+from RattleGenerated.Prelude use Bool, cond, false, not, pos, refl, true, ℤ, ◌&&◌, ◌||◌, ◌≡◌
+from RattleIntegers.Integer use ltb_ℤ, negsuc
+from Rattle.game.specs.Geometry use minus, plus
+from Rattle.game.specs.Movers use
+    beyond, door_move, door_next, door_sound, plane_after, plane_result
+from Rattle.game.types use world-Door, Crushed, Moved, PastDest, Bdcls, Doropn
+
+-- A mover that lands exactly on its goal has only moved.
+pub lands_on_goal : (h speed crush : ℤ) (ceiling : Bool)
+    → (plane_after true ceiling h speed (plus h speed) crush false ≡ plus h speed)
+      × (plane_result true ceiling h speed (plus h speed) false ≡ Moved)
+lands_on_goal h speed crush ceiling = (grind, grind)
+
+-- A goal on the wrong side: a "lowering" floor whose goal is above it jumps there in one tic.
+pub wrong_side_jumps : (h speed goal crush : ℤ) → ltb_ℤ (minus h speed) goal ≡ true
+    → (plane_after false false h speed goal crush false ≡ goal) × (plane_result false false h speed goal false ≡ PastDest)
+wrong_side_jumps h speed goal crush below = (grind, grind)
+
+-- A last step that is blocked counts as arrived, although the plane stays short of the goal.
+pub blocked_last_step : (up ceiling : Bool) (h speed goal crush : ℤ) → beyond up h speed goal ≡ true
+    → (plane_after up ceiling h speed goal crush true ≡ h) × (plane_result up ceiling h speed goal true ≡ PastDest)
+blocked_last_step up ceiling h speed goal crush last = (grind, grind)
+
+-- A step of stairs (crushing 10) goes back when blocked and tries again (§6.3).
+pub stair_step_goes_back : (h speed goal : ℤ) → beyond true h speed goal ≡ false
+    → (plane_after true false h speed goal (pos 10) true ≡ h) × (plane_result true false h speed goal true ≡ Crushed)
+stair_step_goes_back h speed goal normal = (grind, grind)
+
+-- A ceiling going up that doesn't fit keeps its new height and has moved.
+pub ceiling_up_moves : (h speed goal crush : ℤ) → beyond true h speed goal ≡ false
+    → (plane_after true true h speed goal crush true ≡ plus h speed) × (plane_result true true h speed goal true ≡ Moved)
+ceiling_up_moves h speed goal crush normal = (grind, grind)
+
+-- §13 #4: a fast door that is blocked while closing reopens with the sound of a normal door.
+pub fast_door_reopens : (d : world-Door) (hs : ℤ × ℤ) → d.removed ≡ false → d.direction ≡ negsuc 0 → d.kind ≡ pos 5
+    → door_move d hs true ≡ Crushed
+    → (door_sound d hs true ≡ Doropn) × ((door_next d hs true).direction ≡ pos 1)
+fast_door_reopens d hs live closing fast blocked = (grind, grind)
+
+-- §13 #5: a fast door plays its closing sound again when it has closed, and ends.
+pub fast_door_closes : (d : world-Door) (hs : ℤ × ℤ) (stuck : Bool) → d.removed ≡ false → d.direction ≡ negsuc 0
+    → d.kind ≡ pos 5 → door_move d hs stuck ≡ PastDest
+    → (door_sound d hs stuck ≡ Bdcls) × ((door_next d hs stuck).removed ≡ true)
+fast_door_closes d hs stuck live closing fast arrived = (grind, grind)

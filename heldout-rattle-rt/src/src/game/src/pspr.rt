@@ -7,6 +7,9 @@ use info::sounds::*;
 use info::states::{S_CHAINGUN_FIRE_1, S_CHAINSAW_READY, S_PLAYER, S_PLAYER_ATTACK_1, S_PLAYER_ATTACK_2};
 use info::things::{MT_BFG_HIT, MT_BFG_SHOT, MT_PLASMA_SHOT, MT_ROCKET};
 use info::Action;
+ghost { from Rattle.game.specs.States use chain_limit, pic_entered, pic_run, with_pic };
+ghost { from Rattle.info.types use State };
+ghost { from native.List use get_elem?, set };
 
 pub const WEAPONBOTTOM: i32 = 128 * 65536;
 pub const WEAPONTOP: i32 = 32 * 65536;
@@ -17,7 +20,8 @@ const BFGCELLS: i32 = 40;
 fn weaponinfo(w: &World, weapon: usize) -> info::WeaponInfo {
     match w.tables.weaponinfo.get(weapon) {
         Some(wi) => *wi,
-        None => panic!("bad weapon number"),
+        // A bad number (a fatal error of the original): no states, no ammo.
+        None => info::WeaponInfo { ammo: AM_NOAMMO as i32, upstate: 0, downstate: 0, readystate: 0, atkstate: 0, flashstate: 0 },
     }
 }
 
@@ -26,90 +30,164 @@ fn body(w: &World, p: usize) -> u32 {
 }
 
 /// A picture enters a state (spec 07 §1.1).
-pub fn p_set_psprite(w: &mut World, p: usize, pos: usize, state: usize) {
+///
+/// As for objects, the actions stay abstract: `chain` says where a chain without actions ends,
+/// and `enter_pic` gives steps 2 and 3 for each state.
+pub fn p_set_psprite(w: &mut World, p: usize, pos: usize, state: usize, depth: u32)
+    ensures chain {
+        (pl : types.world-Player) (ps final : types.world-PspDef) → depth ≢ 0 → pos < 2
+          → get_elem? w.old.players p ≡ Some pl → get_elem? pl.psprites pos ≡ Some ps
+          → pic_run chain_limit w.old.tables.states state ps ≡ Some final
+          → get_elem? w.new.players p ≡ Some (with_pic pl pos final)
+    }
+{
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     if pos > 1 {
         return;
     }
     let mut st = state;
-    let mut guard: u32 = 0;
-    loop {
+    // At most 100001 states without a duration (the original then stops with a fatal error).
+    for _guard in 0..100001u32 {
         if st == 0 {
-            w.player_mut(p).psprites[pos].state = 0;
+            clear_pic(w, p, pos);
             return;
         }
-        let s = *w.state(st);
-        {
-            let ps = &mut w.player_mut(p).psprites[pos];
-            ps.state = st;
-            ps.tics = s.tics;
-            if s.misc1 != 0 {
-                ps.sx = s.misc1.wrapping_shl(16);
-                ps.sy = s.misc2.wrapping_shl(16);
-            }
-        }
-        if s.action != Action::Null {
-            psprite_action(w, p, pos, s.action);
-            if w.player(p).psprites[pos].state == 0 {
+        let s = enter_pic(w, p, pos, st);
+        if crate::mobj::has_action(s.action) {
+            psprite_action(w, p, pos, s.action, depth);
+            if pic(w, p, pos).state == 0 {
                 return;
             }
         }
-        let ps = w.player(p).psprites[pos];
+        let ps = pic(w, p, pos);
         if ps.tics != 0 {
             return;
         }
-        st = w.state(ps.state).next as usize;
-        guard = guard.wrapping_add(1);
-        if guard > 100000 {
-            panic!("P_SetPsprite: endless chain of states");
+        st = crate::mobj::state_next(w, ps.state);
+    }
+    w.fatal = Some(String::from("P_SetPsprite: endless chain of states"));
+}
+
+/// Picture `pos` (0 or 1) of player `p`.
+fn pic(w: &World, p: usize, pos: usize) -> PspDef
+    requires { pos < 2 }
+    ensures {
+        (pl : types.world-Player) (ps : types.world-PspDef) → get_elem? w.now.players p ≡ Some pl
+          → get_elem? pl.psprites pos ≡ Some ps → result ≡ ps
+    }
+{
+    match w.players.get(p) {
+        Some(pl) => pl.psprites[pos],
+        None => w.spare_player.psprites[pos],
+    }
+}
+
+/// Step 1 of spec 07 §1.1: the picture becomes empty; its duration and position stay.
+fn clear_pic(w: &mut World, p: usize, pos: usize)
+    requires { pos < 2 }
+    ensures {
+        (pl : types.world-Player) (ps : types.world-PspDef) → get_elem? w.old.players p ≡ Some pl
+          → get_elem? pl.psprites pos ≡ Some ps → get_elem? w.new.players p ≡ Some (with_pic pl pos (record ps { state = 0 }))
+    }
+{
+    match w.players.get_mut(p) {
+        Some(pl) => pl.psprites[pos].state = 0,
+        None => {
+            w.fatal = Some(String::from("bad player number"));
+            w.spare_player.psprites[pos].state = 0;
         }
     }
 }
 
+/// Steps 2 and 3 of spec 07 §1.1: the picture takes state `st` and its duration, and the state's
+/// offsets if its x offset isn't 0. Returns the table entry.
+fn enter_pic(w: &mut World, p: usize, pos: usize, st: usize) -> info::State
+    requires { pos < 2 }
+    ensures entry { (s : State) → get_elem? w.old.tables.states st ≡ Some s → result ≡ s }
+    ensures player {
+        (pl : types.world-Player) (ps : types.world-PspDef) (s : State) → get_elem? w.old.players p ≡ Some pl
+          → get_elem? pl.psprites pos ≡ Some ps → get_elem? w.old.tables.states st ≡ Some s
+          → get_elem? w.new.players p ≡ Some (with_pic pl pos (pic_entered ps st s))
+    }
+    ensures tables { w.new.tables ≡ w.old.tables }
+{
+    let s = match w.tables.states.get(st) {
+        Some(s) => *s,
+        None => w.spare_state,
+    };
+    match w.players.get_mut(p) {
+        Some(pl) => enter_pic_of(&mut pl.psprites[pos], st, &s),
+        None => {
+            w.fatal = Some(String::from("bad player number"));
+            enter_pic_of(&mut w.spare_player.psprites[pos], st, &s);
+        }
+    }
+    s
+}
+
+fn enter_pic_of(ps: &mut PspDef, st: usize, s: &info::State)
+    ensures { ps.new ≡ pic_entered ps.old st s.now }
+{
+    ps.state = st;
+    ps.tics = s.tics;
+    if s.misc1 != 0 {
+        ps.sx = s.misc1.wrapping_shl(16);
+        ps.sy = s.misc2.wrapping_shl(16);
+    }
+}
+
 /// Runs a weapon picture action (spec 07 §10).
-fn psprite_action(w: &mut World, p: usize, pos: usize, action: Action) {
+fn psprite_action(w: &mut World, p: usize, pos: usize, action: Action, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     match action {
-        Action::WeaponReady => a_weapon_ready(w, p, pos),
-        Action::LowerWeapon => a_lower(w, p, pos),
-        Action::RaiseWeapon => a_raise(w, p, pos),
-        Action::Punch => a_punch(w, p),
-        Action::Refire => a_refire(w, p),
-        Action::FirePistol => a_fire_pistol(w, p),
+        Action::WeaponReady => a_weapon_ready(w, p, pos, depth),
+        Action::LowerWeapon => a_lower(w, p, pos, depth),
+        Action::RaiseWeapon => a_raise(w, p, pos, depth),
+        Action::Punch => a_punch(w, p, depth),
+        Action::Refire => a_refire(w, p, depth),
+        Action::FirePistol => a_fire_pistol(w, p, depth),
         Action::LightOff => w.player_mut(p).extralight = 0,
         Action::Light1 => w.player_mut(p).extralight = 1,
         Action::Light2 => w.player_mut(p).extralight = 2,
-        Action::FireShotgun => a_fire_shotgun(w, p),
-        Action::FireSuperShotgun => a_fire_shotgun2(w, p),
+        Action::FireShotgun => a_fire_shotgun(w, p, depth),
+        Action::FireSuperShotgun => a_fire_shotgun2(w, p, depth),
         Action::CheckReload => {
-            p_check_ammo(w, p);
+            p_check_ammo(w, p, depth);
         }
         Action::OpenSuperShotgun => player_sound(w, p, SFX_DBOPN),
         Action::LoadSuperShotgun => player_sound(w, p, SFX_DBLOAD),
         Action::CloseSuperShotgun => {
             player_sound(w, p, SFX_DBCLS);
-            a_refire(w, p);
+            a_refire(w, p, depth);
         }
-        Action::FireChaingun => a_fire_cgun(w, p, pos),
-        Action::GunFlash => a_gun_flash(w, p),
+        Action::FireChaingun => a_fire_cgun(w, p, pos, depth),
+        Action::GunFlash => a_gun_flash(w, p, depth),
         Action::FireRocket => {
             use_ammo(w, p, 1);
             let mo = body(w, p);
-            crate::mobj::p_spawn_player_missile(w, mo, MT_ROCKET);
+            crate::mobj::p_spawn_player_missile(w, mo, MT_ROCKET, depth);
         }
-        Action::Saw => a_saw(w, p),
+        Action::Saw => a_saw(w, p, depth),
         Action::FirePlasma => {
             use_ammo(w, p, 1);
             let rw = w.player(p).readyweapon;
             let fs = weaponinfo(w, rw).flashstate as usize;
             let r = (w.p_random() & 1) as usize;
-            p_set_psprite(w, p, PS_FLASH, fs.wrapping_add(r));
+            p_set_psprite(w, p, PS_FLASH, fs.wrapping_add(r), depth);
             let mo = body(w, p);
-            crate::mobj::p_spawn_player_missile(w, mo, MT_PLASMA_SHOT);
+            crate::mobj::p_spawn_player_missile(w, mo, MT_PLASMA_SHOT, depth);
         }
         Action::BFGChargeSound => player_sound(w, p, SFX_BFG),
         Action::FireBFG => {
             use_ammo(w, p, BFGCELLS);
             let mo = body(w, p);
-            crate::mobj::p_spawn_player_missile(w, mo, MT_BFG_SHOT);
+            crate::mobj::p_spawn_player_missile(w, mo, MT_BFG_SHOT, depth);
         }
         _ => {}
     }
@@ -131,7 +209,11 @@ fn use_ammo(w: &mut World, p: usize, n: i32) {
 }
 
 /// Brings up the next weapon (spec 07 §2.1).
-pub fn p_bring_up_weapon(w: &mut World, p: usize) {
+pub fn p_bring_up_weapon(w: &mut World, p: usize, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     {
         let pl = w.player_mut(p);
         if pl.pendingweapon == WP_NOCHANGE {
@@ -148,11 +230,15 @@ pub fn p_bring_up_weapon(w: &mut World, p: usize) {
         pl.pendingweapon = WP_NOCHANGE;
         pl.psprites[PS_WEAPON].sy = WEAPONBOTTOM;
     }
-    p_set_psprite(w, p, PS_WEAPON, newstate);
+    p_set_psprite(w, p, PS_WEAPON, newstate, depth);
 }
 
 /// Checks the ammo (spec 07 §2.5). True if there is enough.
-pub fn p_check_ammo(w: &mut World, p: usize) -> bool {
+pub fn p_check_ammo(w: &mut World, p: usize, depth: u32) -> bool {
+    if depth == 0 {
+        return true;
+    }
+    let depth = depth - 1;
     let rw = w.player(p).readyweapon;
     let ammo = weaponinfo(w, rw).ammo;
     let count = if rw == WP_BFG {
@@ -195,40 +281,52 @@ pub fn p_check_ammo(w: &mut World, p: usize) -> bool {
         };
     }
     let down = weaponinfo(w, rw).downstate as usize;
-    p_set_psprite(w, p, PS_WEAPON, down);
+    p_set_psprite(w, p, PS_WEAPON, down, depth);
     false
 }
 
 /// Fires (spec 07 §2.4).
-pub fn p_fire_weapon(w: &mut World, p: usize) {
-    if !p_check_ammo(w, p) {
+pub fn p_fire_weapon(w: &mut World, p: usize, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
+    if !p_check_ammo(w, p, depth) {
         return;
     }
     let mo = body(w, p);
-    crate::mobj::p_set_mobj_state(w, mo, S_PLAYER_ATTACK_1);
+    crate::mobj::p_set_mobj_state(w, mo, S_PLAYER_ATTACK_1, depth);
     let rw = w.player(p).readyweapon;
     let st = weaponinfo(w, rw).atkstate as usize;
-    p_set_psprite(w, p, PS_WEAPON, st);
+    p_set_psprite(w, p, PS_WEAPON, st, depth);
     let mo = body(w, p);
     crate::enemy::p_noise_alert(w, mo, mo);
 }
 
 /// The weapon goes down (death, spec 07 §7).
-pub fn p_drop_weapon(w: &mut World, p: usize) {
+pub fn p_drop_weapon(w: &mut World, p: usize, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     let rw = w.player(p).readyweapon;
     let st = weaponinfo(w, rw).downstate as usize;
-    p_set_psprite(w, p, PS_WEAPON, st);
+    p_set_psprite(w, p, PS_WEAPON, st, depth);
 }
 
 /// Ready (spec 07 §2.3).
-fn a_weapon_ready(w: &mut World, p: usize, pos: usize) {
+fn a_weapon_ready(w: &mut World, p: usize, pos: usize, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     if pos > 1 {
         return;
     }
     let mo = body(w, p);
     let st = w.mo(mo).state;
     if st == S_PLAYER_ATTACK_1 || st == S_PLAYER_ATTACK_2 {
-        crate::mobj::p_set_mobj_state(w, mo, S_PLAYER);
+        crate::mobj::p_set_mobj_state(w, mo, S_PLAYER, depth);
     }
     let (rw, pst) = {
         let pl = w.player(p);
@@ -243,7 +341,7 @@ fn a_weapon_ready(w: &mut World, p: usize, pos: usize) {
     };
     if pending != WP_NOCHANGE || health == 0 {
         let down = weaponinfo(w, rw).downstate as usize;
-        p_set_psprite(w, p, PS_WEAPON, down);
+        p_set_psprite(w, p, PS_WEAPON, down, depth);
         return;
     }
     let (buttons, attackdown) = {
@@ -253,7 +351,7 @@ fn a_weapon_ready(w: &mut World, p: usize, pos: usize) {
     if buttons & BT_ATTACK != 0 {
         if !attackdown || (rw != WP_MISSILE && rw != WP_BFG) {
             w.player_mut(p).attackdown = true;
-            p_fire_weapon(w, p);
+            p_fire_weapon(w, p, depth);
             return;
         }
     } else {
@@ -269,7 +367,11 @@ fn a_weapon_ready(w: &mut World, p: usize, pos: usize) {
 }
 
 /// Keeps on firing (spec 07 §2.6).
-fn a_refire(w: &mut World, p: usize) {
+fn a_refire(w: &mut World, p: usize, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     let (buttons, pending, health) = {
         let pl = w.player(p);
         (pl.cmd.buttons, pl.pendingweapon, pl.health)
@@ -279,15 +381,19 @@ fn a_refire(w: &mut World, p: usize) {
             let pl = w.player_mut(p);
             pl.refire = pl.refire.wrapping_add(1);
         }
-        p_fire_weapon(w, p);
+        p_fire_weapon(w, p, depth);
     } else {
         w.player_mut(p).refire = 0;
-        p_check_ammo(w, p);
+        p_check_ammo(w, p, depth);
     }
 }
 
 /// Lowering (spec 07 §2.2).
-fn a_lower(w: &mut World, p: usize, pos: usize) {
+fn a_lower(w: &mut World, p: usize, pos: usize, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     if pos > 1 {
         return;
     }
@@ -304,18 +410,22 @@ fn a_lower(w: &mut World, p: usize, pos: usize) {
         return;
     }
     if w.player(p).health == 0 {
-        p_set_psprite(w, p, PS_WEAPON, 0);
+        p_set_psprite(w, p, PS_WEAPON, 0, depth);
         return;
     }
     {
         let pl = w.player_mut(p);
         pl.readyweapon = pl.pendingweapon;
     }
-    p_bring_up_weapon(w, p);
+    p_bring_up_weapon(w, p, depth);
 }
 
 /// Raising (spec 07 §2.1).
-fn a_raise(w: &mut World, p: usize, pos: usize) {
+fn a_raise(w: &mut World, p: usize, pos: usize, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     if pos > 1 {
         return;
     }
@@ -330,30 +440,35 @@ fn a_raise(w: &mut World, p: usize, pos: usize) {
     w.player_mut(p).psprites[pos].sy = WEAPONTOP;
     let rw = w.player(p).readyweapon;
     let st = weaponinfo(w, rw).readystate as usize;
-    p_set_psprite(w, p, PS_WEAPON, st);
+    p_set_psprite(w, p, PS_WEAPON, st, depth);
 }
 
 /// Showing the flash (spec 07 §2.7).
-fn a_gun_flash(w: &mut World, p: usize) {
+fn a_gun_flash(w: &mut World, p: usize, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     let mo = body(w, p);
-    crate::mobj::p_set_mobj_state(w, mo, S_PLAYER_ATTACK_2);
+    crate::mobj::p_set_mobj_state(w, mo, S_PLAYER_ATTACK_2, depth);
     let rw = w.player(p).readyweapon;
     let fs = weaponinfo(w, rw).flashstate as usize;
-    p_set_psprite(w, p, PS_FLASH, fs);
+    p_set_psprite(w, p, PS_FLASH, fs, depth);
 }
 
 /// Fist (spec 07 §3.4).
-fn a_punch(w: &mut World, p: usize) {
-    let r = w.p_random();
-    let mut damage = (r.wrapping_rem(10) + 1) << 1;
-    if w.player(p).powers[PW_STRENGTH] != 0 {
-        damage = damage.wrapping_mul(10);
+fn a_punch(w: &mut World, p: usize, depth: u32) {
+    if depth == 0 {
+        return;
     }
+    let depth = depth - 1;
+    let r = w.p_random();
+    let damage = crate::inter::fist_damage_of(r, w.player(p).powers[PW_STRENGTH] != 0);
     let mo = body(w, p);
     let s = spread(w, 18);
     let angle = w.mo(mo).angle.wrapping_add(s.cast_unsigned());
     let slope = crate::map::p_aim_line_attack(w, mo, angle, MELEERANGE);
-    crate::map::p_line_attack(w, mo, angle, MELEERANGE, slope, damage);
+    crate::map::p_line_attack(w, mo, angle, MELEERANGE, slope, damage, depth);
     let lt = w.linetarget;
     if lt != NONE {
         start_sound(w, SoundOrigin::Mobj(mo), SFX_PUNCH);
@@ -370,14 +485,18 @@ fn a_punch(w: &mut World, p: usize) {
 }
 
 /// Chainsaw (spec 07 §3.5).
-fn a_saw(w: &mut World, p: usize) {
+fn a_saw(w: &mut World, p: usize, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     let r = w.p_random();
-    let damage = 2 * (r.wrapping_rem(10) + 1);
+    let damage = crate::inter::saw_damage_of(r);
     let mo = body(w, p);
     let s = spread(w, 18);
     let angle = w.mo(mo).angle.wrapping_add(s.cast_unsigned());
     let slope = crate::map::p_aim_line_attack(w, mo, angle, MELEERANGE + 1);
-    crate::map::p_line_attack(w, mo, angle, MELEERANGE + 1, slope, damage);
+    crate::map::p_line_attack(w, mo, angle, MELEERANGE + 1, slope, damage, depth);
     let lt = w.linetarget;
     if lt == NONE {
         start_sound(w, SoundOrigin::Mobj(mo), SFX_SAWFUL);
@@ -425,16 +544,20 @@ fn p_bullet_slope(w: &mut World, mo: u32) {
 }
 
 /// One bullet (spec 07 §3.2).
-fn p_gun_shot(w: &mut World, mo: u32, accurate: bool) {
+fn p_gun_shot(w: &mut World, mo: u32, accurate: bool, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     let r = w.p_random();
-    let damage = 5 * (r.wrapping_rem(3) + 1);
+    let damage = crate::inter::bullet_damage_of(r);
     let mut angle = w.mo(mo).angle;
     if !accurate {
         let s = spread(w, 18);
         angle = angle.wrapping_add(s.cast_unsigned());
     }
     let slope = w.bulletslope;
-    crate::map::p_line_attack(w, mo, angle, MISSILERANGE, slope, damage);
+    crate::map::p_line_attack(w, mo, angle, MISSILERANGE, slope, damage, depth);
 }
 
 fn flash_of_ready(w: &World, p: usize) -> usize {
@@ -442,55 +565,67 @@ fn flash_of_ready(w: &World, p: usize) -> usize {
     weaponinfo(w, rw).flashstate as usize
 }
 
-fn a_fire_pistol(w: &mut World, p: usize) {
+fn a_fire_pistol(w: &mut World, p: usize, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     player_sound(w, p, SFX_PISTOL);
     let mo = body(w, p);
-    crate::mobj::p_set_mobj_state(w, mo, S_PLAYER_ATTACK_2);
+    crate::mobj::p_set_mobj_state(w, mo, S_PLAYER_ATTACK_2, depth);
     use_ammo(w, p, 1);
     let fs = flash_of_ready(w, p);
-    p_set_psprite(w, p, PS_FLASH, fs);
+    p_set_psprite(w, p, PS_FLASH, fs, depth);
     p_bullet_slope(w, mo);
     let acc = w.player(p).refire == 0;
-    p_gun_shot(w, mo, acc);
+    p_gun_shot(w, mo, acc, depth);
 }
 
-fn a_fire_shotgun(w: &mut World, p: usize) {
+fn a_fire_shotgun(w: &mut World, p: usize, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     player_sound(w, p, SFX_SHOTGN);
     let mo = body(w, p);
-    crate::mobj::p_set_mobj_state(w, mo, S_PLAYER_ATTACK_2);
+    crate::mobj::p_set_mobj_state(w, mo, S_PLAYER_ATTACK_2, depth);
     use_ammo(w, p, 1);
     let fs = flash_of_ready(w, p);
-    p_set_psprite(w, p, PS_FLASH, fs);
+    p_set_psprite(w, p, PS_FLASH, fs, depth);
     p_bullet_slope(w, mo);
-    let mut i = 0;
-    while i < 7 {
-        p_gun_shot(w, mo, false);
-        i += 1;
+    for _i in 0..7u8 {
+        p_gun_shot(w, mo, false, depth);
     }
 }
 
-fn a_fire_shotgun2(w: &mut World, p: usize) {
+fn a_fire_shotgun2(w: &mut World, p: usize, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     player_sound(w, p, SFX_DSHTGN);
     let mo = body(w, p);
-    crate::mobj::p_set_mobj_state(w, mo, S_PLAYER_ATTACK_2);
+    crate::mobj::p_set_mobj_state(w, mo, S_PLAYER_ATTACK_2, depth);
     use_ammo(w, p, 2);
     let fs = flash_of_ready(w, p);
-    p_set_psprite(w, p, PS_FLASH, fs);
+    p_set_psprite(w, p, PS_FLASH, fs, depth);
     p_bullet_slope(w, mo);
-    let mut i = 0;
-    while i < 20 {
+    for _i in 0..20u8 {
         let r = w.p_random();
-        let damage = 5 * (r.wrapping_rem(3) + 1);
+        let damage = crate::inter::bullet_damage_of(r);
         let s = spread(w, 19);
         let angle = w.mo(mo).angle.wrapping_add(s.cast_unsigned());
         let s2 = spread(w, 5);
         let slope = w.bulletslope.wrapping_add(s2);
-        crate::map::p_line_attack(w, mo, angle, MISSILERANGE, slope, damage);
-        i += 1;
+        crate::map::p_line_attack(w, mo, angle, MISSILERANGE, slope, damage, depth);
     }
 }
 
-fn a_fire_cgun(w: &mut World, p: usize, pos: usize) {
+fn a_fire_cgun(w: &mut World, p: usize, pos: usize, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     if pos > 1 {
         return;
     }
@@ -502,27 +637,29 @@ fn a_fire_cgun(w: &mut World, p: usize, pos: usize) {
         return;
     }
     let mo = body(w, p);
-    crate::mobj::p_set_mobj_state(w, mo, S_PLAYER_ATTACK_2);
+    crate::mobj::p_set_mobj_state(w, mo, S_PLAYER_ATTACK_2, depth);
     use_ammo(w, p, 1);
     let fs = flash_of_ready(w, p);
     let cur = w.player(p).psprites[pos].state;
     let st = fs.wrapping_add(cur).wrapping_sub(S_CHAINGUN_FIRE_1);
-    p_set_psprite(w, p, PS_FLASH, st);
+    p_set_psprite(w, p, PS_FLASH, st, depth);
     p_bullet_slope(w, mo);
     let acc = w.player(p).refire == 0;
-    p_gun_shot(w, mo, acc);
+    p_gun_shot(w, mo, acc, depth);
 }
 
 /// BFG rays (spec 07 §3.7); an action of the BFG shot's states.
-pub fn a_bfg_spray(w: &mut World, mo: u32) {
+pub fn a_bfg_spray(w: &mut World, mo: u32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     let (angle, source) = {
         let m = w.mo(mo);
         (m.angle, m.target)
     };
-    let mut i: u32 = 0;
-    while i < 40 {
+    for i in 0..40u32 {
         let an = angle.wrapping_sub(fixed::ANG90 / 2).wrapping_add((fixed::ANG90 / 40).wrapping_mul(i));
-        i += 1;
         crate::map::p_aim_line_attack(w, source, an, 16 * 64 * FRACUNIT);
         let lt = w.linetarget;
         if lt == NONE {
@@ -534,14 +671,12 @@ pub fn a_bfg_spray(w: &mut World, mo: u32) {
         };
         crate::mobj::p_spawn_mobj(w, x, y, z.wrapping_add(h >> 2), MT_BFG_HIT);
         let mut damage: i32 = 0;
-        let mut j = 0;
-        while j < 15 {
+        for _j in 0..15u8 {
             let r = w.p_random();
             damage = damage.wrapping_add((r & 7).wrapping_add(1));
-            j += 1;
         }
         let lt = w.linetarget;
-        crate::inter::p_damage_mobj(w, lt, source, source, damage);
+        crate::inter::p_damage_mobj(w, lt, source, source, damage, depth);
     }
 }
 
@@ -553,23 +688,21 @@ pub fn p_setup_psprites(w: &mut World, p: usize) {
         pl.psprites[1].state = 0;
         pl.pendingweapon = pl.readyweapon;
     }
-    p_bring_up_weapon(w, p);
+    p_bring_up_weapon(w, p, MAXDEPTH);
 }
 
 /// The pictures take their tic (spec 07 §1.2).
 pub fn p_move_psprites(w: &mut World, p: usize) {
-    let mut i: usize = 0;
-    while i < 2 {
+    for i in 0..2 {
         let ps = w.player(p).psprites[i];
         if ps.state != 0 && ps.tics != -1 {
             let t = ps.tics.wrapping_sub(1);
             w.player_mut(p).psprites[i].tics = t;
             if t == 0 {
                 let next = w.state(ps.state).next as usize;
-                p_set_psprite(w, p, i, next);
+                p_set_psprite(w, p, i, next, MAXDEPTH);
             }
         }
-        i += 1;
     }
     let pl = w.player_mut(p);
     pl.psprites[PS_FLASH].sx = pl.psprites[PS_WEAPON].sx;

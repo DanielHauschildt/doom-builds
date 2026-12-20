@@ -50,7 +50,7 @@ pub fn put(scr: &mut [u8], x: i32, y: i32, c: u8) {
 fn draw_column(scr: &mut [u8], p: &Patch, col: i32, x: i32, y0: i32) {
     let d: &[u8] = &p.data;
     let mut ofs = uidx(rd_i32(d, uidx(col).wrapping_mul(4).wrapping_add(8)));
-    let mut guard: i32 = 0;
+    let mut guard: usize = 0;
     while guard < 256 {
         guard += 1;
         let top = rd_u8(d, ofs);
@@ -58,11 +58,9 @@ fn draw_column(scr: &mut [u8], p: &Patch, col: i32, x: i32, y0: i32) {
             break;
         }
         let len = rd_u8(d, ofs.wrapping_add(1)) as i32;
-        let mut i: i32 = 0;
-        while i < len {
+        for i in 0..len {
             let c = rd_u8(d, ofs.wrapping_add(3).wrapping_add(uidx(i)));
             put(scr, x, y0.wrapping_add(top as i32).wrapping_add(i), c);
-            i += 1;
         }
         ofs = ofs.wrapping_add(uidx(len)).wrapping_add(4);
     }
@@ -82,10 +80,9 @@ pub fn draw_patch(scr: &mut [u8], x: i32, y: i32, p: &Patch) -> Result<(), Strin
     }
     let x0 = x.wrapping_sub(p.leftoffset);
     let y0 = y.wrapping_sub(p.topoffset);
-    let mut col: i32 = 0;
-    while col < p.width && col < 1024 {
+    let ncol = if p.width < 1024 { p.width } else { 1024 };
+    for col in 0..ncol {
         draw_column(scr, p, col, x0.wrapping_add(col), y0);
-        col += 1;
     }
     Ok(())
 }
@@ -97,10 +94,9 @@ pub fn draw_patch_flipped(scr: &mut [u8], x: i32, y: i32, p: &Patch) -> Result<(
     }
     let x0 = x.wrapping_sub(p.leftoffset);
     let y0 = y.wrapping_sub(p.topoffset);
-    let mut col: i32 = 0;
-    while col < p.width && col < 1024 {
+    let ncol = if p.width < 1024 { p.width } else { 1024 };
+    for col in 0..ncol {
         draw_column(scr, p, p.width.wrapping_sub(1).wrapping_sub(col), x0.wrapping_add(col), y0);
-        col += 1;
     }
     Ok(())
 }
@@ -108,46 +104,38 @@ pub fn draw_patch_flipped(scr: &mut [u8], x: i32, y: i32, p: &Patch) -> Result<(
 /// Copies a rectangle between two buffers that are each `SCREENWIDTH` wide (V_CopyRect). Pixels
 /// outside either buffer are left out.
 pub fn copy_rect(src: &[u8], sx: i32, sy: i32, w: i32, h: i32, dst: &mut [u8], dx: i32, dy: i32) {
-    let mut j: i32 = 0;
-    while j < h && j < 200 {
-        let mut i: i32 = 0;
-        while i < w && i < 320 {
+    let nj = if h < 200 { h } else { 200 };
+    let ni = if w < 320 { w } else { 320 };
+    for j in 0..nj {
+        for i in 0..ni {
             if let (Some(a), Some(b)) = (pix(sx.wrapping_add(i), sy.wrapping_add(j)), pix(dx.wrapping_add(i), dy.wrapping_add(j))) {
                 if a < src.len() && b < dst.len() {
                     dst[b] = src[a];
                 }
             }
-            i += 1;
         }
-        j += 1;
     }
 }
 
 /// Fills a rectangle with one color.
 pub fn fill_rect(scr: &mut [u8], x: i32, y: i32, w: i32, h: i32, c: u8) {
-    let mut j: i32 = 0;
-    while j < h && j < 200 {
-        let mut i: i32 = 0;
-        while i < w && i < 320 {
+    let nj = if h < 200 { h } else { 200 };
+    let ni = if w < 320 { w } else { 320 };
+    for j in 0..nj {
+        for i in 0..ni {
             put(scr, x.wrapping_add(i), y.wrapping_add(j), c);
-            i += 1;
         }
-        j += 1;
     }
 }
 
 /// Covers the whole screen with a 64 × 64 flat (4096 bytes), tiled from the top left corner.
 pub fn tile_flat(scr: &mut [u8], flat: &[u8]) {
-    let mut y: i32 = 0;
-    while y < SCREENHEIGHT {
-        let mut x: i32 = 0;
-        while x < SCREENWIDTH {
+    for y in 0..SCREENHEIGHT {
+        for x in 0..SCREENWIDTH {
             let k = uidx((y & 63).wrapping_mul(64).wrapping_add(x & 63));
             let c = rd_u8(flat, k);
             put(scr, x, y, c);
-            x += 1;
         }
-        y += 1;
     }
 }
 
@@ -324,15 +312,13 @@ pub struct Font {
 impl Font {
     pub fn load(gfx: &mut Gfx, wad: &Wad) -> Result<Font, String> {
         let mut chars: Vec<usize> = Vec::new();
-        let mut c: i32 = HU_FONTSTART;
-        while c <= HU_FONTEND {
+        for c in HU_FONTSTART..(HU_FONTEND + 1) {
             let name = if c < 100 { format!("STCFN0{}", c) } else { format!("STCFN{}", c) };
             let id = gfx.load(wad, &name);
             if id == NOPATCH {
                 return Err(format!("W_GetNumForName: {} not found!", name));
             }
             chars.push(id);
-            c += 1;
         }
         let h = match chars.get(0) {
             Some(i) => gfx.height(*i),

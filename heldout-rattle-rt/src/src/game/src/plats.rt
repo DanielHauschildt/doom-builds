@@ -3,7 +3,16 @@ use crate::snd::{start_sound, SoundOrigin};
 use crate::spec::*;
 use crate::world::*;
 use fixed::FRACUNIT;
+use crate::floor::{detach_mover, early_version, eighth_tic, move_plane, play_mover_sound, sector_planes, MoverSound};
 use info::sounds;
+
+ghost {
+    from Rattle.game.specs.Movers use
+        every_8th, is_arrived, is_blocked, listed, plat_change, plat_ends, plat_heights, plat_next, plat_noise_1,
+        plat_noise_2, plat_sound_1, plat_sound_2, sector_at, sector_heights, version_1_2
+};
+ghost { from native.List use get_elem?, length };
+ghost { from RattleIntegers.Integer use eqb_ℤ };
 
 // Lift types (spec 08 §8.1).
 pub const PLAT_PERPETUAL: i32 = 0;
@@ -21,11 +30,9 @@ pub const PLAT_IN_STASIS: i32 = 3;
 pub const PLATSPEED: i32 = FRACUNIT;
 pub const PLATWAIT: i32 = 3;
 
-fn plat_mut(w: &mut World, n: u32) -> &mut Plat {
-    match w.plats.get_mut(n as usize) {
-        Some(p) => p,
-        None => panic!("bad plat number"),
-    }
+/// Lift `n` (None for a bad number, which can't happen).
+fn plat_mut(w: &mut World, n: u32) -> Option<&mut Plat> {
+    w.plats.get_mut(n as usize)
 }
 
 /// Enters lift `n` in the first free place (spec 08 §8.3); a full list is a fatal error.
@@ -38,78 +45,194 @@ pub fn p_add_active_plat(w: &mut World, n: u32) {
         }
         i += 1;
     }
-    panic!("P_AddActivePlat: no more plats!");
-}
-
-fn p_remove_active_plat(w: &mut World, n: u32) {
-    let mut i: usize = 0;
-    while i < w.activeplats.len() {
-        if w.activeplats[i] == n {
-            w.activeplats[i] = NONE;
-            let sec = plat_mut(w, n).sector;
-            detach(w, sec);
-            plat_mut(w, n).removed = true;
-            return;
-        }
-        i += 1;
-    }
-    panic!("P_RemoveActivePlat: can't find plat!");
+    fatal_error(w, "P_AddActivePlat: no more plats!");
 }
 
 fn snd(w: &mut World, sec: u32, sfx: usize) {
     start_sound(w, SoundOrigin::Sector(sec), sfx);
 }
 
-/// A lift's turn (spec 08 §8.2).
-pub fn t_plat_raise(w: &mut World, n: u32) {
-    let p = match w.plats.get(n as usize) {
-        Some(p) => p.clone(),
-        None => return,
-    };
-    if p.removed || p.paused {
-        return;
-    }
-    let sec = p.sector;
-    if p.status == PLAT_UP {
-        let res = t_move_plane(w, sec, p.speed, p.high, p.crush, false, 1);
-        if (p.kind == PLAT_RAISE_AND_CHANGE || p.kind == PLAT_RAISE_NEAREST_CHANGE) && (w.leveltime & 7) == 0 {
-            snd(w, sec, sounds::SFX_STNMOV);
+/// Takes lift `n` off the list (spec 08 §8.3). False if it isn't listed, a fatal error. Nothing
+/// else changes but the list and the fatal error.
+fn unlist_plat(w: &mut World, n: u32) -> bool
+    ensures found { result ≡ listed n w.old.activeplats }
+    ensures sectors { (s : ℕ) → sector_at w.new s ≡ sector_at w.old s }
+{
+    let mut i: usize = 0;
+    while i < w.activeplats.len() {
+        if w.activeplats[i] == n {
+            w.activeplats[i] = NONE;
+            return true;
         }
-        if res == MoveResult::Crushed && p.crush == 0 {
-            let pm = plat_mut(w, n);
-            pm.count = pm.wait;
-            pm.status = PLAT_DOWN;
-            snd(w, sec, sounds::SFX_PSTART);
-        } else if res == MoveResult::PastDest {
-            let pm = plat_mut(w, n);
-            pm.count = pm.wait;
-            pm.status = PLAT_WAITING;
-            snd(w, sec, sounds::SFX_PSTOP);
-            if p.kind == PLAT_BLAZE_DWUS || p.kind == PLAT_DOWN_WAIT_UP_STAY {
-                p_remove_active_plat(w, n);
-            } else if p.kind == PLAT_RAISE_AND_CHANGE || p.kind == PLAT_RAISE_NEAREST_CHANGE {
-                if (w.gameversion as i32) > (GameVersion::V1_2 as i32) {
-                    p_remove_active_plat(w, n);
+        i += 1;
+    }
+    if w.fatal.is_none() {
+        w.fatal = Some(String::from("P_RemoveActivePlat: can't find plat!"));
+    }
+    false
+}
+
+/// A copy of lift `p`.
+fn copy_plat(p: &Plat) -> Plat
+    ensures { result ≡ p.now }
+{
+    Plat {
+        sector: p.sector,
+        speed: p.speed,
+        low: p.low,
+        high: p.high,
+        wait: p.wait,
+        count: p.count,
+        status: p.status,
+        oldstatus: p.oldstatus,
+        crush: p.crush,
+        tag: p.tag,
+        kind: p.kind,
+        paused: p.paused,
+        removed: p.removed,
+    }
+}
+
+/// Whether lift `p` ends in this turn, given the result of its plane move (spec 08 §8.2).
+fn plat_ending(p: &Plat, res: MoveResult, early: bool) -> bool
+    ensures {
+        result ≡ (eqb_ℤ p.now.status (pos 0) && not (is_blocked res && eqb_ℤ p.now.crush (pos 0))
+                  && is_arrived res && plat_ends p.now early)
+    }
+{
+    if p.status != PLAT_UP {
+        return false;
+    }
+    match res {
+        MoveResult::Crushed => false,
+        MoveResult::Moved => false,
+        MoveResult::PastDest => {
+            p.kind == PLAT_BLAZE_DWUS || p.kind == PLAT_DOWN_WAIT_UP_STAY
+                || (!early && (p.kind == PLAT_RAISE_AND_CHANGE || p.kind == PLAT_RAISE_NEAREST_CHANGE))
+        }
+    }
+}
+
+/// The lift after its turn, given the result of its plane move, the floor height before it, the
+/// version, and whether it was taken off the list; and the sounds of the turn (spec 08 §8.2).
+fn plat_after(p: &Plat, res: MoveResult, floor: i32, early: bool, eighth: bool, unlisted: bool) -> (Plat, MoverSound, MoverSound)
+    ensures next { result.0 ≡ plat_change p.now res floor early unlisted }
+    ensures first { result.1 ≡ plat_noise_1 p.now eighth }
+    ensures second { result.2 ≡ plat_noise_2 p.now res }
+{
+    let mut e = copy_plat(p);
+    let mut s1 = MoverSound::Quiet;
+    let mut s2 = MoverSound::Quiet;
+    if p.status == PLAT_UP {
+        if (p.kind == PLAT_RAISE_AND_CHANGE || p.kind == PLAT_RAISE_NEAREST_CHANGE) && eighth {
+            s1 = MoverSound::Stnmov;
+        }
+        let crushed = match res {
+            MoveResult::Crushed => true,
+            _ => false,
+        };
+        let arrived = match res {
+            MoveResult::PastDest => true,
+            _ => false,
+        };
+        if crushed && p.crush == 0 {
+            e.count = p.wait;
+            e.status = PLAT_DOWN;
+            s2 = MoverSound::Pstart;
+        } else if arrived {
+            e.count = p.wait;
+            e.status = PLAT_WAITING;
+            s2 = MoverSound::Pstop;
+            if unlisted {
+                if p.kind == PLAT_BLAZE_DWUS || p.kind == PLAT_DOWN_WAIT_UP_STAY {
+                    e.removed = true;
+                } else if p.kind == PLAT_RAISE_AND_CHANGE || p.kind == PLAT_RAISE_NEAREST_CHANGE {
+                    if !early {
+                        e.removed = true;
+                    }
                 }
             }
         }
     } else if p.status == PLAT_DOWN {
-        let res = t_move_plane(w, sec, p.speed, p.low, 0, false, -1);
-        if res == MoveResult::PastDest {
-            let pm = plat_mut(w, n);
-            pm.count = pm.wait;
-            pm.status = PLAT_WAITING;
-            snd(w, sec, sounds::SFX_PSTOP);
+        if let MoveResult::PastDest = res {
+            e.count = p.wait;
+            e.status = PLAT_WAITING;
+            s2 = MoverSound::Pstop;
         }
     } else if p.status == PLAT_WAITING {
         let c = p.count.wrapping_sub(1);
-        plat_mut(w, n).count = c;
+        e.count = c;
         if c == 0 {
-            let up = w.sector(sec).floorheight == p.low;
-            plat_mut(w, n).status = if up { PLAT_UP } else { PLAT_DOWN };
-            snd(w, sec, sounds::SFX_PSTART);
+            e.status = if floor == p.low { PLAT_UP } else { PLAT_DOWN };
+            s2 = MoverSound::Pstart;
         }
     }
+    (e, s1, s2)
+}
+
+/// Lift `n`'s turn without its sounds (spec 08 §8.2): its effect on the lift and the heights of its
+/// sector is the model's, with the squeeze check's answer (returned third) and the answer of the
+/// search of the list when the lift ends (returned fifth; spec 08 §8.3 says it is always found) as
+/// the oracles. Returns the two sounds and the sector.
+pub fn plat_turn(w: &mut World, n: u32) -> (MoverSound, MoverSound, bool, u32, bool)
+    ensures plat {
+        (p : types.world-Plat) → get_elem? w.old.plats n ≡ Some p → n < length w.new.plats
+          → get_elem? w.new.plats n ≡ Some (plat_next p (sector_heights w.old p.sector) result.2
+              (version_1_2 w.old.gameversion) result.4)
+    }
+    ensures planes {
+        (p : types.world-Plat) → get_elem? w.old.plats n ≡ Some p
+          → sector_heights w.new p.sector ≡ plat_heights p (sector_heights w.old p.sector) result.2
+    }
+    ensures sounds {
+        (p : types.world-Plat) → get_elem? w.old.plats n ≡ Some p
+          → result.0 ≡ plat_sound_1 p (every_8th w.old.leveltime)
+          × result.1 ≡ plat_sound_2 p (sector_heights w.old p.sector) result.2
+          × result.3 ≡ p.sector
+    }
+    ensures detached {
+        (p : types.world-Plat) → get_elem? w.old.plats n ≡ Some p → p.removed ≡ false
+          → (plat_next p (sector_heights w.old p.sector) result.2 (version_1_2 w.old.gameversion)
+              result.4).removed ≡ true
+          → (sector_at w.new p.sector).specialdata ≡ types.world-NONE
+    }
+    ensures missing { get_elem? w.old.plats n ≡ None → w.new ≡ w.old × result.1 ≡ types.Quiet }
+{
+    let i = n as usize;
+    if i >= w.plats.len() {
+        return (MoverSound::Quiet, MoverSound::Quiet, false, NONE, false);
+    }
+    let p = copy_plat(&w.plats[i]);
+    let sec = p.sector;
+    if p.removed || p.paused {
+        return (MoverSound::Quiet, MoverSound::Quiet, false, sec, false);
+    }
+    let early = early_version(w);
+    let eighth = eighth_tic(w.leveltime);
+    let (floor, _) = sector_planes(w, sec);
+    let (res, stuck) = if p.status == PLAT_UP {
+        move_plane(w, sec, p.speed, p.high, p.crush, false, 1)
+    } else if p.status == PLAT_DOWN {
+        move_plane(w, sec, p.speed, p.low, 0, false, -1)
+    } else {
+        (MoveResult::Moved, false)
+    };
+    let unlisted = if plat_ending(&p, res, early) { unlist_plat(w, n) } else { false };
+    if unlisted {
+        detach_mover(w, sec);
+    }
+    let (e, s1, s2) = plat_after(&p, res, floor, early, eighth, unlisted);
+    if i < w.plats.len() {
+        w.plats[i] = e;
+    }
+    (s1, s2, stuck, sec, unlisted)
+}
+
+/// A lift's turn (spec 08 §8.2): `plat_turn`, then its sounds.
+pub fn t_plat_raise(w: &mut World, n: u32) {
+    let (s1, s2, _, sec, _) = plat_turn(w, n);
+    play_mover_sound(w, sec, s1);
+    play_mover_sound(w, sec, s2);
 }
 
 /// Starts lifts of `kind` in the sectors tagged by `line` (spec 08 §8.1). `amount` in units for type 2.
@@ -160,11 +283,12 @@ fn start_plat(w: &mut World, line: u32, n: u32, s: u32, kind: i32, amount: i32) 
         } else {
             floorh.wrapping_add(amount.wrapping_mul(FRACUNIT))
         };
-        let pm = plat_mut(w, n);
-        pm.speed = PLATSPEED / 2;
-        pm.high = high;
-        pm.wait = 0;
-        pm.status = PLAT_UP;
+        if let Some(pm) = plat_mut(w, n) {
+            pm.speed = PLATSPEED / 2;
+            pm.high = high;
+            pm.wait = 0;
+            pm.status = PLAT_UP;
+        }
         if kind == PLAT_RAISE_NEAREST_CHANGE {
             w.sector_mut(s).special = 0;
         }
@@ -174,12 +298,13 @@ fn start_plat(w: &mut World, line: u32, n: u32, s: u32, kind: i32, amount: i32) 
         if low > floorh {
             low = floorh;
         }
-        let pm = plat_mut(w, n);
-        pm.speed = if kind == PLAT_BLAZE_DWUS { PLATSPEED * 8 } else { PLATSPEED * 4 };
-        pm.low = low;
-        pm.high = floorh;
-        pm.wait = 35 * PLATWAIT;
-        pm.status = PLAT_DOWN;
+        if let Some(pm) = plat_mut(w, n) {
+            pm.speed = if kind == PLAT_BLAZE_DWUS { PLATSPEED * 8 } else { PLATSPEED * 4 };
+            pm.low = low;
+            pm.high = floorh;
+            pm.wait = 35 * PLATWAIT;
+            pm.status = PLAT_DOWN;
+        }
         snd(w, s, sounds::SFX_PSTART);
     } else if kind == PLAT_PERPETUAL {
         let mut low = p_find_lowest_floor_surrounding(w, s);
@@ -191,12 +316,13 @@ fn start_plat(w: &mut World, line: u32, n: u32, s: u32, kind: i32, amount: i32) 
             high = floorh;
         }
         let r = w.p_random() & 1;
-        let pm = plat_mut(w, n);
-        pm.speed = PLATSPEED;
-        pm.low = low;
-        pm.high = high;
-        pm.wait = 35 * PLATWAIT;
-        pm.status = r;
+        if let Some(pm) = plat_mut(w, n) {
+            pm.speed = PLATSPEED;
+            pm.low = low;
+            pm.high = high;
+            pm.wait = 35 * PLATWAIT;
+            pm.status = r;
+        }
         snd(w, s, sounds::SFX_PSTART);
     }
 }
@@ -207,10 +333,11 @@ pub fn p_activate_in_stasis(w: &mut World, tag: i32) {
     while i < w.activeplats.len() {
         let n = w.activeplats[i];
         if n != NONE {
-            let p = plat_mut(w, n);
-            if p.tag == tag && p.status == PLAT_IN_STASIS {
-                p.status = p.oldstatus;
-                p.paused = false;
+            if let Some(p) = w.plats.get_mut(n as usize) {
+                if p.tag == tag && p.status == PLAT_IN_STASIS {
+                    p.status = p.oldstatus;
+                    p.paused = false;
+                }
             }
         }
         i += 1;
@@ -223,11 +350,12 @@ pub fn ev_stop_plat(w: &mut World, tag: i32) {
     while i < w.activeplats.len() {
         let n = w.activeplats[i];
         if n != NONE {
-            let p = plat_mut(w, n);
-            if p.status != PLAT_IN_STASIS && p.tag == tag {
-                p.oldstatus = p.status;
-                p.status = PLAT_IN_STASIS;
-                p.paused = true;
+            if let Some(p) = w.plats.get_mut(n as usize) {
+                if p.status != PLAT_IN_STASIS && p.tag == tag {
+                    p.oldstatus = p.status;
+                    p.status = PLAT_IN_STASIS;
+                    p.paused = true;
+                }
             }
         }
         i += 1;

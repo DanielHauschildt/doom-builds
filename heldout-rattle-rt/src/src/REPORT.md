@@ -71,6 +71,261 @@ Both random sequences of the game (`World::p_random` for play, `World::m_random`
 values, so both are covered. `src/fixed/proofs/Examples.antt` checks the spec's worked examples against the
 definitions. Mutation check: 19 planted bugs, each one made a proof fail.
 
+## 2a. Second phase: what more is proved
+
+Everything in this section is checked by `bazel build` of the crates named, with the same rules as
+before: no `proved = False`, no unproved modules, no axioms, outside the SDL platform layer
+(`src/sdl`, which is not a Bazel target). The behaviour is unchanged. The traces of the 8
+recordings have md5 `1aa16105502c9a28c9e9411f96332d23` after every merge. Three more checks are
+byte-identical with the first phase's build:
+- the demo pictures and the scripted menu and intermission pictures;
+- the sound channels after every tic (`build/script -sndtrace`, all 8 recordings);
+- saves and `-record` output.
+
+### Determinism (spec 01 §3)
+
+Every crate has an allowance table (`src/*/specs/Allows.antt`). It says what each function may
+do, and the prover checks every function against it, including everything it calls.
+
+| Crate | Allowance |
+|---|---|
+| `fixed`, `info`, `sound`, `ui`, `render` | `allocations` for everything: no system call, so no file, terminal or clock access |
+| `game` | `allocations`, except `wad::Wad::add_file` (reads a game file at start-up) |
+| `engine` | `allocations`, except the start-up (`startup`, `config`, `args::Args::new`, `Engine::start`, `hooks::startup_systems`) and the module `io` |
+
+The game logic does no input or output and reads no clock:
+- **`Engine::tic`** (`src/engine/src/run.rt`) has the explicit contract
+  `limited_to (λ _ _. all_but system_calls)`. The tic runs from the engine's state and the commands
+  to the next state, and it neither makes nor reaches a system call.
+- **File work** that used to happen inside the tic now waits in a queue (`src/engine/src/io.rt`) and
+  is done by `Engine::io_after` between tics. This covers saving, ending a recording, screenshots and
+  reading the save slot names. Loading a saved game is read by `io_before_tic` before the tic that
+  loads it.
+- **Fatal errors** found inside the game crate (`w.fatal`) are reported by the tic as its result.
+- **Recordings** are read in full at start-up. So demo playback depends only on the game files
+  and the recording.
+
+### Termination
+
+`#![total]` (no panic, ends, no IO) is the crate-wide default in `fixed`, `info`, `sound`,
+`game`, `ui` and `render`. There are two exceptions. `fixed::fixed_div` is `#[partial]` because it panics in the spec's
+fatal case. `wad::Wad::add_file` is `#[partial]` because it reads a file at start-up. Nothing in the tic or the drawing calls it; they use `fdiv`, which never
+fails.
+
+`engine` is `#![total]` too. That makes `Engine::tic` (one tic, chapter 01 §3) total, and so is
+`Engine::display` (one picture: game view, status bar, menus, automap, melt) with everything it
+calls. The only partial functions are the ones that touch files or the system and run outside the
+tic and the picture:
+- `io.rt`: `write_file`, `read_file`, `exists`, `io_before_tic`, `io_after`, `run_tic` and
+  `handle_event`;
+- start-up: `startup::*` (finding and identifying the game files, applying patches);
+- the settings: `config::Settings::load`/`save`;
+- the arguments: `args::Args::new`;
+- `Engine::start` and `hooks::startup_systems`.
+
+How termination is shown:
+- **Loops with a measure:** about 250 loops, listed in `src/*/proofs/Invariants.antt`. The measure
+  is usually `n − i` or `length v − i`.
+- **Step bounds:** loops whose end is hard to show, such as linked lists that could form a cycle in
+  a broken state, block-map walks, the thinker list, the 0-tic state chains, border tiles and
+  span-making. They became `for _step in 0..BOUND { if !cond { break } … }` with the bound
+  `usize::MAX`, 100001 (state chains) or the cap of the original guard counter.
+- **Recursion:** in game it takes a `depth` argument that decreases on every call. These are
+  monster actions → damage → death → state change, line crossing → teleport, sound flood,
+  sight through the BSP, and others. The depth starts at 1 000 000 (`MAXDEPTH`).
+  `render_bsp_node` gets `nodes.len() + 1`.
+- **Function pointers inside call cycles** (thinker and line-crossing callbacks) became enums
+  with a `match`.
+
+Behaviour that differs from the first phase only in pathological cases (never in the 8
+recordings or any test):
+
+| Case | Now | Before |
+|---|---|---|
+| Recursion deeper than 1 000 000, or a BSP tree with a cycle | stops | stack overflow |
+| A loop past its step bound (2⁶⁴ steps; a 0-tic state chain past 100001 states) | ends | ran forever |
+| F12 with no player in the game and `consoleplayer ≥ 4` | the view stays | hang |
+| A broken index into a table (line, vertex, sector, node, object) | spare value (`w.spare_*`, the made-up sector, side 0 = front) | panic |
+| Sound and music errors, and the cheat code with a bad music number | reported at the end of the tic as a fatal error with the same message | panic at once |
+| `i32::MIN ÷ 0` in the renderer and automap | `i32::MIN` (the spec's sign rule) | panic |
+
+### File formats (spec 03, 12)
+
+**WAD files (03)** — `src/game/specs/Wad.antt`, proofs `src/game/proofs/Wad*.antt`. The spec's
+definitions are functions of the file's bytes `d`:
+- `byte`, `u16`, `s16`, `u32`, `s32`, `bytes8`: lowest byte first;
+- the header: `identification`, `lump_count`, `directory_offset`, `fault`;
+- `entry d i`, the 16-byte entry at directory offset + 16·i, and `directory d`, which has
+  `lump_count` entries;
+- `lump_data d offset size = take size (drop offset d)`;
+- `lumps d file`, the directory mapped to lumps;
+- `name_key`, `IsLastNamed`, `NoneNamed` (03 §1.3).
+
+| Function | Contract |
+|---|---|
+| `rd_u8`, `rd_u16`, `rd_s16`, `rd_s32`, `rd_bytes8` (and `_at`) | equal to the spec's numbers at that offset (exactly, with wrapping offsets; and equal to `u16`/`s16`/… while the offset is below 2⁶⁴) |
+| `nat_of` | negative offsets and sizes count as 0; result < 2³¹ |
+| `lump_bytes` | result = `lump_data d pos size`. Every lump access is inside the file by construction: `take`/`drop` of the file's bytes, and the indexing is proved in range |
+| `read_wad_lumps` | `fault`: the error is exactly the spec's (`BadId`, or `TooManyLumps` for a PWAD with more than 4046 lumps); `read`: without error, the lump list grows by exactly `lumps d file`, the directory of 03 §1.1 in order; `refused`: with an error it is unchanged |
+| `name8`, `name_key8` | the name's key (capitals, up to the first zero byte, at most 8) |
+| `Wad::check_num_for_name`, `find8` | `hit`: the result is the last lump with that key; `miss`: none has it |
+| `level.rt` | total; map lumps found by name (`map_name` by match) |
+
+Two spec differences are kept, documented in `Wad.antt`. A lump that runs past the end of the
+file is cut off, where 03 calls it fatal; no Freedoom file has one. A negative offset or size
+counts as 0.
+
+**Recordings (12 §1–2)** — `src/engine/specs/Demo.antt`, proofs `src/engine/proofs/Demo.antt`. The
+code's `encode_header`, `decode_header`, `encode_cmd`, `decode_cmd`, `next_cmd`, `apply_cmd`,
+`demo_cmd_of`, `turn_byte` and `turn_value` are proved equal to the spec functions, and recording
+and playback use them.
+
+| Theorem | Statement |
+|---|---|
+| `cmd_roundtrip` | a command whose values fit its bytes reads back unchanged |
+| `header_long` / `decode_long` | a header with version > 4 reads back as itself, 13 bytes consumed, whatever follows |
+| `decode_long_by_1_2` | the same when read by a version-109 game |
+| `header_short` / `decode_short` | the short header (version 0, skill ≤ 4) reads back, 7 bytes |
+| `recording_roundtrip` | `decode_recording v (encode_recording h cs ++ rest) ≡ Ok (h, cs)` for a fitting header and recordable commands (forward ≠ −128, the end mark) |
+| `recording_roundtrip_1_2` | the same, read by version 109 |
+| `recording_without_mark` | a file with no end mark still reads back all its commands |
+| `turn_exact`, `turn_rounded`, `recorder_goes_on_with` | the stored turn is the turn rounded to the nearest 256, and the recorder plays on with exactly the command that the file will give back |
+
+**Saved games (12 §5)** — `src/engine/specs/Saveg.antt`. The saved state is a pure `SavedGame`
+value: header, players, sectors, sides, lines, objects and movers. The proofs are in
+`src/engine/proofs/{Saveg,DecodeSteps,SavegCode,Lists,Snapshot}.antt`.
+
+| Theorem | Statement |
+|---|---|
+| `decode_encode` | `wf s → decode (encode s) (layout_of s) ≡ Ok s`: loading what was saved gives back the stored state |
+| `back_32`, `back_16`, `back_u32`, `back_bool` | each number reads back from its bytes |
+| `sector_back`, `side_back`, `line_back`, `player_back`, `mobj_back`, `mover_back`, `opt_back` | each record reads back, and the reader continues on the rest |
+| `sectors_back`, `lines_back`, `mobjs_back`, `movers_back` | whole lists, with end marks and alignment padding |
+| the code's writers and readers | each `put_*` and `get_*`, and `encode` and `decode`, equal the spec functions |
+| `Engine::snapshot` | the result is well-formed (`wf`) |
+| `Engine::archive` | the bytes written are `encode s` for some `s` with `decode … ≡ Ok s` |
+
+`wf s` holds when:
+- the description has 24 bytes and there are 4 player slots;
+- every field fits its width;
+- the level time is below 2²⁴;
+- the counts are below the loop limit.
+
+On the loading side:
+- `Engine::layout` is proved to equal `level_layout` of the loaded level.
+- `Engine::read_for_level` (`read_back`, proved in `src/engine/proofs/Restore.antt`): for every
+  well-formed `s`, if the bytes are `encode s` and the freshly loaded level has the saved level's
+  layout, the result is `Ok s`. `unarchive` is `read_for_level` followed by `restore`.
+- `restore_values` proves the level clock and the stored player values of 12 §5.2. It does the
+  same for sectors (heights × 65536, flats, light, special, tag) and lines (flags, special, tag).
+- `mobj_of` proves an object's stored values (12 §5.4).
+
+### Geometry and maths (spec 02, 05)
+
+The definitions are in `src/fixed/specs/{Lib,Angles,AngleTables}.antt` and
+`src/game/specs/Geometry.antt`, written in the spec's terms. `AngleTables.antt` is generated from
+the spec's data files by `tools/gen_angle_tables.py`.
+
+| Function | Contract (spec) |
+|---|---|
+| `fixed_mul`, `fixed_div_checked`, `fixed_div`, `slope_div`, `approx_distance`, `low32`, `Rng::*` | as in §2 above (02 §2, §3, §5, §6, §9) |
+| `finesine`, `finecosine`, `finetangent`, `tantoangle` | the table entries of 02 §4; cosine is sine + 2048; tangent read past its end continues into the sine table |
+| `fine_index`, `sin_angle`, `cos_angle` | angle ÷ 2¹⁹, and the sine and cosine of an angle |
+| `point_to_angle`, `point_to_angle2` | `direction_angle` / `angle_between` of 02 §5 (octants, partial angle from the arctangent table, wrapping differences) |
+| `fdiv` | the quotient ⊘ of 05 §0.1, which never fails |
+| `p_point_on_line_side` | `line_back` of 05 §1.1: the vertical and horizontal table, otherwise the whole-unit products |
+| `p_point_on_divline_side` | `divline_back` of 05 §1.2: the sign shortcut when an odd number of the four values is negative, otherwise the ÷256 products |
+| `r_point_on_side` | `node_back` of 05 §1.3, the side of a partition line |
+| `p_box_on_line_side` | `box_side` of 05 §3.3, by slope type, with −1 when the corners differ |
+| `p_intercept_vector` | `crossing_fraction` of 05 §1.4, and 0 when the divisor is 0 |
+| `p_line_opening` | 05 §1.5: top = the lower ceiling, bottom = the higher floor, lowest floor, range (wrapping); no back side gives range 0 |
+| `r_point_in_subsector` | `point_subsector` / `bsp_walk` of 05 §1.3 and 03 §2.7: start at the last node, take the front child when in front, stop at a child with bit 32768 set. 0 for a map without nodes |
+
+`src/fixed/proofs/Examples.antt`, `AngleExamples.antt` and `src/game/proofs/GeometryExamples.antt`
+check the spec's worked examples against the definitions. Mutation checks caught 14 of 14 planted
+bugs in fixed and 18 of 19 in geometry; the one missed bug changes a value the contract leaves
+open.
+
+### Rules from the data tables (spec 04, 07)
+
+The definitions are in `src/game/specs/{States,Items}.antt`; proofs are in
+`src/game/proofs/{States,StatesAnswers,Items,ItemsAnswers}.antt`.
+
+| Function | Contract (spec, table) |
+|---|---|
+| `enter_state` | the object takes state s, with tics, sprite and frame from `states[s]` (04 §2, states.json after the patch) |
+| `p_set_mobj_state` | `removed`: false means the object is removed. `settled`: true means its duration isn't 0. `chain`: if the chain of 0-tic states from s has no actions and ends within 100001 states at r, the result is r ≠ 0 and the object entered r; reaching state 0 removes it |
+| `animate` (`p_mobj_thinker` step 3) | tics −1 never change. Otherwise tics go down by 1, and at 0 the object moves to `states[state].next` through its 0-tic chain (04 §4) |
+| `p_set_psprite` | weapon pictures, the same for a chain without actions: state 0 clears the picture; offsets are set when the x offset ≠ 0 (07 §1.1) |
+| `p_give_ammo` | refused for "none" and at the maximum; amount = loads × one load (half a load when 0 loads), doubled on skills 0 and 4, capped at `maxammo`; the next-weapon rule only when the player had none (07 §0.2, §4.1) |
+| `p_give_weapon`, `give_net_weapon` | network placed weapons: flash +6, owned, 5 or 2 loads. Otherwise 1 load if dropped, else 2; a new weapon becomes the pending one (07 §4.2, weapons.json) |
+| `p_give_body`, `p_give_armor` | health up to 100; armor of class c is refused at ≥ 100·c points, otherwise sets class c and 100·c points (07 §4.3) |
+| `bonus_health_to`, `armor_bonus_to`, `mega_health_to`, `backpack_to` | bonuses up to 200 (armor class 0 → 1); megasphere 200; the backpack doubles the maximums once (07 §5.2) |
+| `roll_of`, `missile_damage_of`, `fist_damage_of`, `saw_damage_of`, `bullet_damage_of` | for a random draw d: (d mod s + 1)·k. Missiles 1–8 × the type's damage (things.json), fist 1–10 × 2 (×10 with berserk), chainsaw 1–10 × 2, bullets 1–5 × 3. Weapons, missile hits and every monster attack use these |
+| `push_strength_of` | damage × 819200 ÷ mass, cut toward zero; 0 for mass 0 (07 §6.1) |
+| `hurt_player` | armor takes ⌊1/3⌋ (class 1) or ⌊1/2⌋ (class 2), at most its points, and class 0 when used up; health not below 0; the red flash is capped at 100 (07 §6.2 steps 3–6) |
+
+Mutation check: 49 of 50 planted bugs were refused. The one missed bug differs only after an
+action has run, and actions are abstract in the contract.
+
+### Chapter 08 movers: model and refinement (stretch)
+
+`src/game/specs/Movers.antt` is a model of the sector movers, written from chapter 08. The proofs
+are in `src/game/proofs/{Movers,MoversExamples}.antt`.
+
+| Model | Rule |
+|---|---|
+| `plane_after`, `plane_result`, `moved_heights`, `moved_result` | the plane step (08 §5.1): move by speed toward the goal and stop on it (`beyond`, wrapping); when squeezed, the new height stays only as 08 says (`blocked_stays`); result moved, blocked or arrived |
+| `door_next`, `door_heights`, `door_sound` | doors (08 §5.3): opening, waiting, closing; close-in-30 and raise-in-5-min; a closing door that is blocked opens again |
+| `plat_next`, `plat_heights`, `plat_sound_1/2` | lifts (08 §8.2): up, down, waiting and stopped; which types end (version-1.2 rule); stnmov every 8th tic, pstart and pstop |
+| `floor_next`, `floor_heights`, `floor_sound_1/2`, `floor_gives` | floors (08 §6.1): end on arrival; types 11 (up) and 6 (down) hand over the special and the flat |
+| `ceiling_next`, `ceiling_heights`, `ceiling_sound_1/2` | ceilings (08 §7.2): crushers reverse, a blocked crusher slows to 1/8, an unlisted ceiling never ends |
+
+The refinement theorems are contracts on the code. The oracle `stuck` is the answer of the
+chapter-05 squeeze test (`p_change_sector`).
+- **`floor::move_plane`:** the sector's new heights and the result equal `moved_heights` and
+  `moved_result`. `spec::t_move_plane` calls it.
+- **`door_turn`, `plat_turn`, `floor_turn`, `ceiling_turn`:** each is one tic of a mover. The
+  mover record afterwards equals `*_next`, the sector heights equal `*_heights`, and the sounds
+  equal `*_sound`. A finished mover detaches from its sector, and a bad mover number changes
+  nothing. For floors, the special and the flat are handed over as `floor_gives` says. The
+  thinkers `t_vertical_door`, `t_plat_raise`, `t_move_floor` and `t_move_ceiling` call these and
+  then play the returned sounds.
+
+`MoversExamples.antt` proves the consequences that chapter 08 draws itself (§5.1, §6.3, §13
+#4–5). Mutation check: 25 of 27 planted bugs were refused. The two that passed change only the
+crushing value passed to the squeeze test, which the model treats as an oracle.
+
+### What is still unproved, and why
+
+- **The SDL platform layer** (`src/sdl`: window, keyboard, audio output) is outside the proofs
+  by the task. The development tools (`src/script`, `src/test*`) are not part of the product.
+- **Monster behaviour** (`enemy.rt`), **collision and movement** (`p_try_move`, `p_change_sector`)
+  **and sight**: they are proved free of panics, overflow and endless loops, and their helpers have
+  functional contracts. The functions themselves have no functional contracts. Their spec is the
+  whole of chapters 05 and 06, a model about the size of the code, and the 8 recordings check them
+  against the other engines.
+- **The random draws**: `Rng::next` has its contract, but `World::p_random` is not tied to it at
+  each call site. So the damage dice are stated per draw value, not per call.
+- **Object state chains with actions**: actions can do anything to the object, so the state
+  contract covers chains without actions and only `removed` and `settled` otherwise.
+- **Damage** (`p_damage_mobj`): only the push strength and the player's armor and health part
+  are covered. Monster pain and death, the BFG spray and keys and powers are not.
+- **Movers**: what the squeeze test does to objects (crushing damage) stays an oracle. Starting
+  movers (`ev_do_*`), building stairs, the donut, and pausing and resuming are not modeled. The
+  mover theorems hold "if the mover's entry still exists", because no contract says that
+  `p_change_sector` keeps the mover lists.
+- **Loading a saved game**: three gaps remain.
+  - Every stage of `restore` is proved, but not the state after the last one. Linking the objects
+    into the map calls `p_set_thing_position` and `p_remove_mobj`, which have no contract saying
+    what they leave alone.
+  - Side values are left out: a side shared by several lines gets the last line's values (12 §6.2).
+  - The object's player number is left out: the stored value minus 1 wraps.
+  - The saved level's layout and the loaded one agree only if the same map is loaded. That depends
+    on the game files, so it is a hypothesis of `read_back`.
+- **The recording loop** is tied to the format theorems through the code functions' contracts,
+  without a theorem over a whole playback.
+
 ## 3. How it was tested
 
 - **All recordings of both IWADs play to their end** with `-timedemo` and `-nodraw`, through the proved binary

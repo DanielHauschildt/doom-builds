@@ -1,0 +1,53 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Angles ⦃this_target : ThisTarget⦄ where
+
+-- Answers to the goals of the angle table lookups (spec 02 §4): the code's tables are those of
+-- the spec's data files.
+
+from Rattle.fixed.crate.needs use finesine-returns-goal, finetangent-returns-goal, tantoangle-returns-goal
+from Rattle.fixed.specs.AngleTables use arctangent_values, sine_values, tangent_values
+from RattleIntegers.Integer use pos
+from native.List use get_elem?, get_or, length
+from Prim.Native.Nat use ℕ, ◌≤◌
+from Rattle.fixed.crate.proofs.Tables use get_or_of_elem, get_or_past
+from std.Logic use inl, inr
+from std.Option use some
+from std.Path use ◌≡◌
+
+pub finesine-returns {𝓁} : finesine-returns-goal {𝓁}
+finesine-returns known =
+    elim known.match-get.branch [
+        inl way ↦
+          let h : get_elem? sine_values known.args.i ≡ some way.in-Some.field-0.now =
+            grind only (known.get.ensures.value, way.in-Some.is) in
+          grind only (way.value-is, get_or_of_elem sine_values known.args.i (pos 0) _ h)
+      | inr way ↦
+          let past : length sine_values ≤ known.args.i = grind only (known.get.ensures.value, way.in-None.is) in
+          grind only (way.value-is, get_or_past sine_values known.args.i (pos 0) past) ]
+
+pub finetangent-returns {𝓁} : finetangent-returns-goal {𝓁}
+finetangent-returns known =
+    elim known.if-i-lt4096.branch [
+        inl outer ↦ elim outer.match-get.branch [
+            inl way ↦
+              let h : get_elem? tangent_values known.args.i ≡ some way.in-Some.field-0.now =
+                grind only (outer.get.ensures.value, way.in-Some.is) in
+              grind only (outer.if-i-lt4096.is, outer.value-is, way.value-is,
+                get_or_of_elem tangent_values known.args.i (pos 0) _ h)
+          | inr way ↦
+              let past : length tangent_values ≤ known.args.i =
+                grind only (outer.get.ensures.value, way.in-None.is) in
+              grind only (outer.if-i-lt4096.is, outer.value-is, way.value-is,
+                get_or_past tangent_values known.args.i (pos 0) past) ]
+      | inr outer ↦ grind only (outer.if-i-lt4096.is, outer.value-is, outer.finesine.ensures.value) ]
+
+pub tantoangle-returns {𝓁} : tantoangle-returns-goal {𝓁}
+tantoangle-returns known =
+    elim known.match-get.branch [
+        inl way ↦
+          let h : get_elem? arctangent_values known.args.i ≡ some way.in-Some.field-0.now =
+            grind only (known.get.ensures.value, way.in-Some.is) in
+          grind only (way.value-is, get_or_of_elem arctangent_values known.args.i 0 _ h)
+      | inr way ↦
+          let past : length arctangent_values ≤ known.args.i = grind only (known.get.ensures.value, way.in-None.is) in
+          grind only (way.value-is, get_or_past arctangent_values known.args.i 0 past) ]

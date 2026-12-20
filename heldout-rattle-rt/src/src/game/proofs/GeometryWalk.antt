@@ -1,0 +1,74 @@
+from RattleGenerated.Prelude use ThisTarget
+mod GeometryWalk ⦃this_target : ThisTarget⦄ where
+
+-- Answers to the goals of r_point_in_subsector (spec 05 §1.3, 03 §2.7): the code follows the
+-- walk of `bsp_walk` one step per turn of its loop.
+
+from RattleLanguage.Target use address_space
+from Prim.Native.Nat use ℕ, ◌%◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.game.crate.needs use
+    maputl-r_point_in_subsector-loop-step-preserved-goal,
+    maputl-r_point_in_subsector-returns-clause-walked-goal
+from Rattle.game.crate.proofs.Geometry use clear_subsector_bit, get_or_of_elem, walk_at_missing, walk_at_split, walk_at_subsector, walk_took_a_step
+from Rattle.game.specs.Geometry use bsp_walk, is_subsector, node_back
+from native.Bits use bit_and-two-pow, test_bit_def
+from native.List use get_elem?, get_elem?-eq-none, get_or, length
+from std.Option use none, some
+from std.Bool use cond, false, true
+from std.Logic use inl, inr
+from std.Path use ap, sym, ◌∙◌, ◌≡◌
+
+pub maputl-r_point_in_subsector-loop-step-preserved {𝓁} : maputl-r_point_in_subsector-loop-step-preserved-goal {𝓁}
+maputl-r_point_in_subsector-loop-step-preserved known f s h =
+    let inv = known.loop-step.invariant f s h in
+    let n = known.loop-step.nodenum in
+    let node = known.in-Some.field-0.now in
+    let nodes = known.args.w.now.nodes in
+    let at : get_elem? nodes n ≡ some node = grind only (known.deref.ensures.value, known.get.ensures.value, known.in-Some.is) in
+    let sub : is_subsector n ≡ false =
+      grind only (known.if-nodenum-ne0.is, bit_and-two-pow 15 n, test_bit_def n 15) in
+    let next = walk_at_split (f - known.loop-step.step) nodes known.args.x known.args.y n s node sub at inv.1 in
+    let child : known.if-side-eq0.value
+        ≡ get_or node.children (cond (node_back known.args.x known.args.y node.x node.y node.dx node.dy) 1 0) 0 =
+      elim known.if-side-eq0.branch [
+          inl way ↦ grind only (known.r_point_on_side-side.ensures.value, way.if-side-eq0.is, way.value-is,
+              get_or_of_elem _ 0 0 _ way.element-node-children.is)
+        | inr way ↦ grind only (known.r_point_on_side-side.ensures.value, way.if-side-eq0.is, way.value-is,
+              get_or_of_elem _ 1 0 _ way.element-node-children.is) ] in
+    let more = walk_took_a_step _ nodes known.args.x known.args.y
+      (get_or node.children (cond (node_back known.args.x known.args.y node.x node.y node.dx node.dy) 1 0) 0) s next in
+    let stepped : (known.loop-step.step + 1) % 2 ^ 64 ≡ known.loop-step.step + 1 = omega (known.loop-step-test.is) in
+    let ek : (known.loop-step.step + 1) % address_space known.target ≡ known.loop-step.step + 1 =
+      ap (λ m. (known.loop-step.step + 1) % m) known.wide_words.address_space ∙ stepped in
+    let left : f - (known.loop-step.step + 1) % address_space known.target ≡ f - known.loop-step.step - 1 = omega (ek) in
+    (omega (ek, inv.0, more),
+      ap (λ j. bsp_walk j nodes known.args.x known.args.y known.if-side-eq0.value) left
+        ∙ ap (λ c. bsp_walk (f - known.loop-step.step - 1) nodes known.args.x known.args.y c) child ∙ next)
+
+pub maputl-r_point_in_subsector-returns-clause-walked {𝓁} : maputl-r_point_in_subsector-returns-clause-walked-goal {𝓁}
+maputl-r_point_in_subsector-returns-clause-walked known steps s few bounded found =
+    let nodes = known.args.w.now.nodes in
+    let n = known.loop-step.nodenum in
+    let root : known.if-count-lt4294967296.last ≡ length nodes - 1 =
+      elim known.if-count-lt4294967296.branch [
+          inl way ↦ omega (way.last.is, way.last-is, known.len-count.ensures.value)
+        | inr way ↦ absurd (omega (way.if-count-lt4294967296.is, known.len-count.ensures.value, few)) ] in
+    let walked : bsp_walk steps nodes known.args.x known.args.y known.if-count-lt4294967296.last ≡ some s =
+      grind only (found, root, known.if-count-eq0.is, known.len-count.ensures.value) in
+    let inv = known.loop-step.invariant steps s walked in
+    elim known.after-loop-step.branch [
+        inl way ↦
+          let sub : is_subsector n ≡ true =
+            grind only (way.if-nodenum-ne0.is, bit_and-two-pow 15 n, test_bit_def n 15) in
+          let ends = walk_at_subsector _ nodes known.args.x known.args.y n s sub inv.1 in
+          clear_subsector_bit n known.ranges-loop-step.nodenum sub ∙ sym ends
+      | inr way ↦ elim way [
+            inl stop ↦
+              let sub : is_subsector n ≡ false =
+                grind only (stop.if-nodenum-ne0.is, bit_and-two-pow 15 n, test_bit_def n 15) in
+              let g = rw stop.in-None.is at stop.get.ensures.value in
+              let past : length stop.deref.result.now ≤ n = omega (g) in
+              let missing : get_elem? nodes n ≡ none =
+                grind only (stop.deref.ensures.value, get_elem?-eq-none stop.deref.result.now past) in
+              absurd (walk_at_missing _ nodes known.args.x known.args.y n s sub missing inv.1)
+          | inr ended ↦ absurd (omega (ended.loop-step-test.is, inv.0, bounded)) ] ]

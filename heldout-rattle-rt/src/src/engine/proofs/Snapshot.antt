@@ -1,0 +1,28 @@
+-- Facts about lists, for `Engine::snapshot`: what holds of every item.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌
+from RattleGenerated.Prelude use List, None, Option, Some, [], ⊤, ◌++◌, ◌∷◌
+from RattleIntegers.Integer use ℤ
+from Rattle.engine.specs.Saveg use All, F32
+from native.List use get_elem?, set
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+pub all_at : {A : Type 0} (Q P : A → Type 0) (xs : List A)
+    → ((i : ℕ) (x : A) → get_elem? xs i ≡ Some x → Q x) → ((x : A) → Q x → P x) → All P xs
+all_at Q P [] h c = tt
+all_at Q P (x ∷ xs) h c = (c x (h 0 x refl), all_at Q P xs (λ i y e. h (suc i) y e) c)
+
+pub all_snoc : {A : Type 0} (P : A → Type 0) (xs : List A) (x : A) → All P xs → P x → All P (xs ++ (x ∷ []))
+all_snoc P [] x a p = (p, tt)
+all_snoc P (y ∷ ys) x a p = (a.0, all_snoc P ys x a.1 p)
+
+pub all_set : {A : Type 0} (P : A → Type 0) (xs : List A) (k : ℕ) (x : A) → All P xs → P x → All P (set xs k x)
+unfolding set
+all_set P [] k x a p = tt
+all_set P (y ∷ ys) zero x a p = (p, a.1)
+all_set P (y ∷ ys) (suc k) x a p = (a.0, all_set P ys k x a.1 p)
+
+pub all_get : {A : Type 0} (P : A → Type 0) (xs : List A) (k : ℕ) (x : A) → All P xs → get_elem? xs k ≡ Some x → P x
+all_get P [] k x a e = absurd cc
+all_get P (y ∷ ys) zero x a e = subst P (cc) a.0
+all_get P (y ∷ ys) (suc k) x a e = all_get P ys k x a.1 e

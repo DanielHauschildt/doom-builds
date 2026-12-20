@@ -1,0 +1,246 @@
+-- Round trips of the recording format (spec 12 §1–§3).
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from RattleIntegers.Integer use floor_div, modulo, negsuc, pos, ℤ, ◌+ℤ◌, ◌*ℤ◌
+from Rattle.core.specs.Numbers.Int use Fits, signed, unsigned
+from Rattle.engine.crate.proofs.Bytes use
+    mod16_mod8, signed16_unsigned16, signed8_unsigned8, unsigned16_signed16, unsigned8_signed8
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], cond, eqb, false, leb, length, ltb, not,
+    true, ⊤, ◌&&◌, ◌||◌, ◌++◌, ◌∷◌, ◌≢◌
+from Rattle.engine.specs.Demo use
+    CmdFits, HeaderFits, decode_cmd, decode_header, encode_cmd, encode_header, flag, long_header,
+    nonzero, ingame_bytes, ingame_at, as_short, short_header, Recordable, AllRecordable, next_cmd,
+    read_cmds, encode_cmds, encode_recording, decode_recording, turn_byte, turn_value, rounded_turn,
+    demo_cmd_of, apply_cmd
+from native.List use get_or, get_or-append_right, length-append
+from native.Bool use eqb-eq-false_iff
+from native.Decide use dec_le
+from std.List use append-nil, append_assoc
+from Rattle.engine.types use demo-DemoCmd, demo-DemoHeader
+from Rattle.game.types use world-TicCmd
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+-- §1.2: a command that fits comes back as it was stored.
+pub cmd_roundtrip : (c : demo-DemoCmd) → CmdFits c → decode_cmd (encode_cmd c) ≡ c
+cmd_roundtrip c f = rw (signed8_unsigned8 c.forward f.0, signed8_unsigned8 c.side f.1) refl
+
+
+pub nonzero_flag : (b : Bool) → nonzero (flag b) ≡ b
+nonzero_flag true = refl
+nonzero_flag false = refl
+
+-- A list of length 4 is its 4 elements.
+pub four : {A : Type 0} (g : List A) → length g ≡ 4 → (a b c e : A) × (g ≡ a ∷ b ∷ c ∷ e ∷ [])
+four [] n = absurd (omega n)
+four (a ∷ []) n = absurd (omega n)
+four (a ∷ b ∷ []) n = absurd (omega n)
+four (a ∷ b ∷ c ∷ []) n = absurd (omega n)
+four (a ∷ b ∷ c ∷ e ∷ []) n = (a, b, c, e, refl)
+four (a ∷ b ∷ c ∷ e ∷ x ∷ more) n = absurd (omega n)
+
+pub header_long : (h : demo-DemoHeader) (rest : List ℕ) → HeaderFits h → 4 < h.version
+    → long_header (encode_header h ++ rest) ≡ h
+header_long h rest f v =
+  let q : eqb h.version 0 ≡ false = grind in
+  let pieces = four h.playeringame f.6 in
+  let cp : h.consoleplayer % 4 ≡ h.consoleplayer = omega f.5 in
+  rw (q, pieces.4, cp, nonzero_flag h.respawn, nonzero_flag h.fast, nonzero_flag h.nomonsters,
+    nonzero_flag pieces.0, nonzero_flag pieces.1, nonzero_flag pieces.2, nonzero_flag pieces.3) refl
+
+-- §1.1, §1.4: a game reads back its own header.
+pub decode_long : (h : demo-DemoHeader) (rest : List ℕ) → HeaderFits h → 4 < h.version
+    → decode_header h.version (encode_header h ++ rest) ≡ Ok (h, 13)
+decode_long h rest f v =
+  let q : eqb h.version 0 ≡ false = grind in
+  let l4 : leb h.version 4 ≡ false = grind in
+  let t4 : ltb 4 h.version ≡ true = grind in
+  let vv : eqb h.version h.version ≡ true = grind in
+  rw (header_long h rest f v, q, l4, t4, vv) refl
+
+-- Chapter 16: 1.2 also reads the header of version 109.
+pub decode_long_by_1_2 : (h : demo-DemoHeader) (rest : List ℕ) → HeaderFits h → h.version ≡ 109
+    → decode_header 0 (encode_header h ++ rest) ≡ Ok (h, 13)
+decode_long_by_1_2 h rest f v =
+  let q : eqb h.version 0 ≡ false = grind in
+  let l4 : leb h.version 4 ≡ false = grind in
+  let t4 : ltb 4 h.version ≡ true = grind in
+  let v0 : eqb h.version 109 ≡ true = grind in
+  rw (header_long h rest f (omega v), q, l4, t4, v0, q) refl
+
+-- The short header of 1.2 gives back skill, episode, map and the players; the rest is "no" and
+-- player 0.
+pub header_short : (h : demo-DemoHeader) (rest : List ℕ) → HeaderFits h → h.version ≡ 0
+    → short_header (encode_header h ++ rest) ≡ as_short h
+header_short h rest f v =
+  let q : eqb h.version 0 ≡ true = grind in
+  let pieces = four h.playeringame f.6 in
+  rw (q, pieces.4, v,
+    nonzero_flag pieces.0, nonzero_flag pieces.1, nonzero_flag pieces.2, nonzero_flag pieces.3) refl
+
+pub decode_short : (h : demo-DemoHeader) (rest : List ℕ) → HeaderFits h → h.version ≡ 0
+    → h.skill ≤ 4 → decode_header 0 (encode_header h ++ rest) ≡ Ok (as_short h, 7)
+decode_short h rest f v s =
+  let q : eqb h.version 0 ≡ true = grind in
+  let l4 : leb h.skill 4 ≡ true = grind in
+  rw (header_short h rest f v, q, l4) refl
+
+-- ---- §1.2, §1.3, §3.2: commands one after the other
+
+-- A byte at an offset inside the second of two lists.
+pub at_off : (pre t : List ℕ) (n k : ℕ) → n ≡ length pre + k → get_or (pre ++ t) n 0 ≡ get_or t k 0
+at_off pre t n k e = get_or-append_right pre t 0 n (omega e) ∙ ap (λ m. get_or t m 0) (omega e)
+
+-- A command that the recorder writes doesn't start with the end mark.
+pub not_end_mark : (c : demo-DemoCmd) → Recordable c → eqb (unsigned 8 c.forward) 128 ≡ false
+not_end_mark c r =
+  (eqb-eq-false_iff (unsigned 8 c.forward) 128).1
+    (λ e. r.1 (sym (signed8_unsigned8 c.forward r.0.0) ∙ ap (signed 8) e))
+
+-- The playback reads a stored command back, and goes on 4 bytes later.
+pub next_at : (pre more : List ℕ) (c : demo-DemoCmd) → Recordable c
+    → next_cmd (pre ++ (encode_cmd c ++ more)) (length pre) ≡ Some (c, length pre + 4)
+next_at pre more c r =
+  let t = encode_cmd c ++ more in
+  let a0 = at_off pre t (length pre) 0 (omega) in
+  let a1 = at_off pre t (length pre + 1) 1 refl in
+  let a2 = at_off pre t (length pre + 2) 2 refl in
+  let a3 = at_off pre t (length pre + 3) 3 refl in
+  let len : leb (length (pre ++ t)) (length pre) ≡ false = grind (length-append pre t) in
+  rw (a0, a1, a2, a3, not_end_mark c r, len, cmd_roundtrip c r.0) refl
+
+-- Reading on from a command: the commands come back in order, until the reader stops at `tail`.
+pub read_all : (cs : List demo-DemoCmd) (pre tail : List ℕ) (fuel : ℕ)
+    → AllRecordable cs → length cs < fuel
+    → ((q : List ℕ) → next_cmd (q ++ tail) (length q) ≡ None)
+    → read_cmds fuel (pre ++ (encode_cmds cs ++ tail)) (length pre) ≡ cs
+read_all [] pre tail zero r l stop = absurd (omega l)
+read_all [] pre tail (suc f) r l stop = rw (stop pre) refl
+read_all (c ∷ cs) pre tail zero r l stop = absurd (omega l)
+read_all (c ∷ cs) pre tail (suc f) r l stop =
+  let y = encode_cmds cs ++ tail in
+  let ih = read_all cs (pre ++ encode_cmd c) tail f r.1 (omega l) stop in
+  let len : length (pre ++ encode_cmd c) ≡ length pre + 4 = length-append pre (encode_cmd c) in
+  let ih2 : read_cmds f (pre ++ (encode_cmd c ++ y)) (length pre + 4) ≡ cs =
+    rw (sym (append_assoc pre (encode_cmd c) y), sym len) ih in
+  rw (next_at pre y c r.0, ih2) refl
+
+-- §1.3: the end mark stops the reader.
+pub stops_at_mark : (more q : List ℕ) → next_cmd (q ++ (128 ∷ more)) (length q) ≡ None
+stops_at_mark more q = rw (at_off q (128 ∷ more) (length q) 0 omega) refl
+
+pub or_true : (b : Bool) → (b || true) ≡ true
+or_true true = refl
+or_true false = refl
+
+-- §1.3: so does the end of the file.
+pub stops_at_end : (q : List ℕ) → next_cmd (q ++ []) (length q) ≡ None
+stops_at_end q =
+  let e : leb (length (q ++ [])) (length q) ≡ true = grind (length-append q []) in
+  rw (e, or_true (eqb (get_or (q ++ []) (length q) 0) 128)) refl
+
+pub length_cmds : (cs : List demo-DemoCmd) → length (encode_cmds cs) ≡ 4 * length cs
+length_cmds [] = refl
+length_cmds (c ∷ cs) = grind (length_cmds cs, length-append (encode_cmd c) (encode_cmds cs))
+
+-- ---- The whole recording
+
+pub length_long : (h : demo-DemoHeader) → HeaderFits h → 4 < h.version → length (encode_header h) ≡ 13
+length_long h f v =
+  let q : eqb h.version 0 ≡ false = grind in
+  rw q refl
+
+pub length_short : (h : demo-DemoHeader) → h.version ≡ 0 → length (encode_header h) ≡ 7
+length_short h v =
+  let q : eqb h.version 0 ≡ true = grind in
+  rw q refl
+
+-- The file is the header followed by the rest.
+pub split_file : (h : demo-DemoHeader) (cs : List demo-DemoCmd) (rest : List ℕ)
+    → encode_recording h cs ++ rest ≡ encode_header h ++ (encode_cmds cs ++ (128 ∷ rest))
+split_file h cs rest =
+  append_assoc (encode_header h) (encode_cmds cs ++ (128 ∷ [])) rest
+    ∙ ap (λ x. encode_header h ++ x) (append_assoc (encode_cmds cs) (128 ∷ []) rest)
+
+-- §1, §3: a game reads back the header and all commands of a recording that it made, whatever
+-- follows the end mark.
+pub recording_roundtrip : (h : demo-DemoHeader) (cs : List demo-DemoCmd) (rest : List ℕ)
+    → HeaderFits h → 4 < h.version → AllRecordable cs
+    → decode_recording h.version (encode_recording h cs ++ rest) ≡ Ok (h, cs)
+recording_roundtrip h cs rest f v r =
+  let tail = encode_cmds cs ++ (128 ∷ rest) in
+  let d = encode_header h ++ tail in
+  let hl = length_long h f v in
+  let enough : length cs < length d =
+    grind (length-append (encode_header h) tail, length-append (encode_cmds cs) (128 ∷ rest), length_cmds cs) in
+  let cmds : read_cmds (length d) d 13 ≡ cs =
+    rw (sym hl) (read_all cs (encode_header h) (128 ∷ rest) (length d) r enough (stops_at_mark rest)) in
+  rw (split_file h cs rest, decode_long h tail f v, cmds) refl
+
+-- §1.2 with the short header of 1.2.
+pub recording_roundtrip_1_2 : (h : demo-DemoHeader) (cs : List demo-DemoCmd) (rest : List ℕ)
+    → HeaderFits h → h.version ≡ 0 → h.skill ≤ 4 → AllRecordable cs
+    → decode_recording 0 (encode_recording h cs ++ rest) ≡ Ok (as_short h, cs)
+recording_roundtrip_1_2 h cs rest f v s r =
+  let tail = encode_cmds cs ++ (128 ∷ rest) in
+  let d = encode_header h ++ tail in
+  let hl = length_short h v in
+  let enough : length cs < length d =
+    grind (length-append (encode_header h) tail, length-append (encode_cmds cs) (128 ∷ rest), length_cmds cs) in
+  let cmds : read_cmds (length d) d 7 ≡ cs =
+    rw (sym hl) (read_all cs (encode_header h) (128 ∷ rest) (length d) r enough (stops_at_mark rest)) in
+  rw (split_file h cs rest, decode_short h tail f v s, cmds) refl
+
+-- §1.3: without the end mark the end of the file ends the commands just as well.
+pub recording_without_mark : (h : demo-DemoHeader) (cs : List demo-DemoCmd)
+    → HeaderFits h → 4 < h.version → AllRecordable cs
+    → decode_recording h.version (encode_header h ++ encode_cmds cs) ≡ Ok (h, cs)
+recording_without_mark h cs f v r =
+  let d = encode_header h ++ encode_cmds cs in
+  let hl = length_long h f v in
+  let enough : length cs < length d =
+    grind (length-append (encode_header h) (encode_cmds cs), length_cmds cs) in
+  let whole : encode_cmds cs ++ [] ≡ encode_cmds cs = append-nil (encode_cmds cs) in
+  let all = read_all cs (encode_header h) [] (length d) r enough stops_at_end in
+  let cmds : read_cmds (length d) d 13 ≡ cs =
+    rw (sym hl) (ap (λ x. read_cmds (length d) (encode_header h ++ x) (length (encode_header h))) (sym whole) ∙ all) in
+  rw (decode_long h (encode_cmds cs) f v, cmds) refl
+
+-- ---- §2: what the recorder itself goes on with
+
+-- A turn that is a multiple of 256, as commands are made while recording (§2), comes back exactly.
+pub turn_exact : (a : ℤ) → Fits 16 a → modulo a 256 ≡ 0 → turn_value (turn_byte a) ≡ a
+turn_exact a f m =
+  let low : modulo a 65536 % 256 ≡ 0 = mod16_mod8 a ∙ m in
+  let below : modulo a 65536 < 65536 = grind in
+  let same : (modulo a 65536 + 128) / 256 % 256 * 256 % 65536 ≡ modulo a 65536 = omega in
+  rw same (signed16_unsigned16 a f)
+
+-- Any other turn comes back as the nearest multiple of 256, a value in the middle upward, in 16
+-- bits.
+pub turn_rounded : (a : ℤ) → turn_value (turn_byte a) ≡ rounded_turn a
+turn_rounded (pos m) =
+  let e : (m % 65536 + 128) / 256 % 256 * 256 % 65536 ≡ (m + 128) / 256 * 256 % 65536 = omega in
+  ap (signed 16) e
+turn_rounded (negsuc m) = elim (dec_le m 127) [
+  | yes small ↦
+      let t : leb (suc m) 128 ≡ true = grind in
+      let e : (65536 - suc (m % 65536) + 128) / 256 % 256 * 256 % 65536
+          ≡ (128 - suc m) / 256 * 256 % 65536 = omega in
+      rw t (ap (signed 16) e)
+  | no large ↦
+      let t : leb (suc m) 128 ≡ false = grind in
+      let k : suc ((suc m - 129) / 256) * 256 ≡ suc ((suc m - 129) / 256 * 256 + 255) = omega in
+      let e : (65536 - suc (m % 65536) + 128) / 256 % 256 * 256 % 65536
+          ≡ 65536 - suc (((suc m - 129) / 256 * 256 + 255) % 65536) = omega in
+      rw (t, k) (ap (signed 16) e)
+]
+
+-- The recorder writes a command and then acts on what it reads back: the same command with the
+-- turn's upper byte (consistency value and chat character are not stored and stay).
+pub recorder_goes_on_with : (c : world-TicCmd) → Fits 8 c.forwardmove → Fits 8 c.sidemove
+    → c.buttons < 256 → apply_cmd c (decode_cmd (encode_cmd (demo_cmd_of c)))
+      ≡ record c { angleturn = turn_value (turn_byte c.angleturn) }
+recorder_goes_on_with c f s b =
+  let fits : CmdFits (demo_cmd_of c) = (f, s, grind, b) in
+  ap (apply_cmd c) (cmd_roundtrip (demo_cmd_of c) fits)

@@ -7,6 +7,7 @@
 //! asked for there, see `Request`.
 
 #![targets("x86_64-linux")]
+#![total]
 
 pub mod am;
 pub mod cheat;

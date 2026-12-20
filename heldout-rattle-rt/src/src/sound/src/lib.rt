@@ -8,8 +8,13 @@
 //! - `advance_time` with the time that passes (headless: 1/35 s per tic), or `mix` on a platform with
 //!   audio, which advances the time by what it renders. Sounds end when their time is over (§4).
 //! - Music: `change_music`, `pause_music`, `resume_music`, `music_tick` (gives MIDI events).
+//!
+//! Fatal errors of the original (bad sound or music number, missing lump, bad volume) don't stop
+//! here: the first one is recorded in `SoundState::fatal` (the call then does nothing more) and the
+//! caller hands it on (`game::snd` moves it to `World::fatal`).
 
 #![targets("x86_64-linux")]
+#![total]
 
 pub mod channels;
 pub mod lump;
@@ -80,6 +85,8 @@ pub struct SoundState {
     pub music_lumps: Vec<Vec<u8>>,
     pub music_present: Vec<bool>,
     pub music: MusicState,
+    /// The first fatal error found (spec 11): the engine must stop with this message.
+    pub fatal: Option<String>,
 }
 
 impl SoundState {
@@ -115,6 +122,7 @@ impl SoundState {
             music_lumps,
             music_present,
             music: MusicState::new(),
+            fatal: None,
         }
     }
 
@@ -154,20 +162,30 @@ impl SoundState {
         }
     }
 
-    /// The sound volume in use: setting × 8 (spec 11 §1). Outside 0 to 127 is a fatal error.
-    pub fn sfx_vol(&self) -> i32 {
+    /// Records fatal error `msg`, unless one is recorded already.
+    pub fn fail(&mut self, msg: &str) {
+        if self.fatal.is_none() {
+            self.fatal = Some(String::from(msg));
+        }
+    }
+
+    /// The sound volume in use: setting × 8 (spec 11 §1). Outside 0 to 127 is a fatal error
+    /// (recorded; the value given is then the nearest of 0 and 127).
+    pub fn sfx_vol(&mut self) -> i32 {
         let v = self.sfx_volume.wrapping_mul(8);
         if v < 0 || v > 127 {
-            panic!("Attempt to set sfx volume");
+            self.fail("Attempt to set sfx volume");
+            return if v < 0 { 0 } else { 127 };
         }
         v
     }
 
-    /// The music volume in use: setting × 8. Outside 0 to 127 is a fatal error.
-    pub fn music_vol(&self) -> i32 {
+    /// The music volume in use: setting × 8. Outside 0 to 127 is a fatal error (as `sfx_vol`).
+    pub fn music_vol(&mut self) -> i32 {
         let v = self.music_volume.wrapping_mul(8);
         if v < 0 || v > 127 {
-            panic!("Attempt to set music volume");
+            self.fail("Attempt to set music volume");
+            return if v < 0 { 0 } else { 127 };
         }
         v
     }
@@ -181,7 +199,11 @@ impl SoundState {
     /// Sets the music setting (0 to 15).
     pub fn set_music_volume(&mut self, setting: i32) {
         self.music_volume = setting;
+        let had_fatal = self.fatal.is_some();
         let v = self.music_vol();
+        if !had_fatal && self.fatal.is_some() {
+            return;
+        }
         self.music.volume_changed(v);
     }
 }

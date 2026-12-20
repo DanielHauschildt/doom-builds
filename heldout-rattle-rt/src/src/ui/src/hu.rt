@@ -493,8 +493,9 @@ impl Ui {
         let lh = self.font.height.wrapping_add(1);
         let rows = [0, lh];
         for r in rows.iter() {
-            let mut y = *r;
-            while y < r.wrapping_add(lh) && y < 200 {
+            let rend = r.wrapping_add(lh);
+            let yend = if rend < 200 { rend } else { 200 };
+            for y in *r..yend {
                 if y < view.y || y >= view.y.wrapping_add(view.height) {
                     copy_rect(back, 0, y, SCREENWIDTH, 1, scr, 0, y);
                 } else {
@@ -503,7 +504,6 @@ impl Ui {
                     let rx = view.x.wrapping_add(viewwidth);
                     copy_rect(back, rx, y, view.x, 1, scr, rx, y);
                 }
-                y += 1;
             }
         }
     }

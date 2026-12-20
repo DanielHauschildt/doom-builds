@@ -49,10 +49,8 @@ impl Engine {
         self.w.display_rng.clear();
         self.w.respawnmonsters = skill == 4 || self.w.respawnparm;
         self.fast_monsters(skill);
-        let mut i: usize = 0;
-        while i < MAXPLAYERS {
+        for i in 0..MAXPLAYERS {
             self.w.players[i].playerstate = PST_REBORN;
-            i += 1;
         }
         self.w.usergame = true;
         self.w.paused = false;
@@ -99,23 +97,19 @@ impl Engine {
     fn fast_monsters(&mut self, skill: i32) {
         let old = self.prev_skill;
         if self.w.fastparm || (skill == 4 && old != 4) {
-            let mut s: usize = 477;
-            while s <= 489 {
+            for s in 477..490 {
                 if let Some(st) = self.w.tables.states.get_mut(s) {
                     st.tics = st.tics >> 1;
                 }
-                s += 1;
             }
             self.set_missile_speed(info::things::MT_BARON_SHOT, 20);
             self.set_missile_speed(info::things::MT_CACODEMON_SHOT, 20);
             self.set_missile_speed(info::things::MT_IMP_SHOT, 20);
         } else if skill != 4 && old == 4 {
-            let mut s: usize = 477;
-            while s <= 489 {
+            for s in 477..490 {
                 if let Some(st) = self.w.tables.states.get_mut(s) {
                     st.tics = st.tics.wrapping_shl(1);
                 }
-                s += 1;
             }
             self.set_missile_speed(info::things::MT_BARON_SHOT, 15);
             self.set_missile_speed(info::things::MT_CACODEMON_SHOT, 10);
@@ -134,14 +128,12 @@ impl Engine {
         self.w.gamestate = GameState::Level;
         self.wipe_pending = true;
         self.w.levelstarttic = self.w.gametic;
-        let mut i: usize = 0;
-        while i < MAXPLAYERS {
+        for i in 0..MAXPLAYERS {
             if self.w.playeringame[i] && self.w.players[i].playerstate == PST_DEAD {
                 self.w.players[i].playerstate = PST_REBORN;
             }
             self.w.players[i].frags = [0; MAXPLAYERS];
             self.turbo_mark[i] = false;
-            i += 1;
         }
         // The later release of Final Doom chooses the Doom II sky at every level start (16 §16.6).
         if self.w.gamemode == GameMode::Commercial && self.w.gameversion == GameVersion::Final2 {
@@ -158,14 +150,12 @@ impl Engine {
     }
 
     /// One tic (spec 01 §3.1), steps 2–8.
-    #[unconfined]
     pub fn ticker(&mut self) -> Result<(), String> {
         if self.advancedemo {
             self.do_advance_demo();
         }
         // 3. Rebirth.
-        let mut i: usize = 0;
-        while i < MAXPLAYERS {
+        for i in 0..MAXPLAYERS {
             if self.w.playeringame[i] && self.w.players[i].playerstate == PST_REBORN {
                 if self.w.netgame {
                     hooks::net_reborn(self, i);
@@ -173,10 +163,13 @@ impl Engine {
                     self.w.gameaction = GameAction::LoadLevel;
                 }
             }
-            i += 1;
         }
         // 4. Pending changes.
-        while self.w.gameaction != GameAction::Nothing {
+        // Step-bounded (an action may ask for another): the same as `while` below 2^64 actions.
+        for _step in 0..usize::MAX {
+            if self.w.gameaction == GameAction::Nothing {
+                break;
+            }
             let a = self.w.gameaction;
             match a {
                 GameAction::LoadLevel => self.do_load_level()?,
@@ -198,7 +191,7 @@ impl Engine {
                 GameAction::WorldDone => self.do_world_done()?,
                 GameAction::Screenshot => {
                     self.w.gameaction = GameAction::Nothing;
-                    self.save_screenshot();
+                    self.io.writes.push(crate::io::IoWrite::Screenshot);
                     let t = self.text(info::texts::T_SCREENSHOT);
                     let cp = self.w.consoleplayer;
                     self.w.player_mut(cp).message = Some(t);
@@ -210,8 +203,7 @@ impl Engine {
             }
         }
         // 5. Commands.
-        let mut i: usize = 0;
-        while i < MAXPLAYERS {
+        for i in 0..MAXPLAYERS {
             if self.w.playeringame[i] {
                 self.w.players[i].cmd = self.netcmds[i];
                 if self.w.demoplayback {
@@ -240,11 +232,9 @@ impl Engine {
                     self.consist_check(i)?;
                 }
             }
-            i += 1;
         }
         // 6. Pause and save buttons.
-        let mut i: usize = 0;
-        while i < MAXPLAYERS {
+        for i in 0..MAXPLAYERS {
             if self.w.playeringame[i] {
                 let b = self.w.players[i].cmd.buttons;
                 if b & BT_SPECIAL != 0 {
@@ -262,7 +252,6 @@ impl Engine {
                     }
                 }
             }
-            i += 1;
         }
         // 7. The phase.
         match self.w.gamestate {
@@ -323,8 +312,7 @@ impl Engine {
         if self.w.secretexit && self.w.gamemode == GameMode::Commercial && self.wad.check_num_for_name("MAP31").is_none() {
             self.w.secretexit = false;
         }
-        let mut i: usize = 0;
-        while i < MAXPLAYERS {
+        for i in 0..MAXPLAYERS {
             if self.w.playeringame[i] {
                 let mo = self.w.players[i].mo;
                 {
@@ -341,7 +329,6 @@ impl Engine {
                     m.flags &= !MF_SHADOW;
                 }
             }
-            i += 1;
         }
         if self.w.automapactive {
             hooks::automap_stop(self);
@@ -353,10 +340,8 @@ impl Engine {
             return;
         }
         if !commercial && gm == 9 {
-            let mut i: usize = 0;
-            while i < MAXPLAYERS {
+            for i in 0..MAXPLAYERS {
                 self.w.players[i].didsecret = true;
-                i += 1;
             }
         }
         let cp = self.w.consoleplayer;
@@ -409,8 +394,7 @@ impl Engine {
             }
         };
         self.w.wminfo.pnum = fixed::i32_of(cp);
-        let mut i: usize = 0;
-        while i < MAXPLAYERS {
+        for i in 0..MAXPLAYERS {
             let p = &self.w.players[i];
             let wp = WbPlayer {
                 in_game: self.w.playeringame[i],
@@ -422,7 +406,6 @@ impl Engine {
                 score: 0,
             };
             self.w.wminfo.plyr[i] = wp;
-            i += 1;
         }
         self.w.gamestate = GameState::Intermission;
         self.w.viewactive = false;

@@ -1,0 +1,155 @@
+//! All file input and output of a running game, kept out of the tic (spec 01 §3): the tic is
+//! confined (it does no IO and reads no clock), so what a recording plays depends only on the game
+//! files and the recording. The tic queues what has to be written; the unconfined wrapper
+//! `Engine::run_tic` reads a saved game before the tic that loads it and writes the queue after.
+
+use crate::Engine;
+use game::world::GameAction;
+
+/// A write that the tic asked for.
+#[derive(Drop, Clone)]
+pub enum IoWrite {
+    /// A saved game (spec 12 §4).
+    SavedGame { path: String, data: Vec<u8> },
+    /// A finished recording (spec 12 §2); a failure ends the program with an error.
+    Recording { path: String, data: Vec<u8> },
+    /// A picture of the screen as it is now (spec 01 §3.2, `-devparm` F1).
+    Screenshot,
+}
+
+/// File work between tics.
+#[derive(Drop)]
+pub struct IoQueue {
+    pub writes: Vec<IoWrite>,
+    /// The bytes of the saved game that the next tic loads, read before it (or why they couldn't be).
+    pub loaded: Option<Result<Vec<u8>, String>>,
+    /// The menu wants the descriptions of the save slots.
+    pub want_slots: bool,
+}
+
+impl IoQueue {
+    pub fn new() -> IoQueue {
+        IoQueue { writes: Vec::new(), loaded: None, want_slots: false }
+    }
+}
+
+#[unconfined]
+#[partial]
+fn write_file(path: &str, data: &[u8]) -> bool {
+    std::fs::write(path, data).is_ok()
+}
+
+#[unconfined]
+#[partial]
+fn read_file(path: &str) -> Option<Vec<u8>> {
+    match std::fs::read(path) {
+        Ok(d) => Some(d),
+        Err(_) => None,
+    }
+}
+
+#[unconfined]
+#[partial]
+fn exists(path: &str) -> bool {
+    std::fs::metadata(path).is_ok()
+}
+
+/// The description at the start of a saved game: up to 24 bytes, ending at a zero.
+pub fn slot_description(d: &[u8]) -> String {
+    let mut s = String::new();
+    for c in d.iter().take(24) {
+        if *c == 0 {
+            break;
+        }
+        s.push(*c as char);
+    }
+    s
+}
+
+impl Engine {
+    /// Before a tic: a saved game that is about to be loaded is read.
+    #[unconfined]
+    #[partial]
+    pub fn io_before_tic(&mut self) {
+        if self.w.gameaction == GameAction::LoadGame {
+            let name = self.savegame_name(self.loadgame_slot);
+            self.io.loaded = Some(match read_file(&name) {
+                Some(d) => Ok(d),
+                None => Err(format!("Couldn't read file {}", name)),
+            });
+        }
+    }
+
+    /// After a tic or an event: carries out the queued writes and reads the slot descriptions.
+    #[unconfined]
+    #[partial]
+    pub fn io_after(&mut self) {
+        let writes = std::mem::replace(&mut self.io.writes, Vec::new());
+        for wr in writes.iter() {
+            match wr {
+                IoWrite::SavedGame { path, data } => {
+                    let _ = write_file(path, data);
+                }
+                IoWrite::Recording { path, data } => {
+                    if !write_file(path, data) {
+                        let msg = format!("Couldn't write demo {}", path);
+                        self.request_quit(1, msg);
+                    }
+                }
+                IoWrite::Screenshot => {
+                    let rgb = self.picture_rgb();
+                    if rgb.len() > 0 {
+                        let mut i = 0i32;
+                        while i < 100 {
+                            let name = format!("DOOM{:02}.bmp", i);
+                            if !exists(&name) {
+                                let bmp = render::image::bmp_bytes(&rgb, 320, 200);
+                                let _ = write_file(&name, &bmp);
+                                break;
+                            }
+                            i += 1;
+                        }
+                    }
+                }
+            }
+        }
+        if self.io.want_slots {
+            self.io.want_slots = false;
+            let mut i = 0i32;
+            while i < 6 {
+                let name = self.savegame_name(i);
+                let d = read_file(&name);
+                if let Some(u) = self.ui.as_mut() {
+                    match &d {
+                        Some(bytes) => {
+                            let s = slot_description(bytes);
+                            u.set_save_slot(fixed::idx(i), Some(s.as_str()));
+                        }
+                        None => u.set_save_slot(fixed::idx(i), None),
+                    }
+                }
+                i += 1;
+            }
+        }
+        // A saved game read for a tic that didn't load it isn't kept.
+        self.io.loaded = None;
+    }
+
+    /// One tic with its file work: the reads before, the confined tic, the writes after.
+    #[unconfined]
+    #[partial]
+    pub fn run_tic(&mut self) -> Result<(), String> {
+        self.io_before_tic();
+        let r = self.tic();
+        self.io_after();
+        r
+    }
+
+    /// An event from the platform with its file work (slot descriptions for the menu).
+    #[unconfined]
+    #[partial]
+    pub fn handle_event(&mut self, ev: &ui::Event) {
+        crate::requests::process_event(self, ev);
+        self.io_after();
+    }
+}

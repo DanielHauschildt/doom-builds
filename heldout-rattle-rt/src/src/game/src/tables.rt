@@ -222,7 +222,16 @@ impl Tables {
                 continue;
             }
             // A line inside a block: name = value.
-            let eq = match body.iter().position(|c| *c == b'=') {
+            let mut eqpos: Option<usize> = None;
+            let mut q: usize = 0;
+            while q < body.len() {
+                if body[q] == b'=' {
+                    eqpos = Some(q);
+                    break;
+                }
+                q += 1;
+            }
+            let eq = match eqpos {
                 Some(p) => p,
                 None => continue,
             };
@@ -320,15 +329,15 @@ impl Tables {
             let mut other = false;
             let mut j: usize = 0;
             while j < vb.len() {
-                if vb[j] == b'%' && j.wrapping_add(1) < vb.len() {
-                    if vb.get(j.wrapping_add(1)) == Some(&b's') {
+                if vb[j] == b'%' && j + 1 < vb.len() {
+                    if vb.get(j + 1) == Some(&b's') {
                         count_s = count_s.wrapping_add(1);
                     } else {
                         other = true;
                     }
-                    j = j.wrapping_add(2);
+                    j += 2;
                 } else {
-                    j = j.wrapping_add(1);
+                    j += 1;
                 }
             }
             if count_s > 1 || other {

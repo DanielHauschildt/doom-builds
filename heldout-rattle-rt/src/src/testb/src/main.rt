@@ -131,7 +131,7 @@ fn test_map(wad: &Wad, gfx: &GfxNames, w: &mut World, name: &str) {
     l = 0;
     while l < w.lines.len() {
         if w.lines[l].special != 0 {
-            game::spec::p_cross_special_line(w, l as u32, 0, me);
+            game::spec::p_cross_special_line(w, l as u32, 0, me, game::world::MAXDEPTH);
             game::spec::p_shoot_special_line(w, me, l as u32);
         }
         l += 1;
@@ -432,20 +432,20 @@ fn test_next_floor(fails: &mut i32) {
     }
     w.sectors[0].first_line = first;
     w.sectors[0].line_count = 22;
-    let r22 = game::spec::p_find_next_highest_floor(&w, s, base);
+    let r22 = game::spec::p_find_next_highest_floor(&mut w, s, base);
     check(fails, "next floor, 22 neighbors: lowest of them", r22 == base + 79 * u);
     w.sectors[0].line_count = 23;
-    let r23 = game::spec::p_find_next_highest_floor(&w, s, base);
+    let r23 = game::spec::p_find_next_highest_floor(&mut w, s, base);
     check(fails, "next floor, 22nd becomes the limit (23rd below it not collected)", r23 == base + 79 * u);
     w.sectors[0].line_count = 21;
     w.sectors[21].floorheight = base - u;
-    let r21 = game::spec::p_find_next_highest_floor(&w, s, base);
+    let r21 = game::spec::p_find_next_highest_floor(&mut w, s, base);
     check(fails, "next floor, 21 neighbors", r21 == base + 81 * u);
     w.sectors[0].line_count = 1;
     w.sectors[1].floorheight = base;
-    check(fails, "next floor none: own floor (1.9)", game::spec::p_find_next_highest_floor(&w, s, base) == base);
+    check(fails, "next floor none: own floor (1.9)", game::spec::p_find_next_highest_floor(&mut w, s, base) == base);
     w.gameversion = GameVersion::V1_2;
-    check(fails, "next floor none: 0 (1.2)", game::spec::p_find_next_highest_floor(&w, s, base) == 0);
+    check(fails, "next floor none: 0 (1.2)", game::spec::p_find_next_highest_floor(&mut w, s, base) == 0);
 }
 
 /// 08 §5.1: exact landing needs another tic; a goal on the wrong side is a jump.
@@ -546,7 +546,7 @@ fn test_spitter_without_spots(fails: &mut i32) {
     let before = w.brain_easy;
     let nm = w.mobjs.len();
     let rng = w.rng.index;
-    game::enemy::mobj_action(&mut w, m, info::Action::SpitCube);
+    game::enemy::mobj_action(&mut w, m, info::Action::SpitCube, game::world::MAXDEPTH);
     check(fails, "spitter without spots does nothing", w.brain_easy == before && w.mobjs.len() == nm && w.rng.index == rng);
 }
 

@@ -6,9 +6,9 @@ use game::world::*;
 use ui::{Event, Request};
 
 /// Carries out the interface's requests in the order they arose.
-#[unconfined]
 pub fn drain(e: &mut Engine) {
-    loop {
+    // Step-bounded (a request may lead to new ones): the same as `loop` below 2^64 requests.
+    for _step in 0..usize::MAX {
         let r = match e.ui.as_mut() {
             Some(u) => {
                 if u.requests.len() == 0 {
@@ -21,29 +21,6 @@ pub fn drain(e: &mut Engine) {
         handle(e, r);
     }
 }
-
-#[unconfined]
-fn read_slot_description(e: &Engine, slot: i32) -> Option<String> {
-    let name = e.savegame_name(slot);
-    match std::fs::read(&name) {
-        Ok(d) => {
-            let mut s = String::new();
-            let mut k = 0usize;
-            while k < 24 && k < d.len() {
-                let c = d[k];
-                if c == 0 {
-                    break;
-                }
-                s.push(c as char);
-                k += 1;
-            }
-            Some(s)
-        }
-        Err(_) => None,
-    }
-}
-
-#[unconfined]
 fn handle(e: &mut Engine, r: Request) {
     match r {
         Request::NewGame { skill, episode, map } => e.defered_init_new(skill, episode, map),
@@ -56,19 +33,7 @@ fn handle(e: &mut Engine, r: Request) {
             e.savedescription = description;
             e.input.sendsave = true;
         }
-        Request::ReadSaveSlots => {
-            let mut i = 0i32;
-            while i < 6 {
-                let d = read_slot_description(e, i);
-                if let Some(u) = e.ui.as_mut() {
-                    match &d {
-                        Some(s) => u.set_save_slot(fixed::idx(i), Some(s.as_str())),
-                        None => u.set_save_slot(fixed::idx(i), None),
-                    }
-                }
-                i += 1;
-            }
-        }
+        Request::ReadSaveSlots => e.io.want_slots = true,
         Request::Quit { wait } => {
             e.quit_wait = wait;
             // Quitting writes a recording that is being made (spec 01 §7.1, 12 §2).
@@ -92,7 +57,6 @@ fn handle(e: &mut Engine, r: Request) {
 }
 
 /// One event from the keyboard, mouse or joystick, in the order of spec 01 §2.2.
-#[unconfined]
 pub fn process_event(e: &mut Engine, ev: &Event) {
     // A Doom II game file without MAP01 ignores all input (spec 01 §2.1).
     if e.w.gamemode == GameMode::Commercial && e.wad.check_num_for_name("MAP01").is_none() {
@@ -125,7 +89,8 @@ fn respond(e: &mut Engine, ev: &Event) -> bool {
         if let Event::KeyDown(k) = ev {
             if *k == spy && (e.w.deathmatch == 0 || e.singledemo) {
                 let mut d = e.w.displayplayer;
-                loop {
+                // At most MAXPLAYERS steps: after them `d` is back where it started.
+                for _step in 0..MAXPLAYERS {
                     d = d.wrapping_add(1) % MAXPLAYERS;
                     if e.w.playeringame[d] || d == e.w.consoleplayer {
                         break;
@@ -195,8 +160,7 @@ fn controls(e: &mut Engine, ev: &Event) {
             }
         }
         Event::Mouse { buttons, dx, dy } => {
-            let mut b = 0usize;
-            while b < 8 {
+            for b in 0usize..8 {
                 let on = (*buttons >> b) & 1 != 0;
                 if on && !inp.mousebuttons[b] {
                     let bi = b as i32;
@@ -207,15 +171,13 @@ fn controls(e: &mut Engine, ev: &Event) {
                     }
                 }
                 inp.mousebuttons[b] = on;
-                b += 1;
             }
             let f = sens.wrapping_add(5);
             inp.mousex = dx.wrapping_mul(f).wrapping_div(10);
             inp.mousey = dy.wrapping_mul(f).wrapping_div(10);
         }
         Event::Joystick { buttons, x, y } => {
-            let mut b = 0usize;
-            while b < 8 {
+            for b in 0usize..8 {
                 let on = (*buttons >> b) & 1 != 0;
                 if on && !inp.joybuttons[b] {
                     let bi = b as i32;
@@ -226,7 +188,6 @@ fn controls(e: &mut Engine, ev: &Event) {
                     }
                 }
                 inp.joybuttons[b] = on;
-                b += 1;
             }
             inp.joyxmove = *x;
             inp.joyymove = *y;

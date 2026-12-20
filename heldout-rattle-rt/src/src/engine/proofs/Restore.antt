@@ -1,0 +1,213 @@
+-- Reading a saved game for the loaded level, and restoring from it (spec 12 §6.1).
+from RattleGenerated.Prelude use ThisTarget
+mod Restore ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌≥◌, ◌⊎◌
+from native.List use get_elem?, get_elem?-eq-none, get_or, set
+from std.List use append-nil, append_assoc, map
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_set_other
+from RattleLanguage.Target use address_space
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.engine.crate.needs use
+    saveg-impl-Engine-layout-loop-l-preserved-goal, saveg-impl-Engine-layout-returns-goal,
+    saveg-impl-Engine-read_for_level-returns-clause-read_back-goal, saveg-restore_player-returns-goal,
+    saveg-restore_players-loop-k-preserved-goal, saveg-restore_players-returns-goal,
+    saveg-restore_sectors-loop-n-preserved-goal, saveg-restore_sectors-returns-goal,
+    saveg-restore_line-returns-then-l-len-clause-here-goal, saveg-restore_line-returns-clause-here-goal,
+    saveg-restore_line-returns-clause-others-goal, saveg-restore_lines-loop-l-preserved-goal,
+    saveg-restore_lines-returns-goal
+from Rattle.engine.specs.Saveg use decode, encode, layout_of, line_sides, psp_of, Pairwise, Pairwise_below, opt_player_restored, player_restored, sector_restored, line_restored
+from Rattle.engine.crate.proofs.Saveg use decode_encode
+
+-- An item that is there is the item `get_or` gives.
+pub or_at : {A : Type 0} (xs : List A) (n : ℕ) (d a : A) → get_elem? xs n ≡ Some a → get_or xs n d ≡ a
+or_at [] n d a e = absurd cc
+or_at (x ∷ xs) zero d a e = cc
+or_at (x ∷ xs) (suc n) d a e = or_at xs n d a e
+
+pub saveg-impl-Engine-layout-loop-l-preserved {𝓁} : saveg-impl-Engine-layout-loop-l-preserved-goal {𝓁}
+saveg-impl-Engine-layout-loop-l-preserved known =
+  let e0 = or_at _ 0 (pos 0) _ known.element-l-sidenum.is in
+  let e1 = or_at _ 1 (pos 0) _ known.element-l-sidenum-2.is in
+  grind (e0, e1, append_assoc, known.loop-l.invariant, known.push.ensures.value, known.next.ensures.value)
+
+pub saveg-impl-Engine-layout-returns {𝓁} : saveg-impl-Engine-layout-returns-goal {𝓁}
+saveg-impl-Engine-layout-returns known =
+  grind (append-nil, known.loop-l.invariant, known.next.ensures.value, known.len.ensures.value)
+
+-- The bytes of `s`, read with the layout of `s`, give `s` (`decode_encode`); the other arms are errors
+-- of `decode`, so they can't be taken.
+pub saveg-impl-Engine-read_for_level-returns-clause-read_back {𝓁} : saveg-impl-Engine-read_for_level-returns-clause-read_back-goal {𝓁}
+saveg-impl-Engine-read_for_level-returns-clause-read_back known s w e l =
+  let dec : known.decode.result ≡ Ok s =
+    grind only (known.decode.ensures.value, known.layout-layout.ensures.value, e, l, decode_encode s w) in
+  elim known.match-decode.branch [
+  | inl way ↦ grind only (way.value-2-is, way.in-Ok.is, dec)
+  | inr way ↦ absurd (grind only (way.in-Err.is, dec))
+  ]
+
+
+-- ---- Restoring (12 §6.1 steps 5–7)
+
+-- A list of two items, mapped.
+pub map_two : {A B : Type 0} (f : A → B) (xs : List A) (a b : A) → length xs ≡ 2
+    → get_elem? xs 0 ≡ Some a → get_elem? xs 1 ≡ Some b → map f xs ≡ f a ∷ f b ∷ []
+map_two f [] a b l e0 e1 = absurd cc
+map_two f (x ∷ []) a b l e0 e1 = absurd cc
+map_two f (x ∷ y ∷ []) a b l e0 e1 = grind
+map_two f (x ∷ y ∷ z ∷ zs) a b l e0 e1 = absurd cc
+
+-- What `set` puts at its place.
+pub set_here : {B : Type 0} (ys : List B) (k : ℕ) (v b : B) → get_elem? (set ys k v) k ≡ Some b → b ≡ v
+unfolding set
+set_here [] k v b e = absurd cc
+set_here (y ∷ ys) zero v b e = cc
+set_here (y ∷ ys) (suc k) v b e = set_here ys k v b e
+
+-- One more item in relation: the new list has a related item at k and the old items elsewhere.
+pub below_step : {A B : Type 0} (R : A → B → Type 0) (xs : List A) (ys zs : List B) (k : ℕ) (a : A)
+    → Pairwise_below R xs ys k → get_elem? xs k ≡ Some a
+    → ((b : B) → get_elem? zs k ≡ Some b → R a b)
+    → ((j : ℕ) → j ≢ k → get_elem? zs j ≡ get_elem? ys j)
+    → Pairwise_below R xs zs (k + 1)
+below_step R xs ys zs k a h ea here others j a2 b lt ex ez =
+  let c : (j < k) ⊎ (j ≡ k) = omega in
+  elim c [
+  | inl lt2 ↦ h j a2 b lt2 ex (sym (others j (λ e. absurd (omega))) ∙ ez)
+  | inr eq ↦
+      let ex2 : get_elem? xs k ≡ Some a2 = subst (λ i. get_elem? xs i ≡ Some a2) eq ex in
+      let ez2 : get_elem? zs k ≡ Some b = subst (λ i. get_elem? zs i ≡ Some b) eq ez in
+      let same : a ≡ a2 = cc in
+      subst (λ x. R x b) same (here b ez2)
+  ]
+
+-- All items, once the loop has gone past the end of the first list.
+pub below_all : {A B : Type 0} (R : A → B → Type 0) (xs : List A) (ys : List B) (n : ℕ)
+    → Pairwise_below R xs ys n → ((k : ℕ) → k < length xs → k < length ys → k < n) → Pairwise R xs ys
+below_all R xs ys n h l k a b ex ey = h k a b (l k (at_bound xs k ex) (at_bound ys k ey)) ex ey
+
+pub saveg-restore_player-returns {𝓁} : saveg-restore_player-returns-goal {𝓁}
+saveg-restore_player-returns known =
+  let m = map_two psp_of _ _ _ known.ranges.s-psprites-length known.element-s-psprites.is
+            known.element-s-psprites-2.is in
+  grind (known.end-p, m, known.psp_of.ensures.value, known.psp_of-2.ensures.value,
+         known.as_index-readyweapon.ensures.value, known.as_index-pendingweapon.ensures.value)
+
+pub saveg-restore_players-loop-k-preserved {𝓁} : saveg-restore_players-loop-k-preserved-goal {𝓁}
+saveg-restore_players-loop-k-preserved known =
+  let k = known.loop-k.k in
+  let ys = known.loop-k.w-players in
+  let stepped : (k + 1) % 2 ^ 64 ≡ k + 1 = omega (known.loop-k-test.is) in
+  let ek : (k + 1) % address_space known.target ≡ k + 1 =
+    ap (λ m. (k + 1) % m) known.wide_words.address_space ∙ stepped in
+  let step : Pairwise_below opt_player_restored known.args.ps.now known.after-match-ps.w-players (k + 1) =
+    elim known.after-match-ps.branch [
+    | inl way ↦
+        below_step opt_player_restored _ ys _ k _ known.loop-k.invariant
+          (known.element-ps.is ∙ ap Some way.in-Some.is)
+          (λ b e. subst (λ x. player_restored way.in-Some.field-0 x)
+             (sym (set_here ys k _ b (rw way.w-players-is at e))) way.restore_player.ensures.value)
+          (λ j ne. ap (λ l. get_elem? l j) way.w-players-is ∙ at_set_other ys k j _ ne)
+    | inr way ↦
+        below_step opt_player_restored _ ys _ k _ known.loop-k.invariant
+          (known.element-ps.is ∙ ap Some way.in-None.is)
+          (λ b e. tt)
+          (λ j ne. ap (λ l. get_elem? l j) way.w-players-is)
+    ] in
+  subst (λ n. Pairwise_below opt_player_restored known.args.ps.now known.after-match-ps.w-players n) (sym ek) step
+
+pub saveg-restore_players-returns {𝓁} : saveg-restore_players-returns-goal {𝓁}
+saveg-restore_players-returns known =
+  let all = below_all opt_player_restored known.args.ps.now known.loop-k.w-players known.loop-k.k
+    known.loop-k.invariant (λ j a b. omega (a, known.loop-k-test.is, known.ranges.ps-length)) in
+  subst (λ w. Pairwise opt_player_restored known.args.ps.now w.players) (sym known.end-w) all
+
+pub saveg-restore_sectors-loop-n-preserved {𝓁} : saveg-restore_sectors-loop-n-preserved-goal {𝓁}
+saveg-restore_sectors-loop-n-preserved known =
+  let n = known.loop-n.n in
+  let ys = known.loop-n.w-sectors in
+  let zs = known.borrow-deref_mut.new in
+  let eold : ys ≡ known.deref_mut.result.old = grind (known.deref_mut.ensures.before) in
+  let enew : zs ≡ set ys n known.borrow-restore_sector.new =
+    grind (known.deref_mut.ensures.after, known.end-value, eold) in
+  let lt : n < length known.deref_mut.result.old = at_bound _ n known.element-value.is in
+  let ek : (n + 1) % address_space known.target ≡ n + 1 =
+    let stepped : (n + 1) % 2 ^ 64 ≡ n + 1 =
+      omega (lt, known.deref_mut.range-length, known.wide_words.address_space) in
+    ap (λ m. (n + 1) % m) known.wide_words.address_space ∙ stepped in
+  let step : Pairwise_below sector_restored known.args.xs.now zs (n + 1) =
+    below_step sector_restored _ ys zs n _ known.loop-n.invariant.1 known.element-xs.is
+      (λ b e. subst (λ x. sector_restored known.element-xs.value x)
+         (sym (set_here ys n _ b (rw enew at e))) known.restore_sector.ensures.value)
+      (λ j ne. ap (λ l. get_elem? l j) enew ∙ at_set_other ys n j _ ne) in
+  (grind (enew, known.loop-n.invariant.0),
+   subst (λ m. Pairwise_below sector_restored known.args.xs.now zs m) (sym ek) step)
+
+pub saveg-restore_sectors-returns {𝓁} : saveg-restore_sectors-returns-goal {𝓁}
+saveg-restore_sectors-returns known =
+  let ys = known.loop-n.w-sectors in
+  let few : (j : ℕ) → j < length known.args.xs.now → j < length ys → j < known.loop-n.n =
+    λ j b a. elim known.if-len-len.branch [
+    | inl way ↦ omega (a, b, known.loop-n-test.is, known.loop-n.invariant.0, way.count-is,
+                       way.len-count.ensures.value)
+    | inr way ↦ omega (a, b, known.loop-n-test.is, known.loop-n.invariant.0, way.count-is,
+                       way.len-count-else-len-len.ensures.value)
+    ] in
+  let all = below_all sector_restored known.args.xs.now ys known.loop-n.n known.loop-n.invariant.1 few in
+  subst (λ w. Pairwise sector_restored known.args.xs.now w.sectors) (sym known.end-w) all
+
+pub saveg-restore_line-returns-then-l-len-clause-here {𝓁} : saveg-restore_line-returns-then-l-len-clause-here-goal {𝓁}
+saveg-restore_line-returns-then-l-len-clause-here known b e =
+  let none : get_elem? known.args.w.old.lines known.args.l ≡ None =
+    get_elem?-eq-none _ {n = known.args.l} (omega (known.if-l-len.is, known.len.ensures.value)) in
+  absurd (grind only (none, e, known.end-w))
+
+pub saveg-restore_line-returns-clause-here {𝓁} : saveg-restore_line-returns-clause-here-goal {𝓁}
+saveg-restore_line-returns-clause-here known b e =
+  let enew : known.borrow-deref_mut.new ≡ set known.args.w.old.lines known.args.l known.borrow-line.new =
+    grind (known.deref_mut-line.ensures.before, known.deref_mut-line.ensures.after, known.end-value) in
+  let e2 : get_elem? (set known.args.w.old.lines known.args.l known.borrow-line.new) known.args.l ≡ Some b =
+    grind (e, known.end-w, enew) in
+  let same : b ≡ known.borrow-line.new = set_here known.args.w.old.lines known.args.l known.borrow-line.new b e2 in
+  grind (same, known.end-line)
+
+pub saveg-restore_line-returns-clause-others {𝓁} : saveg-restore_line-returns-clause-others-goal {𝓁}
+saveg-restore_line-returns-clause-others known j ne =
+  let enew : known.borrow-deref_mut.new ≡ set known.args.w.old.lines known.args.l known.borrow-line.new =
+    grind (known.deref_mut-line.ensures.before, known.deref_mut-line.ensures.after, known.end-value) in
+  grind (known.end-w, enew, at_set_other known.args.w.old.lines known.args.l j known.borrow-line.new ne)
+
+pub saveg-restore_lines-loop-l-preserved {𝓁} : saveg-restore_lines-loop-l-preserved-goal {𝓁}
+saveg-restore_lines-loop-l-preserved known =
+  let l = known.loop-l.l in
+  let inv = known.loop-l.invariant in
+  let r = known.restore_line.ensures in
+  let small : l + 1 < 2 ^ 64 = elim known.if-len-len.branch [
+    | inl way ↦ omega (known.loop-l-test.is, way.count-is, way.len-count.range, known.wide_words.address_space)
+    | inr way ↦ omega (known.loop-l-test.is, way.count-is, way.len-count-else-len-len.range,
+                       known.wide_words.address_space)
+    ] in
+  let ek : (l + 1) % address_space known.target ≡ l + 1 =
+    ap (λ m. (l + 1) % m) known.wide_words.address_space ∙ omega (small) in
+  let step : Pairwise_below line_restored known.args.xs.now known.borrow-restore_line.new.lines (l + 1) =
+    below_step line_restored _ known.loop-l.w.lines _ l _ inv.1 known.element-xs.is r.here r.others in
+  (r.kept.0 ∙ inv.0,
+   subst (λ m. Pairwise_below line_restored known.args.xs.now known.borrow-restore_line.new.lines m) (sym ek) step,
+   r.kept.1 ∙ inv.2, r.kept.2 ∙ inv.3, r.kept.3 ∙ inv.4)
+
+pub saveg-restore_lines-returns {𝓁} : saveg-restore_lines-returns-goal {𝓁}
+saveg-restore_lines-returns known =
+  let ys = known.loop-l.w.lines in
+  let few : (j : ℕ) → j < length known.args.xs.now → j < length ys → j < known.loop-l.l =
+    λ j b a. elim known.if-len-len.branch [
+    | inl way ↦ omega (a, b, known.loop-l-test.is, known.loop-l.invariant.0, way.count-is,
+                       way.len-count.ensures.value, known.len.ensures.value)
+    | inr way ↦ omega (a, b, known.loop-l-test.is, known.loop-l.invariant.0, way.count-is,
+                       way.len-count-else-len-len.ensures.value, known.len-2.ensures.value)
+    ] in
+  let all = below_all line_restored known.args.xs.now ys known.loop-l.l known.loop-l.invariant.1 few in
+  subst (λ w. Pairwise line_restored known.args.xs.now w.lines) (sym known.end-w) all

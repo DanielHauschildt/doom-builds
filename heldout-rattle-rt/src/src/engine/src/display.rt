@@ -171,10 +171,11 @@ impl Engine {
             d.melting = true;
             return Ok(true);
         }
-        let mut k = 0usize;
-        while k < scr.len() && k < newpic.len() {
-            scr[k] = newpic[k];
-            k += 1;
+        let n = if scr.len() < newpic.len() { scr.len() } else { newpic.len() };
+        for k in 0usize..n {
+            if let (Some(o), Some(v)) = (scr.get_mut(k), newpic.get(k)) {
+                *o = *v;
+            }
         }
         Ok(false)
     }
@@ -199,10 +200,8 @@ impl Engine {
             (Some(d), Some(u)) => {
                 let mut g = [0u8; 256];
                 let level = if u.usegamma >= 0 && u.usegamma <= 4 { u.usegamma as usize } else { 0 };
-                let mut i = 0usize;
-                while i < 256 {
+                for i in 0usize..256 {
                     g[i] = info::gamma_of(level, i);
-                    i += 1;
                 }
                 render::image::palette_to_rgb(&d.playpal, d.palette, &g, &d.screen)
             }
@@ -216,34 +215,12 @@ impl Engine {
         if let (Some(d), Some(u)) = (self.disp.as_ref(), self.ui.as_ref()) {
             let level = if u.usegamma >= 0 && u.usegamma <= 4 { u.usegamma as usize } else { 0 };
             let base = d.palette.wrapping_mul(768);
-            let mut i = 0usize;
-            while i < 768 {
+            for i in 0usize..768 {
                 if let (Some(c), Some(o)) = (d.playpal.get(base.wrapping_add(i)), out.get_mut(i)) {
                     *o = info::gamma_of(level, *c as usize);
                 }
-                i += 1;
             }
         }
         out
-    }
-
-    /// Saves the screen to the first free file DOOM00.bmp … DOOM99.bmp in the current folder
-    /// (spec 01 §3.2; format, name and folder are free). Nothing is written without a picture.
-    #[unconfined]
-    pub fn save_screenshot(&self) {
-        let rgb = self.picture_rgb();
-        if rgb.len() == 0 {
-            return;
-        }
-        let mut i = 0i32;
-        while i < 100 {
-            let name = format!("DOOM{:02}.bmp", i);
-            if std::fs::metadata(&name).is_err() {
-                let bmp = render::image::bmp_bytes(&rgb, 320, 200);
-                let _ = std::fs::write(&name, &bmp);
-                return;
-            }
-            i += 1;
-        }
     }
 }

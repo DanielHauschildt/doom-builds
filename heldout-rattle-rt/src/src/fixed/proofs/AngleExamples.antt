@@ -1,0 +1,52 @@
+-- Examples from the spec's text (chapter 02 §4, §5), as checks of the definitions in
+-- specs/Angles.antt.
+
+from std.Path use refl, ◌≡◌
+from Rattle.fixed.specs.Angles use
+    arctangent_entry, cosine_entry, direction_angle, angle_between, sine_entry, table_index, tangent_entry
+from RattleIntegers.Integer use negsuc, pos
+
+-- 02 §4: sine entry 0 is 25; cosine entry i is sine entry i + 2048; the table index of an angle
+-- is 0 to 8191.
+pub example-sine-0 : sine_entry 0 ≡ pos 25
+example-sine-0 = refl
+
+pub example-cosine-0 : cosine_entry 0 ≡ sine_entry 2048
+example-cosine-0 = refl
+
+pub example-index-top : table_index 4294967295 ≡ 8191
+example-index-top = refl
+
+-- 02 §4: the sine table follows directly after the tangent table.
+pub example-tangent-past-end : tangent_entry 4096 ≡ sine_entry 0
+example-tangent-past-end = refl
+
+-- 02 §4: the arctangent table goes up to exactly 45°.
+pub example-arctangent-45 : arctangent_entry 2048 ≡ 536870912
+example-arctangent-45 = refl
+
+-- 02 §5: both differences 0 give 0.
+pub example-same-point : direction_angle (pos 0) (pos 0) ≡ 0
+example-same-point = refl
+
+-- 02 §5: a point exactly to the north is at 0x3FFFFFFF, one exactly to the west at 0x7FFFFFFF;
+-- points exactly to the east and south are at 0 and 0xC0000000.
+pub example-north : direction_angle (pos 0) (pos 65536) ≡ 1073741823
+example-north = refl
+
+pub example-west : direction_angle (negsuc 65535) (pos 0) ≡ 2147483647
+example-west = refl
+
+pub example-east : direction_angle (pos 65536) (pos 0) ≡ 0
+example-east = refl
+
+pub example-south : direction_angle (pos 0) (negsuc 65535) ≡ 3221225472
+example-south = refl
+
+-- 02 §5: for points very close together the partial angle is 45°, even exactly in line.
+pub example-close : direction_angle (pos 300) (pos 0) ≡ 536870912
+example-close = refl
+
+-- 02 §5: from (1, 1) to (1, 65537), due north.
+pub example-between : angle_between (pos 1) (pos 1) (pos 1) (pos 65537) ≡ 1073741823
+example-between = refl

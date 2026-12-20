@@ -4,7 +4,7 @@
 use crate::wad::{name8, name8s, rd_i16, rd_i32, rd_u16u, uidx, Wad};
 use fixed::{i32_of, u32_of};
 use crate::world::*;
-use fixed::{fixed_div, FRACBITS, MAXINT, MININT};
+use fixed::{fixed_div_checked, FRACBITS, MAXINT, MININT};
 
 /// Names of the wall textures (TEXTURE1, then TEXTURE2) and the flat range. Computed once at start.
 #[derive(Drop)]
@@ -17,6 +17,7 @@ pub struct GfxNames {
 
 impl GfxNames {
     /// Reads the names of all textures (spec 03 §4.2, §4.3) and the flat range (§1.3, §4.4).
+    #[total]
     pub fn load(wad: &Wad) -> Result<GfxNames, String> {
         let mut names: Vec<[u8; 8]> = Vec::new();
         let tex1 = wad.check_num_for_name("TEXTURE1");
@@ -31,21 +32,17 @@ impl GfxNames {
         }
         for li in lists.iter() {
             let d = wad.lump(*li);
-            let n = rd_i32(d, 0);
-            let mut i: i32 = 0;
+            // `while i < n` over i32 from 0, as a count (none if negative).
+            let n = uidx(rd_i32(d, 0));
+            let mut i: usize = 0;
             while i < n {
-                let off = rd_i32(d, uidx(i).wrapping_mul(4).wrapping_add(4));
+                let off = rd_i32(d, i.wrapping_mul(4).wrapping_add(4));
                 if uidx(off) > d.len() {
                     return Err(String::from("R_InitTextures: bad texture directory"));
                 }
-                let mut nm = [0u8; 8];
-                let mut k: usize = 0;
-                while k < 8 {
-                    nm[k] = crate::wad::rd_u8(d, uidx(off).wrapping_add(k));
-                    k += 1;
-                }
+                let nm = crate::wad::rd_name8(d, uidx(off));
                 names.push(name8(&nm));
-                i = i.wrapping_add(1);
+                i += 1;
             }
         }
         let fstart = match wad.check_num_for_name("F_START") {
@@ -59,15 +56,18 @@ impl GfxNames {
         Ok(GfxNames { texture_names: names, firstflat: fstart.wrapping_add(1), lastflat_end: fend })
     }
 
+    #[total]
     pub fn num_textures(&self) -> i32 {
         i32_of(self.texture_names.len())
     }
 
+    #[total]
     pub fn num_flats(&self) -> i32 {
         self.lastflat_end.wrapping_sub(self.firstflat)
     }
 
     /// Texture number for a name, or None if unknown. `-` gives 0 (spec 03 §4.3).
+    #[total]
     pub fn check_texture_num(&self, name: &[u8]) -> Option<i32> {
         if name.len() > 0 && name[0] == b'-' {
             return Some(0);
@@ -83,6 +83,7 @@ impl GfxNames {
         None
     }
 
+    #[total]
     pub fn texture_num(&self, name: &[u8]) -> Result<i32, String> {
         match self.check_texture_num(name) {
             Some(n) => Ok(n),
@@ -91,6 +92,7 @@ impl GfxNames {
     }
 
     /// Flat number for a name: the last lump with the name, minus the first flat (spec 03 §4.4).
+    #[total]
     pub fn flat_num(&self, wad: &Wad, name: &[u8]) -> Result<i32, String> {
         let key = name8(name);
         match wad.find8(&key) {
@@ -100,16 +102,12 @@ impl GfxNames {
     }
 }
 
+#[total]
 fn slice8(d: &[u8], off: usize) -> [u8; 8] {
-    let mut nm = [0u8; 8];
-    let mut k: usize = 0;
-    while k < 8 {
-        nm[k] = crate::wad::rd_u8(d, off.wrapping_add(k));
-        k += 1;
-    }
-    nm
+    crate::wad::rd_name8(d, off)
 }
 
+#[total]
 pub fn empty_sector() -> Sector {
     Sector {
         floorheight: 0,
@@ -133,17 +131,20 @@ pub fn empty_sector() -> Sector {
 }
 
 /// Map name for episode and map (spec 01 §4.2).
+#[total]
 pub fn map_name(w: &World, episode: i32, map: i32) -> String {
-    if w.gamemode == GameMode::Commercial {
-        if map < 10 { format!("MAP0{}", map) } else { format!("MAP{}", map) }
-    } else {
-        format!("E{}M{}", episode, map)
+    match w.gamemode {
+        GameMode::Commercial => {
+            if map < 10 { format!("MAP0{}", map) } else { format!("MAP{}", map) }
+        }
+        _ => format!("E{}M{}", episode, map),
     }
 }
 
 /// Loads the geometry of the map whose name lump is `lumpnum` into `w` (spec 03 §2): points,
 /// sectors, sides, lines, subsectors, splits, wall pieces, sight table and blockmap, and builds
 /// the sector line lists, centers and block ranges. Objects and movers must already be gone.
+#[total]
 pub fn load_map_geometry(w: &mut World, wad: &Wad, gfx: &GfxNames, lumpnum: usize) -> Result<(), String> {
     let lp = |k: usize| lumpnum.wrapping_add(k);
 
@@ -247,7 +248,7 @@ pub fn load_map_geometry(w: &mut World, wad: &Wad, gfx: &GfxNames, lumpnum: usiz
                 ST_VERTICAL
             } else if dy == 0 {
                 ST_HORIZONTAL
-            } else if fixed_div(dy, dx) > 0 {
+            } else if positive_quotient(dy, dx) {
                 ST_POSITIVE
             } else {
                 ST_NEGATIVE
@@ -407,6 +408,16 @@ pub fn load_map_geometry(w: &mut World, wad: &Wad, gfx: &GfxNames, lumpnum: usiz
     Ok(())
 }
 
+/// `fixed_div(a, b) > 0` for `b ≠ 0` (spec 02 §3), where the division can't be fatal.
+#[total]
+fn positive_quotient(a: i32, b: i32) -> bool {
+    match fixed_div_checked(a, b) {
+        Some(q) => q > 0,
+        None => false,
+    }
+}
+
+#[total]
 fn vtx(w: &World, i: u32) -> (i32, i32) {
     match w.vertexes.get(i as usize) {
         Some(v) => (v.x, v.y),
@@ -414,6 +425,7 @@ fn vtx(w: &World, i: u32) -> (i32, i32) {
     }
 }
 
+#[total]
 fn side_sector(w: &World, side: i32) -> u32 {
     if side < 0 {
         return NONE;
@@ -424,6 +436,7 @@ fn side_sector(w: &World, side: i32) -> u32 {
     }
 }
 
+#[total]
 fn add_to_box(b: &mut [i32; 4], x: i32, y: i32) {
     if x < b[BOXLEFT] {
         b[BOXLEFT] = x;
@@ -438,6 +451,7 @@ fn add_to_box(b: &mut [i32; 4], x: i32, y: i32) {
 }
 
 /// Sector line lists, centers and block ranges (spec 03 §2.8).
+#[total]
 fn group_lines(w: &mut World) {
     let ns = w.sectors.len();
     let mut list: Vec<u32> = Vec::new();
@@ -504,6 +518,7 @@ fn group_lines(w: &mut World) {
 }
 
 /// Reads the things of the map (spec 03 §2.1).
+#[total]
 pub fn load_things(wad: &Wad, lumpnum: usize) -> Vec<MapThing> {
     let d = wad.lump(lumpnum.wrapping_add(1));
     let n = d.len() / 10;
@@ -519,6 +534,7 @@ pub fn load_things(wad: &Wad, lumpnum: usize) -> Vec<MapThing> {
 }
 
 /// Unused helper kept for name lookups of single names.
+#[total]
 pub fn name_of(s: &str) -> [u8; 8] {
     name8s(s)
 }

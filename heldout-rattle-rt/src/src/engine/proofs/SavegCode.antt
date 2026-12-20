@@ -1,0 +1,305 @@
+-- Answers for goals of `src/saveg.rt` that the default tactic leaves: the loops.
+from RattleGenerated.Prelude use ThisTarget
+mod SavegCode ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from RattleGenerated.Prelude use List, None, Option, Some, [], drop, length, ◌++◌, ◌∷◌
+from Rattle.engine.crate.needs use
+    saveg-impl-Out-zeros-loop-i-init-goal, saveg-impl-Out-zeros-loop-i-preserved-goal,
+    saveg-impl-Rd-a-skip-loop-i-preserved-goal,
+    saveg-put_sectors-loop-k-preserved-goal, saveg-put_lines-loop-k-preserved-goal,
+    saveg-put_mobjs-loop-k-preserved-goal, saveg-put_movers-loop-k-preserved-goal,
+    saveg-get_desc-loop-k-preserved-goal, saveg-get_sectors-loop-k-preserved-goal,
+    saveg-get_sectors-returns-goal, saveg-get_lines-loop-k-preserved-goal, saveg-get_lines-returns-goal,
+    saveg-get_mobjs-mobjs-init-goal, saveg-get_mobjs-returns-then-fuel-eq0-goal,
+    saveg-get_mobjs-returns-then-fuel-eq0-clause-total-goal, saveg-get_mobjs-returns-then-kind-ne1-goal,
+    saveg-get_mobjs-returns-then-kind-ne1-clause-total-goal, saveg-get_mobjs-mobjs-preserved-goal,
+    saveg-get_mobjs-returns-goal, saveg-get_mobjs-returns-clause-total-goal,
+    saveg-get_movers-movers-init-goal, saveg-get_movers-returns-then-fuel-eq0-goal,
+    saveg-get_movers-returns-then-fuel-eq0-clause-total-goal, saveg-get_movers-returns-then-kind-gt7-goal,
+    saveg-get_movers-returns-then-kind-gt7-clause-total-goal, saveg-get_movers-movers-preserved-goal,
+    saveg-get_movers-returns-goal, saveg-get_movers-returns-clause-total-goal,
+    saveg-decode-prove-goal, saveg-decode-returns-in_err-mobjs-goal, saveg-decode-returns-in_err-movers-goal,
+    saveg-decode-returns-then-byte-ne29-goal, saveg-decode-returns-goal
+from Rattle.engine.crate.proofs.Snapshot use all_at
+from Rattle.engine.crate.needs use saveg-snap_player-prove-goal, saveg-impl-Engine-archive-prove-goal
+from Rattle.engine.specs.Saveg use F32, decode, layout_of
+from Rattle.engine.crate.proofs.Saveg use decode_encode
+from Rattle.engine.crate.proofs.DecodeSteps use dec_end, dec_err_mobjs, dec_err_movers, dec_ok, stages
+from Rattle.engine.specs.Saveg use
+    get8, get_line, get_lines, get_mobj, get_mobjs, get_mover, get_movers, get_sector, head0, most, pre_ok,
+    put_line, put_mobj, put_mover, put_sector, puts, rep, tail
+from Rattle.engine.crate.proofs.Lists use
+    lines_done, lines_step, mobjs_bad, mobjs_end, mobjs_more, movers_bad, movers_end, movers_more,
+    mobjs_err, mobjs_pres, mobjs_ret, movers_err, movers_pres, movers_ret, pre_ok_nil, puts_step, rep_done, rep_step, replicate_snoc, snoc_append, tail_drop
+from native.List use replicate
+from std.List use append-nil, append_assoc
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+pub saveg-impl-Out-zeros-loop-i-init {𝓁} : saveg-impl-Out-zeros-loop-i-init-goal {𝓁}
+unfolding replicate
+saveg-impl-Out-zeros-loop-i-init known = (sym (append-nil known.args.self.old.d), omega)
+
+pub saveg-impl-Out-zeros-loop-i-preserved {𝓁} : saveg-impl-Out-zeros-loop-i-preserved-goal {𝓁}
+saveg-impl-Out-zeros-loop-i-preserved known =
+  let s : known.i.result ≡ suc known.loop-i.i = omega (known.i.is) in
+  let d0 = known.args.self.old.d in
+  (known.push.ensures.value ∙ ap (λ x. x ++ (0 ∷ [])) known.loop-i.invariant.0
+     ∙ append_assoc d0 (replicate known.loop-i.i 0) (0 ∷ [])
+     ∙ ap (λ r. d0 ++ r) (replicate_snoc known.loop-i.i 0)
+     ∙ ap (λ m. d0 ++ replicate m 0) (sym s),
+   omega (known.i.is, known.loop-i-test.is))
+
+pub saveg-impl-Rd-a-skip-loop-i-preserved {𝓁} : saveg-impl-Rd-a-skip-loop-i-preserved-goal {𝓁}
+saveg-impl-Rd-a-skip-loop-i-preserved known =
+  let inv = known.loop-i.invariant in
+  let s : known.i.result ≡ suc known.loop-i.i = omega (known.i.is) in
+  let r0 = known.args.self.old.d.now in
+  (known.byte.ensures.rest ∙ ap tail inv.0 ∙ tail_drop known.loop-i.i r0 ∙ ap (λ m. drop m r0) (sym s),
+   known.byte.ensures.total ∙ inv.1, omega (known.i.is, known.loop-i-test.is))
+
+pub saveg-put_sectors-loop-k-preserved {𝓁} : saveg-put_sectors-loop-k-preserved-goal {𝓁}
+saveg-put_sectors-loop-k-preserved known =
+  (puts_step put_sector known.loop-k.o.d known.borrow-put_sector.new.d known.args.xs.now known.loop-k.k
+     known.k.result known.element-xs.value _ known.element-xs.is known.k.is known.put_sector.ensures.value
+     known.loop-k.invariant.0,
+   omega (known.k.is, known.loop-k-test.is, known.len.ensures.value))
+
+pub saveg-put_lines-loop-k-preserved {𝓁} : saveg-put_lines-loop-k-preserved-goal {𝓁}
+saveg-put_lines-loop-k-preserved known =
+  (puts_step put_line known.loop-k.o.d known.borrow-put_line.new.d known.args.xs.now known.loop-k.k
+     known.k.result known.element-xs.value _ known.element-xs.is known.k.is known.put_line.ensures.value
+     known.loop-k.invariant.0,
+   omega (known.k.is, known.loop-k-test.is, known.len.ensures.value))
+
+pub saveg-put_mobjs-loop-k-preserved {𝓁} : saveg-put_mobjs-loop-k-preserved-goal {𝓁}
+saveg-put_mobjs-loop-k-preserved known =
+  (puts_step put_mobj known.loop-k.o.d known.borrow-put_mobj.new.d known.args.xs.now known.loop-k.k
+     known.k.result known.element-xs.value _ known.element-xs.is known.k.is known.put_mobj.ensures.value
+     known.loop-k.invariant.0,
+   omega (known.k.is, known.loop-k-test.is, known.len.ensures.value))
+
+pub saveg-put_movers-loop-k-preserved {𝓁} : saveg-put_movers-loop-k-preserved-goal {𝓁}
+saveg-put_movers-loop-k-preserved known =
+  (puts_step put_mover known.loop-k.o.d known.borrow-put_mover.new.d known.args.xs.now known.loop-k.k
+     known.k.result known.element-xs.value _ known.element-xs.is known.k.is known.put_mover.ensures.value
+     known.loop-k.invariant.0,
+   omega (known.k.is, known.loop-k-test.is, known.len.ensures.value))
+
+pub saveg-get_desc-loop-k-preserved {𝓁} : saveg-get_desc-loop-k-preserved-goal {𝓁}
+saveg-get_desc-loop-k-preserved known =
+  let inv = known.loop-k.invariant in
+  let s = rep_step get8 known.loop-k.v known.borrow-push.new 24 known.loop-k.k known.k.result
+    known.loop-k.i.d.now known.borrow-byte.new.d.now known.byte.result _ _ known.loop-k-test.is known.k.is
+    known.push.ensures.value known.byte.ensures.value known.byte.ensures.rest inv.0 inv.1 in
+  (s.0, s.1, known.byte.ensures.total ∙ inv.2, omega (known.k.is, known.loop-k-test.is))
+
+pub saveg-get_sectors-loop-k-preserved {𝓁} : saveg-get_sectors-loop-k-preserved-goal {𝓁}
+saveg-get_sectors-loop-k-preserved known =
+  let inv = known.loop-k.invariant in
+  let s = rep_step get_sector known.loop-k.v known.borrow-push.new known.args.count known.loop-k.k
+    known.k.result known.loop-k.i.d.now known.borrow-get_sector.new.d.now known.get_sector.result _ _
+    known.loop-k-test.is known.k.is known.push.ensures.value known.get_sector.ensures.value
+    known.get_sector.ensures.rest inv.0 inv.1 in
+  (s.0, s.1, known.get_sector.ensures.total ∙ inv.2, omega (known.k.is, known.loop-k-test.is))
+
+pub saveg-get_sectors-returns {𝓁} : saveg-get_sectors-returns-goal {𝓁}
+saveg-get_sectors-returns known =
+  let inv = known.loop-k.invariant in
+  (rep_done get_sector known.loop-k.v known.args.count known.loop-k.k known.loop-k.i.d.now
+     known.loop-k-test.is).0 ∙ inv.0
+
+pub saveg-get_lines-loop-k-preserved {𝓁} : saveg-get_lines-loop-k-preserved-goal {𝓁}
+saveg-get_lines-loop-k-preserved known =
+  let inv = known.loop-k.invariant in
+  let s = lines_step known.loop-k.v known.borrow-push.new known.args.sides.now known.loop-k.k
+    known.k.result known.element-sides.value known.loop-k.i.d.now known.borrow-get_line.new.d.now
+    known.get_line.result _ _ known.element-sides.is known.k.is known.push.ensures.value
+    known.get_line.ensures.value known.get_line.ensures.rest inv.0 inv.1 in
+  (s.0, s.1, known.get_line.ensures.total ∙ inv.2,
+   omega (known.k.is, known.loop-k-test.is, known.len.ensures.value))
+
+pub saveg-get_lines-returns {𝓁} : saveg-get_lines-returns-goal {𝓁}
+saveg-get_lines-returns known =
+  let inv = known.loop-k.invariant in
+  let le : length known.args.sides.now ≤ known.loop-k.k = omega (known.loop-k-test.is, known.len.ensures.value) in
+  (lines_done known.loop-k.v known.args.sides.now known.loop-k.k known.loop-k.i.d.now le).0 ∙ inv.0
+
+-- The loop over the objects.
+pub saveg-get_mobjs-mobjs-init {𝓁} : saveg-get_mobjs-mobjs-init-goal {𝓁}
+saveg-get_mobjs-mobjs-init known = (rw (known.new-v.ensures.value) (pre_ok_nil _), refl)
+
+pub saveg-get_mobjs-returns-then-fuel-eq0 {𝓁} : saveg-get_mobjs-returns-then-fuel-eq0-goal {𝓁}
+saveg-get_mobjs-returns-then-fuel-eq0 known = rw (known.if-fuel-eq0.is) at known.mobjs.invariant.0
+
+pub saveg-get_mobjs-returns-then-fuel-eq0-clause-total {𝓁} : saveg-get_mobjs-returns-then-fuel-eq0-clause-total-goal {𝓁}
+saveg-get_mobjs-returns-then-fuel-eq0-clause-total known =
+  ap (λ r. r.n) known.end-i ∙ known.mobjs.invariant.1
+
+pub saveg-get_mobjs-returns-then-kind-ne1 {𝓁} : saveg-get_mobjs-returns-then-kind-ne1-goal {𝓁}
+saveg-get_mobjs-returns-then-kind-ne1 known =
+  let ef : known.mobjs.fuel ≡ suc known.fuel.result = omega (known.if-fuel-eq0.is, known.fuel.is) in
+  mobjs_err known.mobjs.v known.mobjs.fuel known.fuel.result known.mobjs.i.n known.byte-kind.result
+    known.mobjs.i.d.now known.args.i.new.d.now (get_mobjs most known.args.i.old.n known.args.i.old.d.now)
+    ef known.byte-kind.ensures.value known.if-kind-eq0.is known.if-kind-ne1.is
+    known.mobjs.invariant.0
+
+pub saveg-get_mobjs-returns-then-kind-ne1-clause-total {𝓁} : saveg-get_mobjs-returns-then-kind-ne1-clause-total-goal {𝓁}
+saveg-get_mobjs-returns-then-kind-ne1-clause-total known =
+  ap (λ r. r.n) known.end-i ∙ known.byte-kind.ensures.total ∙ known.mobjs.invariant.1
+
+pub saveg-get_mobjs-mobjs-preserved {𝓁} : saveg-get_mobjs-mobjs-preserved-goal {𝓁}
+saveg-get_mobjs-mobjs-preserved known =
+  let ef : known.mobjs.fuel ≡ suc known.fuel.result = omega (known.if-fuel-eq0.is, known.fuel.is) in
+  let h : head0 known.mobjs.i.d.now ≡ 1 = sym known.byte-kind.ensures.value ∙ known.if-kind-ne1.is in
+  mobjs_pres known.mobjs.v known.borrow-push.new known.mobjs.fuel known.fuel.result known.mobjs.i.n
+    known.borrow-byte.new.n known.borrow-get_mobj.new.n _ known.mobjs.i.d.now known.borrow-byte.new.d.now
+    known.borrow-get_mobj.new.d.now known.get_mobj.result _ ef h known.byte-kind.ensures.rest
+    known.byte-kind.ensures.total known.push.ensures.value known.get_mobj.ensures.value
+    known.get_mobj.ensures.rest known.get_mobj.ensures.total known.mobjs.invariant.0 known.mobjs.invariant.1
+
+pub saveg-get_mobjs-returns {𝓁} : saveg-get_mobjs-returns-goal {𝓁}
+saveg-get_mobjs-returns known =
+  let ef : known.mobjs.fuel ≡ suc known.fuel.result = omega (known.if-fuel-eq0.is, known.fuel.is) in
+  let h : head0 known.mobjs.i.d.now ≡ 0 = sym known.byte-kind.ensures.value ∙ known.if-kind-eq0.is in
+  mobjs_ret known.mobjs.v known.mobjs.fuel known.fuel.result known.mobjs.i.n known.mobjs.i.d.now
+    known.borrow-byte.new.d.now _ _ ef h (ap (λ s. s.d.now) known.end-i) known.byte-kind.ensures.rest
+    known.mobjs.invariant.0
+
+pub saveg-get_mobjs-returns-clause-total {𝓁} : saveg-get_mobjs-returns-clause-total-goal {𝓁}
+saveg-get_mobjs-returns-clause-total known =
+  ap (λ r. r.n) known.end-i ∙ known.byte-kind.ensures.total ∙ known.mobjs.invariant.1
+
+-- The loop over the movers.
+pub saveg-get_movers-movers-init {𝓁} : saveg-get_movers-movers-init-goal {𝓁}
+saveg-get_movers-movers-init known = (rw (known.new-v.ensures.value) (pre_ok_nil _), refl)
+
+pub saveg-get_movers-returns-then-fuel-eq0 {𝓁} : saveg-get_movers-returns-then-fuel-eq0-goal {𝓁}
+saveg-get_movers-returns-then-fuel-eq0 known = rw (known.if-fuel-eq0.is) at known.movers.invariant.0
+
+pub saveg-get_movers-returns-then-fuel-eq0-clause-total {𝓁} : saveg-get_movers-returns-then-fuel-eq0-clause-total-goal {𝓁}
+saveg-get_movers-returns-then-fuel-eq0-clause-total known =
+  ap (λ r. r.n) known.end-i ∙ known.movers.invariant.1
+
+pub saveg-get_movers-returns-then-kind-gt7 {𝓁} : saveg-get_movers-returns-then-kind-gt7-goal {𝓁}
+saveg-get_movers-returns-then-kind-gt7 known =
+  let ef : known.movers.fuel ≡ suc known.fuel.result = omega (known.if-fuel-eq0.is, known.fuel.is) in
+  movers_err known.movers.v known.movers.fuel known.fuel.result known.movers.i.n known.byte-kind.result
+    known.movers.i.d.now known.args.i.new.d.now (get_movers most known.args.i.old.n known.args.i.old.d.now)
+    ef known.byte-kind.ensures.value known.if-kind-eq7.is known.if-kind-gt7.is
+    known.movers.invariant.0
+
+pub saveg-get_movers-returns-then-kind-gt7-clause-total {𝓁} : saveg-get_movers-returns-then-kind-gt7-clause-total-goal {𝓁}
+saveg-get_movers-returns-then-kind-gt7-clause-total known =
+  ap (λ r. r.n) known.end-i ∙ known.byte-kind.ensures.total ∙ known.movers.invariant.1
+
+pub saveg-get_movers-movers-preserved {𝓁} : saveg-get_movers-movers-preserved-goal {𝓁}
+saveg-get_movers-movers-preserved known =
+  let ef : known.movers.fuel ≡ suc known.fuel.result = omega (known.if-fuel-eq0.is, known.fuel.is) in
+  movers_pres known.movers.v known.borrow-push.new known.movers.fuel known.fuel.result known.movers.i.n
+    known.borrow-byte.new.n known.borrow-get_mover.new.n _ known.byte-kind.result known.movers.i.d.now
+    known.borrow-byte.new.d.now known.borrow-get_mover.new.d.now known.get_mover.result _ ef
+    known.byte-kind.ensures.value known.if-kind-eq7.is known.if-kind-gt7.is known.byte-kind.ensures.rest
+    known.byte-kind.ensures.total known.push.ensures.value known.get_mover.ensures.value
+    known.get_mover.ensures.rest known.get_mover.ensures.total known.movers.invariant.0
+    known.movers.invariant.1
+
+pub saveg-get_movers-returns {𝓁} : saveg-get_movers-returns-goal {𝓁}
+saveg-get_movers-returns known =
+  let ef : known.movers.fuel ≡ suc known.fuel.result = omega (known.if-fuel-eq0.is, known.fuel.is) in
+  let h : head0 known.movers.i.d.now ≡ 7 = sym known.byte-kind.ensures.value ∙ known.if-kind-eq7.is in
+  movers_ret known.movers.v known.movers.fuel known.fuel.result known.movers.i.n known.movers.i.d.now
+    known.borrow-byte.new.d.now _ _ ef h (ap (λ s. s.d.now) known.end-i) known.byte-kind.ensures.rest
+    known.movers.invariant.0
+
+pub saveg-get_movers-returns-clause-total {𝓁} : saveg-get_movers-returns-clause-total-goal {𝓁}
+saveg-get_movers-returns-clause-total known =
+  ap (λ r. r.n) known.end-i ∙ known.byte-kind.ensures.total ∙ known.movers.invariant.1
+
+-- `decode`: what has been read when it comes to the objects, then the ways that it ends.
+pub saveg-decode-prove {𝓁} : saveg-decode-prove-goal {𝓁}
+saveg-decode-prove known =
+  stages known.args.d.now known.args.layout.now known.in-Some.field-0 known.deref.result.now
+    known.get_desc-description.result known.get_time-leveltime.result known.get_opt_player-p0.result
+    known.get_opt_player-p1.result known.get_opt_player-p2.result known.get_opt_player-p3.result
+    known.get_sectors-sectors.result known.get_lines-lines.result known.element-head-playeringame.value
+    known.element-head-playeringame-2.value known.element-head-playeringame-3.value
+    known.element-head-playeringame-4.value known.borrow-get_desc.new.n known.borrow-get_time.new.n
+    known.borrow-get_opt_player.new.n known.borrow-get_opt_player-2.new.n known.borrow-get_opt_player-3.new.n
+    known.borrow-get_opt_player-4.new.n known.borrow-get_sectors.new.n known.borrow-get_lines.new.n
+    known.borrow-get_desc.new.d.now known.borrow-get_time.new.d.now known.borrow-get_opt_player.new.d.now
+    known.borrow-get_opt_player-2.new.d.now known.borrow-get_opt_player-3.new.d.now
+    known.borrow-get_opt_player-4.new.d.now known.borrow-get_sectors.new.d.now known.borrow-get_lines.new.d.now
+    known.get_desc-description.ensures.value known.get_desc-description.ensures.rest
+    (known.get_desc-description.ensures.total ∙ known.len.ensures.value)
+    known.get_time-leveltime.ensures.value known.get_time-leveltime.ensures.rest
+    known.get_time-leveltime.ensures.total
+    known.element-head-playeringame.is known.get_opt_player-p0.ensures.value
+    known.get_opt_player-p0.ensures.rest known.get_opt_player-p0.ensures.total
+    known.element-head-playeringame-2.is known.get_opt_player-p1.ensures.value
+    known.get_opt_player-p1.ensures.rest known.get_opt_player-p1.ensures.total
+    known.element-head-playeringame-3.is known.get_opt_player-p2.ensures.value
+    known.get_opt_player-p2.ensures.rest known.get_opt_player-p2.ensures.total
+    known.element-head-playeringame-4.is known.get_opt_player-p3.ensures.value
+    known.get_opt_player-p3.ensures.rest known.get_opt_player-p3.ensures.total
+    known.get_sectors-sectors.ensures.value known.get_sectors-sectors.ensures.rest
+    known.get_sectors-sectors.ensures.total
+    known.deref.ensures.value known.get_lines-lines.ensures.value known.get_lines-lines.ensures.rest
+    known.get_lines-lines.ensures.total
+
+pub saveg-decode-returns-in_err-mobjs {𝓁} : saveg-decode-returns-in_err-mobjs-goal {𝓁}
+saveg-decode-returns-in_err-mobjs known =
+  dec_err_mobjs known.args.d.now known.args.layout.now known.in-Some.field-0 known.borrow-get_lines.new.n
+    known.borrow-get_lines.new.d.now known.borrow-get_mobjs.new.d.now known.get_mobjs-mobjs.result
+    known.in_err-mobjs.field-0 (sym known.decode_head.ensures.value ∙ known.in-Some.is) known.prove.0
+    known.prove.1 known.get_mobjs-mobjs.ensures.value known.in_err-mobjs.is
+
+pub saveg-decode-returns-in_err-movers {𝓁} : saveg-decode-returns-in_err-movers-goal {𝓁}
+saveg-decode-returns-in_err-movers known =
+  dec_err_movers known.args.d.now known.args.layout.now known.in-Some.field-0 known.borrow-get_lines.new.n
+    known.borrow-get_mobjs.new.n known.borrow-get_lines.new.d.now known.borrow-get_mobjs.new.d.now
+    known.borrow-get_movers.new.d.now known.get_mobjs-mobjs.result known.in_ok-mobjs.field-0
+    known.get_movers-movers.result known.in_err-movers.field-0
+    (sym known.decode_head.ensures.value ∙ known.in-Some.is) known.prove.0 known.prove.1
+    known.get_mobjs-mobjs.ensures.value known.in_ok-mobjs.is known.get_mobjs-mobjs.ensures.total
+    known.get_movers-movers.ensures.value known.in_err-movers.is
+
+pub saveg-decode-returns-then-byte-ne29 {𝓁} : saveg-decode-returns-then-byte-ne29-goal {𝓁}
+saveg-decode-returns-then-byte-ne29 known =
+  dec_end known.args.d.now known.args.layout.now known.in-Some.field-0 known.borrow-get_lines.new.n
+    known.borrow-get_mobjs.new.n known.byte.result known.borrow-get_lines.new.d.now
+    known.borrow-get_mobjs.new.d.now known.borrow-get_movers.new.d.now known.get_mobjs-mobjs.result
+    known.in_ok-mobjs.field-0 known.get_movers-movers.result known.in_ok-movers.field-0
+    (sym known.decode_head.ensures.value ∙ known.in-Some.is) known.prove.0 known.prove.1
+    known.get_mobjs-mobjs.ensures.value known.in_ok-mobjs.is known.get_mobjs-mobjs.ensures.total
+    known.get_movers-movers.ensures.value known.in_ok-movers.is known.byte.ensures.value
+    known.if-byte-ne29.is
+
+pub saveg-decode-returns {𝓁} : saveg-decode-returns-goal {𝓁}
+saveg-decode-returns known =
+  dec_ok known.args.d.now known.args.layout.now known.in-Some.field-0 known.borrow-get_lines.new.n
+    known.borrow-get_mobjs.new.n known.byte.result known.borrow-get_lines.new.d.now
+    known.borrow-get_mobjs.new.d.now known.borrow-get_movers.new.d.now known.get_mobjs-mobjs.result
+    known.in_ok-mobjs.field-0 known.get_movers-movers.result known.in_ok-movers.field-0
+    known.get_desc-description.result known.get_time-leveltime.result _ known.get_sectors-sectors.result
+    known.get_lines-lines.result
+    (sym known.decode_head.ensures.value ∙ known.in-Some.is) known.prove.0 known.prove.1
+    known.get_mobjs-mobjs.ensures.value known.in_ok-mobjs.is known.get_mobjs-mobjs.ensures.total
+    known.get_movers-movers.ensures.value known.in_ok-movers.is known.byte.ensures.value
+    known.if-byte-ne29.is known.prove.2 known.prove.3 known.prove.4 known.prove.5 known.prove.6
+
+-- `snap_player`: the numbers of the arrays fit 32 bits, as every `i32` does.
+pub saveg-snap_player-prove {𝓁} : saveg-snap_player-prove-goal {𝓁}
+saveg-snap_player-prove known =
+  let p = known.args.p.now in
+  (all_at _ F32 p.powers known.ranges.p-powers-items (λ x h. h),
+   all_at _ F32 p.frags known.ranges.p-frags-items (λ x h. h),
+   all_at _ F32 p.ammo known.ranges.p-ammo-items (λ x h. h),
+   all_at _ F32 p.maxammo known.ranges.p-maxammo-items (λ x h. h))
+
+-- `archive`: the bytes that it writes give back the snapshot (`decode_encode`).
+pub saveg-impl-Engine-archive-prove {𝓁} : saveg-impl-Engine-archive-prove-goal {𝓁}
+saveg-impl-Engine-archive-prove known =
+  let s = known.snapshot-s.result in
+  ap (λ b. decode b (layout_of s)) known.encode-bytes.ensures.value
+    ∙ decode_encode s known.snapshot-s.ensures.well_formed

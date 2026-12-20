@@ -550,7 +550,7 @@ impl Ui {
         }
         if ch == KEY_DOWNARROW || ch == KEY_UPARROW {
             let mut guard: usize = 0;
-            loop {
+            for _step in 0..usize::MAX {
                 if ch == KEY_DOWNARROW {
                     if self.menu.item_on.wrapping_add(1) >= n {
                         self.menu.item_on = 0;
@@ -1030,10 +1030,8 @@ impl Ui {
             while i < 6 {
                 let y = 54i32.wrapping_add(16i32.wrapping_mul(i as i32));
                 g.draw(scr, 72, y.wrapping_add(7), m.p_lsleft)?;
-                let mut k: i32 = 0;
-                while k < 24 {
+                for k in 0..24i32 {
                     g.draw(scr, 80i32.wrapping_add(k.wrapping_mul(8)), y.wrapping_add(7), m.p_lscntr)?;
-                    k += 1;
                 }
                 g.draw(scr, 80 + 24 * 8, y.wrapping_add(7), m.p_lsrght)?;
                 self.font.write_text(g, scr, 80, y, m.save_string(i).as_bytes(), 12)?;
@@ -1078,11 +1076,10 @@ impl Ui {
         let mut xx = x;
         self.gfx.draw(scr, xx, y, m.p_therml)?;
         xx = xx.wrapping_add(8);
-        let mut i: i32 = 0;
-        while i < width && i < 64 {
+        let nw = if width < 64 { width } else { 64 };
+        for _i in 0..nw {
             self.gfx.draw(scr, xx, y, m.p_thermm)?;
             xx = xx.wrapping_add(8);
-            i += 1;
         }
         self.gfx.draw(scr, xx, y, m.p_thermr)?;
         self.gfx.draw(scr, x.wrapping_add(8).wrapping_add(dot.wrapping_mul(8)), y, m.p_thermo)

@@ -122,10 +122,8 @@ impl Finale {
             None => gfx.load(wad, "BOSSBACK"),
         };
         let mut end_pics: Vec<usize> = Vec::new();
-        let mut e: i32 = 0;
-        while e < 7 {
+        for e in 0..7i32 {
             end_pics.push(gfx.load(wad, &format!("END{}", e)));
-            e += 1;
         }
         // Sprites used by the cast's states.
         let mut used: Vec<usize> = Vec::new();
@@ -134,7 +132,7 @@ impl Finale {
             let starts = [info.seestate as usize, info.meleestate as usize, info.missilestate as usize, info.deathstate as usize];
             for s0 in starts.iter() {
                 let mut s = *s0;
-                let mut steps: i32 = 0;
+                let mut steps: usize = 0;
                 while s != 0 && steps < 64 {
                     let st = match w.tables.states.get(s) {
                         Some(x) => *x,
@@ -260,7 +258,7 @@ fn cast_sound(st: usize) -> usize {
 fn draw_patch_col(scr: &mut [u8], x: i32, p: &Patch, col: i32) {
     let d: &[u8] = &p.data;
     let mut ofs = uidx(rd_i32(d, uidx(col).wrapping_mul(4).wrapping_add(8)));
-    let mut guard: i32 = 0;
+    let mut guard: usize = 0;
     while guard < 256 {
         guard += 1;
         let top = rd_u8(d, ofs);
@@ -268,11 +266,9 @@ fn draw_patch_col(scr: &mut [u8], x: i32, p: &Patch, col: i32) {
             break;
         }
         let len = rd_u8(d, ofs.wrapping_add(1)) as i32;
-        let mut i: i32 = 0;
-        while i < len {
+        for i in 0..len {
             let c = rd_u8(d, ofs.wrapping_add(3).wrapping_add(uidx(i)));
             crate::video::put(scr, x, (top as i32).wrapping_add(i), c);
-            i += 1;
         }
         ofs = ofs.wrapping_add(uidx(len)).wrapping_add(4);
     }
@@ -538,15 +534,13 @@ impl Ui {
             (Some(a), Some(b)) => (a, b),
             _ => return Err(String::from("W_GetNumForName: PFUB1 or PFUB2 not found!")),
         };
-        let mut x: i32 = 0;
-        while x < SCREENWIDTH {
+        for x in 0..SCREENWIDTH {
             let c = x.wrapping_add(scrolled);
             if c < 320 {
                 draw_patch_col(scr, x, a, c);
             } else {
                 draw_patch_col(scr, x, b, c.wrapping_sub(320));
             }
-            x += 1;
         }
         if self.fin.count < 1130 {
             return Ok(());

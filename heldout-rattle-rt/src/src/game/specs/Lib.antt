@@ -1,0 +1,9 @@
+pub mod Allows
+-- The vocabulary of the game crate's contracts, one module per subject.
+
+pub mod Wad
+pub use Rattle.game.specs.Wad as wad
+pub mod Geometry
+pub mod Items
+pub mod States
+pub mod Movers

@@ -1,0 +1,98 @@
+-- States of objects and of weapon pictures (spec chapter 04 §2, §4 step 3; chapter 07 §1.1,
+-- §1.2), against the state table (data/states.json, `w.tables.states`). Numbers of the code's i32
+-- are integers (ℤ), state numbers and table fields of u16 are ℕ.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from RattleIntegers.Integer use eqb_ℤ, negsuc, pos, ℤ, ◌*ℤ◌, ◌-ℤ◌
+from native.Bool use eqb
+from std.Bool use Bool, cond, false, true, ◌&&◌, not
+from native.List use get_elem?, set
+from std.List use List
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+from Rattle.game.types use world-Mobj, world-Player, world-PspDef
+from Rattle.info.types use actions-Action, Null, State
+from Rattle.fixed.specs use lowest_32_bits
+
+-- A state has no action.
+abbrev pub is_null : actions-Action → Bool
+is_null Null = true
+is_null _ = false
+
+-- ---- 04 §2 step 2: the object takes the state, its duration as remaining duration, its sprite,
+-- and its picture (with the full-brightness mark).
+abbrev pub entered : world-Mobj → ℕ → State → world-Mobj
+entered m st s = record m { state = st; tics = s.tics; sprite = pos s.sprite; frame = pos s.frame }
+
+-- ---- 04 §2 steps 1 to 4, for a chain of states without actions.
+--
+-- Where entering state `st` ends, if no state on the way has an action: `some 0` if the chain
+-- reaches state 0 (the object is removed), otherwise `some s` for the first state on the way whose
+-- duration isn't 0 (the object stays in it). `none` if a state on the way has an action, isn't in
+-- the table, or if there are more than `fuel` states on the way (an endless chain is a fatal
+-- error).
+abbrev pub chain_step : (ℕ → Option ℕ) → ℕ → Option State → Option ℕ
+chain_step rest st none = none
+chain_step rest st (some s) = cond (is_null s.action) (cond (eqb_ℤ s.tics (pos 0)) (rest s.next) (some st)) none
+
+abbrev pub chain : ℕ → List State → ℕ → Option ℕ
+chain zero _ _ = none
+chain (suc f) table st = cond (eqb st 0) (some 0) (chain_step (chain f table) st (get_elem? table st))
+
+-- The code follows at most this many states (the original stops with a fatal error then).
+abbrev pub chain_limit : ℕ
+chain_limit = 100001
+
+-- ---- 04 §4 step 3: the countdown. A remaining duration of −1 never changes; any other goes down
+-- by 1 (with 32 bits), and at exactly 0 the object enters the state that follows its state in the
+-- table.
+abbrev pub counted_down : ℤ → ℤ
+counted_down t = lowest_32_bits (t -ℤ pos 1)
+
+abbrev pub endless : ℤ → Bool
+endless t = eqb_ℤ t (negsuc 0)
+
+-- ---- 07 §1.1 step 2 and 3: a picture takes the state and its duration; if the state's x offset
+-- (misc1) isn't 0, x and y become the state's offsets in whole pixels (× 65536, with 32 bits).
+abbrev pub pic_entered : world-PspDef → ℕ → State → world-PspDef
+pic_entered ps st s =
+    cond (eqb_ℤ s.misc1 (pos 0))
+      (record ps { state = st; tics = s.tics })
+      (record ps { state = st; tics = s.tics;
+                   sx = lowest_32_bits (s.misc1 *ℤ pos 65536); sy = lowest_32_bits (s.misc2 *ℤ pos 65536) })
+
+-- 07 §1.1 for a chain without actions: the picture where entering `st` ends. State 0: the picture
+-- becomes empty, its duration and position keep their values. Otherwise it takes the state (steps
+-- 2, 3), and if its duration is 0 it goes on with the state that follows the state it has now.
+-- `none` for an action, a state outside the table, or more than `fuel` states.
+abbrev pub pic_step : (ℕ → world-PspDef → Option world-PspDef) → ℕ → world-PspDef → Option State → Option world-PspDef
+pic_step rest st ps none = none
+pic_step rest st ps (some s) =
+    cond (is_null s.action)
+      (cond (eqb_ℤ s.tics (pos 0)) (rest s.next (pic_entered ps st s)) (some (pic_entered ps st s)))
+      none
+
+abbrev pub pic_run : ℕ → List State → ℕ → world-PspDef → Option world-PspDef
+pic_run zero _ _ _ = none
+pic_run (suc f) table st ps =
+    cond (eqb st 0) (some (record ps { state = 0 })) (pic_step (pic_run f table) st ps (get_elem? table st))
+
+-- A player with picture `pos` replaced.
+abbrev pub with_pic : world-Player → ℕ → world-PspDef → world-Player
+with_pic pl k ps = record pl { psprites = set pl.psprites k ps }
+
+-- While following a chain: the object differs from `m` at most in what entering a state sets.
+abbrev pub like_entered : Option world-Mobj → world-Mobj → Type 0
+like_entered none _ = ⊥
+like_entered (some c) m = (r : ℕ) (s : State) → entered c r s ≡ entered m r s
+
+-- While following a chain of pictures: the player differs from `pl` at most in picture `pos`, and
+-- the picture is `fuel` states from the end `final` of the chain from `st`.
+abbrev pub pic_left : Option world-PspDef → List State → (fuel st : ℕ) → world-PspDef → Type 0
+pic_left none _ _ _ _ = ⊥
+pic_left (some q) table f st final = pic_run f table st q ≡ some final
+
+abbrev pub pic_way : Option world-Player → world-Player → (k : ℕ) → List State → (fuel st : ℕ) → world-PspDef → Type 0
+pic_way none _ _ _ _ _ _ = ⊥
+pic_way (some c) pl k table f st final =
+    ((ps : world-PspDef) → with_pic c k ps ≡ with_pic pl k ps) × pic_left (get_elem? c.psprites k) table f st final

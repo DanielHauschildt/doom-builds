@@ -1,0 +1,24 @@
+-- Two's complement: reading back the bits of a number that fits gives the number.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from RattleIntegers.Integer use floor_div, modulo, negsuc, pos, ℤ, ◌+ℤ◌, ◌*ℤ◌
+from Rattle.core.specs.Numbers.Int use Fits, signed, unsigned, wrapped
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+pub signed8_unsigned8 : (a : ℤ) → Fits 8 a → signed 8 (unsigned 8 a) ≡ a
+signed8_unsigned8 (pos m) f = let h : m ≤ 127 = omega f.1.by_parts in grind
+signed8_unsigned8 (negsuc m) f = let h : m ≤ 127 = omega f.0.by_parts in grind
+
+pub unsigned8_signed8 : (n : ℕ) → n < 256 → unsigned 8 (signed 8 n) ≡ n
+unsigned8_signed8 n h = grind
+
+pub signed16_unsigned16 : (a : ℤ) → Fits 16 a → signed 16 (unsigned 16 a) ≡ a
+signed16_unsigned16 (pos m) f = let h : m ≤ 32767 = omega f.1.by_parts in grind
+signed16_unsigned16 (negsuc m) f = let h : m ≤ 32767 = omega f.0.by_parts in grind
+
+pub unsigned16_signed16 : (n : ℕ) → n < 65536 → unsigned 16 (signed 16 n) ≡ n
+unsigned16_signed16 n h = grind
+
+pub mod16_mod8 : (a : ℤ) → modulo a 65536 % 256 ≡ modulo a 256
+mod16_mod8 (pos m) = omega
+mod16_mod8 (negsuc m) = omega

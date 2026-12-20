@@ -1,0 +1,197 @@
+-- The directory and the lumps' data (spec 03 §1.1): proofs for wad.rt's parser.
+from RattleGenerated.Prelude use ThisTarget
+mod WadDirectory ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌≥◌, ◌⊎◌
+from native.List use
+    drop-take, drop_of_length-le, elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, length-drop, lengths, replicate, take-nil,
+    take_of_length-le
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.core.specs.Lemmas.Traits.Clone use equal_appends
+from std.List use append-nil, append_assoc, map, map-append
+from Rattle.game.specs.Wad use
+    byte, bytes8, directory_offset, entries, entry, entry_start, fault, has_id, is_pwad, lump_count,
+    lump_data, lump_of, nat_of, offset_limit, s32
+from Rattle.game.types use wad-Lump
+from Rattle.game.crate.needs use
+    wad-lump_bytes-returns-goal, wad-read_wad_lumps-loop-i-init-goal, wad-read_wad_lumps-loop-i-preserved-goal,
+    wad-read_wad_lumps-returns-then-not-magic_ok-clause-fault-goal,
+    wad-read_wad_lumps-returns-then-numlumps-gt-clause-fault-goal, wad-read_wad_lumps-returns-clause-fault-goal
+
+-- ---- Bytes that the code reads with `d[k]`
+
+pub byte_of_elem : (d : List ℕ) (k v : ℕ) → get_elem? d k ≡ Some v → byte d k ≡ v
+byte_of_elem d k v e =
+    let cases : (k < length d) ⊎ (length d ≤ k) = omega in
+    elim cases [
+      inl lt ↦ grind (get_elem?-eq-get_or d 0 lt, e)
+    | inr ge ↦ absurd (grind (get_elem?-eq-none d ge, e)) ]
+
+-- ---- The header's id (§1.1)
+
+pub id_ok : (d : List ℕ) → 12 ≤ length d → byte d 1 ≡ 87 → byte d 2 ≡ 65 → byte d 3 ≡ 68
+    → (byte d 0 ≡ 73) ⊎ (byte d 0 ≡ 80) → has_id d ≡ true
+id_ok d long b1 b2 b3 b0 = elim b0 [ inl i ↦ grind | inr p ↦ grind ]
+
+pub no_id_short : (d : List ℕ) → length d < 12 → has_id d ≡ false
+no_id_short d short = grind
+
+pub no_id_1 : (d : List ℕ) → (byte d 1 ≡ 87 → ⊥) → has_id d ≡ false
+no_id_1 d b = grind
+
+pub no_id_2 : (d : List ℕ) → (byte d 2 ≡ 65 → ⊥) → has_id d ≡ false
+no_id_2 d b = grind
+
+pub no_id_3 : (d : List ℕ) → (byte d 3 ≡ 68 → ⊥) → has_id d ≡ false
+no_id_3 d b = grind
+
+pub no_id_0 : (d : List ℕ) → (byte d 0 ≡ 73 → ⊥) → (byte d 0 ≡ 80 → ⊥) → has_id d ≡ false
+no_id_0 d i p = grind
+
+-- ---- One step of the directory
+
+-- The `n + 1` first entries are the `n` first and entry `n`.
+pub entries_next : (d : List ℕ) (n : ℕ) → entries d (n + 1) ≡ entries d n ++ [ entry d n ]
+entries_next d n = let e : n + 1 ≡ suc n = omega in ap (λ k. entries d k) e
+
+-- The lump that the loop makes from entry `i` is the spec's.
+pub lump_is : (d : List ℕ) (file i e : ℕ) (p s : ℤ) (l : wad-Lump)
+    → e ≡ entry_start d i → p ≡ s32 d e → s ≡ s32 d (e + 4)
+    → l.name ≡ bytes8 d (e + 8) → l.«data» ≡ lump_data d p s → l.file ≡ file
+    → l ≡ lump_of d file (entry d i)
+lump_is d file i e p s l he hp hs hn hd hf =
+    let hn2 : l.name ≡ bytes8 d (entry_start d i + 8) = hn ∙ ap (λ x. bytes8 d (x + 8)) he in
+    let hd2 : l.«data» ≡ lump_data d (s32 d (entry_start d i)) (s32 d (entry_start d i + 4)) =
+      hd ∙ ap (λ x. lump_data d x s) (hp ∙ ap (λ x. s32 d x) he) ∙ ap (λ x. lump_data d (s32 d (entry_start d i)) x)
+        (hs ∙ ap (λ x. s32 d (x + 4)) he) in
+    λ j. record { name = hn2 j; «data» = hd2 j; file = hf j }
+
+
+pub wad-lump_bytes-returns {𝓁} : wad-lump_bytes-returns-goal {𝓁}
+wad-lump_bytes-returns known =
+    let d = known.args.d.now in
+    let S = known.uidx-start.result in
+    let L = known.uidx-len.result in
+    let sv = known.uidx-start.ensures.value in
+    let lv = known.uidx-len.ensures.value in
+    let ev = known.end.is in
+    elim known.after-if-start-end.branch [
+    inl way ↦
+      let app = equal_appends way.extend_from_slice.ensures.value in
+      let cut = drop-take S known.end.result d in
+      grind (way.ld-is, app, known.new-ld.ensures.value, way.index.ensures.value, cut, sv, lv, ev)
+  | inr way ↦
+      let lenv = way.len-else-start-end.ensures.value in
+      elim way.if-start-len.branch [
+        inl w2 ↦
+          let app = equal_appends w2.extend_from_slice-then-start-len.ensures.value in
+          let past : length d ≤ known.end.result = elim way.not-then-start-end.branch [
+              inl w3 ↦ absurd (omega (w3.if-start-end.is, ev))
+            | inr w3 ↦ grind (w3.if-end-len.is, w3.len.ensures.value) ] in
+          let short : length (drop S d) ≤ L = grind (length-drop S d, past, ev) in
+          let all = take_of_length-le (drop S d) short in
+          grind (w2.ld-is, app, known.new-ld.ensures.value, w2.index-then-start-len.ensures.value, all, sv, lv)
+      | inr w2 ↦
+          let gone : length d ≤ S = grind (w2.if-start-len.is, lenv) in
+          let empty = drop_of_length-le d gone in
+          grind (w2.ld-is, known.new-ld.ensures.value, empty, take-nil L, sv, lv) ] ]
+
+pub wad-read_wad_lumps-returns-then-not-magic_ok-clause-fault {𝓁} :
+    wad-read_wad_lumps-returns-then-not-magic_ok-clause-fault-goal {𝓁}
+wad-read_wad_lumps-returns-then-not-magic_ok-clause-fault known =
+    let d = known.args.d.now in
+    let no : has_id d ≡ false = elim known.after-if-len-ge12.branch [
+        inl way ↦ absurd (grind (way.magic_ok-is, known.if-not-magic_ok.is))
+      | inr way ↦ elim way.not-then-len-ge12.branch [
+            inl w ↦ no_id_short d (grind (w.if-len-ge12.is, known.len.ensures.value))
+          | inr (inl w) ↦
+              no_id_1 d (λ h. w.if-d-eq87.is (grind (byte_of_elem d 1 w.element-d.value w.element-d.is, h)))
+          | inr (inr (inl w)) ↦
+              no_id_2 d (λ h. w.if-d-eq65.is (grind (byte_of_elem d 2 w.element-d-2.value w.element-d-2.is, h)))
+          | inr (inr (inr (inl w))) ↦
+              no_id_3 d (λ h. w.if-d-eq68.is (grind (byte_of_elem d 3 w.element-d-3.value w.element-d-3.is, h)))
+          | inr (inr (inr (inr w))) ↦
+              let b0 = byte_of_elem d 0 w.element-d-4.value w.element-d-4.is in
+              no_id_0 d (λ h. w.if-d-eq73.is (grind (b0, h))) (λ h. w.if-d-eq80.is (grind (b0, h))) ] ] in
+    grind (no)
+
+pub wad-read_wad_lumps-returns-then-numlumps-gt-clause-fault {𝓁} :
+    wad-read_wad_lumps-returns-then-numlumps-gt-clause-fault-goal {𝓁}
+wad-read_wad_lumps-returns-then-numlumps-gt-clause-fault known =
+    let d = known.args.d.now in
+    let yes : has_id d ≡ true = elim known.after-if-len-ge12.branch [
+        inl way ↦
+          let b1 = byte_of_elem d 1 way.element-d.value way.element-d.is in
+          let b2 = byte_of_elem d 2 way.element-d-2.value way.element-d-2.is in
+          let b3 = byte_of_elem d 3 way.element-d-3.value way.element-d-3.is in
+          let b0 = byte_of_elem d 0 way.element-d-4.value way.element-d-4.is in
+          id_ok d (grind (way.if-len-ge12.is, known.len.ensures.value)) (grind (b1, way.if-d-eq87.is))
+            (grind (b2, way.if-d-eq65.is)) (grind (b3, way.if-d-eq68.is))
+            (elim way.after-if-d-eq73.branch [
+                inl w ↦ inl (grind (b0, w.if-d-eq73.is))
+              | inr w ↦ inr (grind (b0, w.if-d-eq80.is)) ])
+      | inr way ↦ absurd (grind (way.magic_ok-is, known.if-not-magic_ok.is)) ] in
+    let pw = byte_of_elem d 0 known.element-d.value known.element-d.is in
+    let count : known.rd_i32-numlumps.result ≡ lump_count d = known.rd_i32-numlumps.ensures.value (omega) in
+    grind (yes, pw, count, known.is_pwad.is, known.if-is_pwad.is, known.if-numlumps-gt.is)
+
+pub wad-read_wad_lumps-returns-clause-fault {𝓁} : wad-read_wad_lumps-returns-clause-fault-goal {𝓁}
+wad-read_wad_lumps-returns-clause-fault known =
+    let d = known.args.d.now in
+    let yes : has_id d ≡ true = elim known.after-if-len-ge12.branch [
+        inl way ↦
+          let b1 = byte_of_elem d 1 way.element-d.value way.element-d.is in
+          let b2 = byte_of_elem d 2 way.element-d-2.value way.element-d-2.is in
+          let b3 = byte_of_elem d 3 way.element-d-3.value way.element-d-3.is in
+          let b0 = byte_of_elem d 0 way.element-d-4.value way.element-d-4.is in
+          id_ok d (grind (way.if-len-ge12.is, known.len.ensures.value)) (grind (b1, way.if-d-eq87.is))
+            (grind (b2, way.if-d-eq65.is)) (grind (b3, way.if-d-eq68.is))
+            (elim way.after-if-d-eq73.branch [
+                inl w ↦ inl (grind (b0, w.if-d-eq73.is))
+              | inr w ↦ inr (grind (b0, w.if-d-eq80.is)) ])
+      | inr way ↦ absurd (grind (way.magic_ok-is, known.if-not-magic_ok.is)) ] in
+    let pw = byte_of_elem d 0 known.element-d.value known.element-d.is in
+    let count : known.rd_i32-numlumps.result ≡ lump_count d = known.rd_i32-numlumps.ensures.value (omega) in
+    elim known.not-then-is_pwad.branch [
+      inl w ↦ grind (yes, pw, known.is_pwad.is, w.if-is_pwad.is)
+    | inr w ↦ grind (yes, pw, count, known.is_pwad.is, w.if-is_pwad.is, w.if-numlumps-gt.is) ]
+
+pub wad-read_wad_lumps-loop-i-init {𝓁} : wad-read_wad_lumps-loop-i-init-goal {𝓁}
+wad-read_wad_lumps-loop-i-init known =
+    let d = known.args.d.now in
+    let count : known.rd_i32-numlumps.result ≡ lump_count d = known.rd_i32-numlumps.ensures.value (omega) in
+    let dir : known.rd_i32-infotableofs.result ≡ directory_offset d = known.rd_i32-infotableofs.ensures.value (omega) in
+    (omega, known.uidx-n.ensures.small, known.uidx-base.ensures.small,
+      known.uidx-n.ensures.value ∙ ap nat_of count, known.uidx-base.ensures.value ∙ ap nat_of dir,
+      sym (append-nil known.args.lumps.old))
+
+pub wad-read_wad_lumps-loop-i-preserved {𝓁} : wad-read_wad_lumps-loop-i-preserved-goal {𝓁}
+wad-read_wad_lumps-loop-i-preserved known =
+    let d = known.args.d.now in
+    let file = known.args.file_no in
+    let inv = known.loop-i.invariant in
+    let i = known.loop-i.i in
+    let e = known.e.result in
+    let small : e + 8 + 7 < offset_limit = omega (known.e.is, inv.0, inv.1, inv.2, known.loop-i-test.is) in
+    let start : e ≡ entry_start d i = grind (known.e.is, inv.4) in
+    let made = lump_is d file i e known.rd_i32-pos.result known.rd_i32-size.result
+      (record { name = known.rd_name8-nm.result; «data» = known.lump_bytes-ld.result; file = file })
+      start (known.rd_i32-pos.ensures.value (omega (small))) (known.rd_i32-size.ensures.value (omega (small)))
+      (known.rd_name8-nm.ensures.value small) known.lump_bytes-ld.ensures.value refl in
+    let next : entries d known.i.result ≡ entries d i ++ [ entry d i ] =
+      ap (λ k. entries d k) known.i.is ∙ entries_next d i in
+    let f = lump_of d file in
+    let lumps : known.borrow-push.new ≡ known.args.lumps.old ++ map f (entries d known.i.result) =
+      let old = known.args.lumps.old in
+      let rec : wad-Lump = record { name = known.rd_name8-nm.result; «data» = known.lump_bytes-ld.result; file = file } in
+      known.push.ensures.value
+        ∙ ap (λ xs. xs ++ [ rec ]) inv.5
+        ∙ ap (λ r. (old ++ map f (entries d i)) ++ [ r ]) made
+        ∙ append_assoc old (map f (entries d i)) [ f (entry d i) ]
+        ∙ ap (λ xs. old ++ xs) (sym (map-append f (entries d i) [ entry d i ]))
+        ∙ ap (λ es. old ++ map f es) (sym next) in
+    (omega (known.i.is, known.loop-i-test.is), inv.1, inv.2, inv.3, inv.4, lumps)

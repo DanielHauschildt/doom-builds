@@ -1,4 +1,28 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
-pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.game.crate.proofs.Geometry use xor_one_one, xor_zero_one
+from Rattle.game.crate.proofs.Items use items_rules
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_set_other
+
+pub mod WadBytes
+pub mod WadDirectory
+pub mod WadNames
+pub mod Geometry
+pub mod GeometrySides
+pub mod GeometryBox
+pub mod GeometryOpening
+pub mod GeometryWalk
+pub mod GeometryExamples
+pub mod Items
+pub mod ItemsAnswers
+pub mod States
+pub mod StatesAnswers
+pub mod Movers
+pub mod MoversExamples
+
+pub ruleset default_tactic = (auto, xor_one_one, xor_zero_one)
+pub ruleset inter-default_tactic = (auto, xor_one_one, xor_zero_one, items_rules)
+pub ruleset mobj-default_tactic = (auto, xor_one_one, xor_zero_one, items_rules, at_set_other)
+pub ruleset pspr-default_tactic = (auto, xor_one_one, xor_zero_one, items_rules, at_set_other)

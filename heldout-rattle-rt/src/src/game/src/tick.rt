@@ -67,19 +67,20 @@ fn thinker_paused(w: &World, t: Thinker) -> bool {
 pub fn p_run_thinkers(w: &mut World) {
     // Drop removed entries; the order of the others stays.
     let mut keep: Vec<Thinker> = Vec::with_capacity(w.thinkers.len());
-    let mut i: usize = 0;
-    while i < w.thinkers.len() {
-        let t = w.thinkers[i];
+    for &t in &w.thinkers {
         if !thinker_removed(w, t) {
             keep.push(t);
         }
-        i += 1;
     }
     w.thinkers = keep;
+    // The list grows while it is walked: new entries take their turn in the same tic.
     let mut i: usize = 0;
-    while i < w.thinkers.len() {
-        let t = w.thinkers[i];
-        i += 1;
+    for _step in 0..usize::MAX {
+        let t = match w.thinkers.get(i) {
+            Some(t) => *t,
+            None => break,
+        };
+        i = i.wrapping_add(1);
         if thinker_removed(w, t) {
             continue;
         }
@@ -103,12 +104,10 @@ pub fn p_ticker(w: &mut World) {
     if !w.netgame && w.menuactive && !w.demoplayback && w.player(cp).viewz != 1 {
         return;
     }
-    let mut p: usize = 0;
-    while p < MAXPLAYERS {
+    for p in 0..MAXPLAYERS {
         if w.playeringame[p] {
             crate::user::p_player_think(w, p);
         }
-        p += 1;
     }
     p_run_thinkers(w);
     crate::spec::p_update_specials(w);

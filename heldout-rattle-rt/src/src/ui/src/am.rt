@@ -2,7 +2,8 @@
 
 use crate::video::{put, Gfx, NOPATCH};
 use crate::{Event, Ui, KEY_DOWNARROW, KEY_LEFTARROW, KEY_RIGHTARROW, KEY_TAB, KEY_UPARROW};
-use fixed::{cos_angle, fixed_div, fixed_mul, sin_angle, FRACBITS, FRACUNIT, MAXINT};
+use fixed::{cos_angle, fixed_mul, sin_angle, FRACBITS, FRACUNIT, MAXINT};
+use game::maputl::fdiv;
 use game::tables::CHEAT_AUTOMAP;
 use game::wad::Wad;
 use game::world::*;
@@ -239,20 +240,20 @@ impl Automap {
         }
         let max_w = self.max_x.wrapping_sub(self.min_x);
         let max_h = self.max_y.wrapping_sub(self.min_y);
-        let a = fixed_div(F_W << FRACBITS, max_w);
-        let b = fixed_div(F_H << FRACBITS, max_h);
+        let a = fdiv(F_W << FRACBITS, max_w);
+        let b = fdiv(F_H << FRACBITS, max_h);
         self.min_scale_mtof = if a < b { a } else { b };
-        self.max_scale_mtof = fixed_div(F_H << FRACBITS, 2 * PLAYERRADIUS);
+        self.max_scale_mtof = fdiv(F_H << FRACBITS, 2 * PLAYERRADIUS);
     }
 
     fn level_init(&mut self, w: &World) {
         self.clear_marks();
         self.find_min_max(w);
-        self.scale_mtof = fixed_div(self.min_scale_mtof, 45875);
+        self.scale_mtof = fdiv(self.min_scale_mtof, 45875);
         if self.scale_mtof > self.max_scale_mtof {
             self.scale_mtof = self.min_scale_mtof;
         }
-        self.scale_ftom = fixed_div(FRACUNIT, self.scale_mtof);
+        self.scale_ftom = fdiv(FRACUNIT, self.scale_mtof);
     }
 
     fn set_corner2(&mut self) {
@@ -273,13 +274,13 @@ impl Automap {
 
     fn min_out_window_scale(&mut self) {
         self.scale_mtof = self.min_scale_mtof;
-        self.scale_ftom = fixed_div(FRACUNIT, self.scale_mtof);
+        self.scale_ftom = fdiv(FRACUNIT, self.scale_mtof);
         self.activate_new_scale();
     }
 
     fn max_out_window_scale(&mut self) {
         self.scale_mtof = self.max_scale_mtof;
-        self.scale_ftom = fixed_div(FRACUNIT, self.scale_mtof);
+        self.scale_ftom = fdiv(FRACUNIT, self.scale_mtof);
         self.activate_new_scale();
     }
 
@@ -302,8 +303,8 @@ impl Automap {
             self.m_y = py.wrapping_sub(self.m_h >> 1);
         }
         self.set_corner2();
-        self.scale_mtof = fixed_div(F_W << FRACBITS, self.m_w);
-        self.scale_ftom = fixed_div(FRACUNIT, self.scale_mtof);
+        self.scale_mtof = fdiv(F_W << FRACBITS, self.m_w);
+        self.scale_ftom = fdiv(FRACUNIT, self.scale_mtof);
     }
 
     /// Panning and limiting the center (spec 10 §3.4 step 3).
@@ -331,7 +332,7 @@ impl Automap {
 
     fn change_window_scale(&mut self) {
         self.scale_mtof = fixed_mul(self.scale_mtof, self.mtof_zoommul);
-        self.scale_ftom = fixed_div(FRACUNIT, self.scale_mtof);
+        self.scale_ftom = fdiv(FRACUNIT, self.scale_mtof);
         if self.scale_mtof < self.min_scale_mtof {
             self.min_out_window_scale();
         } else if self.scale_mtof > self.max_scale_mtof {
@@ -424,7 +425,7 @@ impl Automap {
         if oc1 & oc2 != 0 {
             return None;
         }
-        let mut guard: i32 = 0;
+        let mut guard: usize = 0;
         while (oc1 | oc2) != 0 {
             if guard > 16 {
                 return None;
@@ -499,7 +500,7 @@ impl Automap {
         }
         let end = self.m_x.wrapping_add(self.m_w);
         let mut x = start;
-        let mut guard: i32 = 0;
+        let mut guard: usize = 0;
         while x < end && guard < 4096 {
             self.draw_mline(scr, x, self.m_y, x, self.m_y.wrapping_add(self.m_h), GRIDCOLOR);
             x = x.wrapping_add(block);
@@ -696,7 +697,7 @@ fn draw_fline(scr: &mut [u8], x0: i32, y0: i32, x1: i32, y1: i32, color: u8) {
     let sy: i32 = if dy < 0 { -1 } else { 1 };
     let mut x = x0;
     let mut y = y0;
-    let mut guard: i32 = 0;
+    let mut guard: usize = 0;
     if ax > ay {
         let mut d = ay.wrapping_sub(ax / 2);
         while guard < 1000 {

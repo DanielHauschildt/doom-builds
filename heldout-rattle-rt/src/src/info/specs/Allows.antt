@@ -1,0 +1,11 @@
+-- What this crate's functions may do: allocate memory, and nothing else. No system call, so no input or
+-- output and no clock (spec 01 §3: the tic is confined). 
+
+from Prim.Native.String use String
+from RattleDescriptions.Mode use Allowance, allocations, unrestricted
+from std.List use List, [], ◌∷◌
+
+abbrev pub allowances {𝓁} : List (String × Allowance {𝓁})
+allowances = [
+  ("", allocations),
+]

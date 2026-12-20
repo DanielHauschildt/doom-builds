@@ -1,0 +1,255 @@
+-- Getting things and dealing damage (spec chapter 07 §0.2, §4, §5.2, §6), written from the spec's
+-- text. Numbers are integers (ℤ); "wraps around" is `lowest_32_bits` of chapter 02 (spec 00 §2:
+-- whole numbers have 32 bits and wrap). A player is the record `world-Player` of the code; a rule
+-- gives the player record afterwards.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from RattleIntegers.Integer use
+    difference, floor_div, leb_ℤ, ltb_ℤ, eqb_ℤ, magnitude, modulo, negsuc, pos, ℤ, ◌*ℤ◌, ◌+ℤ◌, ◌-ℤ◌, ◌/ℤ◌, ◌%ℤ◌
+from native.Bool use eqb, leb, ltb
+from std.Bool use Bool, cond, false, true, ◌&&◌, ◌||◌, not
+from native.List use get_elem?, get_or, length, set
+from std.List use List, [], ◌∷◌
+from Rattle.game.types use world-Player
+from Rattle.info.types use WeaponInfo
+from std.Option use none, some
+from Rattle.fixed.specs use lowest_32_bits
+
+-- ---- 00 §2 Numbers
+
+-- A sum, difference and product that wrap at 32 bits.
+abbrev pub plus : ℤ → ℤ → ℤ
+plus a b = lowest_32_bits (a +ℤ b)
+
+abbrev pub minus : ℤ → ℤ → ℤ
+minus a b = lowest_32_bits (a -ℤ b)
+
+abbrev pub times : ℤ → ℤ → ℤ
+times a b = lowest_32_bits (a *ℤ b)
+
+-- The smaller and the larger of two numbers.
+abbrev pub at_most : ℤ → ℤ → ℤ
+at_most cap v = cond (ltb_ℤ cap v) cap v
+
+abbrev pub at_least : ℤ → ℤ → ℤ
+at_least floor v = cond (ltb_ℤ v floor) floor v
+
+-- ---- 00 §3 Roll s × k of a draw d (0 .. 255): its remainder by s, plus 1, times k. k can be the
+-- damage of an object type, which a patch sets, so the product wraps.
+abbrev pub roll : (s : ℕ) → (k : ℤ) → (d : ℕ) → ℤ
+roll s k d = times (pos (d % s + 1)) k
+
+-- ---- 07 §0.1, §0.2 Weapons and ammo
+
+-- One load of ammo 0 bullets, 1 shells, 2 cells, 3 rockets.
+abbrev pub load : ℕ → ℤ
+load a = get_or [ pos 10, pos 4, pos 20, pos 1 ] a (pos 0)
+
+-- Half a load, rounded down: 5 bullets, 2 shells, 10 cells, 0 rockets.
+abbrev pub half_load : ℕ → ℤ
+half_load a = floor_div (load a) 2
+
+-- Weapon numbers of §0.1.
+abbrev pub fist : ℕ
+fist = 0
+abbrev pub pistol : ℕ
+pistol = 1
+abbrev pub shotgun : ℕ
+shotgun = 2
+abbrev pub chaingun : ℕ
+chaingun = 3
+abbrev pub rocket_launcher : ℕ
+rocket_launcher = 4
+abbrev pub plasma_rifle : ℕ
+plasma_rifle = 5
+
+-- ---- 07 §4.1 Ammo. `loads` 0 stands for half a load (a dropped clip); otherwise that many loads.
+
+-- Step 1: refused if the player has exactly the maximum.
+abbrev pub ammo_refused : world-Player → ℕ → Bool
+ammo_refused pl a = eqb_ℤ (get_or pl.ammo a (pos 0)) (get_or pl.maxammo a (pos 0))
+
+-- Step 2: on the easiest skill (0) and on nightmare (4) the amount is doubled.
+abbrev pub ammo_amount : (a : ℕ) → (loads skill : ℤ) → ℤ
+ammo_amount a loads skill =
+    let base = cond (eqb_ℤ loads (pos 0)) (half_load a) (times loads (load a)) in
+    cond (eqb_ℤ skill (pos 0) || eqb_ℤ skill (pos 4)) (times base (pos 2)) base
+
+-- Step 3: the player gets the amount, up to the maximum.
+abbrev pub ammo_after : world-Player → (a : ℕ) → (loads skill : ℤ) → ℤ
+ammo_after pl a loads skill =
+    at_most (get_or pl.maxammo a (pos 0)) (plus (get_or pl.ammo a (pos 0)) (ammo_amount a loads skill))
+
+-- Step 4: the table of next weapons, if the player had none of this ammo before.
+abbrev pub owns : world-Player → ℕ → Bool
+owns pl wp = get_or pl.weaponowned wp false
+
+abbrev pub next_weapon_for_ammo : world-Player → ℕ → ℕ
+next_weapon_for_ammo pl a =
+    let rw = pl.readyweapon in
+    let low = eqb rw fist || eqb rw pistol in
+    cond (eqb a 0) (cond (eqb rw fist) (cond (owns pl chaingun) chaingun pistol) pl.pendingweapon)
+      (cond (eqb a 1) (cond (low && owns pl shotgun) shotgun pl.pendingweapon)
+        (cond (eqb a 2) (cond (low && owns pl plasma_rifle) plasma_rifle pl.pendingweapon)
+          (cond (eqb rw fist && owns pl rocket_launcher) rocket_launcher pl.pendingweapon)))
+
+-- The player after getting ammo (when it isn't refused).
+abbrev pub ammo_given : world-Player → (a : ℕ) → (loads skill : ℤ) → world-Player
+ammo_given pl a loads skill =
+    record pl {
+      ammo = set pl.ammo a (ammo_after pl a loads skill);
+      pendingweapon =
+        cond (eqb_ℤ (get_or pl.ammo a (pos 0)) (pos 0)) (next_weapon_for_ammo pl a) pl.pendingweapon
+    }
+
+-- The player after the ammo rule: unchanged if refused.
+abbrev pub ammo_result : world-Player → (a : ℕ) → (loads skill : ℤ) → world-Player
+ammo_result pl a loads skill = cond (ammo_refused pl a) pl (ammo_given pl a loads skill)
+
+-- ---- 07 §4.2 Weapons
+
+-- The ammo of a weapon in the weapon table (data/weapons.json); 5 ("none") if there is no such
+-- weapon.
+abbrev pub weapon_ammo_in : List WeaponInfo → ℕ → ℤ
+weapon_ammo_in table wp = elim (get_elem? table wp) [ none ↦ pos 5 | some wi ↦ wi.ammo ]
+
+-- The player owns the weapon and it becomes the next weapon.
+abbrev pub weapon_taken : world-Player → ℕ → world-Player
+weapon_taken pl wp = record pl { weaponowned = set pl.weaponowned wp true; pendingweapon = wp }
+
+-- Every case but a placed weapon in a network game that isn't deathmatch 2. Step 1: 1 load if
+-- dropped, otherwise 2 (`loads`); `a` is the weapon's ammo, 5 for none. Step 2: a weapon that the
+-- player doesn't own is taken.
+abbrev pub weapon_loads : Bool → ℤ
+weapon_loads dropped = cond dropped (pos 1) (pos 2)
+
+abbrev pub weapon_ammo_step : world-Player → (a : ℕ) → (loads skill : ℤ) → world-Player
+weapon_ammo_step pl a loads skill = cond (eqb a 5) pl (ammo_result pl a loads skill)
+
+abbrev pub weapon_given : world-Player → (wp a : ℕ) → (dropped : Bool) → (skill : ℤ) → world-Player
+weapon_given pl wp a dropped skill =
+    let after = weapon_ammo_step pl a (weapon_loads dropped) skill in
+    cond (owns pl wp) after (weapon_taken after wp)
+
+-- Step 1 succeeded.
+abbrev pub weapon_ammo_success : world-Player → ℕ → Bool
+weapon_ammo_success pl a = not (eqb a 5) && not (ammo_refused pl a)
+
+-- Step 3: a success if the weapon was new or step 1 succeeded.
+abbrev pub weapon_success : world-Player → (wp a : ℕ) → Bool
+weapon_success pl wp a = not (owns pl wp) || weapon_ammo_success pl a
+
+-- A placed weapon in a network game that isn't deathmatch 2 (if the player doesn't own it yet):
+-- the pickup flash goes up by 6, the player owns the weapon, gets 5 loads of its ammo in
+-- deathmatch or 2 in cooperative play, and it becomes the next weapon.
+abbrev pub net_loads : ℤ → ℤ
+net_loads deathmatch = cond (eqb_ℤ deathmatch (pos 0)) (pos 2) (pos 5)
+
+abbrev pub flashed_and_owned : world-Player → ℕ → world-Player
+flashed_and_owned pl wp = record pl { bonuscount = plus pl.bonuscount (pos 6); weaponowned = set pl.weaponowned wp true }
+
+abbrev pub net_weapon_given : world-Player → (wp a : ℕ) → (deathmatch skill : ℤ) → world-Player
+net_weapon_given pl wp a deathmatch skill =
+    record (weapon_ammo_step (flashed_and_owned pl wp) a (net_loads deathmatch) skill) { pendingweapon = wp }
+
+-- ---- 07 §4.3 Health and armor
+
+-- Health: refused if the player's health is 100 or more; otherwise it goes up by the amount, to at
+-- most 100.
+abbrev pub health_refused : world-Player → Bool
+health_refused pl = leb_ℤ (pos 100) pl.health
+
+abbrev pub health_given : world-Player → ℤ → world-Player
+health_given pl n = record pl { health = at_most (pos 100) (plus pl.health n) }
+
+-- Armor of class 1 or 2: refused if the player has at least 100 × class points; otherwise exactly
+-- this class and 100 × class points.
+abbrev pub armor_refused : world-Player → ℤ → Bool
+armor_refused pl class = leb_ℤ (times class (pos 100)) pl.armorpoints
+
+abbrev pub armor_given : world-Player → ℤ → world-Player
+armor_given pl class = record pl { armortype = class; armorpoints = times class (pos 100) }
+
+-- ---- 07 §5.2 Items with their own rule
+
+-- Health bonus (+1) and soulsphere (+100): health + n, at most 200. Never refused.
+abbrev pub bonus_health : world-Player → ℤ → world-Player
+bonus_health pl n = record pl { health = at_most (pos 200) (plus pl.health n) }
+
+-- Armor bonus: armor points + 1, at most 200; armor class 0 becomes 1. Never refused.
+abbrev pub armor_bonus : world-Player → world-Player
+armor_bonus pl =
+    record pl {
+      armorpoints = at_most (pos 200) (plus pl.armorpoints (pos 1));
+      armortype = cond (eqb_ℤ pl.armortype (pos 0)) (pos 1) pl.armortype
+    }
+
+-- Megasphere: health becomes 200 (then armor of class 2 by §4.3).
+abbrev pub mega_health : world-Player → world-Player
+mega_health pl = record pl { health = pos 200 }
+
+-- Backpack: if the player has no backpack, all four maximums double and the player has one.
+abbrev pub doubled : List ℤ → List ℤ
+doubled [] = []
+doubled (x ∷ xs) = times x (pos 2) ∷ doubled xs
+
+abbrev pub backpack_given : world-Player → world-Player
+backpack_given pl = cond pl.backpack pl (record pl { maxammo = doubled pl.maxammo; backpack = true })
+
+-- ---- 07 §6.1 Push
+
+-- Strength = amount × 8192 × 100 ÷ the mass of the victim's type; the product has 32 bits and
+-- wraps around, the division cuts off toward zero (and wraps, for the lowest number ÷ −1). A mass of
+-- 0 (only from a patch; the original divides by zero) gives 0, which is also what `/ℤ` gives.
+abbrev pub push_strength : (amount mass : ℤ) → ℤ
+push_strength amount mass = lowest_32_bits (times amount (pos 819200) /ℤ mass)
+
+-- ---- 07 §6.2 The player's part, steps 3 to 6
+
+-- Step 3: a third of the amount for class 1 and half of it for any other class, rounded down; no
+-- more than the armor points.
+abbrev pub armor_share : (class amount : ℤ) → ℤ
+armor_share class amount = cond (eqb_ℤ class (pos 1)) (floor_div amount 3) (floor_div amount 2)
+
+-- The armor runs out: the points are no more than the share.
+abbrev pub armor_runs_out : (class points amount : ℤ) → Bool
+armor_runs_out class points amount =
+    not (eqb_ℤ class (pos 0)) && leb_ℤ points (armor_share class amount)
+
+abbrev pub absorbed : (class points amount : ℤ) → ℤ
+absorbed class points amount =
+    cond (eqb_ℤ class (pos 0)) (pos 0)
+      (cond (leb_ℤ points (armor_share class amount)) points (armor_share class amount))
+
+-- The rest of the amount, which steps 4 and 6 and step 6 of §6 use.
+abbrev pub damage_rest : world-Player → ℤ → ℤ
+damage_rest pl amount = minus amount (absorbed pl.armortype pl.armorpoints amount)
+
+-- Steps 3 to 6: armor, health (not below 0), attacker, red flash (to at most 100).
+abbrev pub player_hurt : world-Player → ℤ → ℕ → world-Player
+player_hurt pl amount attacker =
+    record pl {
+      armortype = cond (armor_runs_out pl.armortype pl.armorpoints amount) (pos 0) pl.armortype;
+      armorpoints = minus pl.armorpoints (absorbed pl.armortype pl.armorpoints amount);
+      health = at_least (pos 0) (minus pl.health (damage_rest pl amount));
+      attacker = attacker;
+      damagecount = at_most (pos 100) (plus pl.damagecount (damage_rest pl amount))
+    }
+
+-- ---- Damage dice (05 §4, 06 §5, 07 §3)
+
+-- A missile that hits, and a charging lost soul: roll 8 × the type's damage (05 §4 step 4, 06).
+abbrev pub missile_damage : (damage : ℤ) → (d : ℕ) → ℤ
+missile_damage damage d = roll 8 damage d
+
+-- Fist (07 §3.4): roll 10 × 2, times 10 with berserk.
+abbrev pub fist_damage : (berserk : Bool) → (d : ℕ) → ℤ
+fist_damage berserk d = cond berserk (times (roll 10 (pos 2) d) (pos 10)) (roll 10 (pos 2) d)
+
+-- Chainsaw (07 §3.5): roll 10 × 2; berserk doesn't change it.
+abbrev pub saw_damage : ℕ → ℤ
+saw_damage d = roll 10 (pos 2) d
+
+-- One bullet of a player, also of the super shotgun (07 §3.2, §3.3): roll 3 × 5.
+abbrev pub bullet_damage : ℕ → ℤ
+bullet_damage d = roll 3 (pos 5) d

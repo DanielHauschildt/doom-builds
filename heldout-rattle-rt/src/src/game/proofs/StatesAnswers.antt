@@ -1,0 +1,239 @@
+from RattleGenerated.Prelude use ThisTarget
+mod StatesAnswers ⦃this_target : ThisTarget⦄ where
+
+-- Answers to the goals of p_set_mobj_state and p_set_psprite (spec 04 §2, 07 §1.1): each turn of
+-- the loop without an action is one step of `chain`.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
+from RattleIntegers.Integer use eqb_ℤ, pos, ℤ
+from Rattle.game.crate.needs use
+    mobj-p_set_mobj_state-returns-then-st-eq0-clause-chain-goal,
+    mobj-p_set_mobj_state-returns-then-mobj_tics-ne0-clause-chain-goal,
+    mobj-p_set_mobj_state-loop-_guard-preserved-goal,
+    mobj-p_set_mobj_state-returns-clause-chain-goal,
+    mobj-animate-returns-clause-next-goal,
+    pspr-p_set_psprite-returns-then-st-eq0-clause-chain-goal,
+    pspr-p_set_psprite-returns-then-state-eq0-clause-chain-goal,
+    pspr-p_set_psprite-returns-then-tics-ne0-clause-chain-goal,
+    pspr-p_set_psprite-loop-_guard-preserved-goal
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.game.crate.proofs.States use
+    chain_at_zero, chain_entry, chain_fuel, entered_again, like_some, pic_entered_fields, pic_entry, pic_fuel,
+    pic_way_some, pic_zero, with_pic_again, with_pic_at
+from Rattle.game.specs.States use
+    chain, chain_limit, entered, is_null, like_entered, pic_entered, pic_left, pic_run, pic_way, with_pic
+from Rattle.game.types use world-PspDef
+from native.List use get_elem?
+from std.Bool use Bool, cond, false, true, not
+from std.Logic use inl, inr
+from std.Option use none, some
+from std.Path use ap, subst, sym, ◌∙◌, ◌≡◌
+
+pub mobj-p_set_mobj_state-returns-then-st-eq0-clause-chain {𝓁} :
+    mobj-p_set_mobj_state-returns-then-st-eq0-clause-chain-goal {𝓁}
+mobj-p_set_mobj_state-returns-then-st-eq0-clause-chain known m r dz found ch =
+    let inv = known.loop-_guard.invariant m r found ch in
+    let T = known.args.w.old.tables.states in
+    let fu = chain_fuel (chain_limit - known.loop-_guard._guard) T known.loop-_guard.st r inv.0 in
+    let c0 : chain (suc fu.0) T 0 ≡ some r = rw (fu.1, known.if-st-eq0.is) at inv.0 in
+    let r0 = chain_at_zero fu.0 T r c0 in
+    (grind only (r0), λ ne. absurd (ne r0))
+
+pub mobj-p_set_mobj_state-returns-then-mobj_tics-ne0-clause-chain {𝓁} :
+    mobj-p_set_mobj_state-returns-then-mobj_tics-ne0-clause-chain-goal {𝓁}
+mobj-p_set_mobj_state-returns-then-mobj_tics-ne0-clause-chain known m r dz found ch =
+    let inv = known.loop-_guard.invariant m r found ch in
+    let T = known.args.w.old.tables.states in
+    let st = known.loop-_guard.st in
+    let mo = known.args.mo in
+    let fu = chain_fuel (chain_limit - known.loop-_guard._guard) T st r inv.0 in
+    let c1 : chain (suc fu.0) T st ≡ some r = rw fu.1 at inv.0 in
+    let en = chain_entry fu.0 T st r known.if-st-eq0.is c1 in
+    let s = en.0 in
+    let tab : get_elem? known.loop-_guard.w.tables.states st ≡ some s = ap (λ t. get_elem? t st) inv.1 ∙ en.1 in
+    let res_s : known.enter_state-s.result ≡ s = known.enter_state-s.ensures.entry s tab in
+    let lk = like_some (get_elem? known.loop-_guard.w.mobjs mo) m inv.2 in
+    let obj = known.enter_state-s.ensures.object lk.0 s lk.1 tab in
+    let noact : known.has_action.result ≡ false = grind only (known.has_action.ensures.value, res_s, en.2) in
+    elim known.if-has_action.branch [
+      inl way ↦ absurd (grind only (way.if-has_action.is, noact))
+    | inr way ↦
+        let wnow : get_elem? known.if-has_action.w.mobjs mo ≡ some (entered lk.0 st s) =
+          ap (λ x. get_elem? x.mobjs mo) way.w-is ∙ obj in
+        let tics : known.mobj_tics.result ≡ s.tics = known.mobj_tics.ensures.value _ wnow in
+        let rst : r ≡ st = grind only (en.3, tics, known.if-mobj_tics-ne0.is) in
+        (grind only (rst, known.if-st-eq0.is),
+         λ ne s2 at2.
+           let s2s : s2 ≡ s = grind only (at2, rst, en.1) in
+           grind only (known.end-w, wnow, rst, s2s, lk.2 st s)) ]
+
+pub mobj-p_set_mobj_state-loop-_guard-preserved {𝓁} : mobj-p_set_mobj_state-loop-_guard-preserved-goal {𝓁}
+mobj-p_set_mobj_state-loop-_guard-preserved known m r found ch =
+    let inv = known.loop-_guard.invariant m r found ch in
+    let T = known.args.w.old.tables.states in
+    let st = known.loop-_guard.st in
+    let mo = known.args.mo in
+    let fu = chain_fuel (chain_limit - known.loop-_guard._guard) T st r inv.0 in
+    let c1 : chain (suc fu.0) T st ≡ some r = rw fu.1 at inv.0 in
+    let en = chain_entry fu.0 T st r known.if-st-eq0.is c1 in
+    let s = en.0 in
+    let tab : get_elem? known.loop-_guard.w.tables.states st ≡ some s = ap (λ t. get_elem? t st) inv.1 ∙ en.1 in
+    let res_s : known.enter_state-s.result ≡ s = known.enter_state-s.ensures.entry s tab in
+    let lk = like_some (get_elem? known.loop-_guard.w.mobjs mo) m inv.2 in
+    let obj = known.enter_state-s.ensures.object lk.0 s lk.1 tab in
+    let noact : known.has_action.result ≡ false = grind only (known.has_action.ensures.value, res_s, en.2) in
+    elim known.if-has_action.branch [
+      inl way ↦ absurd (grind only (way.if-has_action.is, noact))
+    | inr way ↦
+        let wnow : get_elem? known.if-has_action.w.mobjs mo ≡ some (entered lk.0 st s) =
+          ap (λ x. get_elem? x.mobjs mo) way.w-is ∙ obj in
+        let tics : known.mobj_tics.result ≡ s.tics = known.mobj_tics.ensures.value _ wnow in
+        let ctz : eqb_ℤ s.tics (pos 0) ≡ true = grind only (tics, known.if-mobj_tics-ne0.is) in
+        let cn : chain fu.0 T s.next ≡ some r = grind only (en.3, ctz) in
+        let gnew : chain_limit - (known.loop-_guard._guard + 1) % (2 ^ 32) ≡ fu.0 =
+          omega (fu.1, known.loop-_guard-test.is) in
+        let next : known.enter_state-s.result.next ≡ s.next = ap (λ x. x.next) res_s in
+        let tabs : known.if-has_action.w.tables.states ≡ T =
+          ap (λ x. x.tables.states) way.w-is ∙ ap (λ x. x.states) known.enter_state-s.ensures.tables.0 ∙ inv.1 in
+        let like : like_entered (get_elem? known.if-has_action.w.mobjs mo) m =
+          subst (λ o. like_entered o m) (sym wnow) (λ r2 s2. lk.2 r2 s2) in
+        (rw (gnew, next) cn, tabs, like) ]
+
+pub mobj-p_set_mobj_state-returns-clause-chain {𝓁} : mobj-p_set_mobj_state-returns-clause-chain-goal {𝓁}
+mobj-p_set_mobj_state-returns-clause-chain known m r dz found ch =
+    let inv = known.loop-_guard.invariant m r found ch in
+    let g0 : chain_limit - known.loop-_guard._guard ≡ 0 =
+      omega (known.loop-_guard-test.is, known.loop-_guard.is-between) in
+    let fu = chain_fuel (chain_limit - known.loop-_guard._guard) known.args.w.old.tables.states known.loop-_guard.st r inv.0 in
+    absurd (omega (g0, fu.1))
+
+pub mobj-animate-returns-clause-next {𝓁} : mobj-animate-returns-clause-next-goal {𝓁}
+mobj-animate-returns-clause-next known m s r found ne cz tab ch =
+    let mo = known.args.mo in
+    let tv : known.mobj_tics-tics.result ≡ m.tics = known.mobj_tics-tics.ensures.value m found in
+    let t0 : known.wrapping_sub-t.result ≡ pos 0 =
+      grind (auto, known.wrapping_sub-t.ensures.value, tv, cz) in
+    let w1 = known.borrow-set_mobj_tics.new in
+    let f1 : get_elem? w1.mobjs mo ≡ some (record m { tics = known.wrapping_sub-t.result }) =
+      known.set_mobj_tics.ensures.value m found in
+    let f0 : get_elem? w1.mobjs mo ≡ some (record m { tics = pos 0 }) = rw t0 at f1 in
+    let tabs : w1.tables.states ≡ known.args.w.old.tables.states = ap (λ x. x.states) known.set_mobj_tics.ensures.same in
+    elim known.if-t-eq0.branch [
+      inl way ↦
+        let st : way.mobj_state.result ≡ m.state = way.mobj_state.ensures.value _ f0 in
+        let tab1 : get_elem? w1.tables.states way.mobj_state.result ≡ some s =
+          ap (λ x. get_elem? x way.mobj_state.result) tabs ∙ ap (λ i. get_elem? known.args.w.old.tables.states i) st ∙ tab in
+        let nx : way.state_next-next.result ≡ s.next = way.state_next-next.ensures.value s tab1 in
+        let ch1 : chain chain_limit w1.tables.states way.state_next-next.result ≡ some r =
+          ap (λ x. chain chain_limit x way.state_next-next.result) tabs ∙ ap (λ i. chain chain_limit known.args.w.old.tables.states i) nx ∙ ch in
+        let c = way.p_set_mobj_state.ensures.chain _ r (λ e. absurd (omega (e))) f0 ch1 in
+        (λ r0 m2 at. way.p_set_mobj_state.ensures.removed (grind only (c.0, r0)) m2 at,
+         λ rn s2 at2. c.1 rn s2 (ap (λ x. get_elem? x r) tabs ∙ at2))
+    | inr way ↦ absurd (way.if-t-eq0.is t0) ]
+
+pub pspr-p_set_psprite-returns-then-st-eq0-clause-chain {𝓁} :
+    pspr-p_set_psprite-returns-then-st-eq0-clause-chain-goal {𝓁}
+pspr-p_set_psprite-returns-then-st-eq0-clause-chain known pl ps final dz klt found fps run =
+    let inv = known.loop-_guard.invariant pl ps final found fps run in
+    let T = known.args.w.old.tables.states in
+    let k = known.args.pos in
+    let wy = pic_way_some (get_elem? known.loop-_guard.w.players known.args.p) pl k T
+      (chain_limit - known.loop-_guard._guard) known.loop-_guard.st final inv.1 in
+    let fu = pic_fuel (chain_limit - known.loop-_guard._guard) T known.loop-_guard.st wy.3 final wy.5 in
+    let r0 : pic_run (suc fu.0) T 0 wy.3 ≡ some final = rw (fu.1, known.if-st-eq0.is) at wy.5 in
+    let z = pic_zero fu.0 T wy.3 final r0 in
+    let cl = known.clear_pic.ensures.value wy.0 wy.3 wy.1 wy.4 in
+    cl ∙ ap (λ x. some (with_pic wy.0 k x)) (sym z) ∙ ap some (wy.2 final)
+
+pub pspr-p_set_psprite-returns-then-state-eq0-clause-chain {𝓁} :
+    pspr-p_set_psprite-returns-then-state-eq0-clause-chain-goal {𝓁}
+pspr-p_set_psprite-returns-then-state-eq0-clause-chain known pl ps final dz klt found fps run =
+    let inv = known.loop-_guard.invariant pl ps final found fps run in
+    let T = known.args.w.old.tables.states in
+    let k = known.args.pos in
+    let st = known.loop-_guard.st in
+    let wy = pic_way_some (get_elem? known.loop-_guard.w.players known.args.p) pl k T
+      (chain_limit - known.loop-_guard._guard) st final inv.1 in
+    let fu = pic_fuel (chain_limit - known.loop-_guard._guard) T st wy.3 final wy.5 in
+    let r1 : pic_run (suc fu.0) T st wy.3 ≡ some final = rw fu.1 at wy.5 in
+    let en = pic_entry fu.0 T st wy.3 final known.if-st-eq0.is r1 in
+    let tab : get_elem? known.loop-_guard.w.tables.states st ≡ some en.0 = ap (λ t. get_elem? t st) inv.0 ∙ en.1 in
+    let res_s : known.enter_pic-s.result ≡ en.0 = known.enter_pic-s.ensures.entry en.0 tab in
+    absurd (grind only (known.has_action.ensures.value, res_s, en.2, known.if-has_action.is))
+
+pub pspr-p_set_psprite-returns-then-tics-ne0-clause-chain {𝓁} :
+    pspr-p_set_psprite-returns-then-tics-ne0-clause-chain-goal {𝓁}
+pspr-p_set_psprite-returns-then-tics-ne0-clause-chain known pl ps final dz klt found fps run =
+    let inv = known.loop-_guard.invariant pl ps final found fps run in
+    let T = known.args.w.old.tables.states in
+    let k = known.args.pos in
+    let p = known.args.p in
+    let st = known.loop-_guard.st in
+    let wy = pic_way_some (get_elem? known.loop-_guard.w.players p) pl k T
+      (chain_limit - known.loop-_guard._guard) st final inv.1 in
+    let fu = pic_fuel (chain_limit - known.loop-_guard._guard) T st wy.3 final wy.5 in
+    let r1 : pic_run (suc fu.0) T st wy.3 ≡ some final = rw fu.1 at wy.5 in
+    let en = pic_entry fu.0 T st wy.3 final known.if-st-eq0.is r1 in
+    let s = en.0 in
+    let tab : get_elem? known.loop-_guard.w.tables.states st ≡ some s = ap (λ t. get_elem? t st) inv.0 ∙ en.1 in
+    let res_s : known.enter_pic-s.result ≡ s = known.enter_pic-s.ensures.entry s tab in
+    let noact : known.has_action.result ≡ false = grind only (known.has_action.ensures.value, res_s, en.2) in
+    let pe = pic_entered wy.3 st s in
+    let obj = known.enter_pic-s.ensures.player wy.0 wy.3 s wy.1 wy.4 tab in
+    elim known.if-has_action.branch [
+      inl way ↦ absurd (grind only (way.if-has_action.is, noact))
+    | inr way ↦
+        let wnow : get_elem? known.if-has_action.w.players p ≡ some (with_pic wy.0 k pe) =
+          ap (λ x. get_elem? x.players p) way.w-is ∙ obj in
+        let cur : known.pic-ps.result ≡ pe =
+          known.pic-ps.ensures.value _ _ wnow (with_pic_at wy.0 k wy.3 pe wy.4) in
+        let fs = pic_entered_fields wy.3 st s in
+        let fin : pe ≡ final = grind only (en.3, cur, fs.0, known.if-tics-ne0.is) in
+        ap (λ x. get_elem? x.players p) known.end-w ∙ wnow ∙ ap (λ x. some (with_pic wy.0 k x)) fin
+          ∙ ap some (wy.2 final) ]
+
+pub pspr-p_set_psprite-loop-_guard-preserved {𝓁} : pspr-p_set_psprite-loop-_guard-preserved-goal {𝓁}
+pspr-p_set_psprite-loop-_guard-preserved known pl ps final found fps run =
+    let inv = known.loop-_guard.invariant pl ps final found fps run in
+    let T = known.args.w.old.tables.states in
+    let k = known.args.pos in
+    let p = known.args.p in
+    let st = known.loop-_guard.st in
+    let wy = pic_way_some (get_elem? known.loop-_guard.w.players p) pl k T
+      (chain_limit - known.loop-_guard._guard) st final inv.1 in
+    let fu = pic_fuel (chain_limit - known.loop-_guard._guard) T st wy.3 final wy.5 in
+    let r1 : pic_run (suc fu.0) T st wy.3 ≡ some final = rw fu.1 at wy.5 in
+    let en = pic_entry fu.0 T st wy.3 final known.if-st-eq0.is r1 in
+    let s = en.0 in
+    let tab : get_elem? known.loop-_guard.w.tables.states st ≡ some s = ap (λ t. get_elem? t st) inv.0 ∙ en.1 in
+    let res_s : known.enter_pic-s.result ≡ s = known.enter_pic-s.ensures.entry s tab in
+    let noact : known.has_action.result ≡ false = grind only (known.has_action.ensures.value, res_s, en.2) in
+    let pe = pic_entered wy.3 st s in
+    let obj = known.enter_pic-s.ensures.player wy.0 wy.3 s wy.1 wy.4 tab in
+    elim known.if-has_action.branch [
+      inl way ↦ absurd (grind only (way.if-has_action.is, noact))
+    | inr way ↦
+        let wnow : get_elem? known.if-has_action.w.players p ≡ some (with_pic wy.0 k pe) =
+          ap (λ x. get_elem? x.players p) way.w-is ∙ obj in
+        let cur : known.pic-ps.result ≡ pe =
+          known.pic-ps.ensures.value _ _ wnow (with_pic_at wy.0 k wy.3 pe wy.4) in
+        let fs = pic_entered_fields wy.3 st s in
+        let tabs : known.if-has_action.w.tables.states ≡ T =
+          ap (λ x. x.tables.states) way.w-is ∙ ap (λ x. x.states) known.enter_pic-s.ensures.tables ∙ inv.0 in
+        let cst : known.pic-ps.result.state ≡ st = ap (λ x. x.state) cur ∙ fs.1 in
+        let tab2 : get_elem? known.if-has_action.w.tables.states known.pic-ps.result.state ≡ some s =
+          ap (λ t. get_elem? t known.pic-ps.result.state) tabs ∙ ap (λ i. get_elem? T i) cst ∙ en.1 in
+        let nx : known.state_next-st.result ≡ s.next = known.state_next-st.ensures.value s tab2 in
+        let ctz : eqb_ℤ s.tics (pos 0) ≡ true = grind only (cur, fs.0, known.if-tics-ne0.is) in
+        let cn : pic_run fu.0 T s.next pe ≡ some final = grind only (en.3, ctz) in
+        let gnew : chain_limit - (known.loop-_guard._guard + 1) % (2 ^ 32) ≡ fu.0 =
+          omega (fu.1, known.loop-_guard-test.is) in
+        let left : pic_left (get_elem? (with_pic wy.0 k pe).psprites k) T
+            (chain_limit - (known.loop-_guard._guard + 1) % (2 ^ 32)) known.state_next-st.result final =
+          subst (λ o. pic_left o T (chain_limit - (known.loop-_guard._guard + 1) % (2 ^ 32)) known.state_next-st.result final)
+            (sym (with_pic_at wy.0 k wy.3 pe wy.4)) (rw (gnew, nx) cn) in
+        let way2 : pic_way (some (with_pic wy.0 k pe)) pl k T
+            (chain_limit - (known.loop-_guard._guard + 1) % (2 ^ 32)) known.state_next-st.result final =
+          (λ x. with_pic_again wy.0 k pe x ∙ wy.2 x, left) in
+        (tabs, subst (λ o. pic_way o pl k T (chain_limit - (known.loop-_guard._guard + 1) % (2 ^ 32)) known.state_next-st.result final)
+            (sym wnow) way2) ]

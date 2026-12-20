@@ -1,0 +1,427 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+-- Loop invariants and measures of the interface crate (all of it is total). Loops whose bound is
+-- hard to state are step-bounded in the code (`for _step in 0..usize::MAX`), counting loops over
+-- i32 are `for` loops over a range; neither needs a measure here.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌≥◌, ◌⊎◌
+from Rattle.ui.crate.given use finale-impl-Finale-new-given
+from Rattle.ui.crate.given use st-impl-Ui-st_draw_widgets-given
+from Rattle.ui.crate.given use cheat-impl-Cheats-new-given
+from Rattle.ui.crate.given use wi-impl-Ui-wi_start-given
+from Rattle.ui.crate.given use menu-impl-Ui-m_drawer-given
+from Rattle.ui.crate.given use st-fill_hex-given
+from Rattle.ui.crate.given use wipe-impl-Ui-wipe_do-given
+from Rattle.ui.crate.given use am-impl-Automap-init_variables-given
+from Rattle.ui.crate.given use wi-impl-Intermission-draw_netgame_stats-given
+from Rattle.ui.crate.given use am-impl-Automap-new-given
+from Rattle.ui.crate.given use am-impl-Automap-draw_grid-given
+from Rattle.ui.crate.given use hu-impl-Hud-new-given
+from Rattle.ui.crate.given use am-impl-Automap-draw_players-given
+from Rattle.ui.crate.given use wipe-impl-Ui-wipe_end_screen-given
+from Rattle.ui.crate.given use st-impl-Ui-give_all-given
+from Rattle.ui.crate.given use wi-impl-Intermission-update_animated_back-given
+from Rattle.ui.crate.given use hu-impl-Ui-hu_start-given
+from Rattle.ui.crate.given use hu-impl-Ui-hu_ticker-given
+from Rattle.ui.crate.given use st-impl-Ui-st_ticker-given
+from Rattle.ui.crate.given use am-impl-Automap-draw_things-given
+from Rattle.ui.crate.given use st-impl-Ui-update_face-given
+from Rattle.ui.crate.given use menu-with_name-given
+from Rattle.ui.crate.given use st-impl-StatusBar-new-given
+from Rattle.ui.crate.given use wi-impl-Ui-wi_ticker-given
+from Rattle.ui.crate.given use st-impl-Ui-st_responder-given
+from Rattle.ui.crate.given use wi-impl-Intermission-new-given
+from Rattle.ui.crate.given use menu-impl-Menu-new-given
+from Rattle.ui.crate.given use wi-impl-Intermission-frag_sum-given
+from Rattle.ui.crate.given use wi-impl-Intermission-update_deathmatch_stats-given
+from Rattle.ui.crate.given use menu-impl-Ui-m_key-given
+from Rattle.ui.crate.given use am-impl-Ui-am_drawer-given
+from Rattle.ui.crate.given use finale-impl-Ui-f_ticker-given
+from Rattle.ui.crate.given use hu-impl-Ui-hu_responder-given
+from Rattle.ui.crate.given use wi-impl-Intermission-update_netgame_stats-given
+from Rattle.ui.crate.given use wi-impl-Intermission-draw_deathmatch_stats-given
+from Rattle.ui.crate.given use finale-draw_patch_col-given
+from Rattle.ui.crate.given use wi-impl-Intermission-init_animated_back-given
+from Rattle.ui.crate.given use wipe-copy_screen-given
+from Rattle.ui.crate.given use video-impl-Gfx-find-given
+from Rattle.ui.crate.given use am-impl-Automap-draw_marks-given
+from Rattle.ui.crate.given use video-impl-Gfx-raw-given
+from Rattle.ui.crate.given use video-draw_column-given
+from Rattle.ui.crate.given use am-impl-Automap-clip_mline-given
+from Rattle.ui.crate.given use am-draw_fline-given
+from Rattle.ui.crate.given use finale-install-given
+from Rattle.ui.crate.given use wi-impl-Intermission-draw_time-given
+
+abbrev pub finale-impl-Finale-new {𝓁} : finale-impl-Finale-new-given {𝓁, _}
+finale-impl-Finale-new = record {
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. 10 - now.k;
+  loop-e = λ now. ⊤;
+  loop-c = λ now. ⊤;
+  loop-s0 = λ now. ⊤;
+  loop-s = λ now. ⊤;
+  loop-s-measure = λ now. 64 - now.steps;
+  loop-u = λ now. ⊤;
+  loop-spr = λ now. ⊤;
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. now.b - now.i;
+}
+
+abbrev pub st-impl-Ui-st_draw_widgets {𝓁} : st-impl-Ui-st_draw_widgets-given {𝓁, _}
+st-impl-Ui-st_draw_widgets = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. 4 - now.i;
+  loop-i-then-armson = λ now. ⊤;
+  loop-i-then-armson-measure = λ now. 6 - now.i;
+  loop-i-then-on = λ now. ⊤;
+  loop-i-then-on-measure = λ now. 3 - now.i;
+}
+
+abbrev pub cheat-impl-Cheats-new {𝓁} : cheat-impl-Cheats-new-given {𝓁, _}
+cheat-impl-Cheats-new = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. 17 - now.i;
+}
+
+abbrev pub wi-impl-Ui-wi_start {𝓁} : wi-impl-Ui-wi_start-given {𝓁, _}
+wi-impl-Ui-wi_start = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. 4 - now.i;
+  loop-j = λ now. ⊤;
+  loop-j-measure = λ now. 4 - now.j;
+  loop-i-then-netgame = λ now. ⊤;
+  loop-i-then-netgame-measure = λ now. 4 - now.i;
+}
+
+abbrev pub menu-impl-Ui-m_drawer {𝓁} : menu-impl-Ui-m_drawer-given {𝓁, _}
+menu-impl-Ui-m_drawer = record {
+  loop-b = λ now. ⊤;
+  loop-start = λ now. ⊤;
+  loop-start-measure = λ now. length now.s - now.start;
+  loop-end = λ now. (now.start ≤ now.end) × (now.end ≤ length now.s.now);
+  loop-end-measure = λ now. length now.s - now.end;
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. 6 - now.i;
+  loop-k = λ now. ⊤;
+  loop-i-2 = λ now. ⊤;
+  loop-i-2-measure = λ now. now.n - now.i;
+}
+
+abbrev pub st-fill_hex {𝓁} : st-fill_hex-given {𝓁, _}
+st-fill_hex = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.b - now.i;
+}
+
+abbrev pub wipe-impl-Ui-wipe_do {𝓁} : wipe-impl-Ui-wipe_do-given {𝓁, _}
+wipe-impl-Ui-wipe_do = record {
+  loop-_tick = λ now. ⊤;
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. 160 - now.i;
+  loop-i-2 = λ now. ⊤;
+  loop-i-2-measure = λ now. 160 - now.i;
+  loop-row = λ now. ⊤;
+  loop-x = λ now. ⊤;
+  loop-x-measure = λ now. 2 * now.i + 2 - now.x;
+}
+
+abbrev pub am-impl-Automap-init_variables {𝓁} : am-impl-Automap-init_variables-given {𝓁, _}
+am-impl-Automap-init_variables = record {
+  loop-pnum = λ now. ⊤;
+  loop-pnum-measure = λ now. 4 - now.pnum;
+}
+
+abbrev pub wi-impl-Intermission-draw_netgame_stats {𝓁} : wi-impl-Intermission-draw_netgame_stats-given {𝓁, _}
+wi-impl-Intermission-draw_netgame_stats = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. 4 - now.i;
+}
+
+abbrev pub am-impl-Automap-new {𝓁} : am-impl-Automap-new-given {𝓁, _}
+am-impl-Automap-new = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. 10 - now.i;
+}
+
+abbrev pub am-impl-Automap-draw_grid {𝓁} : am-impl-Automap-draw_grid-given {𝓁, _}
+am-impl-Automap-draw_grid = record {
+  loop-x = λ now. ⊤;
+  loop-x-measure = λ now. 4096 - now.guard;
+  loop-y = λ now. ⊤;
+  loop-y-measure = λ now. 4096 - now.guard;
+}
+
+abbrev pub hu-impl-Hud-new {𝓁} : hu-impl-Hud-new-given {𝓁, _}
+hu-impl-Hud-new = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. 4 - now.i;
+}
+
+abbrev pub am-impl-Automap-draw_players {𝓁} : am-impl-Automap-draw_players-given {𝓁, _}
+am-impl-Automap-draw_players = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. 4 - now.i;
+}
+
+abbrev pub wipe-impl-Ui-wipe_end_screen {𝓁} : wipe-impl-Ui-wipe_end_screen-given {𝓁, _}
+wipe-impl-Ui-wipe_end_screen = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.scr - now.i;
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. 320 - now.k;
+}
+
+abbrev pub st-impl-Ui-give_all {𝓁} : st-impl-Ui-give_all-given {𝓁, _}
+st-impl-Ui-give_all = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. 4 - now.i;
+}
+
+abbrev pub wi-impl-Intermission-update_animated_back {𝓁} : wi-impl-Intermission-update_animated_back-given {𝓁, _}
+wi-impl-Intermission-update_animated_back = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.self.anims - now.i;
+}
+
+abbrev pub hu-impl-Ui-hu_start {𝓁} : hu-impl-Ui-hu_start-given {𝓁, _}
+hu-impl-Ui-hu_start = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.hu.inputbuffer - now.i;
+  loop-c = λ now. ⊤;
+}
+
+abbrev pub hu-impl-Ui-hu_ticker {𝓁} : hu-impl-Ui-hu_ticker-given {𝓁, _}
+hu-impl-Ui-hu_ticker = record {
+  loop-b = λ now. ⊤;
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. 4 - now.i;
+  loop-b-then-d = λ now. ⊤;
+  loop-b-then-d-2 = λ now. ⊤;
+}
+
+abbrev pub st-impl-Ui-st_ticker {𝓁} : st-impl-Ui-st_ticker-given {𝓁, _}
+st-impl-Ui-st_ticker = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. 3 - now.i;
+  loop-i-2 = λ now. ⊤;
+  loop-i-2-measure = λ now. 4 - now.i;
+}
+
+abbrev pub am-impl-Automap-draw_things {𝓁} : am-impl-Automap-draw_things-given {𝓁, _}
+am-impl-Automap-draw_things = record {
+  loop-s = λ now. ⊤;
+  loop-t = λ now. ⊤;
+  loop-t-measure = λ now. length now.w.mobjs + 1 - now.guard;
+}
+
+abbrev pub st-impl-Ui-update_face {𝓁} : st-impl-Ui-update_face-given {𝓁, _}
+st-impl-Ui-update_face = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. 9 - now.i;
+}
+
+abbrev pub menu-with_name {𝓁} : menu-with_name-given {𝓁, _}
+menu-with_name = record {
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. length now.t - now.k;
+  loop-j = λ now. ⊤;
+  loop-j-measure = λ now. length now.src - now.j;
+}
+
+abbrev pub st-impl-StatusBar-new {𝓁} : st-impl-StatusBar-new-given {𝓁, _}
+st-impl-StatusBar-new = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. 10 - now.i;
+  loop-i-2 = λ now. ⊤;
+  loop-i-2-measure = λ now. 6 - now.i;
+  loop-i-3 = λ now. ⊤;
+  loop-i-3-measure = λ now. 6 - now.i;
+  loop-p = λ now. ⊤;
+  loop-p-measure = λ now. 5 - now.p;
+  loop-j = λ now. ⊤;
+  loop-j-measure = λ now. 3 - now.j;
+}
+
+abbrev pub wi-impl-Ui-wi_ticker {𝓁} : wi-impl-Ui-wi_ticker-given {𝓁, _}
+wi-impl-Ui-wi_ticker = record {
+  loop-p = λ now. ⊤;
+  loop-p-measure = λ now. 4 - now.p;
+}
+
+abbrev pub st-impl-Ui-st_responder {𝓁} : st-impl-Ui-st_responder-given {𝓁, _}
+st-impl-Ui-st_responder = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. 6 - now.i;
+}
+
+abbrev pub wi-impl-Intermission-new {𝓁} : wi-impl-Intermission-new-given {𝓁, _}
+wi-impl-Intermission-new = record {
+  loop-e = λ now. ⊤;
+  loop-a = λ now. ⊤;
+  loop-k = λ now. ⊤;
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. 10 - now.i;
+  loop-i-2 = λ now. ⊤;
+  loop-i-2-measure = λ now. 4 - now.i;
+  loop-m = λ now. ⊤;
+  loop-e-else-eq = λ now. ⊤;
+  loop-m-else-eq = λ now. ⊤;
+}
+
+abbrev pub menu-impl-Menu-new {𝓁} : menu-impl-Menu-new-given {𝓁, _}
+menu-impl-Menu-new = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. 6 - now.i;
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. 6 - now.k;
+}
+
+abbrev pub wi-impl-Intermission-frag_sum {𝓁} : wi-impl-Intermission-frag_sum-given {𝓁, _}
+wi-impl-Intermission-frag_sum = record {
+  loop-j = λ now. ⊤;
+  loop-j-measure = λ now. 4 - now.j;
+}
+
+abbrev pub wi-impl-Intermission-update_deathmatch_stats {𝓁} : wi-impl-Intermission-update_deathmatch_stats-given {𝓁, _}
+wi-impl-Intermission-update_deathmatch_stats = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. 4 - now.i;
+  loop-j = λ now. ⊤;
+  loop-j-measure = λ now. 4 - now.j;
+  loop-i-then-dm_state-eq2 = λ now. ⊤;
+  loop-i-then-dm_state-eq2-measure = λ now. 4 - now.i;
+  loop-j-then-playeringame = λ now. ⊤;
+  loop-j-then-playeringame-measure = λ now. 4 - now.j;
+}
+
+abbrev pub menu-impl-Ui-m_key {𝓁} : menu-impl-Ui-m_key-given {𝓁, _}
+menu-impl-Ui-m_key = record {
+  loop-_step = λ now. ⊤;
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. now.n - now.i;
+  loop-j = λ now. ⊤;
+  loop-j-measure = λ now. now.n - now.j;
+}
+
+abbrev pub am-impl-Ui-am_drawer {𝓁} : am-impl-Ui-am_drawer-given {𝓁, _}
+am-impl-Ui-am_drawer = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. now.n - now.i;
+}
+
+abbrev pub finale-impl-Ui-f_ticker {𝓁} : finale-impl-Ui-f_ticker-given {𝓁, _}
+finale-impl-Ui-f_ticker = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. 4 - now.i;
+}
+
+abbrev pub hu-impl-Ui-hu_responder {𝓁} : hu-impl-Ui-hu_responder-given {𝓁, _}
+hu-impl-Ui-hu_responder = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. 4 - now.i;
+  loop-i-then-numplayers-gt2 = λ now. ⊤;
+  loop-i-then-numplayers-gt2-measure = λ now. 4 - now.i;
+  loop-b = λ now. ⊤;
+  loop-b-then-len-gt0 = λ now. ⊤;
+}
+
+abbrev pub wi-impl-Intermission-update_netgame_stats {𝓁} : wi-impl-Intermission-update_netgame_stats-given {𝓁, _}
+wi-impl-Intermission-update_netgame_stats = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. 4 - now.i;
+  loop-i-then-ng_state-eq6 = λ now. ⊤;
+  loop-i-then-ng_state-eq6-measure = λ now. 4 - now.i;
+  loop-i-then-ng_state-eq8 = λ now. ⊤;
+  loop-i-then-ng_state-eq8-measure = λ now. 4 - now.i;
+}
+
+abbrev pub wi-impl-Intermission-draw_deathmatch_stats {𝓁} : wi-impl-Intermission-draw_deathmatch_stats-given {𝓁, _}
+wi-impl-Intermission-draw_deathmatch_stats = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. 4 - now.i;
+  loop-i-2 = λ now. ⊤;
+  loop-i-2-measure = λ now. 4 - now.i;
+  loop-j = λ now. ⊤;
+  loop-j-measure = λ now. 4 - now.j;
+}
+
+abbrev pub finale-draw_patch_col {𝓁} : finale-draw_patch_col-given {𝓁, _}
+finale-draw_patch_col = record {
+  loop-guard = λ now. ⊤;
+  loop-guard-measure = λ now. 256 - now.guard;
+  loop-i = λ now. ⊤;
+}
+
+abbrev pub wi-impl-Intermission-init_animated_back {𝓁} : wi-impl-Intermission-init_animated_back-given {𝓁, _}
+wi-impl-Intermission-init_animated_back = record {
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. 10 - now.k;
+  loop-k-then-e-eq1 = λ now. ⊤;
+  loop-k-then-e-eq1-measure = λ now. 9 - now.k;
+  loop-k-else-e-eq1 = λ now. ⊤;
+  loop-k-else-e-eq1-measure = λ now. 6 - now.k;
+  loop-k-2 = λ now. ⊤;
+  loop-k-2-measure = λ now. length now.list - now.k;
+}
+
+abbrev pub wipe-copy_screen {𝓁} : wipe-copy_screen-given {𝓁, _}
+wipe-copy_screen = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. 64000 - now.i;
+}
+
+abbrev pub video-impl-Gfx-find {𝓁} : video-impl-Gfx-find-given {𝓁, _}
+video-impl-Gfx-find = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.self.names - now.i;
+}
+
+abbrev pub am-impl-Automap-draw_marks {𝓁} : am-impl-Automap-draw_marks-given {𝓁, _}
+am-impl-Automap-draw_marks = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. 10 - now.i;
+}
+
+abbrev pub video-impl-Gfx-raw {𝓁} : video-impl-Gfx-raw-given {𝓁, _}
+video-impl-Gfx-raw = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.self.raw_names - now.i;
+}
+
+abbrev pub video-draw_column {𝓁} : video-draw_column-given {𝓁, _}
+video-draw_column = record {
+  loop-guard = λ now. ⊤;
+  loop-guard-measure = λ now. 256 - now.guard;
+  loop-i = λ now. ⊤;
+}
+
+abbrev pub am-impl-Automap-clip_mline {𝓁} : am-impl-Automap-clip_mline-given {𝓁, _}
+am-impl-Automap-clip_mline = record {
+  loop-oc1 = λ now. ⊤;
+  loop-oc1-measure = λ now. 18 - now.guard;
+}
+
+abbrev pub am-draw_fline {𝓁} : am-draw_fline-given {𝓁, _}
+am-draw_fline = record {
+  loop-guard = λ now. ⊤;
+  loop-guard-measure = λ now. 1000 - now.guard;
+  loop-guard-else-ax-ay = λ now. ⊤;
+  loop-guard-else-ax-ay-measure = λ now. 1000 - now.guard;
+}
+
+abbrev pub finale-install {𝓁} : finale-install-given {𝓁, _}
+finale-install = record {
+  loop-frames = λ now. ⊤;
+  loop-frames-measure = λ now. 64 - length now.frames;
+}
+
+abbrev pub wi-impl-Intermission-draw_time {𝓁} : wi-impl-Intermission-draw_time-given {𝓁, _}
+wi-impl-Intermission-draw_time = record {
+  loop-_step = λ now. (now.div ≡ pos 1) ⊎ ((now.div ≡ pos 60) ⊎ (now.div ≡ pos 3600));
+}
+

@@ -3,7 +3,14 @@ use crate::snd::{start_sound, SoundOrigin};
 use crate::spec::*;
 use crate::world::*;
 use fixed::FRACUNIT;
+use crate::floor::{detach_mover, move_plane, play_mover_sound, sector_planes, MoverSound};
 use info::sounds;
+
+ghost {
+    from Rattle.game.specs.Movers use
+        door_change, door_heights, door_next, door_noise, door_sound, sector_at, sector_heights
+};
+ghost { from native.List use get_elem?, length };
 
 // Door types (spec 08 §5.2).
 pub const DOOR_NORMAL: i32 = 0;
@@ -40,95 +47,151 @@ fn new_door(w: &mut World, sec: u32, kind: i32) -> u32 {
     n
 }
 
-fn door_mut(w: &mut World, n: u32) -> &mut Door {
-    match w.doors.get_mut(n as usize) {
-        Some(d) => d,
-        None => panic!("bad door number"),
+/// Door `n` (None for a bad number, which can't happen).
+fn door_mut(w: &mut World, n: u32) -> Option<&mut Door> {
+    w.doors.get_mut(n as usize)
+}
+
+/// A copy of door `d`.
+fn copy_door(d: &Door) -> Door
+    ensures { result ≡ d.now }
+{
+    Door {
+        kind: d.kind,
+        sector: d.sector,
+        topheight: d.topheight,
+        speed: d.speed,
+        direction: d.direction,
+        topwait: d.topwait,
+        topcountdown: d.topcountdown,
+        removed: d.removed,
     }
 }
 
-fn door(w: &World, n: u32) -> &Door {
-    match w.doors.get(n as usize) {
-        Some(d) => d,
-        None => panic!("bad door number"),
-    }
-}
-
-fn end_door(w: &mut World, n: u32) {
-    let sec = door(w, n).sector;
-    detach(w, sec);
-    door_mut(w, n).removed = true;
-}
-
-/// A door's turn (spec 08 §5.3).
-pub fn t_vertical_door(w: &mut World, n: u32) {
-    let d = door(w, n).clone();
-    if d.removed {
-        return;
-    }
-    let sec = d.sector;
+/// The door after its turn, given the result of its plane move, and the sound of the turn (spec 08
+/// §5.3). A door that ends gets `removed`.
+fn door_after(d: &Door, res: MoveResult) -> (Door, MoverSound)
+    ensures next { result.0 ≡ door_change d.now res }
+    ensures sound { result.1 ≡ door_noise d.now res }
+{
+    let mut e = copy_door(d);
+    let mut snd = MoverSound::Quiet;
     match d.direction {
         0 => {
             let c = d.topcountdown.wrapping_sub(1);
-            door_mut(w, n).topcountdown = c;
+            e.topcountdown = c;
             if c == 0 {
                 if d.kind == DOOR_BLAZE_RAISE {
-                    door_mut(w, n).direction = -1;
-                    snd_sec(w, sec, sounds::SFX_BDCLS);
+                    e.direction = -1;
+                    snd = MoverSound::Bdcls;
                 } else if d.kind == DOOR_NORMAL {
-                    door_mut(w, n).direction = -1;
-                    snd_sec(w, sec, sounds::SFX_DORCLS);
+                    e.direction = -1;
+                    snd = MoverSound::Dorcls;
                 } else if d.kind == DOOR_CLOSE30_THEN_OPEN {
-                    door_mut(w, n).direction = 1;
-                    snd_sec(w, sec, sounds::SFX_DOROPN);
+                    e.direction = 1;
+                    snd = MoverSound::Doropn;
                 }
             }
         }
         2 => {
             let c = d.topcountdown.wrapping_sub(1);
-            door_mut(w, n).topcountdown = c;
+            e.topcountdown = c;
             if c == 0 && d.kind == DOOR_RAISE_IN_5_MINS {
-                let dm = door_mut(w, n);
-                dm.direction = 1;
-                dm.kind = DOOR_NORMAL;
-                snd_sec(w, sec, sounds::SFX_DOROPN);
+                e.direction = 1;
+                e.kind = DOOR_NORMAL;
+                snd = MoverSound::Doropn;
             }
         }
-        -1 => {
-            let floor = w.sector(sec).floorheight;
-            let res = t_move_plane(w, sec, d.speed, floor, 0, true, -1);
-            if res == MoveResult::PastDest {
+        -1 => match res {
+            MoveResult::PastDest => {
                 if d.kind == DOOR_BLAZE_RAISE || d.kind == DOOR_BLAZE_CLOSE {
-                    end_door(w, n);
-                    snd_sec(w, sec, sounds::SFX_BDCLS);
+                    e.removed = true;
+                    snd = MoverSound::Bdcls;
                 } else if d.kind == DOOR_NORMAL || d.kind == DOOR_CLOSE {
-                    end_door(w, n);
+                    e.removed = true;
                 } else if d.kind == DOOR_CLOSE30_THEN_OPEN {
-                    let dm = door_mut(w, n);
-                    dm.direction = 0;
-                    dm.topcountdown = 35 * 30;
+                    e.direction = 0;
+                    e.topcountdown = 35 * 30;
                 }
-            } else if res == MoveResult::Crushed {
+            }
+            MoveResult::Crushed => {
                 if d.kind != DOOR_BLAZE_CLOSE && d.kind != DOOR_CLOSE {
-                    door_mut(w, n).direction = 1;
-                    snd_sec(w, sec, sounds::SFX_DOROPN);
+                    e.direction = 1;
+                    snd = MoverSound::Doropn;
                 }
             }
-        }
-        1 => {
-            let res = t_move_plane(w, sec, d.speed, d.topheight, 0, true, 1);
-            if res == MoveResult::PastDest {
+            MoveResult::Moved => {}
+        },
+        1 => match res {
+            MoveResult::PastDest => {
                 if d.kind == DOOR_BLAZE_RAISE || d.kind == DOOR_NORMAL {
-                    let dm = door_mut(w, n);
-                    dm.direction = 0;
-                    dm.topcountdown = dm.topwait;
+                    e.direction = 0;
+                    e.topcountdown = d.topwait;
                 } else if d.kind == DOOR_CLOSE30_THEN_OPEN || d.kind == DOOR_BLAZE_OPEN || d.kind == DOOR_OPEN {
-                    end_door(w, n);
+                    e.removed = true;
                 }
             }
-        }
+            _ => {}
+        },
         _ => {}
     }
+    (e, snd)
+}
+
+/// Door `n`'s turn without its sound (spec 08 §5.3): its effect on the door and the heights of its
+/// sector is the model's, with the squeeze check's answer (returned second) as the oracle. Returns
+/// the sound and the sector.
+pub fn door_turn(w: &mut World, n: u32) -> (MoverSound, bool, u32)
+    ensures door {
+        (d : types.world-Door) → get_elem? w.old.doors n ≡ Some d → n < length w.new.doors
+          → get_elem? w.new.doors n ≡ Some (door_next d (sector_heights w.old d.sector) result.1)
+    }
+    ensures planes {
+        (d : types.world-Door) → get_elem? w.old.doors n ≡ Some d
+          → sector_heights w.new d.sector ≡ door_heights d (sector_heights w.old d.sector) result.1
+    }
+    ensures sound {
+        (d : types.world-Door) → get_elem? w.old.doors n ≡ Some d
+          → result.0 ≡ door_sound d (sector_heights w.old d.sector) result.1 × result.2 ≡ d.sector
+    }
+    ensures detached {
+        (d : types.world-Door) → get_elem? w.old.doors n ≡ Some d
+          → d.removed ≡ false → (door_next d (sector_heights w.old d.sector) result.1).removed ≡ true
+          → (sector_at w.new d.sector).specialdata ≡ types.world-NONE
+    }
+    ensures missing { get_elem? w.old.doors n ≡ None → w.new ≡ w.old × result.0 ≡ types.Quiet }
+{
+    let i = n as usize;
+    if i >= w.doors.len() {
+        return (MoverSound::Quiet, false, NONE);
+    }
+    let d = copy_door(&w.doors[i]);
+    let sec = d.sector;
+    if d.removed {
+        return (MoverSound::Quiet, false, sec);
+    }
+    let (res, stuck) = if d.direction == -1 {
+        let (floor, _) = sector_planes(w, sec);
+        move_plane(w, sec, d.speed, floor, 0, true, -1)
+    } else if d.direction == 1 {
+        move_plane(w, sec, d.speed, d.topheight, 0, true, 1)
+    } else {
+        (MoveResult::Moved, false)
+    };
+    let (e, snd) = door_after(&d, res);
+    if e.removed {
+        detach_mover(w, sec);
+    }
+    if i < w.doors.len() {
+        w.doors[i] = e;
+    }
+    (snd, stuck, sec)
+}
+
+/// A door's turn (spec 08 §5.3): `door_turn`, then its sound.
+pub fn t_vertical_door(w: &mut World, n: u32) {
+    let (snd, _, sec) = door_turn(w, n);
+    play_mover_sound(w, sec, snd);
 }
 
 /// Starts doors of type `kind` in all tagged sectors without a mover (spec 08 §5.2). True if one started.
@@ -142,36 +205,41 @@ pub fn ev_do_door(w: &mut World, tag: i32, kind: i32) -> bool {
             let ceil = w.sector(s).ceilingheight;
             if kind == DOOR_BLAZE_CLOSE {
                 let top = p_find_lowest_ceiling_surrounding(w, s).wrapping_sub(4 * FRACUNIT);
-                let d = door_mut(w, n);
-                d.topheight = top;
-                d.direction = -1;
-                d.speed = VDOORSPEED * 4;
+                if let Some(d) = door_mut(w, n) {
+                    d.topheight = top;
+                    d.direction = -1;
+                    d.speed = VDOORSPEED * 4;
+                }
                 snd_sec(w, s, sounds::SFX_BDCLS);
             } else if kind == DOOR_CLOSE {
                 let top = p_find_lowest_ceiling_surrounding(w, s).wrapping_sub(4 * FRACUNIT);
-                let d = door_mut(w, n);
-                d.topheight = top;
-                d.direction = -1;
+                if let Some(d) = door_mut(w, n) {
+                    d.topheight = top;
+                    d.direction = -1;
+                }
                 snd_sec(w, s, sounds::SFX_DORCLS);
             } else if kind == DOOR_CLOSE30_THEN_OPEN {
-                let d = door_mut(w, n);
-                d.topheight = ceil;
-                d.direction = -1;
+                if let Some(d) = door_mut(w, n) {
+                    d.topheight = ceil;
+                    d.direction = -1;
+                }
                 snd_sec(w, s, sounds::SFX_DORCLS);
             } else if kind == DOOR_BLAZE_RAISE || kind == DOOR_BLAZE_OPEN {
                 let top = p_find_lowest_ceiling_surrounding(w, s).wrapping_sub(4 * FRACUNIT);
-                let d = door_mut(w, n);
-                d.direction = 1;
-                d.topheight = top;
-                d.speed = VDOORSPEED * 4;
+                if let Some(d) = door_mut(w, n) {
+                    d.direction = 1;
+                    d.topheight = top;
+                    d.speed = VDOORSPEED * 4;
+                }
                 if top != ceil {
                     snd_sec(w, s, sounds::SFX_BDOPN);
                 }
             } else if kind == DOOR_NORMAL || kind == DOOR_OPEN {
                 let top = p_find_lowest_ceiling_surrounding(w, s).wrapping_sub(4 * FRACUNIT);
-                let d = door_mut(w, n);
-                d.direction = 1;
-                d.topheight = top;
+                if let Some(d) = door_mut(w, n) {
+                    d.direction = 1;
+                    d.topheight = top;
+                }
                 if top != ceil {
                     snd_sec(w, s, sounds::SFX_DOROPN);
                 }
@@ -249,7 +317,8 @@ pub fn ev_vertical_door(w: &mut World, line: u32, thing: u32) {
     }
     let back = w.line(line).sidenum[1];
     if back < 0 {
-        panic!("EV_VerticalDoor: DR special type on 1-sided linedef");
+        fatal_error(w, "EV_VerticalDoor: DR special type on 1-sided linedef");
+        return;
     }
     let sec = w.side(back.cast_unsigned()).sector;
     let sd = w.sector(sec).specialdata;
@@ -266,18 +335,20 @@ pub fn ev_vertical_door(w: &mut World, line: u32, thing: u32) {
     }
     let n = new_door(w, sec, DOOR_NORMAL);
     let top = p_find_lowest_ceiling_surrounding(w, sec).wrapping_sub(4 * FRACUNIT);
-    let d = door_mut(w, n);
-    d.direction = 1;
-    d.topheight = top;
-    if special == 31 || special == 32 || special == 33 || special == 34 {
-        d.kind = DOOR_OPEN;
-        w.line_mut(line).special = 0;
-    } else if special == 117 {
-        d.kind = DOOR_BLAZE_RAISE;
-        d.speed = VDOORSPEED * 4;
-    } else if special == 118 {
-        d.kind = DOOR_BLAZE_OPEN;
-        d.speed = VDOORSPEED * 4;
+    if let Some(d) = door_mut(w, n) {
+        d.direction = 1;
+        d.topheight = top;
+        if special == 31 || special == 32 || special == 33 || special == 34 {
+            d.kind = DOOR_OPEN;
+        } else if special == 117 {
+            d.kind = DOOR_BLAZE_RAISE;
+            d.speed = VDOORSPEED * 4;
+        } else if special == 118 {
+            d.kind = DOOR_BLAZE_OPEN;
+            d.speed = VDOORSPEED * 4;
+        }
+    }
+    if special == 31 || special == 32 || special == 33 || special == 34 || special == 118 {
         w.line_mut(line).special = 0;
     }
 }
@@ -288,7 +359,10 @@ fn reverse_attached(w: &mut World, code: u32, by_player: bool) {
     let kind = code >> 28;
     let n = code & 0x0fff_ffff;
     let v: i32 = if kind == SD_DOOR {
-        door(w, n).direction
+        match w.doors.get(n as usize) {
+            Some(d) => d.direction,
+            None => return,
+        }
     } else if kind == SD_PLAT {
         match w.plats.get(n as usize) {
             Some(p) => p.wait,
@@ -315,7 +389,9 @@ fn reverse_attached(w: &mut World, code: u32, by_player: bool) {
         return;
     };
     if kind == SD_DOOR {
-        door_mut(w, n).direction = nv;
+        if let Some(dm) = door_mut(w, n) {
+            dm.direction = nv;
+        }
     } else if kind == SD_PLAT {
         if let Some(p) = w.plats.get_mut(n as usize) {
             p.wait = nv;
@@ -332,11 +408,12 @@ fn reverse_attached(w: &mut World, code: u32, by_player: bool) {
 /// Sector special 10 (spec 08 §5.5).
 pub fn p_spawn_door_close_in_30(w: &mut World, sec: u32) {
     let n = new_door(w, sec, DOOR_NORMAL);
-    let d = door_mut(w, n);
-    d.direction = 0;
-    d.topwait = 0;
-    d.topheight = 0;
-    d.topcountdown = 30 * 35;
+    if let Some(d) = door_mut(w, n) {
+        d.direction = 0;
+        d.topwait = 0;
+        d.topheight = 0;
+        d.topcountdown = 30 * 35;
+    }
     w.sector_mut(sec).special = 0;
 }
 
@@ -344,10 +421,11 @@ pub fn p_spawn_door_close_in_30(w: &mut World, sec: u32) {
 pub fn p_spawn_door_raise_in_5_mins(w: &mut World, sec: u32) {
     let top = p_find_lowest_ceiling_surrounding(w, sec).wrapping_sub(4 * FRACUNIT);
     let n = new_door(w, sec, DOOR_RAISE_IN_5_MINS);
-    let d = door_mut(w, n);
-    d.direction = 2;
-    d.topheight = top;
-    d.topwait = VDOORWAIT;
-    d.topcountdown = 5 * 60 * 35;
+    if let Some(d) = door_mut(w, n) {
+        d.direction = 2;
+        d.topheight = top;
+        d.topwait = VDOORWAIT;
+        d.topcountdown = 5 * 60 * 35;
+    }
     w.sector_mut(sec).special = 0;
 }

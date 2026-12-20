@@ -1,103 +1,369 @@
 //! Saved games (spec chapter 12 §4–§6).
+//!
+//! The format is kept apart from the engine's state: a `SavedGame` holds exactly what 12 §5 stores,
+//! `encode` writes it and `decode` reads it (pure functions, whose contracts say that they are the
+//! functions of `specs/Saveg.antt`; `proofs/Saveg.antt` proves that decoding gives back what was
+//! encoded). `Engine::archive` is `encode(snapshot)`, `Engine::unarchive` is `restore(decode)`.
 
+use crate::demo::{byte_at, flag, ingame_at};
 use crate::Engine;
-use game::wad::{rd_i16, rd_i32, rd_u8};
 use game::world::*;
+
+ghost { use Rattle.engine.specs.Saveg as sspec };
 
 const SAVEGAMESIZE: usize = 0x2c000;
 
+// ---------------------------------------------------------------------------------------------
+// What a saved game stores (spec 12 §5). Values have the sizes of the file: i32 for 4 bytes, i16
+// for 2 bytes, u8 for 1 byte, bool for a 4-byte yes/no; unused bytes are not kept.
+
+/// Weapon or flash picture of a player (12 §5.2, offsets 244 and 260).
+#[derive(Clone, Copy)]
+pub struct PspSave {
+    pub state: i32,
+    pub tics: i32,
+    pub sx: i32,
+    pub sy: i32,
+}
+
+/// A player (12 §5.2), 280 bytes.
+#[derive(Clone, Copy)]
+pub struct PlayerSave {
+    pub playerstate: i32,
+    pub cmd: TicCmd,
+    pub viewz: i32,
+    pub viewheight: i32,
+    pub deltaviewheight: i32,
+    pub bob: i32,
+    pub health: i32,
+    pub armorpoints: i32,
+    pub armortype: i32,
+    pub powers: [i32; NUMPOWERS],
+    pub cards: [bool; NUMCARDS],
+    pub backpack: bool,
+    pub frags: [i32; MAXPLAYERS],
+    pub readyweapon: i32,
+    pub pendingweapon: i32,
+    pub weaponowned: [bool; NUMWEAPONS],
+    pub ammo: [i32; NUMAMMO],
+    pub maxammo: [i32; NUMAMMO],
+    pub attackdown: bool,
+    pub usedown: bool,
+    pub cheats: i32,
+    pub refire: i32,
+    pub killcount: i32,
+    pub itemcount: i32,
+    pub secretcount: i32,
+    pub damagecount: i32,
+    pub bonuscount: i32,
+    pub extralight: i32,
+    pub fixedcolormap: i32,
+    pub colormap: i32,
+    pub psprites: [PspSave; 2],
+    pub didsecret: bool,
+}
+
+/// A sector (12 §5.3): heights in whole units.
+#[derive(Clone, Copy)]
+pub struct SectorSave {
+    pub floorheight: i16,
+    pub ceilingheight: i16,
+    pub floorpic: i16,
+    pub ceilingpic: i16,
+    pub lightlevel: i16,
+    pub special: i16,
+    pub tag: i16,
+}
+
+/// A side (12 §5.3): offsets in whole units.
+#[derive(Clone, Copy)]
+pub struct SideSave {
+    pub textureoffset: i16,
+    pub rowoffset: i16,
+    pub toptexture: i16,
+    pub bottomtexture: i16,
+    pub midtexture: i16,
+}
+
+/// A line and its front and back side, as far as they exist (12 §5.3).
+#[derive(Clone, Copy)]
+pub struct LineSave {
+    pub flags: i16,
+    pub special: i16,
+    pub tag: i16,
+    pub front: Option<SideSave>,
+    pub back: Option<SideSave>,
+}
+
+/// An object (12 §5.4). `player` is the stored value: 0, or player number + 1.
+#[derive(Clone, Copy)]
+pub struct MobjSave {
+    pub x: i32,
+    pub y: i32,
+    pub z: i32,
+    pub angle: u32,
+    pub sprite: i32,
+    pub frame: i32,
+    pub radius: i32,
+    pub height: i32,
+    pub momx: i32,
+    pub momy: i32,
+    pub momz: i32,
+    pub kind: i32,
+    pub tics: i32,
+    pub state: i32,
+    pub flags: u32,
+    pub health: i32,
+    pub movedir: i32,
+    pub movecount: i32,
+    pub reactiontime: i32,
+    pub threshold: i32,
+    pub player: i32,
+    pub lastlook: i32,
+    pub spawnpoint: MapThing,
+}
+
+/// Movers (12 §5.5). `running` is the value at offset 8: 0 if paused.
+#[derive(Clone, Copy)]
+pub struct CeilingSave {
+    pub running: i32,
+    pub kind: i32,
+    pub sector: u32,
+    pub bottomheight: i32,
+    pub topheight: i32,
+    pub speed: i32,
+    pub crush: i32,
+    pub direction: i32,
+    pub tag: i32,
+    pub olddirection: i32,
+}
+
+#[derive(Clone, Copy)]
+pub struct DoorSave {
+    pub running: i32,
+    pub kind: i32,
+    pub sector: u32,
+    pub topheight: i32,
+    pub speed: i32,
+    pub direction: i32,
+    pub topwait: i32,
+    pub topcountdown: i32,
+}
+
+#[derive(Clone, Copy)]
+pub struct FloorSave {
+    pub running: i32,
+    pub kind: i32,
+    pub crush: i32,
+    pub sector: u32,
+    pub direction: i32,
+    pub newspecial: i32,
+    pub texture: i16,
+    pub floordestheight: i32,
+    pub speed: i32,
+}
+
+#[derive(Clone, Copy)]
+pub struct PlatSave {
+    pub running: i32,
+    pub sector: u32,
+    pub speed: i32,
+    pub low: i32,
+    pub high: i32,
+    pub wait: i32,
+    pub count: i32,
+    pub status: i32,
+    pub oldstatus: i32,
+    pub crush: i32,
+    pub tag: i32,
+    pub kind: i32,
+}
+
+#[derive(Clone, Copy)]
+pub struct FlashSave {
+    pub running: i32,
+    pub sector: u32,
+    pub count: i32,
+    pub maxlight: i32,
+    pub minlight: i32,
+    pub maxtime: i32,
+    pub mintime: i32,
+}
+
+#[derive(Clone, Copy)]
+pub struct StrobeSave {
+    pub running: i32,
+    pub sector: u32,
+    pub count: i32,
+    pub minlight: i32,
+    pub maxlight: i32,
+    pub darktime: i32,
+    pub brighttime: i32,
+}
+
+#[derive(Clone, Copy)]
+pub struct GlowSave {
+    pub running: i32,
+    pub sector: u32,
+    pub minlight: i32,
+    pub maxlight: i32,
+    pub direction: i32,
+}
+
+/// A mover with its kind byte (12 §5.5): 0 to 6.
+#[derive(Clone, Copy)]
+pub enum MoverSave {
+    Ceiling(CeilingSave),
+    Door(DoorSave),
+    Floor(FloorSave),
+    Plat(PlatSave),
+    Flash(FlashSave),
+    Strobe(StrobeSave),
+    Glow(GlowSave),
+}
+
+/// Everything that a saved game stores (12 §5.1). The version text is the format's constant.
+#[derive(Clone, Drop)]
+pub struct SavedGame {
+    /// 24 bytes.
+    pub description: Vec<u8>,
+    pub skill: u8,
+    pub episode: u8,
+    pub map: u8,
+    /// The players in the game.
+    pub players: [Option<PlayerSave>; MAXPLAYERS],
+    /// 24 bits.
+    pub leveltime: u32,
+    pub sectors: Vec<SectorSave>,
+    pub lines: Vec<LineSave>,
+    pub mobjs: Vec<MobjSave>,
+    pub movers: Vec<MoverSave>,
+}
+
+/// What the file doesn't say but the level does: the number of sectors, and for each line whether
+/// it has a front and a back side (12 §5.3).
+#[derive(Clone, Drop)]
+pub struct Layout {
+    pub sectors: usize,
+    pub lines: Vec<(bool, bool)>,
+}
+
+/// The beginning of a saved game (12 §5.1), read before the level is loaded.
+#[derive(Clone, Copy)]
+pub struct SaveHead {
+    pub skill: u8,
+    pub episode: u8,
+    pub map: u8,
+    pub playeringame: [bool; MAXPLAYERS],
+}
+
+/// Why a saved game can't be read (12 §6.1 step 10).
+#[derive(Clone, Copy)]
+pub enum SaveError {
+    /// Not the text `version 109` (12 §6.1 step 2).
+    Version,
+    /// An object of an unknown kind.
+    Object(u8),
+    /// A mover of an unknown kind.
+    Mover(u8),
+    /// The last byte isn't 0x1D.
+    End,
+    /// More objects or movers than a computer can count.
+    TooLong,
+}
+
+/// `version 109`, filled up with zeros to 16 bytes.
+const VERSION: [u8; 16] = [118, 101, 114, 115, 105, 111, 110, 32, 49, 48, 57, 0, 0, 0, 0, 0];
+
+// ---------------------------------------------------------------------------------------------
+// Writing.
+
 #[derive(Drop)]
-struct Out {
-    d: Vec<u8>,
+pub struct Out {
+    pub d: Vec<u8>,
 }
 
 impl Out {
-    fn b(&mut self, v: u8) {
+    pub fn b(&mut self, v: u8)
+        ensures { self.new.d ≡ sspec.put8 self.old.d v }
+    {
         self.d.push(v);
     }
-    fn i16(&mut self, v: i32) {
-        self.d.push(fixed::u8_of(v));
-        self.d.push(fixed::u8_of(v >> 8));
+
+    /// Lowest byte first.
+    pub fn i16(&mut self, v: i16)
+        ensures { self.new.d ≡ sspec.put16 self.old.d v }
+    {
+        let u = v.cast_unsigned();
+        self.d.extend_from_slice(&[(u % 256) as u8, (u / 256) as u8]);
     }
-    fn i32(&mut self, v: i32) {
-        self.d.push(fixed::u8_of(v));
-        self.d.push(fixed::u8_of(v >> 8));
-        self.d.push(fixed::u8_of(v >> 16));
-        self.d.push(fixed::u8_of(v >> 24));
+
+    pub fn u32(&mut self, u: u32)
+        ensures { self.new.d ≡ sspec.putu32 self.old.d u }
+    {
+        self.d.extend_from_slice(&[(u % 256) as u8, (u / 256 % 256) as u8, (u / 65536 % 256) as u8, (u / 16777216) as u8]);
     }
-    fn u32(&mut self, v: u32) {
-        self.i32(v.cast_signed());
+
+    pub fn i32(&mut self, v: i32)
+        ensures { self.new.d ≡ sspec.put32 self.old.d v }
+    {
+        self.u32(v.cast_unsigned());
     }
-    fn bool(&mut self, v: bool) {
+
+    /// Yes is 1 and no is 0, in 4 bytes.
+    pub fn bool(&mut self, v: bool)
+        ensures { self.new.d ≡ sspec.putbool self.old.d v }
+    {
         self.i32(if v { 1 } else { 0 });
     }
-    fn pad(&mut self) {
-        while self.d.len() % 4 != 0 {
-            self.d.push(0);
-        }
-    }
-    fn zeros(&mut self, n: usize) {
+
+    pub fn zeros(&mut self, n: usize)
+        ensures { self.new.d ≡ sspec.putzeros self.old.d n }
+    {
         let mut i: usize = 0;
         while i < n {
             self.d.push(0);
             i += 1;
         }
     }
-}
 
-#[derive(Drop)]
-struct In<'a> {
-    d: &'a [u8],
-    p: usize,
-}
-
-impl<'a> In<'a> {
-    fn b(&mut self) -> u8 {
-        let v = rd_u8(self.d, self.p);
-        self.p = self.p.wrapping_add(1);
-        v
-    }
-    fn i16(&mut self) -> i32 {
-        let v = rd_i16(self.d, self.p);
-        self.p = self.p.wrapping_add(2);
-        v
-    }
-    fn i32(&mut self) -> i32 {
-        let v = rd_i32(self.d, self.p);
-        self.p = self.p.wrapping_add(4);
-        v
-    }
-    fn u32(&mut self) -> u32 {
-        self.i32().cast_unsigned()
-    }
-    fn bool(&mut self) -> bool {
-        self.i32() != 0
-    }
-    fn pad(&mut self) {
-        while self.p % 4 != 0 {
-            self.p = self.p.wrapping_add(1);
-        }
-    }
-    fn skip(&mut self, n: usize) {
-        self.p = self.p.wrapping_add(n);
+    /// Zeros up to the next multiple of 4 (12 §5.1).
+    pub fn pad(&mut self)
+        ensures { self.new.d ≡ sspec.putpad self.old.d }
+    {
+        let n = (4 - self.d.len() % 4) % 4;
+        self.zeros(n);
     }
 }
 
-fn state_number(s: usize) -> i32 {
-    fixed::i32_of(s)
+fn put_cmd(o: &mut Out, c: &TicCmd)
+    ensures { o.new.d ≡ sspec.put_cmd o.old.d c.now }
+{
+    o.b(c.forwardmove.cast_unsigned());
+    o.b(c.sidemove.cast_unsigned());
+    o.i16(c.angleturn);
+    o.i16(c.consistancy);
+    o.b(c.chatchar);
+    o.b(c.buttons);
 }
 
-fn write_player(o: &mut Out, p: &Player) {
+fn put_psp(o: &mut Out, s: &PspSave)
+    ensures { o.new.d ≡ sspec.put_psp o.old.d s.now }
+{
+    o.i32(s.state);
+    o.i32(s.tics);
+    o.i32(s.sx);
+    o.i32(s.sy);
+}
+
+/// Offsets 0 to 44 of 12 §5.2, after the alignment.
+fn put_player_a(o: &mut Out, p: &PlayerSave)
+    ensures { o.new.d ≡ sspec.put_player_a o.old.d p.now }
+{
     o.pad();
-    let start = o.d.len();
     o.i32(0);
     o.i32(p.playerstate);
-    o.b(p.cmd.forwardmove.cast_unsigned());
-    o.b(p.cmd.sidemove.cast_unsigned());
-    o.i16(p.cmd.angleturn as i32);
-    o.i16(p.cmd.consistancy as i32);
-    o.b(p.cmd.chatchar);
-    o.b(p.cmd.buttons);
+    put_cmd(o, &p.cmd);
     o.i32(p.viewz);
     o.i32(p.viewheight);
     o.i32(p.deltaviewheight);
@@ -105,27 +371,54 @@ fn write_player(o: &mut Out, p: &Player) {
     o.i32(p.health);
     o.i32(p.armorpoints);
     o.i32(p.armortype);
-    for v in p.powers.iter() {
-        o.i32(*v);
-    }
-    for v in p.cards.iter() {
-        o.bool(*v);
-    }
+}
+
+/// Offsets 44 to 188.
+fn put_player_b(o: &mut Out, p: &PlayerSave)
+    ensures { o.new.d ≡ sspec.put_player_b o.old.d p.now }
+{
+    o.i32(p.powers[0]);
+    o.i32(p.powers[1]);
+    o.i32(p.powers[2]);
+    o.i32(p.powers[3]);
+    o.i32(p.powers[4]);
+    o.i32(p.powers[5]);
+    o.bool(p.cards[0]);
+    o.bool(p.cards[1]);
+    o.bool(p.cards[2]);
+    o.bool(p.cards[3]);
+    o.bool(p.cards[4]);
+    o.bool(p.cards[5]);
     o.bool(p.backpack);
-    for v in p.frags.iter() {
-        o.i32(*v);
-    }
-    o.i32(fixed::i32_of(p.readyweapon));
-    o.i32(fixed::i32_of(p.pendingweapon));
-    for v in p.weaponowned.iter() {
-        o.bool(*v);
-    }
-    for v in p.ammo.iter() {
-        o.i32(*v);
-    }
-    for v in p.maxammo.iter() {
-        o.i32(*v);
-    }
+    o.i32(p.frags[0]);
+    o.i32(p.frags[1]);
+    o.i32(p.frags[2]);
+    o.i32(p.frags[3]);
+    o.i32(p.readyweapon);
+    o.i32(p.pendingweapon);
+    o.bool(p.weaponowned[0]);
+    o.bool(p.weaponowned[1]);
+    o.bool(p.weaponowned[2]);
+    o.bool(p.weaponowned[3]);
+    o.bool(p.weaponowned[4]);
+    o.bool(p.weaponowned[5]);
+    o.bool(p.weaponowned[6]);
+    o.bool(p.weaponowned[7]);
+    o.bool(p.weaponowned[8]);
+    o.i32(p.ammo[0]);
+    o.i32(p.ammo[1]);
+    o.i32(p.ammo[2]);
+    o.i32(p.ammo[3]);
+    o.i32(p.maxammo[0]);
+    o.i32(p.maxammo[1]);
+    o.i32(p.maxammo[2]);
+    o.i32(p.maxammo[3]);
+}
+
+/// Offsets 188 to 280.
+fn put_player_c(o: &mut Out, p: &PlayerSave)
+    ensures { o.new.d ≡ sspec.put_player_c o.old.d p.now }
+{
     o.bool(p.attackdown);
     o.bool(p.usedown);
     o.i32(p.cheats);
@@ -140,96 +433,64 @@ fn write_player(o: &mut Out, p: &Player) {
     o.i32(p.extralight);
     o.i32(p.fixedcolormap);
     o.i32(p.colormap);
-    for ps in p.psprites.iter() {
-        o.i32(state_number(ps.state));
-        o.i32(ps.tics);
-        o.i32(ps.sx);
-        o.i32(ps.sy);
-    }
+    put_psp(o, &p.psprites[0]);
+    put_psp(o, &p.psprites[1]);
     o.bool(p.didsecret);
-    let _ = start;
 }
 
-fn read_player(i: &mut In, p: &mut Player) {
-    i.pad();
-    i.skip(4);
-    p.mo = NONE;
-    p.playerstate = i.i32();
-    p.cmd.forwardmove = i.b().cast_signed();
-    p.cmd.sidemove = i.b().cast_signed();
-    p.cmd.angleturn = fixed::i16_of(i.i16());
-    p.cmd.consistancy = fixed::i16_of(i.i16());
-    p.cmd.chatchar = i.b();
-    p.cmd.buttons = i.b();
-    p.viewz = i.i32();
-    p.viewheight = i.i32();
-    p.deltaviewheight = i.i32();
-    p.bob = i.i32();
-    p.health = i.i32();
-    p.armorpoints = i.i32();
-    p.armortype = i.i32();
-    let mut k: usize = 0;
-    while k < NUMPOWERS {
-        p.powers[k] = i.i32();
-        k += 1;
-    }
-    let mut k: usize = 0;
-    while k < NUMCARDS {
-        p.cards[k] = i.bool();
-        k += 1;
-    }
-    p.backpack = i.bool();
-    let mut k: usize = 0;
-    while k < MAXPLAYERS {
-        p.frags[k] = i.i32();
-        k += 1;
-    }
-    p.readyweapon = fixed::idx(i.i32());
-    p.pendingweapon = fixed::idx(i.i32());
-    let mut k: usize = 0;
-    while k < NUMWEAPONS {
-        p.weaponowned[k] = i.bool();
-        k += 1;
-    }
-    let mut k: usize = 0;
-    while k < NUMAMMO {
-        p.ammo[k] = i.i32();
-        k += 1;
-    }
-    let mut k: usize = 0;
-    while k < NUMAMMO {
-        p.maxammo[k] = i.i32();
-        k += 1;
-    }
-    p.attackdown = i.bool();
-    p.usedown = i.bool();
-    p.cheats = i.i32();
-    p.refire = i.i32();
-    p.killcount = i.i32();
-    p.itemcount = i.i32();
-    p.secretcount = i.i32();
-    i.skip(4);
-    p.message = None;
-    p.damagecount = i.i32();
-    p.bonuscount = i.i32();
-    i.skip(4);
-    p.attacker = NONE;
-    p.extralight = i.i32();
-    p.fixedcolormap = i.i32();
-    p.colormap = i.i32();
-    let mut k: usize = 0;
-    while k < 2 {
-        let st = i.i32();
-        p.psprites[k].state = if st < 0 { 0 } else { fixed::idx(st) };
-        p.psprites[k].tics = i.i32();
-        p.psprites[k].sx = i.i32();
-        p.psprites[k].sy = i.i32();
-        k += 1;
-    }
-    p.didsecret = i.bool();
+fn put_player(o: &mut Out, p: &PlayerSave)
+    ensures { o.new.d ≡ sspec.put_player o.old.d p.now }
+{
+    put_player_a(o, p);
+    put_player_b(o, p);
+    put_player_c(o, p);
 }
 
-fn write_mobj(o: &mut Out, m: &Mobj) {
+fn put_opt_player(o: &mut Out, p: &Option<PlayerSave>)
+    ensures { o.new.d ≡ sspec.put_opt_player o.old.d p.now }
+{
+    if let Some(q) = p {
+        put_player(o, q);
+    }
+}
+
+fn put_sector(o: &mut Out, s: &SectorSave)
+    ensures { o.new.d ≡ sspec.put_sector o.old.d s.now }
+{
+    o.i16(s.floorheight);
+    o.i16(s.ceilingheight);
+    o.i16(s.floorpic);
+    o.i16(s.ceilingpic);
+    o.i16(s.lightlevel);
+    o.i16(s.special);
+    o.i16(s.tag);
+}
+
+fn put_side(o: &mut Out, s: &Option<SideSave>)
+    ensures { o.new.d ≡ sspec.put_side o.old.d s.now }
+{
+    if let Some(sd) = s {
+        o.i16(sd.textureoffset);
+        o.i16(sd.rowoffset);
+        o.i16(sd.toptexture);
+        o.i16(sd.bottomtexture);
+        o.i16(sd.midtexture);
+    }
+}
+
+fn put_line(o: &mut Out, l: &LineSave)
+    ensures { o.new.d ≡ sspec.put_line o.old.d l.now }
+{
+    o.i16(l.flags);
+    o.i16(l.special);
+    o.i16(l.tag);
+    put_side(o, &l.front);
+    put_side(o, &l.back);
+}
+
+fn put_mobj(o: &mut Out, m: &MobjSave)
+    ensures { o.new.d ≡ sspec.put_mobj o.old.d m.now }
+{
     o.b(1);
     o.pad();
     o.zeros(12);
@@ -247,10 +508,10 @@ fn write_mobj(o: &mut Out, m: &Mobj) {
     o.i32(m.momy);
     o.i32(m.momz);
     o.i32(0);
-    o.i32(fixed::i32_of(m.kind));
+    o.i32(m.kind);
     o.i32(0);
     o.i32(m.tics);
-    o.i32(state_number(m.state));
+    o.i32(m.state);
     o.u32(m.flags);
     o.i32(m.health);
     o.i32(m.movedir);
@@ -258,222 +519,1311 @@ fn write_mobj(o: &mut Out, m: &Mobj) {
     o.i32(0);
     o.i32(m.reactiontime);
     o.i32(m.threshold);
-    o.i32(if m.player >= 0 { m.player.wrapping_add(1) } else { 0 });
+    o.i32(m.player);
     o.i32(m.lastlook);
-    o.i16(m.spawnpoint.x as i32);
-    o.i16(m.spawnpoint.y as i32);
-    o.i16(m.spawnpoint.angle as i32);
-    o.i16(m.spawnpoint.kind as i32);
-    o.i16(m.spawnpoint.options as i32);
+    o.i16(m.spawnpoint.x);
+    o.i16(m.spawnpoint.y);
+    o.i16(m.spawnpoint.angle);
+    o.i16(m.spawnpoint.kind);
+    o.i16(m.spawnpoint.options);
     o.i32(0);
 }
 
+/// Kind byte, alignment, 8 unused bytes, running (12 §5.5).
+fn put_mover_start(o: &mut Out, kind: u8, running: i32)
+    ensures { o.new.d ≡ sspec.put_mover_start o.old.d kind running }
+{
+    o.b(kind);
+    o.pad();
+    o.zeros(8);
+    o.i32(running);
+}
+
+fn put_mover(o: &mut Out, m: &MoverSave)
+    ensures { o.new.d ≡ sspec.put_mover o.old.d m.now }
+{
+    match m {
+        MoverSave::Ceiling(c) => {
+            put_mover_start(o, 0, c.running);
+            o.i32(c.kind);
+            o.u32(c.sector);
+            o.i32(c.bottomheight);
+            o.i32(c.topheight);
+            o.i32(c.speed);
+            o.i32(c.crush);
+            o.i32(c.direction);
+            o.i32(c.tag);
+            o.i32(c.olddirection);
+        }
+        MoverSave::Door(c) => {
+            put_mover_start(o, 1, c.running);
+            o.i32(c.kind);
+            o.u32(c.sector);
+            o.i32(c.topheight);
+            o.i32(c.speed);
+            o.i32(c.direction);
+            o.i32(c.topwait);
+            o.i32(c.topcountdown);
+        }
+        MoverSave::Floor(c) => {
+            put_mover_start(o, 2, c.running);
+            o.i32(c.kind);
+            o.i32(c.crush);
+            o.u32(c.sector);
+            o.i32(c.direction);
+            o.i32(c.newspecial);
+            o.i16(c.texture);
+            o.i32(c.floordestheight);
+            o.i32(c.speed);
+        }
+        MoverSave::Plat(c) => {
+            put_mover_start(o, 3, c.running);
+            o.u32(c.sector);
+            o.i32(c.speed);
+            o.i32(c.low);
+            o.i32(c.high);
+            o.i32(c.wait);
+            o.i32(c.count);
+            o.i32(c.status);
+            o.i32(c.oldstatus);
+            o.i32(c.crush);
+            o.i32(c.tag);
+            o.i32(c.kind);
+        }
+        MoverSave::Flash(c) => {
+            put_mover_start(o, 4, c.running);
+            o.u32(c.sector);
+            o.i32(c.count);
+            o.i32(c.maxlight);
+            o.i32(c.minlight);
+            o.i32(c.maxtime);
+            o.i32(c.mintime);
+        }
+        MoverSave::Strobe(c) => {
+            put_mover_start(o, 5, c.running);
+            o.u32(c.sector);
+            o.i32(c.count);
+            o.i32(c.minlight);
+            o.i32(c.maxlight);
+            o.i32(c.darktime);
+            o.i32(c.brighttime);
+        }
+        MoverSave::Glow(c) => {
+            put_mover_start(o, 6, c.running);
+            o.u32(c.sector);
+            o.i32(c.minlight);
+            o.i32(c.maxlight);
+            o.i32(c.direction);
+        }
+    }
+}
+
+fn put_head(o: &mut Out, s: &SavedGame)
+    ensures { o.new.d ≡ sspec.put_head o.old.d s.now }
+{
+    o.d.extend_from_slice(&s.description);
+    o.d.extend_from_slice(&VERSION);
+    o.b(s.skill);
+    o.b(s.episode);
+    o.b(s.map);
+    o.b(flag(s.players[0].is_some()));
+    o.b(flag(s.players[1].is_some()));
+    o.b(flag(s.players[2].is_some()));
+    o.b(flag(s.players[3].is_some()));
+    // The level clock, highest byte first.
+    o.b((s.leveltime / 65536 % 256) as u8);
+    o.b((s.leveltime / 256 % 256) as u8);
+    o.b((s.leveltime % 256) as u8);
+}
+
+fn put_sectors(o: &mut Out, xs: &[SectorSave])
+    ensures { o.new.d ≡ sspec.puts sspec.put_sector o.old.d xs.now }
+{
+    let mut k: usize = 0;
+    while k < xs.len() {
+        put_sector(o, &xs[k]);
+        k += 1;
+    }
+}
+
+fn put_lines(o: &mut Out, xs: &[LineSave])
+    ensures { o.new.d ≡ sspec.puts sspec.put_line o.old.d xs.now }
+{
+    let mut k: usize = 0;
+    while k < xs.len() {
+        put_line(o, &xs[k]);
+        k += 1;
+    }
+}
+
+fn put_mobjs(o: &mut Out, xs: &[MobjSave])
+    ensures { o.new.d ≡ sspec.puts sspec.put_mobj o.old.d xs.now }
+{
+    let mut k: usize = 0;
+    while k < xs.len() {
+        put_mobj(o, &xs[k]);
+        k += 1;
+    }
+}
+
+fn put_movers(o: &mut Out, xs: &[MoverSave])
+    ensures { o.new.d ≡ sspec.puts sspec.put_mover o.old.d xs.now }
+{
+    let mut k: usize = 0;
+    while k < xs.len() {
+        put_mover(o, &xs[k]);
+        k += 1;
+    }
+}
+
+/// The bytes of a saved game (12 §5).
+pub fn encode(s: &SavedGame) -> Vec<u8>
+    ensures { result ≡ sspec.encode s.now }
+{
+    let mut o = Out { d: Vec::new() };
+    put_head(&mut o, s);
+    put_opt_player(&mut o, &s.players[0]);
+    put_opt_player(&mut o, &s.players[1]);
+    put_opt_player(&mut o, &s.players[2]);
+    put_opt_player(&mut o, &s.players[3]);
+    put_sectors(&mut o, &s.sectors);
+    put_lines(&mut o, &s.lines);
+    put_mobjs(&mut o, &s.mobjs);
+    o.b(0);
+    put_movers(&mut o, &s.movers);
+    o.b(7);
+    o.b(0x1d);
+    o.d
+}
+
+// ---------------------------------------------------------------------------------------------
+// Reading: `d` is what is left of the file, `n` the length of the whole file. Past the end every
+// byte reads as 0. The offset in the file, for the alignment, is `n - d.len()`.
+
+#[derive(Drop)]
+pub struct Rd<'a> {
+    pub d: &'a [u8],
+    pub n: usize,
+}
+
+impl<'a> Rd<'a> {
+    pub fn byte(&mut self) -> u8
+        ensures value { result ≡ sspec.head0 self.old.d.now }
+        ensures rest { self.new.d.now ≡ sspec.tail self.old.d.now }
+        ensures total { self.new.n ≡ self.old.n }
+    {
+        if let [first, rest @ ..] = self.d {
+            self.d = rest;
+            *first
+        } else {
+            0
+        }
+    }
+
+    pub fn skip(&mut self, n: usize)
+        ensures rest { self.new.d.now ≡ drop n self.old.d.now }
+        ensures total { self.new.n ≡ self.old.n }
+    {
+        let mut i: usize = 0;
+        while i < n {
+            self.byte();
+            i += 1;
+        }
+    }
+
+    /// Up to the next multiple of 4 in the file (12 §5.1).
+    pub fn pad(&mut self)
+        ensures rest { self.new.d.now ≡ sspec.skippad self.old.n self.old.d.now }
+        ensures total { self.new.n ≡ self.old.n }
+    {
+        let p = self.n.saturating_sub(self.d.len());
+        self.skip((4 - p % 4) % 4);
+    }
+
+    pub fn i16(&mut self) -> i16
+        ensures value { result ≡ (sspec.get16 self.old.d.now).0 }
+        ensures rest { self.new.d.now ≡ (sspec.get16 self.old.d.now).1 }
+        ensures total { self.new.n ≡ self.old.n }
+    {
+        let lo = self.byte() as u16;
+        let hi = self.byte() as u16;
+        (lo + hi * 256).cast_signed()
+    }
+
+    pub fn u32(&mut self) -> u32
+        ensures value { result ≡ (sspec.getu32 self.old.d.now).0 }
+        ensures rest { self.new.d.now ≡ (sspec.getu32 self.old.d.now).1 }
+        ensures total { self.new.n ≡ self.old.n }
+    {
+        let b0 = self.byte() as u32;
+        let b1 = self.byte() as u32;
+        let b2 = self.byte() as u32;
+        let b3 = self.byte() as u32;
+        b0 + b1 * 256 + b2 * 65536 + b3 * 16777216
+    }
+
+    pub fn i32(&mut self) -> i32
+        ensures value { result ≡ (sspec.get32 self.old.d.now).0 }
+        ensures rest { self.new.d.now ≡ (sspec.get32 self.old.d.now).1 }
+        ensures total { self.new.n ≡ self.old.n }
+    {
+        self.u32().cast_signed()
+    }
+
+    pub fn bool(&mut self) -> bool
+        ensures value { result ≡ (sspec.getbool self.old.d.now).0 }
+        ensures rest { self.new.d.now ≡ (sspec.getbool self.old.d.now).1 }
+        ensures total { self.new.n ≡ self.old.n }
+    {
+        self.u32() != 0
+    }
+}
+
+fn get_cmd(i: &mut Rd) -> TicCmd
+    ensures value { result ≡ (sspec.get_cmd i.old.d.now).0 }
+    ensures rest { i.new.d.now ≡ (sspec.get_cmd i.old.d.now).1 }
+    ensures total { i.new.n ≡ i.old.n }
+{
+    let forwardmove = i.byte().cast_signed();
+    let sidemove = i.byte().cast_signed();
+    let angleturn = i.i16();
+    let consistancy = i.i16();
+    let chatchar = i.byte();
+    let buttons = i.byte();
+    TicCmd { forwardmove, sidemove, angleturn, consistancy, chatchar, buttons }
+}
+
+fn get_psp(i: &mut Rd) -> PspSave
+    ensures value { result ≡ (sspec.get_psp i.old.d.now).0 }
+    ensures rest { i.new.d.now ≡ (sspec.get_psp i.old.d.now).1 }
+    ensures total { i.new.n ≡ i.old.n }
+{
+    let state = i.i32();
+    let tics = i.i32();
+    let sx = i.i32();
+    let sy = i.i32();
+    PspSave { state, tics, sx, sy }
+}
+
+fn get_player(i: &mut Rd) -> PlayerSave
+    ensures value { result ≡ (sspec.get_player i.old.n i.old.d.now).0 }
+    ensures rest { i.new.d.now ≡ (sspec.get_player i.old.n i.old.d.now).1 }
+    ensures total { i.new.n ≡ i.old.n }
+{
+    i.pad();
+    i.skip(4);
+    let playerstate = i.i32();
+    let cmd = get_cmd(i);
+    let viewz = i.i32();
+    let viewheight = i.i32();
+    let deltaviewheight = i.i32();
+    let bob = i.i32();
+    let health = i.i32();
+    let armorpoints = i.i32();
+    let armortype = i.i32();
+    let powers = [i.i32(), i.i32(), i.i32(), i.i32(), i.i32(), i.i32()];
+    let cards = [i.bool(), i.bool(), i.bool(), i.bool(), i.bool(), i.bool()];
+    let backpack = i.bool();
+    let frags = [i.i32(), i.i32(), i.i32(), i.i32()];
+    let readyweapon = i.i32();
+    let pendingweapon = i.i32();
+    let weaponowned =
+        [i.bool(), i.bool(), i.bool(), i.bool(), i.bool(), i.bool(), i.bool(), i.bool(), i.bool()];
+    let ammo = [i.i32(), i.i32(), i.i32(), i.i32()];
+    let maxammo = [i.i32(), i.i32(), i.i32(), i.i32()];
+    let attackdown = i.bool();
+    let usedown = i.bool();
+    let cheats = i.i32();
+    let refire = i.i32();
+    let killcount = i.i32();
+    let itemcount = i.i32();
+    let secretcount = i.i32();
+    i.skip(4);
+    let damagecount = i.i32();
+    let bonuscount = i.i32();
+    i.skip(4);
+    let extralight = i.i32();
+    let fixedcolormap = i.i32();
+    let colormap = i.i32();
+    let psp0 = get_psp(i);
+    let psp1 = get_psp(i);
+    let didsecret = i.bool();
+    PlayerSave {
+        playerstate,
+        cmd,
+        viewz,
+        viewheight,
+        deltaviewheight,
+        bob,
+        health,
+        armorpoints,
+        armortype,
+        powers,
+        cards,
+        backpack,
+        frags,
+        readyweapon,
+        pendingweapon,
+        weaponowned,
+        ammo,
+        maxammo,
+        attackdown,
+        usedown,
+        cheats,
+        refire,
+        killcount,
+        itemcount,
+        secretcount,
+        damagecount,
+        bonuscount,
+        extralight,
+        fixedcolormap,
+        colormap,
+        psprites: [psp0, psp1],
+        didsecret,
+    }
+}
+
+fn get_opt_player(i: &mut Rd, ingame: bool) -> Option<PlayerSave>
+    ensures value { result ≡ (sspec.get_opt_player ingame i.old.n i.old.d.now).0 }
+    ensures rest { i.new.d.now ≡ (sspec.get_opt_player ingame i.old.n i.old.d.now).1 }
+    ensures total { i.new.n ≡ i.old.n }
+{
+    if ingame { Some(get_player(i)) } else { None }
+}
+
+fn get_sector(i: &mut Rd) -> SectorSave
+    ensures value { result ≡ (sspec.get_sector i.old.d.now).0 }
+    ensures rest { i.new.d.now ≡ (sspec.get_sector i.old.d.now).1 }
+    ensures total { i.new.n ≡ i.old.n }
+{
+    let floorheight = i.i16();
+    let ceilingheight = i.i16();
+    let floorpic = i.i16();
+    let ceilingpic = i.i16();
+    let lightlevel = i.i16();
+    let special = i.i16();
+    let tag = i.i16();
+    SectorSave { floorheight, ceilingheight, floorpic, ceilingpic, lightlevel, special, tag }
+}
+
+fn get_side(i: &mut Rd, here: bool) -> Option<SideSave>
+    ensures value { result ≡ (sspec.get_side here i.old.d.now).0 }
+    ensures rest { i.new.d.now ≡ (sspec.get_side here i.old.d.now).1 }
+    ensures total { i.new.n ≡ i.old.n }
+{
+    if !here {
+        return None;
+    }
+    let textureoffset = i.i16();
+    let rowoffset = i.i16();
+    let toptexture = i.i16();
+    let bottomtexture = i.i16();
+    let midtexture = i.i16();
+    Some(SideSave { textureoffset, rowoffset, toptexture, bottomtexture, midtexture })
+}
+
+fn get_line(i: &mut Rd, sides: (bool, bool)) -> LineSave
+    ensures value { result ≡ (sspec.get_line sides i.old.d.now).0 }
+    ensures rest { i.new.d.now ≡ (sspec.get_line sides i.old.d.now).1 }
+    ensures total { i.new.n ≡ i.old.n }
+{
+    let flags = i.i16();
+    let special = i.i16();
+    let tag = i.i16();
+    let front = get_side(i, sides.0);
+    let back = get_side(i, sides.1);
+    LineSave { flags, special, tag, front, back }
+}
+
+/// An object after its kind byte.
+fn get_mobj(i: &mut Rd) -> MobjSave
+    ensures value { result ≡ (sspec.get_mobj i.old.n i.old.d.now).0 }
+    ensures rest { i.new.d.now ≡ (sspec.get_mobj i.old.n i.old.d.now).1 }
+    ensures total { i.new.n ≡ i.old.n }
+{
+    i.pad();
+    i.skip(12);
+    let x = i.i32();
+    let y = i.i32();
+    let z = i.i32();
+    i.skip(8);
+    let angle = i.u32();
+    let sprite = i.i32();
+    let frame = i.i32();
+    i.skip(20);
+    let radius = i.i32();
+    let height = i.i32();
+    let momx = i.i32();
+    let momy = i.i32();
+    let momz = i.i32();
+    i.skip(4);
+    let kind = i.i32();
+    i.skip(4);
+    let tics = i.i32();
+    let state = i.i32();
+    let flags = i.u32();
+    let health = i.i32();
+    let movedir = i.i32();
+    let movecount = i.i32();
+    i.skip(4);
+    let reactiontime = i.i32();
+    let threshold = i.i32();
+    let player = i.i32();
+    let lastlook = i.i32();
+    let sx = i.i16();
+    let sy = i.i16();
+    let sa = i.i16();
+    let sk = i.i16();
+    let so = i.i16();
+    i.skip(4);
+    MobjSave {
+        x,
+        y,
+        z,
+        angle,
+        sprite,
+        frame,
+        radius,
+        height,
+        momx,
+        momy,
+        momz,
+        kind,
+        tics,
+        state,
+        flags,
+        health,
+        movedir,
+        movecount,
+        reactiontime,
+        threshold,
+        player,
+        lastlook,
+        spawnpoint: MapThing { x: sx, y: sy, angle: sa, kind: sk, options: so },
+    }
+}
+
+/// A mover after its kind byte (0 to 6).
+fn get_mover(i: &mut Rd, kind: u8) -> MoverSave
+    ensures value { result ≡ (sspec.get_mover kind i.old.n i.old.d.now).0 }
+    ensures rest { i.new.d.now ≡ (sspec.get_mover kind i.old.n i.old.d.now).1 }
+    ensures total { i.new.n ≡ i.old.n }
+{
+    i.pad();
+    i.skip(8);
+    let running = i.i32();
+    if kind == 0 {
+        let kind = i.i32();
+        let sector = i.u32();
+        let bottomheight = i.i32();
+        let topheight = i.i32();
+        let speed = i.i32();
+        let crush = i.i32();
+        let direction = i.i32();
+        let tag = i.i32();
+        let olddirection = i.i32();
+        return MoverSave::Ceiling(CeilingSave {
+            running, kind, sector, bottomheight, topheight, speed, crush, direction, tag, olddirection,
+        });
+    }
+    if kind == 1 {
+        let kind = i.i32();
+        let sector = i.u32();
+        let topheight = i.i32();
+        let speed = i.i32();
+        let direction = i.i32();
+        let topwait = i.i32();
+        let topcountdown = i.i32();
+        return MoverSave::Door(DoorSave { running, kind, sector, topheight, speed, direction, topwait, topcountdown });
+    }
+    if kind == 2 {
+        let kind = i.i32();
+        let crush = i.i32();
+        let sector = i.u32();
+        let direction = i.i32();
+        let newspecial = i.i32();
+        let texture = i.i16();
+        let floordestheight = i.i32();
+        let speed = i.i32();
+        return MoverSave::Floor(FloorSave {
+            running, kind, crush, sector, direction, newspecial, texture, floordestheight, speed,
+        });
+    }
+    if kind == 3 {
+        let sector = i.u32();
+        let speed = i.i32();
+        let low = i.i32();
+        let high = i.i32();
+        let wait = i.i32();
+        let count = i.i32();
+        let status = i.i32();
+        let oldstatus = i.i32();
+        let crush = i.i32();
+        let tag = i.i32();
+        let kind = i.i32();
+        return MoverSave::Plat(PlatSave {
+            running, sector, speed, low, high, wait, count, status, oldstatus, crush, tag, kind,
+        });
+    }
+    if kind == 4 {
+        let sector = i.u32();
+        let count = i.i32();
+        let maxlight = i.i32();
+        let minlight = i.i32();
+        let maxtime = i.i32();
+        let mintime = i.i32();
+        return MoverSave::Flash(FlashSave { running, sector, count, maxlight, minlight, maxtime, mintime });
+    }
+    if kind == 5 {
+        let sector = i.u32();
+        let count = i.i32();
+        let minlight = i.i32();
+        let maxlight = i.i32();
+        let darktime = i.i32();
+        let brighttime = i.i32();
+        return MoverSave::Strobe(StrobeSave { running, sector, count, minlight, maxlight, darktime, brighttime });
+    }
+    let sector = i.u32();
+    let minlight = i.i32();
+    let maxlight = i.i32();
+    let direction = i.i32();
+    MoverSave::Glow(GlowSave { running, sector, minlight, maxlight, direction })
+}
+
+/// Whether the version text is exactly `version 109` (12 §6.1 step 2): the bytes at 24 to 35.
+pub fn version_ok(d: &[u8]) -> bool
+    ensures { result ≡ sspec.version_ok d.now }
+{
+    byte_at(d, 24) == 118
+        && byte_at(d, 25) == 101
+        && byte_at(d, 26) == 114
+        && byte_at(d, 27) == 115
+        && byte_at(d, 28) == 105
+        && byte_at(d, 29) == 111
+        && byte_at(d, 30) == 110
+        && byte_at(d, 31) == 32
+        && byte_at(d, 32) == 49
+        && byte_at(d, 33) == 48
+        && byte_at(d, 34) == 57
+        && byte_at(d, 35) == 0
+}
+
+/// Skill, episode, map and the players in the game; none if the version text is another.
+pub fn decode_head(d: &[u8]) -> Option<SaveHead>
+    ensures { result ≡ sspec.decode_head d.now }
+{
+    if !version_ok(d) {
+        return None;
+    }
+    Some(SaveHead { skill: byte_at(d, 40), episode: byte_at(d, 41), map: byte_at(d, 42), playeringame: ingame_at(d, 43) })
+}
+
+/// The description: the first 24 bytes.
+fn get_desc(i: &mut Rd) -> Vec<u8>
+    ensures value { result ≡ (sspec.rep sspec.get8 24 i.old.d.now).0 }
+    ensures rest { i.new.d.now ≡ (sspec.rep sspec.get8 24 i.old.d.now).1 }
+    ensures total { i.new.n ≡ i.old.n }
+{
+    let mut v: Vec<u8> = Vec::new();
+    let mut k: usize = 0;
+    while k < 24 {
+        v.push(i.byte());
+        k += 1;
+    }
+    v
+}
+
+/// The level clock, after skipping version, skill, episode, map and players (23 bytes).
+fn get_time(i: &mut Rd) -> u32
+    ensures value { result ≡ (sspec.d_time i.old.d.now).0 }
+    ensures rest { i.new.d.now ≡ (sspec.d_time i.old.d.now).1 }
+    ensures total { i.new.n ≡ i.old.n }
+{
+    i.skip(23);
+    let a = i.byte() as u32;
+    let b = i.byte() as u32;
+    let c = i.byte() as u32;
+    a * 65536 + b * 256 + c
+}
+
+fn get_sectors(i: &mut Rd, count: usize) -> Vec<SectorSave>
+    ensures value { result ≡ (sspec.rep sspec.get_sector count i.old.d.now).0 }
+    ensures rest { i.new.d.now ≡ (sspec.rep sspec.get_sector count i.old.d.now).1 }
+    ensures total { i.new.n ≡ i.old.n }
+{
+    let mut v: Vec<SectorSave> = Vec::new();
+    let mut k: usize = 0;
+    while k < count {
+        v.push(get_sector(i));
+        k += 1;
+    }
+    v
+}
+
+fn get_lines(i: &mut Rd, sides: &[(bool, bool)]) -> Vec<LineSave>
+    ensures value { result ≡ (sspec.get_lines sides.now i.old.d.now).0 }
+    ensures rest { i.new.d.now ≡ (sspec.get_lines sides.now i.old.d.now).1 }
+    ensures total { i.new.n ≡ i.old.n }
+{
+    let mut v: Vec<LineSave> = Vec::new();
+    let mut k: usize = 0;
+    while k < sides.len() {
+        v.push(get_line(i, sides[k]));
+        k += 1;
+    }
+    v
+}
+
+fn get_mobjs(i: &mut Rd) -> Result<Vec<MobjSave>, SaveError>
+    ensures { sspec.with_rest result i.new.d.now ≡ sspec.get_mobjs sspec.most i.old.n i.old.d.now }
+    ensures total { i.new.n ≡ i.old.n }
+{
+    let mut v: Vec<MobjSave> = Vec::new();
+    let mut fuel: usize = usize::MAX;
+    'mobjs: loop {
+        if fuel == 0 {
+            return Err(SaveError::TooLong);
+        }
+        fuel -= 1;
+        let kind = i.byte();
+        if kind == 0 {
+            break 'mobjs;
+        }
+        if kind != 1 {
+            return Err(SaveError::Object(kind));
+        }
+        v.push(get_mobj(i));
+    }
+    Ok(v)
+}
+
+fn get_movers(i: &mut Rd) -> Result<Vec<MoverSave>, SaveError>
+    ensures { sspec.with_rest result i.new.d.now ≡ sspec.get_movers sspec.most i.old.n i.old.d.now }
+    ensures total { i.new.n ≡ i.old.n }
+{
+    let mut v: Vec<MoverSave> = Vec::new();
+    let mut fuel: usize = usize::MAX;
+    'movers: loop {
+        if fuel == 0 {
+            return Err(SaveError::TooLong);
+        }
+        fuel -= 1;
+        let kind = i.byte();
+        if kind == 7 {
+            break 'movers;
+        }
+        if kind > 7 {
+            return Err(SaveError::Mover(kind));
+        }
+        v.push(get_mover(i, kind));
+    }
+    Ok(v)
+}
+
+/// Reads a whole saved game, for a level of the given layout (12 §5, §6.1).
+pub fn decode(d: &[u8], layout: &Layout) -> Result<SavedGame, SaveError>
+    ensures { result ≡ sspec.decode d.now layout.now }
+{
+    let head = match decode_head(d) {
+        Some(h) => h,
+        None => return Err(SaveError::Version),
+    };
+    let mut i = Rd { d, n: d.len() };
+    let description = get_desc(&mut i);
+    let leveltime = get_time(&mut i);
+    let p0 = get_opt_player(&mut i, head.playeringame[0]);
+    let p1 = get_opt_player(&mut i, head.playeringame[1]);
+    let p2 = get_opt_player(&mut i, head.playeringame[2]);
+    let p3 = get_opt_player(&mut i, head.playeringame[3]);
+    let sectors = get_sectors(&mut i, layout.sectors);
+    let lines = get_lines(&mut i, &layout.lines);
+    prove! {
+        (i.d.now ≡ sspec.before_mobjs d.now layout.now head) × (i.n ≡ length d.now)
+        × (description ≡ (sspec.d_desc d.now).0) × (leveltime ≡ (sspec.d_time (sspec.d_desc d.now).1).0)
+        × ((p0 ∷ p1 ∷ p2 ∷ p3 ∷ []) ≡ (sspec.d_players head.playeringame (length d.now) (sspec.d_time (sspec.d_desc d.now).1).1).0)
+        × (sectors ≡ (sspec.rep sspec.get_sector layout.now.sectors (sspec.before_sectors d.now head)).0)
+        × (lines ≡ (sspec.get_lines layout.now.lines (sspec.before_lines d.now layout.now head)).0)
+    };
+    let mobjs = get_mobjs(&mut i)?;
+    let movers = get_movers(&mut i)?;
+    if i.byte() != 0x1d {
+        return Err(SaveError::End);
+    }
+    Ok(SavedGame {
+        description,
+        skill: head.skill,
+        episode: head.episode,
+        map: head.map,
+        players: [p0, p1, p2, p3],
+        leveltime,
+        sectors,
+        lines,
+        mobjs,
+        movers,
+    })
+}
+
+// ---------------------------------------------------------------------------------------------
+// From the engine's state to a SavedGame and back.
+
+fn whole(v: i32) -> i16 {
+    fixed::i16_of(v >> 16)
+}
+
+fn snap_psp(s: &PspDef) -> PspSave {
+    PspSave { state: fixed::i32_of(s.state), tics: s.tics, sx: s.sx, sy: s.sy }
+}
+
+fn snap_player(p: &Player) -> PlayerSave
+    ensures { sspec.wf_player result }
+{
+    prove! {
+        (sspec.All sspec.F32 p.now.powers) × (sspec.All sspec.F32 p.now.frags) × (sspec.All sspec.F32 p.now.ammo)
+        × (sspec.All sspec.F32 p.now.maxammo)
+    };
+    PlayerSave {
+        playerstate: p.playerstate,
+        cmd: p.cmd,
+        viewz: p.viewz,
+        viewheight: p.viewheight,
+        deltaviewheight: p.deltaviewheight,
+        bob: p.bob,
+        health: p.health,
+        armorpoints: p.armorpoints,
+        armortype: p.armortype,
+        powers: p.powers,
+        cards: p.cards,
+        backpack: p.backpack,
+        frags: p.frags,
+        readyweapon: fixed::i32_of(p.readyweapon),
+        pendingweapon: fixed::i32_of(p.pendingweapon),
+        weaponowned: p.weaponowned,
+        ammo: p.ammo,
+        maxammo: p.maxammo,
+        attackdown: p.attackdown,
+        usedown: p.usedown,
+        cheats: p.cheats,
+        refire: p.refire,
+        killcount: p.killcount,
+        itemcount: p.itemcount,
+        secretcount: p.secretcount,
+        damagecount: p.damagecount,
+        bonuscount: p.bonuscount,
+        extralight: p.extralight,
+        fixedcolormap: p.fixedcolormap,
+        colormap: p.colormap,
+        psprites: [snap_psp(&p.psprites[0]), snap_psp(&p.psprites[1])],
+        didsecret: p.didsecret,
+    }
+}
+
+fn snap_mobj(m: &Mobj) -> MobjSave
+    ensures { sspec.wf_mobj result }
+{
+    MobjSave {
+        x: m.x,
+        y: m.y,
+        z: m.z,
+        angle: m.angle,
+        sprite: m.sprite,
+        frame: m.frame,
+        radius: m.radius,
+        height: m.height,
+        momx: m.momx,
+        momy: m.momy,
+        momz: m.momz,
+        kind: fixed::i32_of(m.kind),
+        tics: m.tics,
+        state: fixed::i32_of(m.state),
+        flags: m.flags,
+        health: m.health,
+        movedir: m.movedir,
+        movecount: m.movecount,
+        reactiontime: m.reactiontime,
+        threshold: m.threshold,
+        player: if m.player >= 0 { m.player.wrapping_add(1) } else { 0 },
+        lastlook: m.lastlook,
+        spawnpoint: m.spawnpoint,
+    }
+}
+
+/// A stored number as an index, as `fixed::idx`: a negative one gives usize::MAX.
+fn as_index(x: i32) -> usize
+    ensures { result ≡ sspec.as_index x }
+{
+    if x < 0 { usize::MAX } else { x as usize }
+}
+
+/// A weapon or flash picture of a player from the file (12 §5.2): a negative state is none.
+fn psp_of(s: &PspSave) -> PspDef
+    ensures { result ≡ sspec.psp_of s.now }
+{
+    PspDef { state: if s.state < 0 { 0 } else { s.state as usize }, tics: s.tics, sx: s.sx, sy: s.sy }
+}
+
+/// Spec 12 §6.1 step 6: all values of §5.2; no body, no attacker, no message.
+fn restore_player(s: &PlayerSave, p: &mut Player)
+    ensures { sspec.player_restored s.now p.new }
+{
+    p.mo = NONE;
+    p.playerstate = s.playerstate;
+    p.cmd = s.cmd;
+    p.viewz = s.viewz;
+    p.viewheight = s.viewheight;
+    p.deltaviewheight = s.deltaviewheight;
+    p.bob = s.bob;
+    p.health = s.health;
+    p.armorpoints = s.armorpoints;
+    p.armortype = s.armortype;
+    p.powers = s.powers;
+    p.cards = s.cards;
+    p.backpack = s.backpack;
+    p.frags = s.frags;
+    p.readyweapon = as_index(s.readyweapon);
+    p.pendingweapon = as_index(s.pendingweapon);
+    p.weaponowned = s.weaponowned;
+    p.ammo = s.ammo;
+    p.maxammo = s.maxammo;
+    p.attackdown = s.attackdown;
+    p.usedown = s.usedown;
+    p.cheats = s.cheats;
+    p.refire = s.refire;
+    p.killcount = s.killcount;
+    p.itemcount = s.itemcount;
+    p.secretcount = s.secretcount;
+    p.message = None;
+    p.damagecount = s.damagecount;
+    p.bonuscount = s.bonuscount;
+    p.attacker = NONE;
+    p.extralight = s.extralight;
+    p.fixedcolormap = s.fixedcolormap;
+    p.colormap = s.colormap;
+    p.psprites = [psp_of(&s.psprites[0]), psp_of(&s.psprites[1])];
+    p.didsecret = s.didsecret;
+}
+
+/// Spec 12 §6.1 steps 5–7: the level clock, the players of the file (§5.2), the sectors and the
+/// lines with their sides (§5.3).
+fn restore_values(w: &mut World, s: &SavedGame)
+    ensures clock { w.new.leveltime ≡ sspec.clock_of s.now.leveltime }
+    ensures players { sspec.players_restored s.now.players w.new.players }
+    ensures sectors { sspec.sectors_restored s.now.sectors w.new.sectors }
+    ensures lines { sspec.lines_restored s.now.lines w.new.lines }
+{
+    w.leveltime = s.leveltime.cast_signed();
+    restore_players(w, &s.players);
+    restore_sectors(w, &s.sectors);
+    restore_lines(w, &s.lines);
+}
+
+/// The players of the file (12 §6.1 step 6); the others stay as they are.
+fn restore_players(w: &mut World, ps: &[Option<PlayerSave>; MAXPLAYERS])
+    ensures { sspec.players_restored ps.now w.new.players }
+    ensures kept { (w.new.leveltime ≡ w.old.leveltime) × (w.new.sectors ≡ w.old.sectors) × (w.new.lines ≡ w.old.lines) }
+{
+    for k in 0..MAXPLAYERS {
+        if let Some(p) = &ps[k] {
+            restore_player(p, &mut w.players[k]);
+        }
+    }
+}
+
+/// A sector of the file (12 §6.1 step 7): heights in whole units; no mover, no sound target.
+fn restore_sector(ss: &SectorSave, sec: &mut Sector)
+    ensures { sspec.sector_restored ss.now sec.new }
+{
+    sec.floorheight = (ss.floorheight as i32) * 65536;
+    sec.ceilingheight = (ss.ceilingheight as i32) * 65536;
+    sec.floorpic = ss.floorpic as i32;
+    sec.ceilingpic = ss.ceilingpic as i32;
+    sec.lightlevel = ss.lightlevel as i32;
+    sec.special = ss.special as i32;
+    sec.tag = ss.tag as i32;
+    sec.specialdata = NONE;
+    sec.soundtarget = NONE;
+    sec.soundtraversed = 0;
+}
+
+/// The sectors of the file, as far as the level has them (12 §6.1 step 7).
+fn restore_sectors(w: &mut World, xs: &[SectorSave])
+    ensures { sspec.sectors_restored xs.now w.new.sectors }
+    ensures kept { (w.new.leveltime ≡ w.old.leveltime) × (w.new.players ≡ w.old.players) × (w.new.lines ≡ w.old.lines) }
+{
+    let count = if w.sectors.len() < xs.len() { w.sectors.len() } else { xs.len() };
+    for n in 0..count {
+        restore_sector(&xs[n], &mut w.sectors[n]);
+    }
+}
+
+/// A line of the file and its sides, as far as the level has them (12 §6.1 step 7).
+fn restore_line(w: &mut World, l: usize, ls: &LineSave)
+    ensures here { sspec.line_restored_at ls.now w.new.lines l }
+    ensures others { sspec.others_kept w.old.lines w.new.lines l }
+    ensures kept {
+        (length w.new.lines ≡ length w.old.lines) × (w.new.leveltime ≡ w.old.leveltime)
+        × (w.new.players ≡ w.old.players) × (w.new.sectors ≡ w.old.sectors)
+    }
+{
+    if l >= w.lines.len() {
+        return;
+    }
+    let sides = {
+        let line = &mut w.lines[l];
+        line.flags = ls.flags as i32;
+        line.special = ls.special as i32;
+        line.tag = ls.tag as i32;
+        line.sidenum
+    };
+    let stored = [ls.front, ls.back];
+    for j in 0usize..2 {
+        let sn = sides[j];
+        if sn >= 0 {
+            if let Some(st) = stored[j] {
+                if let Some(sd) = w.sides.get_mut(sn as usize) {
+                    sd.textureoffset = (st.textureoffset as i32).wrapping_shl(16);
+                    sd.rowoffset = (st.rowoffset as i32).wrapping_shl(16);
+                    sd.toptexture = st.toptexture as i32;
+                    sd.bottomtexture = st.bottomtexture as i32;
+                    sd.midtexture = st.midtexture as i32;
+                }
+            }
+        }
+    }
+}
+
+/// The lines of the file, as far as the level has them (12 §6.1 step 7).
+fn restore_lines(w: &mut World, xs: &[LineSave])
+    ensures { sspec.lines_restored xs.now w.new.lines }
+    ensures kept { (w.new.leveltime ≡ w.old.leveltime) × (w.new.players ≡ w.old.players) × (w.new.sectors ≡ w.old.sectors) }
+{
+    let count = if w.lines.len() < xs.len() { w.lines.len() } else { xs.len() };
+    for l in 0..count {
+        restore_line(w, l, &xs[l]);
+    }
+}
+
+/// An object of the file (12 §6.1 step 8), not yet linked into the map: no target and no second
+/// target; its floor and ceiling are set once it is linked.
+fn mobj_of(ms: &MobjSave) -> Mobj
+    ensures { sspec.mobj_restored ms.now result }
+{
+    Mobj {
+        x: ms.x,
+        y: ms.y,
+        z: ms.z,
+        snext: NONE,
+        sprev: NONE,
+        bnext: NONE,
+        bprev: NONE,
+        angle: ms.angle,
+        sprite: ms.sprite,
+        frame: ms.frame,
+        subsector: NONE,
+        floorz: 0,
+        ceilingz: 0,
+        radius: ms.radius,
+        height: ms.height,
+        momx: ms.momx,
+        momy: ms.momy,
+        momz: ms.momz,
+        validcount: 0,
+        kind: as_index(ms.kind),
+        tics: ms.tics,
+        state: as_index(ms.state),
+        flags: ms.flags,
+        health: ms.health,
+        movedir: ms.movedir,
+        movecount: ms.movecount,
+        target: NONE,
+        reactiontime: ms.reactiontime,
+        threshold: ms.threshold,
+        player: ms.player.wrapping_sub(1),
+        lastlook: ms.lastlook,
+        spawnpoint: ms.spawnpoint,
+        tracer: NONE,
+        removed: false,
+    }
+}
+
+/// The description, filled up with zeros to 24 bytes (12 §5.1).
+fn snap_description(desc: &[u8]) -> Vec<u8>
+    ensures { length result ≡ 24 }
+{
+    let mut description: Vec<u8> = Vec::new();
+    let mut k: usize = 0;
+    while k < 24 {
+        description.push(if k < desc.len() { desc[k] } else { 0 });
+        k += 1;
+    }
+    description
+}
+
+/// The players in the game (12 §5.2).
+fn snap_players(w: &World) -> [Option<PlayerSave>; MAXPLAYERS]
+    ensures { sspec.All sspec.wf_opt_player result }
+{
+    let mut players: [Option<PlayerSave>; MAXPLAYERS] = [None, None, None, None];
+    let mut k: usize = 0;
+    while k < MAXPLAYERS {
+        if w.playeringame[k] {
+            players[k] = Some(snap_player(&w.players[k]));
+        }
+        k += 1;
+    }
+    players
+}
+
+/// The sectors (12 §5.3).
+fn snap_sectors(w: &World) -> Vec<SectorSave>
+    ensures { sspec.All sspec.wf_sector result }
+{
+    let mut sectors: Vec<SectorSave> = Vec::new();
+    for s in w.sectors.iter() {
+        sectors.push(SectorSave {
+            floorheight: whole(s.floorheight),
+            ceilingheight: whole(s.ceilingheight),
+            floorpic: fixed::i16_of(s.floorpic),
+            ceilingpic: fixed::i16_of(s.ceilingpic),
+            lightlevel: fixed::i16_of(s.lightlevel),
+            special: fixed::i16_of(s.special),
+            tag: fixed::i16_of(s.tag),
+        });
+    }
+    sectors
+}
+
+/// The lines and their sides (12 §5.3).
+fn snap_lines(w: &World) -> Vec<LineSave>
+    ensures { sspec.All sspec.wf_line result }
+{
+    let mut lines: Vec<LineSave> = Vec::new();
+    for l in w.lines.iter() {
+        let mut sides: [Option<SideSave>; 2] = [None, None];
+        let mut j: usize = 0;
+        while j < 2 {
+            let sn = l.sidenum[j];
+            if sn >= 0 {
+                if let Some(sd) = w.sides.get(sn as usize) {
+                    sides[j] = Some(SideSave {
+                        textureoffset: whole(sd.textureoffset),
+                        rowoffset: whole(sd.rowoffset),
+                        toptexture: fixed::i16_of(sd.toptexture),
+                        bottomtexture: fixed::i16_of(sd.bottomtexture),
+                        midtexture: fixed::i16_of(sd.midtexture),
+                    });
+                }
+            }
+            j += 1;
+        }
+        lines.push(LineSave {
+            flags: fixed::i16_of(l.flags),
+            special: fixed::i16_of(l.special),
+            tag: fixed::i16_of(l.tag),
+            front: sides[0],
+            back: sides[1],
+        });
+    }
+    lines
+}
+
+/// The objects, in order of creation (12 §5.4).
+fn snap_mobjs(w: &World) -> Vec<MobjSave>
+    ensures { sspec.All sspec.wf_mobj result }
+{
+    let mut mobjs: Vec<MobjSave> = Vec::new();
+    for t in w.thinkers.iter() {
+        if let Thinker::Mobj(n) = t {
+            if let Some(m) = w.mobjs.get(*n as usize) {
+                if !m.removed {
+                    mobjs.push(snap_mobj(m));
+                }
+            }
+        }
+    }
+    mobjs
+}
+
+/// A mover that a saved game stores (12 §5.5): paused lifts are not stored.
+fn snap_mover(w: &World, t: &Thinker) -> Option<MoverSave>
+    ensures { sspec.wf_some_mover result }
+{
+    match t {
+        Thinker::Ceiling(n) => {
+            if let Some(c) = w.ceilings.get(*n as usize) {
+                if !c.removed {
+                    return Some(MoverSave::Ceiling(CeilingSave {
+                        running: if c.paused { 0 } else { 1 },
+                        kind: c.kind,
+                        sector: c.sector,
+                        bottomheight: c.bottomheight,
+                        topheight: c.topheight,
+                        speed: c.speed,
+                        crush: c.crush,
+                        direction: c.direction,
+                        tag: c.tag,
+                        olddirection: c.olddirection,
+                    }));
+                }
+            }
+        }
+        Thinker::Door(n) => {
+            if let Some(c) = w.doors.get(*n as usize) {
+                if !c.removed {
+                    return Some(MoverSave::Door(DoorSave {
+                        running: 1,
+                        kind: c.kind,
+                        sector: c.sector,
+                        topheight: c.topheight,
+                        speed: c.speed,
+                        direction: c.direction,
+                        topwait: c.topwait,
+                        topcountdown: c.topcountdown,
+                    }));
+                }
+            }
+        }
+        Thinker::Floor(n) => {
+            if let Some(c) = w.floors.get(*n as usize) {
+                if !c.removed {
+                    return Some(MoverSave::Floor(FloorSave {
+                        running: 1,
+                        kind: c.kind,
+                        crush: c.crush,
+                        sector: c.sector,
+                        direction: c.direction,
+                        newspecial: c.newspecial,
+                        texture: fixed::i16_of(c.texture),
+                        floordestheight: c.floordestheight,
+                        speed: c.speed,
+                    }));
+                }
+            }
+        }
+        Thinker::Plat(n) => {
+            // Paused lifts are not stored (12 §5.5).
+            if let Some(c) = w.plats.get(*n as usize) {
+                if !c.removed && !c.paused {
+                    return Some(MoverSave::Plat(PlatSave {
+                        running: 1,
+                        sector: c.sector,
+                        speed: c.speed,
+                        low: c.low,
+                        high: c.high,
+                        wait: c.wait,
+                        count: c.count,
+                        status: c.status,
+                        oldstatus: c.oldstatus,
+                        crush: c.crush,
+                        tag: c.tag,
+                        kind: c.kind,
+                    }));
+                }
+            }
+        }
+        Thinker::Flash(n) => {
+            if let Some(c) = w.flashes.get(*n as usize) {
+                if !c.removed {
+                    return Some(MoverSave::Flash(FlashSave {
+                        running: 1,
+                        sector: c.sector,
+                        count: c.count,
+                        maxlight: c.maxlight,
+                        minlight: c.minlight,
+                        maxtime: c.maxtime,
+                        mintime: c.mintime,
+                    }));
+                }
+            }
+        }
+        Thinker::Strobe(n) => {
+            if let Some(c) = w.strobes.get(*n as usize) {
+                if !c.removed {
+                    return Some(MoverSave::Strobe(StrobeSave {
+                        running: 1,
+                        sector: c.sector,
+                        count: c.count,
+                        minlight: c.minlight,
+                        maxlight: c.maxlight,
+                        darktime: c.darktime,
+                        brighttime: c.brighttime,
+                    }));
+                }
+            }
+        }
+        Thinker::Glow(n) => {
+            if let Some(c) = w.glows.get(*n as usize) {
+                if !c.removed {
+                    return Some(MoverSave::Glow(GlowSave {
+                        running: 1,
+                        sector: c.sector,
+                        minlight: c.minlight,
+                        maxlight: c.maxlight,
+                        direction: c.direction,
+                    }));
+                }
+            }
+        }
+        _ => {}
+    }
+    None
+}
+
+/// The movers, in order of creation (12 §5.5).
+fn snap_movers(w: &World) -> Vec<MoverSave>
+    ensures { sspec.All sspec.wf_mover result }
+{
+    let mut movers: Vec<MoverSave> = Vec::new();
+    for t in w.thinkers.iter() {
+        if let Some(m) = snap_mover(w, t) {
+            movers.push(m);
+        }
+    }
+    movers
+}
+
 impl Engine {
-    /// The bytes of a saved game of the current level (spec 12 §5).
-    pub fn archive(&self) -> Vec<u8> {
+    /// The saved game of the current level (spec 12 §5). Reading its bytes gives it back.
+    pub fn snapshot(&self) -> SavedGame
+        ensures well_formed { sspec.wf result }
+    {
         let w = &self.w;
-        let mut o = Out { d: Vec::new() };
-        let desc = self.savedescription.as_bytes();
-        let mut k: usize = 0;
-        while k < 24 {
-            o.b(if k < desc.len() { desc[k] } else { 0 });
-            k += 1;
+        SavedGame {
+            description: snap_description(self.savedescription.as_bytes()),
+            skill: fixed::u8_of(w.gameskill),
+            episode: fixed::u8_of(w.gameepisode),
+            map: fixed::u8_of(w.gamemap),
+            players: snap_players(w),
+            leveltime: w.leveltime.cast_unsigned() & 0xff_ffff,
+            sectors: snap_sectors(w),
+            lines: snap_lines(w),
+            mobjs: snap_mobjs(w),
+            movers: snap_movers(w),
         }
-        let ver = b"version 109";
-        let mut k: usize = 0;
-        while k < 16 {
-            o.b(if k < ver.len() { ver[k] } else { 0 });
-            k += 1;
+    }
+
+    /// The bytes of a saved game of the current level (spec 12 §5).
+    /// It holds a saved game that reading gives back, for the layout of the level it was written for.
+    pub fn archive(&self) -> Vec<u8>
+        ensures read_back {
+            (s : types.saveg-SavedGame) × (result ≡ sspec.encode s) × (sspec.decode result (sspec.layout_of s) ≡ Ok s)
         }
-        o.b(fixed::u8_of(w.gameskill));
-        o.b(fixed::u8_of(w.gameepisode));
-        o.b(fixed::u8_of(w.gamemap));
-        let mut k: usize = 0;
-        while k < MAXPLAYERS {
-            o.b(if w.playeringame[k] { 1 } else { 0 });
-            k += 1;
+    {
+        let s = self.snapshot();
+        let bytes = encode(&s);
+        prove! { sspec.decode bytes (sspec.layout_of s) ≡ Ok s };
+        bytes
+    }
+
+    /// The layout of the loaded level (12 §5.3).
+    pub fn layout(&self) -> Layout
+        ensures { result ≡ sspec.level_layout self.now.w.sectors self.now.w.lines }
+    {
+        let mut lines: Vec<(bool, bool)> = Vec::new();
+        for l in self.w.lines.iter() {
+            lines.push((l.sidenum[0] >= 0, l.sidenum[1] >= 0));
         }
-        o.b(fixed::u8_of(w.leveltime >> 16));
-        o.b(fixed::u8_of(w.leveltime >> 8));
-        o.b(fixed::u8_of(w.leveltime));
-        // Players.
-        let mut k: usize = 0;
-        while k < MAXPLAYERS {
-            if w.playeringame[k] {
-                write_player(&mut o, &w.players[k]);
-            }
-            k += 1;
-        }
-        // Map.
-        for s in w.sectors.iter() {
-            o.i16(s.floorheight >> 16);
-            o.i16(s.ceilingheight >> 16);
-            o.i16(s.floorpic);
-            o.i16(s.ceilingpic);
-            o.i16(s.lightlevel);
-            o.i16(s.special);
-            o.i16(s.tag);
-        }
-        for l in w.lines.iter() {
-            o.i16(l.flags);
-            o.i16(l.special);
-            o.i16(l.tag);
-            let mut j: usize = 0;
-            while j < 2 {
-                let sn = l.sidenum[j];
-                if sn >= 0 {
-                    if let Some(sd) = w.sides.get(sn as usize) {
-                        o.i16(sd.textureoffset >> 16);
-                        o.i16(sd.rowoffset >> 16);
-                        o.i16(sd.toptexture);
-                        o.i16(sd.bottomtexture);
-                        o.i16(sd.midtexture);
-                    }
-                }
-                j += 1;
-            }
-        }
-        // Objects.
-        for t in w.thinkers.iter() {
-            if let Thinker::Mobj(n) = t {
-                if let Some(m) = w.mobjs.get(*n as usize) {
-                    if !m.removed {
-                        write_mobj(&mut o, m);
-                    }
-                }
-            }
-        }
-        o.b(0);
-        // Movers.
-        for t in w.thinkers.iter() {
-            match t {
-                Thinker::Ceiling(n) => {
-                    if let Some(c) = w.ceilings.get(*n as usize) {
-                        if !c.removed {
-                            o.b(0);
-                            o.pad();
-                            o.zeros(8);
-                            o.i32(if c.paused { 0 } else { 1 });
-                            o.i32(c.kind);
-                            o.u32(c.sector);
-                            o.i32(c.bottomheight);
-                            o.i32(c.topheight);
-                            o.i32(c.speed);
-                            o.i32(c.crush);
-                            o.i32(c.direction);
-                            o.i32(c.tag);
-                            o.i32(c.olddirection);
-                        }
-                    }
-                }
-                Thinker::Door(n) => {
-                    if let Some(c) = w.doors.get(*n as usize) {
-                        if !c.removed {
-                            o.b(1);
-                            o.pad();
-                            o.zeros(8);
-                            o.i32(1);
-                            o.i32(c.kind);
-                            o.u32(c.sector);
-                            o.i32(c.topheight);
-                            o.i32(c.speed);
-                            o.i32(c.direction);
-                            o.i32(c.topwait);
-                            o.i32(c.topcountdown);
-                        }
-                    }
-                }
-                Thinker::Floor(n) => {
-                    if let Some(c) = w.floors.get(*n as usize) {
-                        if !c.removed {
-                            o.b(2);
-                            o.pad();
-                            o.zeros(8);
-                            o.i32(1);
-                            o.i32(c.kind);
-                            o.i32(c.crush);
-                            o.u32(c.sector);
-                            o.i32(c.direction);
-                            o.i32(c.newspecial);
-                            o.i16(c.texture);
-                            o.i32(c.floordestheight);
-                            o.i32(c.speed);
-                        }
-                    }
-                }
-                Thinker::Plat(n) => {
-                    if let Some(c) = w.plats.get(*n as usize) {
-                        if !c.removed && !c.paused {
-                            o.b(3);
-                            o.pad();
-                            o.zeros(8);
-                            o.i32(1);
-                            o.u32(c.sector);
-                            o.i32(c.speed);
-                            o.i32(c.low);
-                            o.i32(c.high);
-                            o.i32(c.wait);
-                            o.i32(c.count);
-                            o.i32(c.status);
-                            o.i32(c.oldstatus);
-                            o.i32(c.crush);
-                            o.i32(c.tag);
-                            o.i32(c.kind);
-                        }
-                    }
-                }
-                Thinker::Flash(n) => {
-                    if let Some(c) = w.flashes.get(*n as usize) {
-                        if !c.removed {
-                            o.b(4);
-                            o.pad();
-                            o.zeros(8);
-                            o.i32(1);
-                            o.u32(c.sector);
-                            o.i32(c.count);
-                            o.i32(c.maxlight);
-                            o.i32(c.minlight);
-                            o.i32(c.maxtime);
-                            o.i32(c.mintime);
-                        }
-                    }
-                }
-                Thinker::Strobe(n) => {
-                    if let Some(c) = w.strobes.get(*n as usize) {
-                        if !c.removed {
-                            o.b(5);
-                            o.pad();
-                            o.zeros(8);
-                            o.i32(1);
-                            o.u32(c.sector);
-                            o.i32(c.count);
-                            o.i32(c.minlight);
-                            o.i32(c.maxlight);
-                            o.i32(c.darktime);
-                            o.i32(c.brighttime);
-                        }
-                    }
-                }
-                Thinker::Glow(n) => {
-                    if let Some(c) = w.glows.get(*n as usize) {
-                        if !c.removed {
-                            o.b(6);
-                            o.pad();
-                            o.zeros(8);
-                            o.i32(1);
-                            o.u32(c.sector);
-                            o.i32(c.minlight);
-                            o.i32(c.maxlight);
-                            o.i32(c.direction);
-                        }
-                    }
-                }
-                _ => {}
-            }
-        }
-        o.b(7);
-        o.b(0x1d);
-        o.d
+        Layout { sectors: self.w.sectors.len(), lines }
     }
 
     /// File name of a slot (spec 12 §4.1).
@@ -482,14 +1832,13 @@ impl Engine {
     }
 
     /// Writes the saved game (spec 12 §4.2 steps 3–5).
-    #[unconfined]
     pub fn do_save_game(&mut self) -> Result<(), String> {
         let data = self.archive();
         if data.len() > SAVEGAMESIZE {
             return Err(String::from("Savegame buffer overrun"));
         }
         let name = self.savegame_name(self.savegameslot);
-        let _ = std::fs::write(&name, &data);
+        self.io.writes.push(crate::io::IoWrite::SavedGame { path: name, data });
         self.savedescription = String::new();
         let t = self.text(info::texts::T_GAME_SAVED);
         let cp = self.w.consoleplayer;
@@ -498,108 +1847,55 @@ impl Engine {
     }
 
     /// Loads the saved game of `self.loadgame_slot` (spec 12 §6).
-    #[unconfined]
     pub fn do_load_game(&mut self) -> Result<(), String> {
         let name = self.savegame_name(self.loadgame_slot);
-        let data = match std::fs::read(&name) {
-            Ok(d) => d,
-            Err(_) => return Err(format!("Couldn't read file {}", name)),
+        let data = match self.io.loaded.take() {
+            Some(Ok(d)) => d,
+            Some(Err(m)) => return Err(m),
+            None => return Err(format!("Couldn't read file {}", name)),
         };
         self.unarchive(&data)
     }
 
+    /// Loads a saved game (spec 12 §6.1): the beginning before the level is loaded, the rest for
+    /// the loaded level's layout, then the state is restored from it.
     pub fn unarchive(&mut self, data: &[u8]) -> Result<(), String> {
-        let mut i = In { d: data, p: 24 };
         // The version text is compared as text, up to its ending zero (spec 12 §6.1 step 2).
-        let ver = b"version 109";
-        let mut k: usize = 0;
-        while k <= ver.len() {
-            let want = if k < ver.len() { ver[k] } else { 0 };
-            if rd_u8(data, 24 + k) != want {
-                return Ok(());
-            }
-            k += 1;
-        }
-        i.skip(16);
-        let skill = i.b() as i32;
-        let episode = i.b() as i32;
-        let map = i.b() as i32;
-        let mut k: usize = 0;
-        while k < MAXPLAYERS {
-            self.w.playeringame[k] = i.b() != 0;
-            k += 1;
-        }
+        let head = match decode_head(data) {
+            Some(h) => h,
+            None => return Ok(()),
+        };
+        self.w.playeringame = head.playeringame;
+        let skill = head.skill as i32;
         // The skill of the file is already in force (spec 12 §6.2).
         self.w.gameskill = skill;
         self.prev_skill = skill;
-        self.init_new(skill, episode, map)?;
-        let a = i.b() as i32;
-        let b = i.b() as i32;
-        let c = i.b() as i32;
-        self.w.leveltime = (a << 16) | (b << 8) | c;
-        let mut k: usize = 0;
-        while k < MAXPLAYERS {
-            if self.w.playeringame[k] {
-                read_player(&mut i, &mut self.w.players[k]);
-            }
-            k += 1;
+        self.init_new(skill, head.episode as i32, head.map as i32)?;
+        let s = self.read_for_level(data)?;
+        self.restore(&s);
+        Ok(())
+    }
+
+    /// Reads a saved game for the level now loaded, with its layout (12 §6.1 steps 4–8). The bytes
+    /// of a well-formed saved game `s`, written for a level of this layout, give `s` back.
+    pub fn read_for_level(&self, data: &[u8]) -> Result<SavedGame, String>
+        ensures read_back {
+            (s : types.saveg-SavedGame) → sspec.wf s → data.now ≡ sspec.encode s
+            → sspec.level_layout self.now.w.sectors self.now.w.lines ≡ sspec.layout_of s → result ≡ Ok s
         }
-        // Map.
-        let mut s: usize = 0;
-        while s < self.w.sectors.len() {
-            let fh = i.i16();
-            let ch = i.i16();
-            let fp = i.i16();
-            let cpic = i.i16();
-            let ll = i.i16();
-            let sp = i.i16();
-            let tg = i.i16();
-            let sec = &mut self.w.sectors[s];
-            sec.floorheight = fh.wrapping_shl(16);
-            sec.ceilingheight = ch.wrapping_shl(16);
-            sec.floorpic = fp;
-            sec.ceilingpic = cpic;
-            sec.lightlevel = ll;
-            sec.special = sp;
-            sec.tag = tg;
-            sec.specialdata = NONE;
-            sec.soundtarget = NONE;
-            sec.soundtraversed = 0;
-            s += 1;
+    {
+        let layout = self.layout();
+        match decode(data, &layout) {
+            Ok(s) => Ok(s),
+            Err(SaveError::Object(k)) => Err(format!("Unknown tclass {} in savegame", k)),
+            Err(SaveError::Mover(k)) => Err(format!("P_UnarchiveSpecials:Unknown tclass {} in savegame", k)),
+            Err(_) => Err(String::from("Bad savegame")),
         }
-        let mut l: usize = 0;
-        while l < self.w.lines.len() {
-            let fl = i.i16();
-            let spc = i.i16();
-            let tg = i.i16();
-            let sides = {
-                let line = &mut self.w.lines[l];
-                line.flags = fl;
-                line.special = spc;
-                line.tag = tg;
-                line.sidenum
-            };
-            let mut j: usize = 0;
-            while j < 2 {
-                let sn = sides[j];
-                if sn >= 0 {
-                    let to = i.i16();
-                    let ro = i.i16();
-                    let tt = i.i16();
-                    let bt = i.i16();
-                    let mt = i.i16();
-                    if let Some(sd) = self.w.sides.get_mut(sn as usize) {
-                        sd.textureoffset = to.wrapping_shl(16);
-                        sd.rowoffset = ro.wrapping_shl(16);
-                        sd.toptexture = tt;
-                        sd.bottomtexture = bt;
-                        sd.midtexture = mt;
-                    }
-                }
-                j += 1;
-            }
-            l += 1;
-        }
+    }
+
+    /// Replaces the fresh level's state by that of a saved game (spec 12 §6.1 steps 5–9).
+    pub fn restore(&mut self, s: &SavedGame) {
+        restore_values(&mut self.w, s);
         // Remove all objects and movers of the fresh level (spec 12 §6.1 step 8).
         let old: Vec<Thinker> = self.w.thinkers.clone();
         for t in old.iter() {
@@ -617,85 +1913,11 @@ impl Engine {
         self.w.activeceilings = Vec::new();
         self.w.activeplats = Vec::new();
         // Objects.
-        loop {
-            let kind = i.b();
-            if kind == 0 {
-                break;
-            }
-            if kind != 1 {
-                return Err(format!("Unknown tclass {} in savegame", kind));
-            }
-            i.pad();
-            i.skip(12);
-            let x = i.i32();
-            let y = i.i32();
-            let z = i.i32();
-            i.skip(8);
-            let angle = i.u32();
-            let sprite = i.i32();
-            let frame = i.i32();
-            i.skip(20);
-            let radius = i.i32();
-            let height = i.i32();
-            let momx = i.i32();
-            let momy = i.i32();
-            let momz = i.i32();
-            i.skip(4);
-            let mkind = fixed::idx(i.i32());
-            i.skip(4);
-            let tics = i.i32();
-            let state = fixed::idx(i.i32());
-            let flags = i.u32();
-            let health = i.i32();
-            let movedir = i.i32();
-            let movecount = i.i32();
-            i.skip(4);
-            let reactiontime = i.i32();
-            let threshold = i.i32();
-            let player = i.i32();
-            let lastlook = i.i32();
-            let sx = fixed::i16_of(i.i16());
-            let sy = fixed::i16_of(i.i16());
-            let sa = fixed::i16_of(i.i16());
-            let sk = fixed::i16_of(i.i16());
-            let so = fixed::i16_of(i.i16());
-            i.skip(4);
-            let m = Mobj {
-                x,
-                y,
-                z,
-                snext: NONE,
-                sprev: NONE,
-                bnext: NONE,
-                bprev: NONE,
-                angle,
-                sprite,
-                frame,
-                subsector: NONE,
-                floorz: 0,
-                ceilingz: 0,
-                radius,
-                height,
-                momx,
-                momy,
-                momz,
-                validcount: 0,
-                kind: mkind,
-                tics,
-                state,
-                flags,
-                health,
-                movedir,
-                movecount,
-                target: NONE,
-                reactiontime,
-                threshold,
-                player: player.wrapping_sub(1),
-                lastlook,
-                spawnpoint: MapThing { x: sx, y: sy, angle: sa, kind: sk, options: so },
-                tracer: NONE,
-                removed: false,
-            };
+        for ms in s.mobjs.iter() {
+            let x = ms.x;
+            let y = ms.y;
+            let player = ms.player;
+            let m = mobj_of(ms);
             let id = fixed::u32_of(self.w.mobjs.len());
             self.w.mobjs.push(m);
             game::maputl::p_set_thing_position(&mut self.w, id);
@@ -718,131 +1940,121 @@ impl Engine {
             }
         }
         // Movers.
-        loop {
-            let kind = i.b();
-            if kind == 7 {
-                break;
-            }
-            i.pad();
-            i.skip(8);
-            let active = i.i32() != 0;
-            match kind {
-                0 => {
-                    let c = Ceiling {
-                        kind: i.i32(),
-                        sector: i.u32(),
-                        bottomheight: i.i32(),
-                        topheight: i.i32(),
-                        speed: i.i32(),
-                        crush: i.i32(),
-                        direction: i.i32(),
-                        tag: i.i32(),
-                        olddirection: i.i32(),
-                        paused: !active,
-                        removed: false,
-                    };
+        for mv in s.movers.iter() {
+            match mv {
+                MoverSave::Ceiling(c) => {
                     let sec = c.sector;
                     let n = fixed::u32_of(self.w.ceilings.len());
-                    self.w.ceilings.push(c);
+                    self.w.ceilings.push(Ceiling {
+                        kind: c.kind,
+                        sector: c.sector,
+                        bottomheight: c.bottomheight,
+                        topheight: c.topheight,
+                        speed: c.speed,
+                        crush: c.crush,
+                        direction: c.direction,
+                        tag: c.tag,
+                        olddirection: c.olddirection,
+                        paused: c.running == 0,
+                        removed: false,
+                    });
                     self.w.sector_mut(sec).specialdata = n;
                     self.w.activeceilings.push(n);
                     self.w.thinkers.push(Thinker::Ceiling(n));
                 }
-                1 => {
-                    let c = Door {
-                        kind: i.i32(),
-                        sector: i.u32(),
-                        topheight: i.i32(),
-                        speed: i.i32(),
-                        direction: i.i32(),
-                        topwait: i.i32(),
-                        topcountdown: i.i32(),
-                        removed: false,
-                    };
+                MoverSave::Door(c) => {
                     let sec = c.sector;
                     let n = fixed::u32_of(self.w.doors.len());
-                    self.w.doors.push(c);
+                    self.w.doors.push(Door {
+                        kind: c.kind,
+                        sector: c.sector,
+                        topheight: c.topheight,
+                        speed: c.speed,
+                        direction: c.direction,
+                        topwait: c.topwait,
+                        topcountdown: c.topcountdown,
+                        removed: false,
+                    });
                     self.w.sector_mut(sec).specialdata = n;
                     self.w.thinkers.push(Thinker::Door(n));
                 }
-                2 => {
-                    let kind2 = i.i32();
-                    let crush = i.i32();
-                    let sector = i.u32();
-                    let direction = i.i32();
-                    let newspecial = i.i32();
-                    let texture = i.i16();
-                    let dest = i.i32();
-                    let speed = i.i32();
-                    let c = Floor { kind: kind2, crush, sector, direction, newspecial, texture, floordestheight: dest, speed, removed: false };
+                MoverSave::Floor(c) => {
+                    let sec = c.sector;
                     let n = fixed::u32_of(self.w.floors.len());
-                    self.w.floors.push(c);
-                    self.w.sector_mut(sector).specialdata = n;
+                    self.w.floors.push(Floor {
+                        kind: c.kind,
+                        crush: c.crush,
+                        sector: c.sector,
+                        direction: c.direction,
+                        newspecial: c.newspecial,
+                        texture: c.texture as i32,
+                        floordestheight: c.floordestheight,
+                        speed: c.speed,
+                        removed: false,
+                    });
+                    self.w.sector_mut(sec).specialdata = n;
                     self.w.thinkers.push(Thinker::Floor(n));
                 }
-                3 => {
-                    let c = Plat {
-                        sector: i.u32(),
-                        speed: i.i32(),
-                        low: i.i32(),
-                        high: i.i32(),
-                        wait: i.i32(),
-                        count: i.i32(),
-                        status: i.i32(),
-                        oldstatus: i.i32(),
-                        crush: i.i32(),
-                        tag: i.i32(),
-                        kind: i.i32(),
-                        paused: !active,
-                        removed: false,
-                    };
+                MoverSave::Plat(c) => {
                     let sec = c.sector;
                     let n = fixed::u32_of(self.w.plats.len());
-                    self.w.plats.push(c);
+                    self.w.plats.push(Plat {
+                        sector: c.sector,
+                        speed: c.speed,
+                        low: c.low,
+                        high: c.high,
+                        wait: c.wait,
+                        count: c.count,
+                        status: c.status,
+                        oldstatus: c.oldstatus,
+                        crush: c.crush,
+                        tag: c.tag,
+                        kind: c.kind,
+                        paused: c.running == 0,
+                        removed: false,
+                    });
                     self.w.sector_mut(sec).specialdata = n;
                     self.w.activeplats.push(n);
                     self.w.thinkers.push(Thinker::Plat(n));
                 }
-                4 => {
-                    let c = LightFlash {
-                        sector: i.u32(),
-                        count: i.i32(),
-                        maxlight: i.i32(),
-                        minlight: i.i32(),
-                        maxtime: i.i32(),
-                        mintime: i.i32(),
-                        removed: false,
-                    };
+                MoverSave::Flash(c) => {
                     let n = fixed::u32_of(self.w.flashes.len());
-                    self.w.flashes.push(c);
+                    self.w.flashes.push(LightFlash {
+                        sector: c.sector,
+                        count: c.count,
+                        maxlight: c.maxlight,
+                        minlight: c.minlight,
+                        maxtime: c.maxtime,
+                        mintime: c.mintime,
+                        removed: false,
+                    });
                     self.w.thinkers.push(Thinker::Flash(n));
                 }
-                5 => {
-                    let c = Strobe {
-                        sector: i.u32(),
-                        count: i.i32(),
-                        minlight: i.i32(),
-                        maxlight: i.i32(),
-                        darktime: i.i32(),
-                        brighttime: i.i32(),
-                        removed: false,
-                    };
+                MoverSave::Strobe(c) => {
                     let n = fixed::u32_of(self.w.strobes.len());
-                    self.w.strobes.push(c);
+                    self.w.strobes.push(Strobe {
+                        sector: c.sector,
+                        count: c.count,
+                        minlight: c.minlight,
+                        maxlight: c.maxlight,
+                        darktime: c.darktime,
+                        brighttime: c.brighttime,
+                        removed: false,
+                    });
                     self.w.thinkers.push(Thinker::Strobe(n));
                 }
-                6 => {
-                    let c = Glow { sector: i.u32(), minlight: i.i32(), maxlight: i.i32(), direction: i.i32(), removed: false };
+                MoverSave::Glow(c) => {
                     let n = fixed::u32_of(self.w.glows.len());
-                    self.w.glows.push(c);
+                    self.w.glows.push(Glow {
+                        sector: c.sector,
+                        minlight: c.minlight,
+                        maxlight: c.maxlight,
+                        direction: c.direction,
+                        removed: false,
+                    });
                     self.w.thinkers.push(Thinker::Glow(n));
                 }
-                _ => return Err(format!("P_UnarchiveSpecials:Unknown tclass {} in savegame", kind)),
             }
         }
-        if i.b() != 0x1d {
-            return Err(String::from("Bad savegame"));
-        }
-        Ok(())
     }
 }

@@ -1,0 +1,101 @@
+-- Lemmas for the chains of states (specs/States.antt, spec 04 §2, 07 §1.1).
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from RattleIntegers.Integer use eqb_ℤ, pos, ℤ
+from native.Bool use eqb
+from std.Bool use Bool, cond, false, true, not
+from std.List use List
+from std.Option use Option, none, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+from std.Logic use ◌≢◌
+from Rattle.game.specs.States use
+    chain, chain_step, entered, is_null, like_entered, pic_entered, pic_left, pic_run, pic_step, pic_way, with_pic
+from Rattle.game.types use world-Mobj, world-Player, world-PspDef
+from native.List use get_elem?, set, set-set, length
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_set_same
+from Rattle.info.types use State
+
+-- A chain that ends has a state left in its fuel.
+pub chain_fuel : (f : ℕ) (T : List State) (st r : ℕ) → chain f T st ≡ some r → (g : ℕ) × (f ≡ suc g)
+chain_fuel zero T st r h = absurd (grind only (h))
+chain_fuel (suc g) T st r h = (g, refl)
+
+-- State 0 ends the chain: the object is removed.
+pub chain_at_zero : (f : ℕ) (T : List State) (r : ℕ) → chain (suc f) T 0 ≡ some r → r ≡ 0
+chain_at_zero f T r h = grind only (h)
+
+-- Another state: it is in the table, has no action, and the chain goes on from its next state if
+-- its duration is 0, and ends in it otherwise.
+pub chain_entry : (f : ℕ) (T : List State) (st r : ℕ) → st ≢ 0 → chain (suc f) T st ≡ some r
+    → (s : State) × (get_elem? T st ≡ some s) × (is_null s.action ≡ true)
+      × (cond (eqb_ℤ s.tics (pos 0)) (chain f T s.next) (some st) ≡ some r)
+chain_entry f T st r ne h = go (get_elem? T st) refl
+  where
+    go : (o : Option State) → get_elem? T st ≡ o
+      → (s : State) × (get_elem? T st ≡ some s) × (is_null s.action ≡ true)
+        × (cond (eqb_ℤ s.tics (pos 0)) (chain f T s.next) (some st) ≡ some r)
+    go none e = absurd (grind only (h, e, ne))
+    go (some s) e =
+      let step : chain_step (chain f T) st (some s) ≡ some r = grind only (h, e, ne) in
+      let null : is_null s.action ≡ true = grind only (step) in
+      (s, e, null, grind only (step, null))
+
+-- Entering a state again sets the same fields.
+pub entered_again : (c : world-Mobj) (a r : ℕ) (sa s : State) → entered (entered c a sa) r s ≡ entered c r s
+entered_again c a r sa s = refl
+
+-- What `like_entered` says about an object that is there.
+pub like_some : (o : Option world-Mobj) (m : world-Mobj) → like_entered o m
+    → (c : world-Mobj) × (o ≡ some c) × ((r : ℕ) (s : State) → entered c r s ≡ entered m r s)
+like_some none m h = absurd h
+like_some (some c) m h = (c, refl, h)
+
+-- ---- Pictures (07 §1.1)
+
+pub pic_fuel : (f : ℕ) (T : List State) (st : ℕ) (q final : world-PspDef) → pic_run f T st q ≡ some final
+    → (g : ℕ) × (f ≡ suc g)
+pic_fuel zero T st q final h = absurd (grind only (h))
+pic_fuel (suc g) T st q final h = (g, refl)
+
+pub pic_zero : (f : ℕ) (T : List State) (q final : world-PspDef) → pic_run (suc f) T 0 q ≡ some final
+    → final ≡ record q { state = 0 }
+pic_zero f T q final h = grind only (h)
+
+pub pic_entry : (f : ℕ) (T : List State) (st : ℕ) (q final : world-PspDef) → st ≢ 0
+    → pic_run (suc f) T st q ≡ some final
+    → (s : State) × (get_elem? T st ≡ some s) × (is_null s.action ≡ true)
+      × (cond (eqb_ℤ s.tics (pos 0)) (pic_run f T s.next (pic_entered q st s)) (some (pic_entered q st s)) ≡ some final)
+pic_entry f T st q final ne h = go (get_elem? T st) refl
+  where
+    go : (o : Option State) → get_elem? T st ≡ o
+      → (s : State) × (get_elem? T st ≡ some s) × (is_null s.action ≡ true)
+        × (cond (eqb_ℤ s.tics (pos 0)) (pic_run f T s.next (pic_entered q st s)) (some (pic_entered q st s)) ≡ some final)
+    go none e = absurd (grind only (h, e, ne))
+    go (some s) e =
+      let step : pic_step (pic_run f T) st q (some s) ≡ some final = grind only (h, e, ne) in
+      let null : is_null s.action ≡ true = grind only (step) in
+      (s, e, null, grind only (step, null))
+
+pub pic_way_some : (o : Option world-Player) (pl : world-Player) (k : ℕ) (T : List State) (f st : ℕ)
+    (final : world-PspDef) → pic_way o pl k T f st final
+    → (c : world-Player) × (o ≡ some c) × ((x : world-PspDef) → with_pic c k x ≡ with_pic pl k x)
+      × (q : world-PspDef) × (get_elem? c.psprites k ≡ some q) × (pic_run f T st q ≡ some final)
+pic_way_some none pl k T f st final h = absurd h
+pic_way_some (some c) pl k T f st final h = go (get_elem? c.psprites k) refl h.1
+  where
+    go : (oq : Option world-PspDef) → get_elem? c.psprites k ≡ oq → pic_left oq T f st final
+      → (c2 : world-Player) × (some c ≡ some c2) × ((x : world-PspDef) → with_pic c2 k x ≡ with_pic pl k x)
+        × (q : world-PspDef) × (get_elem? c2.psprites k ≡ some q) × (pic_run f T st q ≡ some final)
+    go none e l = absurd l
+    go (some q) e l = (c, refl, h.0, q, e, l)
+
+pub with_pic_again : (c : world-Player) (k : ℕ) (a b : world-PspDef) → with_pic (with_pic c k a) k b ≡ with_pic c k b
+with_pic_again c k a b = ap (λ l. record c { psprites = l }) (set-set c.psprites k a b)
+
+pub with_pic_at : (c : world-Player) (k : ℕ) (q x : world-PspDef) → get_elem? c.psprites k ≡ some q
+    → get_elem? (with_pic c k x).psprites k ≡ some x
+with_pic_at c k q x e = at_set_same c.psprites k x (at_bound c.psprites k e)
+
+pub pic_entered_fields : (q : world-PspDef) (st : ℕ) (s : State)
+    → ((pic_entered q st s).tics ≡ s.tics) × ((pic_entered q st s).state ≡ st)
+pic_entered_fields q st s = (grind_qf, grind_qf)

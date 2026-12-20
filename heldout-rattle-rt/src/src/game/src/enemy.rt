@@ -34,8 +34,12 @@ fn target(w: &World, mo: u32) -> u32 {
     w.mo(mo).target
 }
 
-fn set_state(w: &mut World, mo: u32, st: u16) -> bool {
-    p_set_mobj_state(w, mo, st as usize)
+fn set_state(w: &mut World, mo: u32, st: u16, depth: u32) -> bool {
+    if depth == 0 {
+        return true;
+    }
+    let depth = depth - 1;
+    p_set_mobj_state(w, mo, st as usize, depth)
 }
 
 fn snd(w: &mut World, mo: u32, sfx: usize) {
@@ -55,7 +59,7 @@ fn roll(w: &mut World, s: i32, k: i32) -> i32 {
     if s <= 0 {
         return 0;
     }
-    r.wrapping_rem(s).wrapping_add(1).wrapping_mul(k)
+    crate::inter::roll_of(r, s, k)
 }
 
 fn is_old(w: &World) -> bool {
@@ -81,7 +85,10 @@ fn set_mom_from_angle(w: &mut World, mo: u32) {
 // ---------------------------------------------------------------------------------------------
 // Hearing a shot (spec 06 §1).
 
-fn recursive_sound(w: &mut World, sec: u32, soundblocks: i32) {
+fn recursive_sound(w: &mut World, sec: u32, soundblocks: i32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
     {
         let s = w.sector(sec);
         if s.validcount == w.validcount && s.soundtraversed <= soundblocks.wrapping_add(1) {
@@ -97,10 +104,8 @@ fn recursive_sound(w: &mut World, sec: u32, soundblocks: i32) {
         s.soundtarget = tgt;
     }
     let cnt = w.sector(sec).line_count;
-    let mut i: u32 = 0;
-    while i < cnt {
+    for i in 0..cnt {
         let l = w.sector_line(sec, i);
-        i += 1;
         let line = w.line(l).clone();
         if (line.flags & ML_TWOSIDED) == 0 {
             continue;
@@ -116,10 +121,10 @@ fn recursive_sound(w: &mut World, sec: u32, soundblocks: i32) {
         let other = if line.frontsector == sec { line.backsector } else { line.frontsector };
         if (line.flags & ML_SOUNDBLOCK) != 0 {
             if soundblocks == 0 {
-                recursive_sound(w, other, 1);
+                recursive_sound(w, other, 1, depth - 1);
             }
         } else {
-            recursive_sound(w, other, soundblocks);
+            recursive_sound(w, other, soundblocks, depth - 1);
         }
     }
 }
@@ -129,7 +134,7 @@ pub fn p_noise_alert(w: &mut World, target: u32, emitter: u32) {
     w.noise_target = target;
     w.validcount = w.validcount.wrapping_add(1);
     let sec = mobj_sector(w, emitter);
-    recursive_sound(w, sec, 0);
+    recursive_sound(w, sec, 0, MAXDEPTH);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -195,19 +200,24 @@ fn p_check_missile_range(w: &mut World, actor: u32) -> bool {
 // ---------------------------------------------------------------------------------------------
 // Walking (spec 06 §4).
 
-fn p_move(w: &mut World, actor: u32) -> bool {
+fn p_move(w: &mut World, actor: u32, depth: u32) -> bool {
+    if depth == 0 {
+        return false;
+    }
+    let depth = depth - 1;
     let dir = w.mo(actor).movedir;
     if dir == DI_NODIR {
         return false;
     }
     if dir < 0 || dir >= 8 {
-        panic!("Weird actor->movedir!");
+        w.fatal = Some(String::from("Weird actor->movedir!"));
+        return false;
     }
     let d = dir.cast_unsigned() as usize;
     let speed = info_of(w, actor).speed;
     let tryx = w.mo(actor).x.wrapping_add(speed.wrapping_mul(XSPEED[d]));
     let tryy = w.mo(actor).y.wrapping_add(speed.wrapping_mul(YSPEED[d]));
-    if !p_try_move(w, actor, tryx, tryy) {
+    if !p_try_move(w, actor, tryx, tryy, depth) {
         if (w.mo(actor).flags & MF_FLOAT) != 0 && w.floatok {
             let fz = w.tmfloorz;
             let m = w.mo_mut(actor);
@@ -224,7 +234,10 @@ fn p_move(w: &mut World, actor: u32) -> bool {
         }
         w.mo_mut(actor).movedir = DI_NODIR;
         let mut good = false;
-        while w.numspechit > 0 {
+        for _step in 0..usize::MAX {
+            if w.numspechit <= 0 {
+                break;
+            }
             w.numspechit = w.numspechit.wrapping_sub(1);
             let ld = match w.spechit.get(crate::wad::uidx(w.numspechit)) {
                 Some(l) => *l,
@@ -245,8 +258,12 @@ fn p_move(w: &mut World, actor: u32) -> bool {
     true
 }
 
-fn p_try_walk(w: &mut World, actor: u32) -> bool {
-    if !p_move(w, actor) {
+fn p_try_walk(w: &mut World, actor: u32, depth: u32) -> bool {
+    if depth == 0 {
+        return false;
+    }
+    let depth = depth - 1;
+    if !p_move(w, actor, depth) {
         return false;
     }
     let r = w.p_random() & 15;
@@ -254,15 +271,24 @@ fn p_try_walk(w: &mut World, actor: u32) -> bool {
     true
 }
 
-fn try_dir(w: &mut World, actor: u32, dir: i32) -> bool {
+fn try_dir(w: &mut World, actor: u32, dir: i32, depth: u32) -> bool {
+    if depth == 0 {
+        return false;
+    }
+    let depth = depth - 1;
     w.mo_mut(actor).movedir = dir;
-    p_try_walk(w, actor)
+    p_try_walk(w, actor, depth)
 }
 
-fn p_new_chase_dir(w: &mut World, actor: u32) {
+fn p_new_chase_dir(w: &mut World, actor: u32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     let t = target(w, actor);
     if t == NONE {
-        panic!("P_NewChaseDir: called with no target");
+        w.fatal = Some(String::from("P_NewChaseDir: called with no target"));
+        return;
     }
     let olddir = w.mo(actor).movedir;
     let turnaround = match OPPOSITE.get(crate::wad::uidx(olddir)) {
@@ -290,7 +316,7 @@ fn p_new_chase_dir(w: &mut World, actor: u32) {
         let k: usize = (if deltay < 0 { 2 } else { 0 }) + (if deltax > 0 { 1 } else { 0 });
         let dir = DIAGS[k & 3];
         w.mo_mut(actor).movedir = dir;
-        if dir != turnaround && p_try_walk(w, actor) {
+        if dir != turnaround && p_try_walk(w, actor, depth) {
             return;
         }
     }
@@ -307,36 +333,34 @@ fn p_new_chase_dir(w: &mut World, actor: u32) {
     if d2 == turnaround {
         d2 = DI_NODIR;
     }
-    if d1 != DI_NODIR && try_dir(w, actor, d1) {
+    if d1 != DI_NODIR && try_dir(w, actor, d1, depth) {
         return;
     }
-    if d2 != DI_NODIR && try_dir(w, actor, d2) {
+    if d2 != DI_NODIR && try_dir(w, actor, d2, depth) {
         return;
     }
     // Old way.
-    if olddir != DI_NODIR && try_dir(w, actor, olddir) {
+    if olddir != DI_NODIR && try_dir(w, actor, olddir, depth) {
         return;
     }
     // Any way.
     if (w.p_random() & 1) != 0 {
-        let mut tdir: i32 = 0;
-        while tdir <= 7 {
-            if tdir != turnaround && try_dir(w, actor, tdir) {
+        for k in 0..8u8 {
+            let tdir = k as i32;
+            if tdir != turnaround && try_dir(w, actor, tdir, depth) {
                 return;
             }
-            tdir += 1;
         }
     } else {
-        let mut tdir: i32 = 7;
-        while tdir >= 0 {
-            if tdir != turnaround && try_dir(w, actor, tdir) {
+        for k in 0..8u8 {
+            let tdir: i32 = 7 - (k as i32);
+            if tdir != turnaround && try_dir(w, actor, tdir, depth) {
                 return;
             }
-            tdir -= 1;
         }
     }
     // Back.
-    if turnaround != DI_NODIR && try_dir(w, actor, turnaround) {
+    if turnaround != DI_NODIR && try_dir(w, actor, turnaround, depth) {
         return;
     }
     w.mo_mut(actor).movedir = DI_NODIR;
@@ -348,9 +372,9 @@ fn p_new_chase_dir(w: &mut World, actor: u32) {
 /// Looks for a player (spec 06 §2.1). `allaround`: also behind.
 pub fn p_look_for_players(w: &mut World, actor: u32, allaround: bool) -> bool {
     let mut c: i32 = 0;
-    let mut guard: i32 = 0;
     let stop = w.mo(actor).lastlook.wrapping_sub(1) & 3;
-    loop {
+    // At most 1001 looks: more happen only without any player in the game (the original would hang).
+    for _guard in 0..1001u32 {
         let ll = w.mo(actor).lastlook & 3;
         let p = ll.cast_unsigned() as usize;
         if p < MAXPLAYERS && w.playeringame[p] {
@@ -381,12 +405,8 @@ pub fn p_look_for_players(w: &mut World, actor: u32, allaround: bool) -> bool {
         }
         let m = w.mo_mut(actor);
         m.lastlook = m.lastlook.wrapping_add(1) & 3;
-        guard = guard.wrapping_add(1);
-        if guard > 1000 {
-            // Only without any player in the game (the original would hang).
-            return false;
-        }
     }
+    false
 }
 
 fn see_sound(w: &mut World, actor: u32) {
@@ -410,7 +430,11 @@ fn see_sound(w: &mut World, actor: u32) {
     }
 }
 
-fn a_look(w: &mut World, actor: u32) {
+fn a_look(w: &mut World, actor: u32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     w.mo_mut(actor).threshold = 0;
     let sec = mobj_sector(w, actor);
     let targ = w.sector(sec).soundtarget;
@@ -430,13 +454,17 @@ fn a_look(w: &mut World, actor: u32) {
     }
     see_sound(w, actor);
     let st = info_of(w, actor).seestate;
-    set_state(w, actor, st);
+    set_state(w, actor, st, depth);
 }
 
 // ---------------------------------------------------------------------------------------------
 // Chasing (spec 06 §5).
 
-fn a_chase(w: &mut World, actor: u32) {
+fn a_chase(w: &mut World, actor: u32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     {
         let m = w.mo_mut(actor);
         if m.reactiontime != 0 {
@@ -470,13 +498,13 @@ fn a_chase(w: &mut World, actor: u32) {
             return;
         }
         let st = info_of(w, actor).spawnstate;
-        set_state(w, actor, st);
+        set_state(w, actor, st, depth);
         return;
     }
     if (w.mo(actor).flags & MF_JUSTATTACKED) != 0 {
         w.mo_mut(actor).flags &= !MF_JUSTATTACKED;
         if !fast(w) {
-            p_new_chase_dir(w, actor);
+            p_new_chase_dir(w, actor, depth);
         }
         return;
     }
@@ -485,12 +513,12 @@ fn a_chase(w: &mut World, actor: u32) {
         if info.attacksound != 0 {
             snd(w, actor, sfx_of(info.attacksound));
         }
-        set_state(w, actor, info.meleestate);
+        set_state(w, actor, info.meleestate, depth);
         return;
     }
     if info.missilestate != 0 {
         if (fast(w) || w.mo(actor).movecount == 0) && p_check_missile_range(w, actor) {
-            set_state(w, actor, info.missilestate);
+            set_state(w, actor, info.missilestate, depth);
             w.mo_mut(actor).flags |= MF_JUSTATTACKED;
             return;
         }
@@ -503,8 +531,8 @@ fn a_chase(w: &mut World, actor: u32) {
     }
     let mc = w.mo(actor).movecount.wrapping_sub(1);
     w.mo_mut(actor).movecount = mc;
-    if mc < 0 || !p_move(w, actor) {
-        p_new_chase_dir(w, actor);
+    if mc < 0 || !p_move(w, actor, depth) {
+        p_new_chase_dir(w, actor, depth);
     }
     if info.activesound != 0 && w.p_random() < 3 {
         snd(w, actor, sfx_of(info.activesound));
@@ -529,13 +557,21 @@ fn a_face_target(w: &mut World, actor: u32) {
     }
 }
 
-fn bullet(w: &mut World, actor: u32, bangle: u32, slope: i32) {
+fn bullet(w: &mut World, actor: u32, bangle: u32, slope: i32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     let angle = bangle.wrapping_add(spread(w, 20));
     let damage = roll(w, 5, 3);
-    p_line_attack(w, actor, angle, MISSILERANGE, slope, damage);
+    p_line_attack(w, actor, angle, MISSILERANGE, slope, damage, depth);
 }
 
-fn a_pos_attack(w: &mut World, actor: u32) {
+fn a_pos_attack(w: &mut World, actor: u32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     if target(w, actor) == NONE {
         return;
     }
@@ -543,10 +579,14 @@ fn a_pos_attack(w: &mut World, actor: u32) {
     let angle = w.mo(actor).angle;
     let slope = p_aim_line_attack(w, actor, angle, MISSILERANGE);
     snd(w, actor, SFX_PISTOL);
-    bullet(w, actor, angle, slope);
+    bullet(w, actor, angle, slope, depth);
 }
 
-fn a_spos_attack(w: &mut World, actor: u32) {
+fn a_spos_attack(w: &mut World, actor: u32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     if target(w, actor) == NONE {
         return;
     }
@@ -554,14 +594,16 @@ fn a_spos_attack(w: &mut World, actor: u32) {
     a_face_target(w, actor);
     let bangle = w.mo(actor).angle;
     let slope = p_aim_line_attack(w, actor, bangle, MISSILERANGE);
-    let mut i = 0;
-    while i < 3 {
-        bullet(w, actor, bangle, slope);
-        i += 1;
+    for _i in 0..3u8 {
+        bullet(w, actor, bangle, slope, depth);
     }
 }
 
-fn a_cpos_attack(w: &mut World, actor: u32) {
+fn a_cpos_attack(w: &mut World, actor: u32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     if target(w, actor) == NONE {
         return;
     }
@@ -569,10 +611,14 @@ fn a_cpos_attack(w: &mut World, actor: u32) {
     a_face_target(w, actor);
     let bangle = w.mo(actor).angle;
     let slope = p_aim_line_attack(w, actor, bangle, MISSILERANGE);
-    bullet(w, actor, bangle, slope);
+    bullet(w, actor, bangle, slope, depth);
 }
 
-fn a_refire(w: &mut World, actor: u32, chance: i32) {
+fn a_refire(w: &mut World, actor: u32, chance: i32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     a_face_target(w, actor);
     if w.p_random() < chance {
         return;
@@ -580,26 +626,38 @@ fn a_refire(w: &mut World, actor: u32, chance: i32) {
     let t = target(w, actor);
     if t == NONE || w.mo(t).health <= 0 || !p_check_sight(w, actor, t) {
         let st = info_of(w, actor).seestate;
-        set_state(w, actor, st);
+        set_state(w, actor, st, depth);
     }
 }
 
-fn a_bspi_attack(w: &mut World, actor: u32) {
+fn a_bspi_attack(w: &mut World, actor: u32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     let t = target(w, actor);
     if t == NONE {
         return;
     }
     a_face_target(w, actor);
-    p_spawn_missile(w, actor, t, MT_ARACHNOTRON_SHOT);
+    p_spawn_missile(w, actor, t, MT_ARACHNOTRON_SHOT, depth);
 }
 
-fn melee_hit(w: &mut World, actor: u32, sides: i32, mult: i32) {
+fn melee_hit(w: &mut World, actor: u32, sides: i32, mult: i32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     let damage = roll(w, sides, mult);
     let t = target(w, actor);
-    p_damage_mobj(w, t, actor, actor, damage);
+    p_damage_mobj(w, t, actor, actor, damage, depth);
 }
 
-fn a_troop_attack(w: &mut World, actor: u32) {
+fn a_troop_attack(w: &mut World, actor: u32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     let t = target(w, actor);
     if t == NONE {
         return;
@@ -607,64 +665,84 @@ fn a_troop_attack(w: &mut World, actor: u32) {
     a_face_target(w, actor);
     if p_check_melee_range(w, actor) {
         snd(w, actor, SFX_CLAW);
-        melee_hit(w, actor, 8, 3);
+        melee_hit(w, actor, 8, 3, depth);
         return;
     }
-    p_spawn_missile(w, actor, t, MT_IMP_SHOT);
+    p_spawn_missile(w, actor, t, MT_IMP_SHOT, depth);
 }
 
-fn a_sarg_attack(w: &mut World, actor: u32) {
+fn a_sarg_attack(w: &mut World, actor: u32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     if target(w, actor) == NONE {
         return;
     }
     a_face_target(w, actor);
     if !is_old(w) {
         if p_check_melee_range(w, actor) {
-            melee_hit(w, actor, 10, 4);
+            melee_hit(w, actor, 10, 4, depth);
         }
     } else {
         let damage = roll(w, 10, 4);
         let an = w.mo(actor).angle;
-        p_line_attack(w, actor, an, MELEERANGE, 0, damage);
+        p_line_attack(w, actor, an, MELEERANGE, 0, damage, depth);
     }
 }
 
-fn a_head_attack(w: &mut World, actor: u32) {
+fn a_head_attack(w: &mut World, actor: u32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     let t = target(w, actor);
     if t == NONE {
         return;
     }
     a_face_target(w, actor);
     if p_check_melee_range(w, actor) {
-        melee_hit(w, actor, 6, 10);
+        melee_hit(w, actor, 6, 10, depth);
         return;
     }
-    p_spawn_missile(w, actor, t, MT_CACODEMON_SHOT);
+    p_spawn_missile(w, actor, t, MT_CACODEMON_SHOT, depth);
 }
 
-fn a_cyber_attack(w: &mut World, actor: u32) {
+fn a_cyber_attack(w: &mut World, actor: u32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     let t = target(w, actor);
     if t == NONE {
         return;
     }
     a_face_target(w, actor);
-    p_spawn_missile(w, actor, t, MT_ROCKET);
+    p_spawn_missile(w, actor, t, MT_ROCKET, depth);
 }
 
-fn a_bruis_attack(w: &mut World, actor: u32) {
+fn a_bruis_attack(w: &mut World, actor: u32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     let t = target(w, actor);
     if t == NONE {
         return;
     }
     if p_check_melee_range(w, actor) {
         snd(w, actor, SFX_CLAW);
-        melee_hit(w, actor, 8, 10);
+        melee_hit(w, actor, 8, 10, depth);
         return;
     }
-    p_spawn_missile(w, actor, t, MT_BARON_SHOT);
+    p_spawn_missile(w, actor, t, MT_BARON_SHOT, depth);
 }
 
-fn a_skel_missile(w: &mut World, actor: u32) {
+fn a_skel_missile(w: &mut World, actor: u32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     let t = target(w, actor);
     if t == NONE {
         return;
@@ -674,7 +752,7 @@ fn a_skel_missile(w: &mut World, actor: u32) {
         let m = w.mo_mut(actor);
         m.z = m.z.wrapping_add(16 * FRACUNIT);
     }
-    let mo = p_spawn_missile(w, actor, t, MT_REVENANT_MISSILE);
+    let mo = p_spawn_missile(w, actor, t, MT_REVENANT_MISSILE, depth);
     {
         let m = w.mo_mut(actor);
         m.z = m.z.wrapping_sub(16 * FRACUNIT);
@@ -688,7 +766,11 @@ fn a_skel_missile(w: &mut World, actor: u32) {
     m.tracer = t;
 }
 
-fn a_tracer(w: &mut World, actor: u32) {
+fn a_tracer(w: &mut World, actor: u32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     if (w.gametic & 3) != 0 {
         return;
     }
@@ -696,7 +778,7 @@ fn a_tracer(w: &mut World, actor: u32) {
         let m = w.mo(actor);
         (m.x, m.y, m.z, m.momx, m.momy)
     };
-    p_spawn_puff(w, x, y, z);
+    p_spawn_puff(w, x, y, z, depth);
     let th = p_spawn_mobj(w, x.wrapping_sub(momx), y.wrapping_sub(momy), z, MT_SMOKE);
     if th != NONE {
         w.mo_mut(th).momz = FRACUNIT;
@@ -754,7 +836,11 @@ fn a_skel_whoosh(w: &mut World, actor: u32) {
     snd(w, actor, SFX_SKESWG);
 }
 
-fn a_skel_fist(w: &mut World, actor: u32) {
+fn a_skel_fist(w: &mut World, actor: u32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     if target(w, actor) == NONE {
         return;
     }
@@ -763,7 +849,7 @@ fn a_skel_fist(w: &mut World, actor: u32) {
         let damage = roll(w, 10, 6);
         snd(w, actor, SFX_SKEPCH);
         let t = target(w, actor);
-        p_damage_mobj(w, t, actor, actor, damage);
+        p_damage_mobj(w, t, actor, actor, damage, depth);
     }
 }
 
@@ -786,32 +872,40 @@ fn turn_shot(w: &mut World, mo: u32, turn: u32) {
     set_mom_from_angle(w, mo);
 }
 
-fn a_fat_attack(w: &mut World, actor: u32, volley: i32) {
+fn a_fat_attack(w: &mut World, actor: u32, volley: i32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     a_face_target(w, actor);
     let t = target(w, actor);
     if volley == 1 {
         let m = w.mo_mut(actor);
         m.angle = m.angle.wrapping_add(FATSPREAD);
-        p_spawn_missile(w, actor, t, MT_MANCUBUS_SHOT);
-        let mo = p_spawn_missile(w, actor, t, MT_MANCUBUS_SHOT);
+        p_spawn_missile(w, actor, t, MT_MANCUBUS_SHOT, depth);
+        let mo = p_spawn_missile(w, actor, t, MT_MANCUBUS_SHOT, depth);
         turn_shot(w, mo, FATSPREAD);
     } else if volley == 2 {
         let m = w.mo_mut(actor);
         m.angle = m.angle.wrapping_sub(FATSPREAD);
-        p_spawn_missile(w, actor, t, MT_MANCUBUS_SHOT);
-        let mo = p_spawn_missile(w, actor, t, MT_MANCUBUS_SHOT);
+        p_spawn_missile(w, actor, t, MT_MANCUBUS_SHOT, depth);
+        let mo = p_spawn_missile(w, actor, t, MT_MANCUBUS_SHOT, depth);
         turn_shot(w, mo, 0u32.wrapping_sub(FATSPREAD.wrapping_mul(2)));
     } else {
-        let mo = p_spawn_missile(w, actor, t, MT_MANCUBUS_SHOT);
+        let mo = p_spawn_missile(w, actor, t, MT_MANCUBUS_SHOT, depth);
         turn_shot(w, mo, 0u32.wrapping_sub(FATSPREAD / 2));
-        let mo2 = p_spawn_missile(w, actor, t, MT_MANCUBUS_SHOT);
+        let mo2 = p_spawn_missile(w, actor, t, MT_MANCUBUS_SHOT, depth);
         turn_shot(w, mo2, FATSPREAD / 2);
     }
 }
 
 // ---- Arch-vile (§6.6).
 
-fn pit_vile_check(w: &mut World, thing: u32) -> bool {
+pub fn pit_vile_check(w: &mut World, thing: u32, depth: u32) -> bool {
+    if depth == 0 {
+        return true;
+    }
+    let depth = depth - 1;
     let m = w.mo(thing).clone();
     if (m.flags & MF_CORPSE) == 0 {
         return true;
@@ -834,7 +928,7 @@ fn pit_vile_check(w: &mut World, thing: u32) -> bool {
         c.momy = 0;
         c.height = c.height.wrapping_shl(2);
     }
-    let check = p_check_position(w, thing, m.x, m.y);
+    let check = p_check_position(w, thing, m.x, m.y, depth);
     {
         let c = w.mo_mut(thing);
         c.height = c.height >> 2;
@@ -842,7 +936,11 @@ fn pit_vile_check(w: &mut World, thing: u32) -> bool {
     !check
 }
 
-fn a_vile_chase(w: &mut World, actor: u32) {
+fn a_vile_chase(w: &mut World, actor: u32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     let dir = w.mo(actor).movedir;
     if dir != DI_NODIR && dir >= 0 && dir < 8 {
         let d = dir.cast_unsigned() as usize;
@@ -853,32 +951,32 @@ fn a_vile_chase(w: &mut World, actor: u32) {
         let xh = w.vile_tryx.wrapping_sub(w.bmaporgx).wrapping_add(MAXRADIUS * 2) >> MAPBLOCKSHIFT;
         let yl = w.vile_tryy.wrapping_sub(w.bmaporgy).wrapping_sub(MAXRADIUS * 2) >> MAPBLOCKSHIFT;
         let yh = w.vile_tryy.wrapping_sub(w.bmaporgy).wrapping_add(MAXRADIUS * 2) >> MAPBLOCKSHIFT;
-        let mut bx = xl;
-        while bx <= xh {
-            let mut by = yl;
-            while by <= yh {
-                if !crate::maputl::p_block_things_iterator(w, bx, by, pit_vile_check) {
+        for bx in xl..=xh {
+            for by in yl..=yh {
+                if !crate::maputl::p_block_things_iterator(w, bx, by, crate::maputl::ThingFn::VileCheck, depth) {
                     let corpse = w.vile_corpsehit;
-                    raise_corpse(w, actor, corpse);
+                    raise_corpse(w, actor, corpse, depth);
                     return;
                 }
-                by = by.wrapping_add(1);
             }
-            bx = bx.wrapping_add(1);
         }
     }
-    a_chase(w, actor);
+    a_chase(w, actor, depth);
 }
 
-fn raise_corpse(w: &mut World, actor: u32, corpse: u32) {
+fn raise_corpse(w: &mut World, actor: u32, corpse: u32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     let temp = target(w, actor);
     w.mo_mut(actor).target = corpse;
     a_face_target(w, actor);
     w.mo_mut(actor).target = temp;
-    p_set_mobj_state(w, actor, info::states::S_ARCH_VILE_HEAL_1);
+    p_set_mobj_state(w, actor, info::states::S_ARCH_VILE_HEAL_1, depth);
     snd(w, corpse, SFX_SLOP);
     let info = info_of(w, corpse);
-    set_state(w, corpse, info.raisestate);
+    set_state(w, corpse, info.raisestate, depth);
     let c = w.mo_mut(corpse);
     c.height = c.height.wrapping_shl(2);
     c.flags = info.flags;
@@ -930,7 +1028,11 @@ fn a_vile_target(w: &mut World, actor: u32) {
     a_fire(w, fog);
 }
 
-fn a_vile_attack(w: &mut World, actor: u32) {
+fn a_vile_attack(w: &mut World, actor: u32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     let t = target(w, actor);
     if t == NONE {
         return;
@@ -940,7 +1042,7 @@ fn a_vile_attack(w: &mut World, actor: u32) {
         return;
     }
     snd(w, actor, SFX_BAREXP);
-    p_damage_mobj(w, t, actor, actor, 20);
+    p_damage_mobj(w, t, actor, actor, 20, depth);
     let mass = info_of(w, t).mass;
     if mass != 0 {
         w.mo_mut(t).momz = (1000 * FRACUNIT).wrapping_div(mass);
@@ -956,7 +1058,7 @@ fn a_vile_attack(w: &mut World, actor: u32) {
         f.x = tx.wrapping_sub(fixed::fixed_mul(24 * FRACUNIT, cos_angle(an)));
         f.y = ty.wrapping_sub(fixed::fixed_mul(24 * FRACUNIT, sin_angle(an)));
     }
-    p_radius_attack(w, fire, actor, 70);
+    p_radius_attack(w, fire, actor, 70, depth);
 }
 
 // ---- Lost soul and pain elemental (§6.7, §6.8).
@@ -985,16 +1087,18 @@ fn a_skull_attack(w: &mut World, actor: u32) {
     w.mo_mut(actor).momz = mid.wrapping_sub(z).wrapping_div(dist);
 }
 
-fn a_pain_shoot_skull(w: &mut World, actor: u32, angle: u32) {
+fn a_pain_shoot_skull(w: &mut World, actor: u32, angle: u32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     let mut count: i32 = 0;
-    let mut k: usize = 0;
-    while k < w.thinkers.len() {
-        if let Thinker::Mobj(m) = w.thinkers[k] {
+    for &t in &w.thinkers {
+        if let Thinker::Mobj(m) = t {
             if !w.mo(m).removed && w.mo(m).kind == MT_LOST_SOUL {
                 count = count.wrapping_add(1);
             }
         }
-        k += 1;
     }
     if count > 20 {
         return;
@@ -1009,8 +1113,8 @@ fn a_pain_shoot_skull(w: &mut World, actor: u32, angle: u32) {
         return;
     }
     let (nx, ny) = (w.mo(newmobj).x, w.mo(newmobj).y);
-    if !p_try_move(w, newmobj, nx, ny) {
-        p_damage_mobj(w, newmobj, actor, actor, 10000);
+    if !p_try_move(w, newmobj, nx, ny, depth) {
+        p_damage_mobj(w, newmobj, actor, actor, 10000, depth);
         return;
     }
     let t = target(w, actor);
@@ -1018,21 +1122,29 @@ fn a_pain_shoot_skull(w: &mut World, actor: u32, angle: u32) {
     a_skull_attack(w, newmobj);
 }
 
-fn a_pain_attack(w: &mut World, actor: u32) {
+fn a_pain_attack(w: &mut World, actor: u32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     if target(w, actor) == NONE {
         return;
     }
     a_face_target(w, actor);
     let an = w.mo(actor).angle;
-    a_pain_shoot_skull(w, actor, an);
+    a_pain_shoot_skull(w, actor, an, depth);
 }
 
-fn a_pain_die(w: &mut World, actor: u32) {
+fn a_pain_die(w: &mut World, actor: u32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     a_fall(w, actor);
     let an = w.mo(actor).angle;
-    a_pain_shoot_skull(w, actor, an.wrapping_add(ANG90));
-    a_pain_shoot_skull(w, actor, an.wrapping_add(ANG180));
-    a_pain_shoot_skull(w, actor, an.wrapping_add(ANG270));
+    a_pain_shoot_skull(w, actor, an.wrapping_add(ANG90), depth);
+    a_pain_shoot_skull(w, actor, an.wrapping_add(ANG180), depth);
+    a_pain_shoot_skull(w, actor, an.wrapping_add(ANG270), depth);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1073,9 +1185,13 @@ fn a_fall(w: &mut World, actor: u32) {
     w.mo_mut(actor).flags &= !MF_SOLID;
 }
 
-fn a_explode(w: &mut World, actor: u32) {
+fn a_explode(w: &mut World, actor: u32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     let t = target(w, actor);
-    p_radius_attack(w, actor, t, 128);
+    p_radius_attack(w, actor, t, 128, depth);
 }
 
 fn a_player_scream(w: &mut World, actor: u32) {
@@ -1086,14 +1202,12 @@ fn a_player_scream(w: &mut World, actor: u32) {
 /// Does another object of the same type as `mo` still have health?
 fn other_alive(w: &World, mo: u32) -> bool {
     let kind = w.mo(mo).kind;
-    let mut k: usize = 0;
-    while k < w.thinkers.len() {
-        if let Thinker::Mobj(m) = w.thinkers[k] {
+    for &t in &w.thinkers {
+        if let Thinker::Mobj(m) = t {
             if m != mo && !w.mo(m).removed && w.mo(m).kind == kind && w.mo(m).health > 0 {
                 return true;
             }
         }
-        k += 1;
     }
     false
 }
@@ -1130,12 +1244,10 @@ fn a_boss_death(w: &mut World, mo: u32) {
         }
     }
     let mut alive = false;
-    let mut i: usize = 0;
-    while i < MAXPLAYERS {
+    for i in 0..MAXPLAYERS {
         if w.playeringame[i] && w.players[i].health > 0 {
             alive = true;
         }
-        i += 1;
     }
     if !alive {
         return;
@@ -1184,19 +1296,23 @@ fn a_keen_die(w: &mut World, mo: u32) {
 fn a_brain_awake(w: &mut World, _mo: u32) {
     w.braintargets = Vec::new();
     w.braintargeton = 0;
-    let mut k: usize = 0;
-    while k < w.thinkers.len() {
-        if let Thinker::Mobj(m) = w.thinkers[k] {
+    let n = w.thinkers.len();
+    for k in 0..n {
+        if let Some(Thinker::Mobj(m)) = w.thinkers.get(k) {
+            let m = *m;
             if !w.mo(m).removed && w.mo(m).kind == MT_CUBE_TARGET {
                 w.braintargets.push(m);
             }
         }
-        k += 1;
     }
     start_sound(w, SoundOrigin::None, SFX_BOSSIT);
 }
 
-fn brain_explosion(w: &mut World, x: i32, y: i32) {
+fn brain_explosion(w: &mut World, x: i32, y: i32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     let z = w.p_random().wrapping_mul(2 * FRACUNIT).wrapping_add(128);
     let th = p_spawn_mobj(w, x, y, z, MT_ROCKET);
     if th == NONE {
@@ -1204,7 +1320,7 @@ fn brain_explosion(w: &mut World, x: i32, y: i32) {
     }
     let mz = w.p_random().wrapping_mul(512);
     w.mo_mut(th).momz = mz;
-    p_set_mobj_state(w, th, info::states::S_ICON_EXPLOSION_1);
+    p_set_mobj_state(w, th, info::states::S_ICON_EXPLOSION_1, depth);
     let r = w.p_random() & 7;
     let m = w.mo_mut(th);
     m.tics = m.tics.wrapping_sub(r);
@@ -1213,26 +1329,36 @@ fn brain_explosion(w: &mut World, x: i32, y: i32) {
     }
 }
 
-fn a_brain_scream(w: &mut World, mo: u32) {
+fn a_brain_scream(w: &mut World, mo: u32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     let (mx, my) = (w.mo(mo).x, w.mo(mo).y);
     let y = my.wrapping_sub(320 * FRACUNIT);
-    let mut k: i32 = 0;
-    while k < 65 {
-        let x = mx.wrapping_sub(196 * FRACUNIT).wrapping_add(k.wrapping_mul(8 * FRACUNIT));
-        brain_explosion(w, x, y);
-        k += 1;
+    for k in 0..65u8 {
+        let x = mx.wrapping_sub(196 * FRACUNIT).wrapping_add((k as i32).wrapping_mul(8 * FRACUNIT));
+        brain_explosion(w, x, y, depth);
     }
     start_sound(w, SoundOrigin::None, SFX_BOSDTH);
 }
 
-fn a_brain_explode(w: &mut World, mo: u32) {
+fn a_brain_explode(w: &mut World, mo: u32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     let d = spread(w, 11);
     let x = w.mo(mo).x.wrapping_add(d.cast_signed());
     let y = w.mo(mo).y;
-    brain_explosion(w, x, y);
+    brain_explosion(w, x, y, depth);
 }
 
-fn a_brain_spit(w: &mut World, mo: u32) {
+fn a_brain_spit(w: &mut World, mo: u32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     // Without target spots the spitter does nothing at all, not even the flip (spec 06 §8, 13 #24;
     // the original crashes after the flip, so no recording can tell).
     let n = w.braintargets.len();
@@ -1249,7 +1375,7 @@ fn a_brain_spit(w: &mut World, mo: u32) {
         None => w.braintargets[0],
     };
     w.braintargeton = idx32(slot.wrapping_add(1) % n).cast_signed();
-    let newmobj = p_spawn_missile(w, mo, targ, MT_SPAWN_CUBE);
+    let newmobj = p_spawn_missile(w, mo, targ, MT_SPAWN_CUBE, depth);
     if newmobj != NONE {
         w.mo_mut(newmobj).target = targ;
         let dy = w.mo(targ).y.wrapping_sub(w.mo(mo).y);
@@ -1262,7 +1388,11 @@ fn a_brain_spit(w: &mut World, mo: u32) {
     start_sound(w, SoundOrigin::None, SFX_BOSPIT);
 }
 
-fn a_spawn_fly(w: &mut World, mo: u32) {
+fn a_spawn_fly(w: &mut World, mo: u32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     let rt = w.mo(mo).reactiontime.wrapping_sub(1);
     w.mo_mut(mo).reactiontime = rt;
     if rt != 0 {
@@ -1300,10 +1430,10 @@ fn a_spawn_fly(w: &mut World, mo: u32) {
     if newmobj != NONE {
         if p_look_for_players(w, newmobj, true) {
             let st = info_of(w, newmobj).seestate;
-            set_state(w, newmobj, st);
+            set_state(w, newmobj, st, depth);
         }
         let (nx, ny) = (w.mo(newmobj).x, w.mo(newmobj).y);
-        p_teleport_move(w, newmobj, nx, ny);
+        p_teleport_move(w, newmobj, nx, ny, depth);
     }
     p_remove_mobj(w, mo);
 }
@@ -1313,46 +1443,50 @@ fn a_spawn_fly(w: &mut World, mo: u32) {
 
 /// Runs the action of an object's state (every action that appears in object states, chapter 06 §12,
 /// 07 §10, 04). Called by p_set_mobj_state.
-pub fn mobj_action(w: &mut World, mo: u32, action: Action) {
+pub fn mobj_action(w: &mut World, mo: u32, action: Action, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     match action {
-        Action::LookForATarget => a_look(w, mo),
-        Action::Chase => a_chase(w, mo),
+        Action::LookForATarget => a_look(w, mo, depth),
+        Action::Chase => a_chase(w, mo, depth),
         Action::ChaseWithHoofStep => {
             snd(w, mo, SFX_HOOF);
-            a_chase(w, mo);
+            a_chase(w, mo, depth);
         }
         Action::ChaseWithMetalStep => {
             snd(w, mo, SFX_METAL);
-            a_chase(w, mo);
+            a_chase(w, mo, depth);
         }
         Action::ChaseWithArachnotronStep => {
             snd(w, mo, SFX_BSPWLK);
-            a_chase(w, mo);
+            a_chase(w, mo, depth);
         }
         Action::FaceTarget => a_face_target(w, mo),
-        Action::ZombiemanShot => a_pos_attack(w, mo),
-        Action::ShotgunGuyShot => a_spos_attack(w, mo),
-        Action::ChaingunnerShot => a_cpos_attack(w, mo),
-        Action::ChaingunnerKeepsFiring => a_refire(w, mo, 40),
-        Action::MastermindKeepsFiring => a_refire(w, mo, 10),
-        Action::ImpAttack => a_troop_attack(w, mo),
-        Action::DemonBite => a_sarg_attack(w, mo),
-        Action::CacodemonAttack => a_head_attack(w, mo),
-        Action::BaronAttack => a_bruis_attack(w, mo),
-        Action::CyberdemonRocket => a_cyber_attack(w, mo),
-        Action::ArachnotronShot => a_bspi_attack(w, mo),
+        Action::ZombiemanShot => a_pos_attack(w, mo, depth),
+        Action::ShotgunGuyShot => a_spos_attack(w, mo, depth),
+        Action::ChaingunnerShot => a_cpos_attack(w, mo, depth),
+        Action::ChaingunnerKeepsFiring => a_refire(w, mo, 40, depth),
+        Action::MastermindKeepsFiring => a_refire(w, mo, 10, depth),
+        Action::ImpAttack => a_troop_attack(w, mo, depth),
+        Action::DemonBite => a_sarg_attack(w, mo, depth),
+        Action::CacodemonAttack => a_head_attack(w, mo, depth),
+        Action::BaronAttack => a_bruis_attack(w, mo, depth),
+        Action::CyberdemonRocket => a_cyber_attack(w, mo, depth),
+        Action::ArachnotronShot => a_bspi_attack(w, mo, depth),
         Action::RevenantSwing => a_skel_whoosh(w, mo),
-        Action::RevenantPunch => a_skel_fist(w, mo),
-        Action::RevenantLaunch => a_skel_missile(w, mo),
-        Action::Homing => a_tracer(w, mo),
+        Action::RevenantPunch => a_skel_fist(w, mo, depth),
+        Action::RevenantLaunch => a_skel_missile(w, mo, depth),
+        Action::Homing => a_tracer(w, mo, depth),
         Action::MancubusReady => a_fat_raise(w, mo),
-        Action::MancubusVolley1 => a_fat_attack(w, mo, 1),
-        Action::MancubusVolley2 => a_fat_attack(w, mo, 2),
-        Action::MancubusVolley3 => a_fat_attack(w, mo, 3),
-        Action::ArchVileChase => a_vile_chase(w, mo),
+        Action::MancubusVolley1 => a_fat_attack(w, mo, 1, depth),
+        Action::MancubusVolley2 => a_fat_attack(w, mo, 2, depth),
+        Action::MancubusVolley3 => a_fat_attack(w, mo, 3, depth),
+        Action::ArchVileChase => a_vile_chase(w, mo, depth),
         Action::ArchVileStart => snd(w, mo, SFX_VILATK),
         Action::ArchVileMark => a_vile_target(w, mo),
-        Action::ArchVileBlast => a_vile_attack(w, mo),
+        Action::ArchVileBlast => a_vile_attack(w, mo, depth),
         Action::FireFollows => a_fire(w, mo),
         Action::FireFollowsWithCrackle => {
             snd(w, mo, SFX_FLAME);
@@ -1363,28 +1497,28 @@ pub fn mobj_action(w: &mut World, mo: u32, action: Action) {
             a_fire(w, mo);
         }
         Action::LostSoulCharge => a_skull_attack(w, mo),
-        Action::PainElementalAttack => a_pain_attack(w, mo),
-        Action::PainElementalDeath => a_pain_die(w, mo),
+        Action::PainElementalAttack => a_pain_attack(w, mo, depth),
+        Action::PainElementalDeath => a_pain_die(w, mo, depth),
         Action::PainSound => a_pain(w, mo),
         Action::BecomePassable => a_fall(w, mo),
         Action::DeathCry => a_scream(w, mo),
         Action::GibSound => a_xscream(w, mo),
         Action::PlayerDeathCry => a_player_scream(w, mo),
-        Action::Explode => a_explode(w, mo),
+        Action::Explode => a_explode(w, mo, depth),
         Action::LastBoss => a_boss_death(w, mo),
         Action::LastKeen => a_keen_die(w, mo),
         Action::IconWakes => a_brain_awake(w, mo),
         Action::IconPain => start_sound(w, SoundOrigin::None, SFX_BOSPN),
-        Action::IconDeathExplosions => a_brain_scream(w, mo),
+        Action::IconDeathExplosions => a_brain_scream(w, mo, depth),
         Action::IconEndsLevel => crate::spec::g_exit_level(w),
-        Action::IconExplosionAgain => a_brain_explode(w, mo),
-        Action::SpitCube => a_brain_spit(w, mo),
-        Action::CubeFlies => a_spawn_fly(w, mo),
+        Action::IconExplosionAgain => a_brain_explode(w, mo, depth),
+        Action::SpitCube => a_brain_spit(w, mo, depth),
+        Action::CubeFlies => a_spawn_fly(w, mo, depth),
         Action::CubeFliesWithSound => {
             snd(w, mo, SFX_BOSCUB);
-            a_spawn_fly(w, mo);
+            a_spawn_fly(w, mo, depth);
         }
-        Action::BFGRays => crate::pspr::a_bfg_spray(w, mo),
+        Action::BFGRays => crate::pspr::a_bfg_spray(w, mo, depth),
         // Weapon picture actions (chapter 07) do nothing on an object.
         _ => {}
     }

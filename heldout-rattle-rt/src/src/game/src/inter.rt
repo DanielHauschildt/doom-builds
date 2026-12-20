@@ -6,6 +6,13 @@ use fixed::{cos_angle, fixed_mul, point_to_angle2, sin_angle, ANG180, FRACUNIT};
 use info::sounds::{SFX_GETPOW, SFX_ITEMUP, SFX_WPNUP};
 use info::sprites::*;
 use info::texts::*;
+ghost {
+    from Rattle.game.specs.Items use
+        ammo_amount, ammo_given, ammo_refused, armor_bonus, armor_given, armor_refused, backpack_given, bonus_health,
+        bullet_damage, damage_rest, fist_damage, health_given, missile_damage, roll, saw_damage, flashed_and_owned, net_weapon_given, owns, weapon_ammo_step, weapon_ammo_success, plus, weapon_ammo_in, weapon_given, weapon_success, weapon_taken, health_refused, mega_health, next_weapon_for_ammo, player_hurt, push_strength
+};
+ghost { from native.List use get_elem?, get_or, length, set };
+ghost { from RattleIntegers.Integer use eqb_ℤ, magnitude };
 use info::things::{MT_ARCH_VILE, MT_CHAINGUNNER, MT_CHAINGUN_PICKUP, MT_CLIP, MT_LOST_SOUL, MT_SHOTGUN_GUY, MT_SHOTGUN_PICKUP, MT_SS_SOLDIER, MT_ZOMBIEMAN};
 
 /// One load of each ammo (spec 07 §0.2).
@@ -22,7 +29,9 @@ fn ammo_index(ammo: i32) -> Option<usize> {
     None
 }
 
-fn weapon_ammo(w: &World, weapon: usize) -> i32 {
+fn weapon_ammo(w: &World, weapon: usize) -> i32
+    ensures { result ≡ weapon_ammo_in w.now.tables.weaponinfo weapon }
+{
     match w.tables.weaponinfo.get(weapon) {
         Some(wi) => wi.ammo,
         None => AM_NOAMMO as i32,
@@ -30,111 +39,294 @@ fn weapon_ammo(w: &World, weapon: usize) -> i32 {
 }
 
 /// Gives `num` loads of ammo, 0 for half a load (spec 07 §4.1). True on success.
-pub fn p_give_ammo(w: &mut World, p: usize, ammo: i32, num: i32) -> bool {
+pub fn p_give_ammo(w: &mut World, p: usize, ammo: i32, num: i32) -> bool
+    ensures none { ammo ≡ pos 5 → result ≡ false × w.new ≡ w.old }
+    ensures bad { ammo ≢ pos 5 → (ammo <ℤ pos 0 ⊎ pos 4 ≤ℤ ammo) → result ≡ false }
+    ensures given {
+        (a : ℕ) (pl : types.world-Player) → ammo ≡ pos a → a < 4 → get_elem? w.old.players p ≡ Some pl
+          → result ≡ not (ammo_refused pl a)
+            × get_elem? w.new.players p ≡ Some (cond result (ammo_given pl a num w.old.gameskill) pl)
+    }
+{
     if ammo == AM_NOAMMO as i32 {
         return false;
     }
     if ammo < 0 || ammo >= NUMAMMO as i32 {
-        panic!("P_GiveAmmo: bad type");
+        w.fatal = Some(String::from("P_GiveAmmo: bad type"));
+        return false;
     }
     let a = ammo as usize;
     let skill = w.gameskill;
-    let pl = w.player_mut(p);
-    if pl.ammo[a] == pl.maxammo[a] {
-        return false;
+    match w.players.get_mut(p) {
+        Some(pl) => give_ammo_to(pl, a, num, skill),
+        None => {
+            w.fatal = Some(String::from("bad player number"));
+            give_ammo_to(&mut w.spare_player, a, num, skill)
+        }
     }
+}
+
+/// Spec 07 §4.1 steps 1 and 2: the amount of `num` loads (0: half a load) of ammo `a` (0..3).
+fn ammo_amount_of(a: usize, num: i32, skill: i32) -> i32
+    requires { a < 4 }
+    ensures { result ≡ ammo_amount a num skill }
+{
     let mut n = if num != 0 { num.wrapping_mul(CLIPAMMO[a]) } else { CLIPAMMO[a] / 2 };
     if skill == 0 || skill == 4 {
-        n = n.wrapping_shl(1);
+        n = n.wrapping_mul(2);
     }
-    let old = pl.ammo[a];
-    pl.ammo[a] = pl.ammo[a].wrapping_add(n);
-    if pl.ammo[a] > pl.maxammo[a] {
-        pl.ammo[a] = pl.maxammo[a];
-    }
-    if old != 0 {
-        return true;
-    }
+    n
+}
+
+/// Spec 07 §4.1 step 4: the next weapon when the player had none of ammo `a` (0..3).
+fn next_weapon_for_ammo_of(pl: &Player, a: usize) -> usize
+    ensures { result ≡ next_weapon_for_ammo pl.now a }
+{
     let rw = pl.readyweapon;
     if a == AM_CLIP {
         if rw == WP_FIST {
-            pl.pendingweapon = if pl.weaponowned[WP_CHAINGUN] { WP_CHAINGUN } else { WP_PISTOL };
+            return if pl.weaponowned[WP_CHAINGUN] { WP_CHAINGUN } else { WP_PISTOL };
         }
     } else if a == AM_SHELL {
         if (rw == WP_FIST || rw == WP_PISTOL) && pl.weaponowned[WP_SHOTGUN] {
-            pl.pendingweapon = WP_SHOTGUN;
+            return WP_SHOTGUN;
         }
     } else if a == AM_CELL {
         if (rw == WP_FIST || rw == WP_PISTOL) && pl.weaponowned[WP_PLASMA] {
-            pl.pendingweapon = WP_PLASMA;
+            return WP_PLASMA;
         }
-    } else if a == AM_MISL {
+    } else {
         if rw == WP_FIST && pl.weaponowned[WP_MISSILE] {
-            pl.pendingweapon = WP_MISSILE;
+            return WP_MISSILE;
         }
     }
+    pl.pendingweapon
+}
+
+/// Spec 07 §4.1 for one player and ammo `a` (0..3).
+fn give_ammo_to(pl: &mut Player, a: usize, num: i32, skill: i32) -> bool
+    requires { a < 4 }
+    ensures { result ≡ not (ammo_refused pl.old a) }
+    ensures player { pl.new ≡ cond result (ammo_given pl.old a num skill) pl.old }
+{
+    let old = pl.ammo[a];
+    let max = pl.maxammo[a];
+    if old == max {
+        return false;
+    }
+    let mut v = old.wrapping_add(ammo_amount_of(a, num, skill));
+    if v > max {
+        v = max;
+    }
+    let next = if old == 0 { next_weapon_for_ammo_of(pl, a) } else { pl.pendingweapon };
+    pl.ammo[a] = v;
+    pl.pendingweapon = next;
     true
 }
 
 /// Gives a weapon (spec 07 §4.2). True on success.
-pub fn p_give_weapon(w: &mut World, p: usize, weapon: usize, dropped: bool) -> bool {
+pub fn p_give_weapon(w: &mut World, p: usize, weapon: usize, dropped: bool) -> bool
+    ensures placed_net { (w.old.netgame && not (eqb_ℤ w.old.deathmatch (pos 2)) && not dropped) ≡ true → result ≡ false }
+    ensures given {
+        (a : ℕ) (pl : types.world-Player) → weapon < 9
+          → (w.old.netgame && not (eqb_ℤ w.old.deathmatch (pos 2)) && not dropped) ≡ false
+          → weapon_ammo_in w.old.tables.weaponinfo weapon ≡ pos a → (a < 4 ⊎ a ≡ 5)
+          → get_elem? w.old.players p ≡ Some pl
+          → result ≡ weapon_success pl weapon a
+            × get_elem? w.new.players p ≡ Some (weapon_given pl weapon a dropped w.old.gameskill)
+    }
+{
     if weapon >= NUMWEAPONS {
         return false;
     }
     let ammo = weapon_ammo(w, weapon);
     if w.netgame && w.deathmatch != 2 && !dropped {
-        if w.player(p).weaponowned[weapon] {
-            return false;
-        }
-        {
-            let pl = w.player_mut(p);
-            pl.bonuscount = pl.bonuscount.wrapping_add(BONUSADD);
-            pl.weaponowned[weapon] = true;
-        }
-        let loads = if w.deathmatch != 0 { 5 } else { 2 };
-        p_give_ammo(w, p, ammo, loads);
-        w.player_mut(p).pendingweapon = weapon;
-        if p == w.consoleplayer {
+        if give_net_weapon(w, p, weapon, ammo) && p == w.consoleplayer {
             start_sound(w, SoundOrigin::None, SFX_WPNUP);
         }
         return false;
     }
-    let gaveammo = if ammo != AM_NOAMMO as i32 { p_give_ammo(w, p, ammo, if dropped { 1 } else { 2 }) } else { false };
-    let pl = w.player_mut(p);
-    let gaveweapon = if pl.weaponowned[weapon] {
-        false
-    } else {
-        pl.weaponowned[weapon] = true;
-        pl.pendingweapon = weapon;
-        true
-    };
+    let gaveammo = if ammo != AM_NOAMMO as i32 { give_weapon_ammo(w, p, ammo, if dropped { 1 } else { 2 }) } else { false };
+    let gaveweapon = take_weapon_w(w, p, weapon);
     gaveweapon || gaveammo
 }
 
-/// Health (spec 07 §4.3). True on success.
-pub fn p_give_body(w: &mut World, p: usize, num: i32) -> bool {
-    let h = {
-        let pl = w.player_mut(p);
-        if pl.health >= 100 {
-            return false;
+/// Spec 07 §4.2: the ammo of a weapon (§4.1), for ammo 0 to 3 or none (5).
+fn give_weapon_ammo(w: &mut World, p: usize, ammo: i32, loads: i32) -> bool
+    ensures given {
+        (a : ℕ) (pl : types.world-Player) → ammo ≡ pos a → (a < 4 ⊎ a ≡ 5) → get_elem? w.old.players p ≡ Some pl
+          → result ≡ weapon_ammo_success pl a
+            × get_elem? w.new.players p ≡ Some (weapon_ammo_step pl a loads w.old.gameskill)
+    }
+{
+    p_give_ammo(w, p, ammo, loads)
+}
+
+/// `take_weapon` for player `p`.
+fn take_weapon_w(w: &mut World, p: usize, weapon: usize) -> bool
+    requires { weapon < 9 }
+    ensures given {
+        (pl : types.world-Player) → get_elem? w.old.players p ≡ Some pl
+          → result ≡ not (owns pl weapon)
+            × get_elem? w.new.players p ≡ Some (cond result (weapon_taken pl weapon) pl)
+    }
+{
+    match w.players.get_mut(p) {
+        Some(pl) => take_weapon(pl, weapon),
+        None => {
+            w.fatal = Some(String::from("bad player number"));
+            take_weapon(&mut w.spare_player, weapon)
         }
-        pl.health = pl.health.wrapping_add(num);
-        if pl.health > 100 {
-            pl.health = 100;
-        }
-        pl.health
+    }
+}
+
+/// Spec 07 §4.2 step 2: if the player doesn't own the weapon, they now do, and it becomes the
+/// next weapon. True if it was new.
+fn take_weapon(pl: &mut Player, weapon: usize) -> bool
+    requires { weapon < 9 }
+    ensures { result ≡ not (owns pl.old weapon) }
+    ensures player { pl.new ≡ cond result (weapon_taken pl.old weapon) pl.old }
+{
+    if pl.weaponowned[weapon] {
+        return false;
+    }
+    pl.weaponowned[weapon] = true;
+    pl.pendingweapon = weapon;
+    true
+}
+
+/// Spec 07 §4.2, a placed weapon in a network game (not deathmatch 2), up to the sound. True if
+/// the player didn't own it, and then the sound follows.
+fn give_net_weapon(w: &mut World, p: usize, weapon: usize, ammo: i32) -> bool
+    requires { weapon < 9 }
+    ensures given {
+        (a : ℕ) (pl : types.world-Player) → ammo ≡ pos a → (a < 4 ⊎ a ≡ 5) → get_elem? w.old.players p ≡ Some pl
+          → result ≡ not (owns pl weapon)
+            × get_elem? w.new.players p
+              ≡ Some (cond result (net_weapon_given pl weapon a w.old.deathmatch w.old.gameskill) pl)
+    }
+{
+    let owned = match w.players.get(p) {
+        Some(pl) => pl.weaponowned[weapon],
+        None => w.spare_player.weaponowned[weapon],
     };
-    let mo = w.player(p).mo;
-    if mo != NONE {
-        w.mo_mut(mo).health = h;
+    if owned {
+        return false;
+    }
+    flash_and_own_w(w, p, weapon);
+    let loads = if w.deathmatch != 0 { 5 } else { 2 };
+    give_weapon_ammo(w, p, ammo, loads);
+    set_pending_w(w, p, weapon);
+    true
+}
+
+/// `flash_and_own` for player `p`.
+fn flash_and_own_w(w: &mut World, p: usize, weapon: usize)
+    requires { weapon < 9 }
+    ensures given {
+        (pl : types.world-Player) → get_elem? w.old.players p ≡ Some pl
+          → get_elem? w.new.players p ≡ Some (flashed_and_owned pl weapon)
+    }
+    ensures same { w.new.deathmatch ≡ w.old.deathmatch × w.new.gameskill ≡ w.old.gameskill }
+{
+    match w.players.get_mut(p) {
+        Some(pl) => flash_and_own(pl, weapon),
+        None => {
+            w.fatal = Some(String::from("bad player number"));
+            flash_and_own(&mut w.spare_player, weapon)
+        }
+    }
+}
+
+/// The weapon becomes player `p`'s next weapon.
+fn set_pending_w(w: &mut World, p: usize, weapon: usize)
+    ensures given {
+        (pl : types.world-Player) → get_elem? w.old.players p ≡ Some pl
+          → get_elem? w.new.players p ≡ Some (record pl { pendingweapon = weapon })
+    }
+{
+    match w.players.get_mut(p) {
+        Some(pl) => pl.pendingweapon = weapon,
+        None => {
+            w.fatal = Some(String::from("bad player number"));
+            w.spare_player.pendingweapon = weapon;
+        }
+    }
+}
+
+fn flash_and_own(pl: &mut Player, weapon: usize)
+    requires { weapon < 9 }
+    ensures { pl.new ≡ flashed_and_owned pl.old weapon }
+{
+    pl.bonuscount = pl.bonuscount.wrapping_add(BONUSADD);
+    pl.weaponowned[weapon] = true;
+}
+
+/// Health (spec 07 §4.3). True on success.
+pub fn p_give_body(w: &mut World, p: usize, num: i32) -> bool
+    ensures given {
+        (pl : types.world-Player) → get_elem? w.old.players p ≡ Some pl
+          → result ≡ not (health_refused pl)
+            × get_elem? w.new.players p ≡ Some (cond result (health_given pl num) pl)
+            × (result ≡ true → pl.mo ≢ types.world-NONE → (m : types.world-Mobj)
+                → get_elem? w.new.mobjs pl.mo ≡ Some m → m.health ≡ (health_given pl num).health)
+    }
+{
+    let given = match w.players.get_mut(p) {
+        Some(pl) => give_body_to(pl, num),
+        None => {
+            w.fatal = Some(String::from("bad player number"));
+            give_body_to(&mut w.spare_player, num)
+        }
+    };
+    if !given {
+        return false;
+    }
+    let h = match w.players.get(p) {
+        Some(pl) => pl.health,
+        None => w.spare_player.health,
+    };
+    set_body_health(w, p, h);
+    true
+}
+
+/// Spec 07 §4.3 health for one player. True on success.
+fn give_body_to(pl: &mut Player, num: i32) -> bool
+    ensures { result ≡ not (health_refused pl.old) }
+    ensures player { pl.new ≡ cond result (health_given pl.old num) pl.old }
+{
+    if pl.health >= 100 {
+        return false;
+    }
+    pl.health = pl.health.wrapping_add(num);
+    if pl.health > 100 {
+        pl.health = 100;
     }
     true
 }
 
 /// Armor of a class (spec 07 §4.3). True on success.
-pub fn p_give_armor(w: &mut World, p: usize, armortype: i32) -> bool {
+pub fn p_give_armor(w: &mut World, p: usize, armortype: i32) -> bool
+    ensures given {
+        (pl : types.world-Player) → get_elem? w.old.players p ≡ Some pl
+          → result ≡ not (armor_refused pl armortype)
+            × get_elem? w.new.players p ≡ Some (cond result (armor_given pl armortype) pl)
+    }
+{
+    match w.players.get_mut(p) {
+        Some(pl) => give_armor_to(pl, armortype),
+        None => {
+            w.fatal = Some(String::from("bad player number"));
+            give_armor_to(&mut w.spare_player, armortype)
+        }
+    }
+}
+
+fn give_armor_to(pl: &mut Player, armortype: i32) -> bool
+    ensures { result ≡ not (armor_refused pl.old armortype) }
+    ensures player { pl.new ≡ cond result (armor_given pl.old armortype) pl.old }
+{
     let hits = armortype.wrapping_mul(100);
-    let pl = w.player_mut(p);
     if pl.armorpoints >= hits {
         return false;
     }
@@ -207,6 +399,49 @@ fn touch_key(w: &mut World, p: usize, card: usize, text: usize) -> bool {
     !w.netgame
 }
 
+/// Health bonus and soulsphere (spec 07 §5.2): health + n, at most 200. Returns the new health.
+fn bonus_health_to(pl: &mut Player, n: i32) -> i32
+    ensures { pl.new ≡ bonus_health pl.old n }
+    ensures health { result ≡ (bonus_health pl.old n).health }
+{
+    pl.health = pl.health.wrapping_add(n);
+    if pl.health > 200 {
+        pl.health = 200;
+    }
+    pl.health
+}
+
+/// Megasphere health (spec 07 §5.2).
+fn mega_health_to(pl: &mut Player)
+    ensures { pl.new ≡ mega_health pl.old }
+{
+    pl.health = 200;
+}
+
+/// Armor bonus (spec 07 §5.2).
+fn armor_bonus_to(pl: &mut Player)
+    ensures { pl.new ≡ armor_bonus pl.old }
+{
+    pl.armorpoints = pl.armorpoints.wrapping_add(1);
+    if pl.armorpoints > 200 {
+        pl.armorpoints = 200;
+    }
+    if pl.armortype == 0 {
+        pl.armortype = 1;
+    }
+}
+
+/// Backpack (spec 07 §5.2): the maximums double, once.
+fn backpack_to(pl: &mut Player)
+    ensures { pl.new ≡ backpack_given pl.old }
+{
+    if !pl.backpack {
+        let m = pl.maxammo;
+        pl.maxammo = [m[0].wrapping_mul(2), m[1].wrapping_mul(2), m[2].wrapping_mul(2), m[3].wrapping_mul(2)];
+        pl.backpack = true;
+    }
+}
+
 /// An object that picks up items touches one (spec 07 §5).
 pub fn p_touch_special_thing(w: &mut World, special: u32, toucher: u32) {
     let (sz, sprite, sflags) = {
@@ -242,37 +477,14 @@ pub fn p_touch_special_thing(w: &mut World, special: u32, toucher: u32) {
         }
         set_message(w, p, T_PICKUP_BLUE_ARMOR);
     } else if spr == SPR_BON1 {
-        let h = {
-            let pl = w.player_mut(p);
-            pl.health = pl.health.wrapping_add(1);
-            if pl.health > 200 {
-                pl.health = 200;
-            }
-            pl.health
-        };
+        let h = bonus_health_to(w.player_mut(p), 1);
         set_body_health(w, p, h);
         set_message(w, p, T_PICKUP_HEALTH_BONUS);
     } else if spr == SPR_BON2 {
-        {
-            let pl = w.player_mut(p);
-            pl.armorpoints = pl.armorpoints.wrapping_add(1);
-            if pl.armorpoints > 200 {
-                pl.armorpoints = 200;
-            }
-            if pl.armortype == 0 {
-                pl.armortype = 1;
-            }
-        }
+        armor_bonus_to(w.player_mut(p));
         set_message(w, p, T_PICKUP_ARMOR_BONUS);
     } else if spr == SPR_SOUL {
-        let h = {
-            let pl = w.player_mut(p);
-            pl.health = pl.health.wrapping_add(100);
-            if pl.health > 200 {
-                pl.health = 200;
-            }
-            pl.health
-        };
+        let h = bonus_health_to(w.player_mut(p), 100);
         set_body_health(w, p, h);
         set_message(w, p, T_PICKUP_SOULSPHERE);
         sound = SFX_GETPOW;
@@ -280,7 +492,7 @@ pub fn p_touch_special_thing(w: &mut World, special: u32, toucher: u32) {
         if w.gamemode != GameMode::Commercial {
             return;
         }
-        w.player_mut(p).health = 200;
+        mega_health_to(w.player_mut(p));
         set_body_health(w, p, 200);
         p_give_armor(w, p, 2);
         set_message(w, p, T_PICKUP_MEGASPHERE);
@@ -404,21 +616,9 @@ pub fn p_touch_special_thing(w: &mut World, special: u32, toucher: u32) {
         }
         set_message(w, p, T_PICKUP_BOX_OF_SHELLS);
     } else if spr == SPR_BPAK {
-        {
-            let pl = w.player_mut(p);
-            if !pl.backpack {
-                let mut i: usize = 0;
-                while i < NUMAMMO {
-                    pl.maxammo[i] = pl.maxammo[i].wrapping_mul(2);
-                    i += 1;
-                }
-                pl.backpack = true;
-            }
-        }
-        let mut i: i32 = 0;
-        while i < NUMAMMO as i32 {
-            p_give_ammo(w, p, i, 1);
-            i += 1;
+        backpack_to(w.player_mut(p));
+        for i in 0..NUMAMMO {
+            p_give_ammo(w, p, i as i32, 1);
         }
         set_message(w, p, T_PICKUP_BACKPACK);
     } else if spr == SPR_BFUG {
@@ -464,7 +664,8 @@ pub fn p_touch_special_thing(w: &mut World, special: u32, toucher: u32) {
         set_message(w, p, T_PICKUP_SUPER_SHOTGUN);
         sound = SFX_WPNUP;
     } else {
-        panic!("P_SpecialThing: Unknown gettable thing");
+        w.fatal = Some(String::from("P_SpecialThing: Unknown gettable thing"));
+        return;
     }
     if sound == SFX_GETPOW && w.gameversion == GameVersion::V1_2 {
         sound = SFX_ITEMUP;
@@ -483,15 +684,34 @@ pub fn p_touch_special_thing(w: &mut World, special: u32, toucher: u32) {
     }
 }
 
-fn set_body_health(w: &mut World, p: usize, h: i32) {
-    let mo = w.player(p).mo;
+fn set_body_health(w: &mut World, p: usize, h: i32)
+    ensures body {
+        (pl : types.world-Player) (m : types.world-Mobj) → get_elem? w.old.players p ≡ Some pl
+          → pl.mo ≢ types.world-NONE → get_elem? w.new.mobjs pl.mo ≡ Some m → m.health ≡ h
+    }
+    ensures players { w.new.players ≡ w.old.players }
+{
+    let mo = match w.players.get(p) {
+        Some(pl) => pl.mo,
+        None => w.spare_player.mo,
+    };
     if mo != NONE {
-        w.mo_mut(mo).health = h;
+        match w.mobjs.get_mut(mo as usize) {
+            Some(m) => m.health = h,
+            None => {
+                w.fatal = Some(String::from("bad object number"));
+                w.spare_mobj.health = h;
+            }
+        }
     }
 }
 
 /// Death (spec 07 §7). `source` is the attacker, or NONE.
-pub fn p_kill_mobj(w: &mut World, source: u32, target: u32) {
+pub fn p_kill_mobj(w: &mut World, source: u32, target: u32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     {
         let m = w.mo_mut(target);
         m.flags &= !(MF_SHOOTABLE | MF_FLOAT | MF_SKULLFLY);
@@ -529,7 +749,7 @@ pub fn p_kill_mobj(w: &mut World, source: u32, target: u32) {
         }
         w.mo_mut(target).flags &= !MF_SOLID;
         w.player_mut(t).playerstate = PST_DEAD;
-        crate::pspr::p_drop_weapon(w, t);
+        crate::pspr::p_drop_weapon(w, t, depth);
         if t == w.consoleplayer && w.automapactive {
             w.sig_am_stop = true;
         }
@@ -537,9 +757,9 @@ pub fn p_kill_mobj(w: &mut World, source: u32, target: u32) {
     let info = *w.mobjinfo(tkind);
     let health = w.mo(target).health;
     if health < info.spawnhealth.wrapping_neg() && info.xdeathstate != 0 {
-        crate::mobj::p_set_mobj_state(w, target, info.xdeathstate as usize);
+        crate::mobj::p_set_mobj_state(w, target, info.xdeathstate as usize, depth);
     } else {
-        crate::mobj::p_set_mobj_state(w, target, info.deathstate as usize);
+        crate::mobj::p_set_mobj_state(w, target, info.deathstate as usize, depth);
     }
     let r = w.p_random() & 3;
     {
@@ -569,8 +789,86 @@ pub fn p_kill_mobj(w: &mut World, source: u32, target: u32) {
     w.mo_mut(mo).flags |= MF_DROPPED;
 }
 
+/// Roll s × k (spec 00 §3) of a draw `r`: its remainder by s, plus 1, times k (wrapping).
+pub fn roll_of(r: i32, s: i32, k: i32) -> i32
+    requires { pos 0 <ℤ s }
+    ensures { (d : ℕ) → r ≡ pos d → result ≡ roll (magnitude s) k d }
+{
+    r.wrapping_rem(s).wrapping_add(1).wrapping_mul(k)
+}
+
+/// Damage of a missile that hits, or of a charging lost soul (spec 05 §4, 06): roll 8 × `damage`.
+pub fn missile_damage_of(r: i32, damage: i32) -> i32
+    ensures { (d : ℕ) → r ≡ pos d → result ≡ missile_damage damage d }
+{
+    roll_of(r, 8, damage)
+}
+
+/// Damage of the fist (spec 07 §3.4).
+pub fn fist_damage_of(r: i32, berserk: bool) -> i32
+    ensures { (d : ℕ) → r ≡ pos d → result ≡ fist_damage berserk d }
+{
+    let damage = roll_of(r, 10, 2);
+    if berserk { damage.wrapping_mul(10) } else { damage }
+}
+
+/// Damage of the chainsaw (spec 07 §3.5).
+pub fn saw_damage_of(r: i32) -> i32
+    ensures { (d : ℕ) → r ≡ pos d → result ≡ saw_damage d }
+{
+    roll_of(r, 10, 2)
+}
+
+/// Damage of one bullet of a player (spec 07 §3.2, §3.3).
+pub fn bullet_damage_of(r: i32) -> i32
+    ensures { (d : ℕ) → r ≡ pos d → result ≡ bullet_damage d }
+{
+    roll_of(r, 3, 5)
+}
+
+/// Strength of a push (spec 07 §6.1).
+fn push_strength_of(damage: i32, mass: i32) -> i32
+    ensures { result ≡ push_strength damage mass }
+{
+    let prod = damage.wrapping_mul(FRACUNIT >> 3).wrapping_mul(100);
+    if mass != 0 { prod.wrapping_div(mass) } else { 0 }
+}
+
+/// Steps 3 to 6 of the player's part of damage (spec 07 §6.2): armor, health, attacker, red
+/// flash. Returns the rest of the amount. Written for amounts of 0 or more, which the spec's
+/// "rounded down" is about (for a negative amount the code cuts the share toward zero).
+fn hurt_player(pl: &mut Player, damage: i32, source: u32) -> i32
+    ensures rest { pos 0 ≤ℤ damage → result ≡ damage_rest pl.old damage }
+    ensures player { pos 0 ≤ℤ damage → pl.new ≡ player_hurt pl.old damage source }
+{
+    let mut damage = damage;
+    if pl.armortype != 0 {
+        let mut saved = if pl.armortype == 1 { damage.wrapping_div(3) } else { damage.wrapping_div(2) };
+        if pl.armorpoints <= saved {
+            saved = pl.armorpoints;
+            pl.armortype = 0;
+        }
+        pl.armorpoints = pl.armorpoints.wrapping_sub(saved);
+        damage = damage.wrapping_sub(saved);
+    }
+    pl.health = pl.health.wrapping_sub(damage);
+    if pl.health < 0 {
+        pl.health = 0;
+    }
+    pl.attacker = source;
+    pl.damagecount = pl.damagecount.wrapping_add(damage);
+    if pl.damagecount > 100 {
+        pl.damagecount = 100;
+    }
+    damage
+}
+
 /// Damage (spec 07 §6). inflictor and source may be NONE.
-pub fn p_damage_mobj(w: &mut World, target: u32, inflictor: u32, source: u32, damage: i32) {
+pub fn p_damage_mobj(w: &mut World, target: u32, inflictor: u32, source: u32, damage: i32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     let mut damage = damage;
     let (flags, health) = {
         let m = w.mo(target);
@@ -611,8 +909,7 @@ pub fn p_damage_mobj(w: &mut World, target: u32, inflictor: u32, source: u32, da
         };
         let mut ang = point_to_angle2(ix, iy, tx, ty);
         let mass = w.mobjinfo(tkind).mass;
-        let prod = damage.wrapping_mul(FRACUNIT >> 3).wrapping_mul(100);
-        let mut thrust = if mass != 0 { prod.wrapping_div(mass) } else { 0 };
+        let mut thrust = push_strength_of(damage, mass);
         if damage < 40 && damage > th && tz.wrapping_sub(iz) > 64 * FRACUNIT {
             if w.p_random() & 1 != 0 {
                 ang = ang.wrapping_add(ANG180);
@@ -633,24 +930,7 @@ pub fn p_damage_mobj(w: &mut World, target: u32, inflictor: u32, source: u32, da
         if damage < 1000 && (pl.cheats & CF_GODMODE != 0 || pl.powers[PW_INVULNERABILITY] != 0) {
             return;
         }
-        if pl.armortype != 0 {
-            let mut saved = if pl.armortype == 1 { damage.wrapping_div(3) } else { damage.wrapping_div(2) };
-            if pl.armorpoints <= saved {
-                saved = pl.armorpoints;
-                pl.armortype = 0;
-            }
-            pl.armorpoints = pl.armorpoints.wrapping_sub(saved);
-            damage = damage.wrapping_sub(saved);
-        }
-        pl.health = pl.health.wrapping_sub(damage);
-        if pl.health < 0 {
-            pl.health = 0;
-        }
-        pl.attacker = source;
-        pl.damagecount = pl.damagecount.wrapping_add(damage);
-        if pl.damagecount > 100 {
-            pl.damagecount = 100;
-        }
+        damage = hurt_player(pl, damage, source);
     }
     let nh = {
         let m = w.mo_mut(target);
@@ -658,7 +938,7 @@ pub fn p_damage_mobj(w: &mut World, target: u32, inflictor: u32, source: u32, da
         m.health
     };
     if nh <= 0 {
-        p_kill_mobj(w, source, target);
+        p_kill_mobj(w, source, target, depth);
         return;
     }
     let kind = w.mo(target).kind;
@@ -666,7 +946,7 @@ pub fn p_damage_mobj(w: &mut World, target: u32, inflictor: u32, source: u32, da
     let r = w.p_random();
     if r < info.painchance && w.mo(target).flags & MF_SKULLFLY == 0 {
         w.mo_mut(target).flags |= MF_JUSTHIT;
-        crate::mobj::p_set_mobj_state(w, target, info.painstate as usize);
+        crate::mobj::p_set_mobj_state(w, target, info.painstate as usize, depth);
     }
     w.mo_mut(target).reactiontime = 0;
     let threshold = w.mo(target).threshold;
@@ -677,7 +957,7 @@ pub fn p_damage_mobj(w: &mut World, target: u32, inflictor: u32, source: u32, da
             m.threshold = BASETHRESHOLD;
         }
         if w.mo(target).state == info.spawnstate as usize && info.seestate != 0 {
-            crate::mobj::p_set_mobj_state(w, target, info.seestate as usize);
+            crate::mobj::p_set_mobj_state(w, target, info.seestate as usize, depth);
         }
     }
 }

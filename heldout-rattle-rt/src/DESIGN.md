@@ -67,3 +67,37 @@ Module map in `src/game/src/lib.rt`; the stub files list the functions that one 
 
 Agents only edit the files they own. The shared files `world.rt` and `World::new` have marked sections, one per agent,
 for new fields; add fields only there. Commit on your own branch/worktree; the lead merges.
+
+## Proof work (second phase)
+
+Read `/opt/rattle-full/skills/rattle/SKILL.md` (and `/opt/rattle-full/rattle/docs/REFERENCE.md` sections on
+contracts) before writing contracts. Fast iteration: `/opt/rattle-full/bazel --batch run //src/CRATE:CRATE.dev`
+(add `-- --only PREFIX` to look at some functions; filter with `grep -E '^error|^    goal'`); final check:
+`/opt/rattle-full/bazel --batch build //src/CRATE`. Always with the Bash sandbox disabled. Never `proved = False`,
+`unproved`, axioms, or weakened contracts.
+
+Behaviour must not change: the traces of the 8 recordings must stay byte-identical. Baseline:
+`for w in 1 2; do for d in 1 2 3 4; do ./build/headless -iwad ~/spec/iwads/freedoom$w.wad -timedemo demo$d -nodraw -trace | grep -v timed; done; done | md5sum`
+(after `tools/build.sh headless`) — compare before and after your work. Pictures:
+`./build/headless -iwad ~/spec/iwads/freedoom2.wad -timedemo demo1 -shot 40,500,1500,2600 -shotdir DIR` must give
+identical BMPs.
+
+**Termination recipe** (checked on a scratch crate):
+- Crate-wide `#![total]` in `lib.rt` (after `#![targets(..)]`); `#[partial]` only where the task allows it.
+- A `while i < n` with `n` fixed: give `loop-i` (an invariant with the bounds, e.g. `now.i ≤ now.n`) and
+  `loop-i-measure = λ now. now.n - now.i` in `proofs/Invariants.antt` as
+  `abbrev pub F {𝓁} : F-given {𝓁, _}` / `F = record { loop-i = ..; loop-i-measure = ..; }` (copy the names that
+  the `.dev` output prints; module-qualified names like `map-p_check_position`).
+- Loops whose bound is hard to state (linked lists through World, lists that grow while being walked, `loop {}`
+  searches): rewrite `while C { B }` as `for _step in 0..usize::MAX { if !(C) { break; } B }` (a `for` over a range
+  needs no measure). This is the same behaviour as long as the loop ends before 2^64 steps. Keep `continue`
+  semantics in mind. Prefer a real measure where it is easy.
+- Recursion (cycles of calls): add a `depth: u32` argument to the functions of the cycle, pass `depth - 1` on each
+  call along the cycle, return early (doing nothing) when it is 0, and start it at a constant `MAXDEPTH` (e.g.
+  1_000_000) where the cycle is entered from outside. Sizes in Invariants.antt:
+  `use Rattle.game.crate.given as given` / `abbrev pub F-size {𝓁} : given.F-size-type {𝓁}` / `F-size w a depth = depth`.
+- Function pointers inside a cycle can't be proved yet: replace them by an enum of the callbacks and a `match`
+  that calls them (same behaviour).
+- Panics (`panic!`, `unwrap`, `expect`, `fixed::fixed_div`) are not allowed in total code: use the existing
+  non-panicking variants (`maputl::fdiv`, `get`), or record a fatal error in `w.fatal: Option<String>` (the
+  lead adds this field to World; the engine stops with that message after the tic) and return.

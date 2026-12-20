@@ -206,7 +206,9 @@ pub fn ev_light_turn_on(w: &mut World, tag: i32, bright: i32) {
                     j += 1;
                 }
             }
-            set_light(w, s, bright);
+            if let Some(x) = w.sectors.get_mut(i) {
+                x.lightlevel = bright;
+            }
         }
         i += 1;
     }
@@ -231,7 +233,9 @@ pub fn ev_turn_tag_lights_off(w: &mut World, tag: i32) {
                 }
                 j += 1;
             }
-            set_light(w, s, min);
+            if let Some(x) = w.sectors.get_mut(i) {
+                x.lightlevel = min;
+            }
         }
         i += 1;
     }

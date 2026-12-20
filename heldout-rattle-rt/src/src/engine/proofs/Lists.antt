@@ -1,0 +1,222 @@
+-- Small facts about lists, for the loops of `src/saveg.rt`.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], drop, length, ◌++◌, ◌∷◌, ◌≢◌
+from Rattle.engine.types use saveg-LineSave, saveg-MobjSave, saveg-MoverSave, saveg-SaveError, Object, Mover
+from Rattle.engine.specs.Saveg use
+    cons_ok, get_line, get_lines, get_mobj, get_mobjs, get_mover, get_movers, head0, pre_ok, puts, with_rest,
+    rep, tail
+from native.Bool use eqb-eq-false_iff, ltb-eq-false_iff, ltb-eq-true_iff
+from native.List use get_elem?, replicate
+from std.List use append-nil
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+pub replicate_snoc : (i z : ℕ) → replicate i z ++ (z ∷ []) ≡ replicate (suc i) z
+unfolding replicate
+replicate_snoc zero z = refl
+replicate_snoc (suc i) z = ap (λ r. z ∷ r) (replicate_snoc i z)
+
+pub tail_drop : (i : ℕ) (r : List ℕ) → tail (drop i r) ≡ drop (suc i) r
+tail_drop zero [] = refl
+tail_drop zero (x ∷ xs) = refl
+tail_drop (suc i) [] = refl
+tail_drop (suc i) (x ∷ xs) = tail_drop i xs
+
+pub snoc_append : {A : Type 0} (v : List A) (x : A) (ys : List A) → (v ++ (x ∷ [])) ++ ys ≡ v ++ (x ∷ ys)
+snoc_append [] x ys = refl
+snoc_append (y ∷ v) x ys = ap (λ r. y ∷ r) (snoc_append v x ys)
+
+pub drop_at : {A : Type 0} (xs : List A) (k : ℕ) (x : A) → get_elem? xs k ≡ Some x
+    → drop k xs ≡ x ∷ drop (suc k) xs
+drop_at [] k x h = absurd cc
+drop_at (y ∷ ys) zero x h = cc
+drop_at (y ∷ ys) (suc k) x h = drop_at ys k x h
+
+pub drop_all : {A : Type 0} (xs : List A) (k : ℕ) → length xs ≤ k → drop k xs ≡ []
+drop_all [] zero h = refl
+drop_all [] (suc k) h = refl
+drop_all (y ∷ ys) zero h = absurd (omega h)
+drop_all (y ∷ ys) (suc k) h = drop_all ys k (omega h)
+
+-- One more item written by a loop over a list.
+pub puts_more : {A : Type 0} (f : List ℕ → A → List ℕ) (d : List ℕ) (xs : List A) (k : ℕ) (x : A)
+    → get_elem? xs k ≡ Some x → puts f (f d x) (drop (k + 1) xs) ≡ puts f d (drop k xs)
+puts_more f d xs k x h =
+  let e : k + 1 ≡ suc k = omega in rw (e, drop_at xs k x h) refl
+
+-- One more item read by a loop that reads `c` of them.
+pub rep_more : {A : Type 0} (f : List ℕ → A × List ℕ) (v : List A) (c k : ℕ) (d : List ℕ) → k < c
+    → ((v ++ ((f d).0 ∷ [])) ++ (rep f (c - (k + 1)) (f d).1).0 ≡ v ++ (rep f (c - k) d).0)
+      × ((rep f (c - (k + 1)) (f d).1).1 ≡ (rep f (c - k) d).1)
+rep_more f v c k d lt =
+  let e : c - k ≡ suc (c - (k + 1)) = omega lt in
+  rw (e) (snoc_append v (f d).0 (rep f (c - (k + 1)) (f d).1).0, refl)
+
+pub rep_done : {A : Type 0} (f : List ℕ → A × List ℕ) (v : List A) (c k : ℕ) (d : List ℕ) → c ≤ k
+    → (v ≡ v ++ (rep f (c - k) d).0) × (d ≡ (rep f (c - k) d).1)
+rep_done f v c k d le =
+  let e : c - k ≡ 0 = omega le in rw (e) (sym (append-nil v), refl)
+
+-- One more line read by the loop over the lines.
+pub lines_more : (v : List saveg-LineSave) (sides : List (Bool × Bool)) (k : ℕ) (s : Bool × Bool)
+    (d : List ℕ) → get_elem? sides k ≡ Some s
+    → ((v ++ ((get_line s d).0 ∷ [])) ++ (get_lines (drop (k + 1) sides) (get_line s d).1).0
+         ≡ v ++ (get_lines (drop k sides) d).0)
+      × ((get_lines (drop (k + 1) sides) (get_line s d).1).1 ≡ (get_lines (drop k sides) d).1)
+lines_more v sides k s d h =
+  let e : k + 1 ≡ suc k = omega in
+  rw (e, drop_at sides k s h)
+    (snoc_append v (get_line s d).0 (get_lines (drop (suc k) sides) (get_line s d).1).0, refl)
+
+pub lines_done : (v : List saveg-LineSave) (sides : List (Bool × Bool)) (k : ℕ) (d : List ℕ)
+    → length sides ≤ k
+    → (v ≡ v ++ (get_lines (drop k sides) d).0) × (d ≡ (get_lines (drop k sides) d).1)
+lines_done v sides k d le = rw (drop_all sides k le) (sym (append-nil v), refl)
+
+pub pre_ok_nil : {A : Type 0} (x : Result (List A × List ℕ) saveg-SaveError) → pre_ok [] x ≡ x
+pre_ok_nil (Ok p) = refl
+pre_ok_nil (Err e) = refl
+
+pub pre_ok_cons : {A : Type 0} (v : List A) (y : A) (x : Result (List A × List ℕ) saveg-SaveError)
+    → pre_ok (v ++ (y ∷ [])) x ≡ pre_ok v (cons_ok y x)
+pre_ok_cons v y (Ok p) = ap (λ w. Ok (w, p.1)) (snoc_append v y p.0)
+pre_ok_cons v y (Err e) = refl
+
+-- The steps of the loop over the objects.
+pub mobjs_more : (v : List saveg-MobjSave) (f n : ℕ) (d : List ℕ) → head0 d ≡ 1
+    → pre_ok (v ++ ((get_mobj n (tail d)).0 ∷ [])) (get_mobjs f n (get_mobj n (tail d)).1)
+      ≡ pre_ok v (get_mobjs (suc f) n d)
+mobjs_more v f n d h =
+  rw (h) (pre_ok_cons v (get_mobj n (tail d)).0 (get_mobjs f n (get_mobj n (tail d)).1))
+
+pub mobjs_end : (v : List saveg-MobjSave) (f n : ℕ) (d : List ℕ) → head0 d ≡ 0
+    → Ok (v, tail d) ≡ pre_ok v (get_mobjs (suc f) n d)
+mobjs_end v f n d h = rw (h) (ap (λ w. Ok (w, tail d)) (sym (append-nil v)))
+
+pub mobjs_bad : (v : List saveg-MobjSave) (f n : ℕ) (d : List ℕ) → head0 d ≢ 0 → head0 d ≢ 1
+    → Err (Object (head0 d)) ≡ pre_ok v (get_mobjs (suc f) n d)
+mobjs_bad v f n d h0 h1 =
+  rw ((eqb-eq-false_iff (head0 d) 0).1 h0, (eqb-eq-false_iff (head0 d) 1).1 h1) refl
+
+-- The steps of the loop over the movers.
+pub movers_more : (v : List saveg-MoverSave) (f n : ℕ) (d : List ℕ) → head0 d ≢ 7 → head0 d ≤ 7
+    → pre_ok (v ++ ((get_mover (head0 d) n (tail d)).0 ∷ []))
+        (get_movers f n (get_mover (head0 d) n (tail d)).1)
+      ≡ pre_ok v (get_movers (suc f) n d)
+movers_more v f n d h7 le =
+  rw ((eqb-eq-false_iff (head0 d) 7).1 h7, (ltb-eq-false_iff 7 (head0 d)).1 le)
+    (pre_ok_cons v (get_mover (head0 d) n (tail d)).0 (get_movers f n (get_mover (head0 d) n (tail d)).1))
+
+pub movers_end : (v : List saveg-MoverSave) (f n : ℕ) (d : List ℕ) → head0 d ≡ 7
+    → Ok (v, tail d) ≡ pre_ok v (get_movers (suc f) n d)
+movers_end v f n d h = rw (h) (ap (λ w. Ok (w, tail d)) (sym (append-nil v)))
+
+pub movers_bad : (v : List saveg-MoverSave) (f n : ℕ) (d : List ℕ) → head0 d ≢ 7 → 7 < head0 d
+    → Err (Mover (head0 d)) ≡ pre_ok v (get_movers (suc f) n d)
+movers_bad v f n d h7 lt =
+  rw ((eqb-eq-false_iff (head0 d) 7).1 h7, (ltb-eq-true_iff 7 (head0 d)).1 lt) refl
+
+-- The steps of the loops, with the code's names for the new values.
+pub puts_step : {A : Type 0} (f : List ℕ → A → List ℕ) (d d' : List ℕ) (xs : List A) (k k' : ℕ) (x : A)
+    (t : List ℕ) → get_elem? xs k ≡ Some x → k' ≡ k + 1 → d' ≡ f d x → puts f d (drop k xs) ≡ t
+    → puts f d' (drop k' xs) ≡ t
+puts_step f d d' xs k k' x t hx ek ed h = rw (ek, ed) (puts_more f d xs k x hx ∙ h)
+
+pub rep_step : {A : Type 0} (f : List ℕ → A × List ℕ) (v v' : List A) (c k k' : ℕ) (d d' : List ℕ)
+    (x : A) (t0 : List A) (t1 : List ℕ) → k < c → k' ≡ k + 1 → v' ≡ v ++ (x ∷ []) → x ≡ (f d).0
+    → d' ≡ (f d).1 → v ++ (rep f (c - k) d).0 ≡ t0 → (rep f (c - k) d).1 ≡ t1
+    → (v' ++ (rep f (c - k') d').0 ≡ t0) × ((rep f (c - k') d').1 ≡ t1)
+rep_step f v v' c k k' d d' x t0 t1 lt ek ev ex ed h0 h1 =
+  let m = rep_more f v c k d lt in
+  rw (ek, ev, ex, ed) (m.0 ∙ h0, m.1 ∙ h1)
+
+pub lines_step : (v v' : List saveg-LineSave) (sides : List (Bool × Bool)) (k k' : ℕ) (s : Bool × Bool)
+    (d d' : List ℕ) (x : saveg-LineSave) (t0 : List saveg-LineSave) (t1 : List ℕ)
+    → get_elem? sides k ≡ Some s → k' ≡ k + 1 → v' ≡ v ++ (x ∷ []) → x ≡ (get_line s d).0
+    → d' ≡ (get_line s d).1 → v ++ (get_lines (drop k sides) d).0 ≡ t0
+    → (get_lines (drop k sides) d).1 ≡ t1
+    → (v' ++ (get_lines (drop k' sides) d').0 ≡ t0) × ((get_lines (drop k' sides) d').1 ≡ t1)
+lines_step v v' sides k k' s d d' x t0 t1 hs ek ev ex ed h0 h1 =
+  let m = lines_more v sides k s d hs in
+  rw (ek, ev, ex, ed) (m.0 ∙ h0, m.1 ∙ h1)
+
+-- The steps of the loops over objects and movers, with the code's names for the new values.
+pub mobjs_pres : (v v' : List saveg-MobjSave) (f f' n n1 n' n0 : ℕ) (d d1 d' : List ℕ) (x : saveg-MobjSave)
+    (g : Result (List saveg-MobjSave × List ℕ) saveg-SaveError)
+    → f ≡ suc f' → head0 d ≡ 1 → d1 ≡ tail d → n1 ≡ n → v' ≡ v ++ (x ∷ []) → x ≡ (get_mobj n1 d1).0
+    → d' ≡ (get_mobj n1 d1).1 → n' ≡ n1 → pre_ok v (get_mobjs f n d) ≡ g → n ≡ n0
+    → (pre_ok v' (get_mobjs f' n' d') ≡ g) × (n' ≡ n0)
+mobjs_pres v v' f f' n n1 n' n0 d d1 d' x g ef h ed1 en1 ev ex ed en inv0 inv1 =
+  let a : pre_ok v' (get_mobjs f' n' d')
+      ≡ pre_ok (v ++ ((get_mobj n1 d1).0 ∷ [])) (get_mobjs f' n1 (get_mobj n1 d1).1) =
+    ap (λ w. pre_ok w (get_mobjs f' n' d')) (ev ∙ ap (λ y. v ++ (y ∷ [])) ex)
+      ∙ ap (λ m. pre_ok (v ++ ((get_mobj n1 d1).0 ∷ [])) (get_mobjs f' m d')) en
+      ∙ ap (λ r. pre_ok (v ++ ((get_mobj n1 d1).0 ∷ [])) (get_mobjs f' n1 r)) ed in
+  let b : pre_ok (v ++ ((get_mobj n1 d1).0 ∷ [])) (get_mobjs f' n1 (get_mobj n1 d1).1)
+      ≡ pre_ok (v ++ ((get_mobj n (tail d)).0 ∷ [])) (get_mobjs f' n (get_mobj n (tail d)).1) =
+    ap (λ r. pre_ok (v ++ ((get_mobj n1 r).0 ∷ [])) (get_mobjs f' n1 (get_mobj n1 r).1)) ed1
+      ∙ ap (λ m. pre_ok (v ++ ((get_mobj m (tail d)).0 ∷ [])) (get_mobjs f' m (get_mobj m (tail d)).1)) en1 in
+  (a ∙ b ∙ mobjs_more v f' n d h ∙ ap (λ k. pre_ok v (get_mobjs k n d)) (sym ef) ∙ inv0, en ∙ en1 ∙ inv1)
+
+pub mobjs_ret : (v : List saveg-MobjSave) (f f' n : ℕ) (d d1 r : List ℕ)
+    (g : Result (List saveg-MobjSave × List ℕ) saveg-SaveError)
+    → f ≡ suc f' → head0 d ≡ 0 → r ≡ d1 → d1 ≡ tail d → pre_ok v (get_mobjs f n d) ≡ g
+    → with_rest (Ok v) r ≡ g
+mobjs_ret v f f' n d d1 r g ef h er ed1 inv0 =
+  ap (λ q. with_rest (Ok v) q) (er ∙ ed1) ∙ mobjs_end v f' n d h
+    ∙ ap (λ k. pre_ok v (get_mobjs k n d)) (sym ef) ∙ inv0
+
+pub mobjs_err : (v : List saveg-MobjSave) (f f' n b : ℕ) (d r : List ℕ)
+    (g : Result (List saveg-MobjSave × List ℕ) saveg-SaveError)
+    → f ≡ suc f' → b ≡ head0 d → b ≢ 0 → b ≢ 1 → pre_ok v (get_mobjs f n d) ≡ g
+    → with_rest {A = saveg-MobjSave} (Err (Object b)) r ≡ g
+mobjs_err v f f' n b d r g ef eb h0 h1 inv0 =
+  let h0' : head0 d ≢ 0 = λ e. h0 (eb ∙ e) in
+  let h1' : head0 d ≢ 1 = λ e. h1 (eb ∙ e) in
+  let e0 : with_rest {A = saveg-MobjSave} (Err (Object b)) r ≡ with_rest {A = saveg-MobjSave} (Err (Object (head0 d))) r =
+    ap (λ k. with_rest {A = saveg-MobjSave} (Err (Object k)) r) eb in
+  e0 ∙ mobjs_bad v f' n d h0' h1'
+    ∙ ap (λ k. pre_ok v (get_mobjs k n d)) (sym ef) ∙ inv0
+
+pub movers_pres : (v v' : List saveg-MoverSave) (f f' n n1 n' n0 b : ℕ) (d d1 d' : List ℕ)
+    (x : saveg-MoverSave) (g : Result (List saveg-MoverSave × List ℕ) saveg-SaveError)
+    → f ≡ suc f' → b ≡ head0 d → b ≢ 7 → b ≤ 7 → d1 ≡ tail d → n1 ≡ n → v' ≡ v ++ (x ∷ [])
+    → x ≡ (get_mover b n1 d1).0 → d' ≡ (get_mover b n1 d1).1 → n' ≡ n1
+    → pre_ok v (get_movers f n d) ≡ g → n ≡ n0
+    → (pre_ok v' (get_movers f' n' d') ≡ g) × (n' ≡ n0)
+movers_pres v v' f f' n n1 n' n0 b d d1 d' x g ef eb h7 le ed1 en1 ev ex ed en inv0 inv1 =
+  let h7' : head0 d ≢ 7 = λ e. h7 (eb ∙ e) in
+  let le' : head0 d ≤ 7 = rw (eb) at le in
+  let a : pre_ok v' (get_movers f' n' d')
+      ≡ pre_ok (v ++ ((get_mover b n1 d1).0 ∷ [])) (get_movers f' n1 (get_mover b n1 d1).1) =
+    ap (λ w. pre_ok w (get_movers f' n' d')) (ev ∙ ap (λ y. v ++ (y ∷ [])) ex)
+      ∙ ap (λ m. pre_ok (v ++ ((get_mover b n1 d1).0 ∷ [])) (get_movers f' m d')) en
+      ∙ ap (λ r. pre_ok (v ++ ((get_mover b n1 d1).0 ∷ [])) (get_movers f' n1 r)) ed in
+  let c : pre_ok (v ++ ((get_mover b n1 d1).0 ∷ [])) (get_movers f' n1 (get_mover b n1 d1).1)
+      ≡ pre_ok (v ++ ((get_mover (head0 d) n (tail d)).0 ∷ [])) (get_movers f' n (get_mover (head0 d) n (tail d)).1) =
+    ap (λ r. pre_ok (v ++ ((get_mover b n1 r).0 ∷ [])) (get_movers f' n1 (get_mover b n1 r).1)) ed1
+      ∙ ap (λ m. pre_ok (v ++ ((get_mover b m (tail d)).0 ∷ [])) (get_movers f' m (get_mover b m (tail d)).1)) en1
+      ∙ ap (λ k. pre_ok (v ++ ((get_mover k n (tail d)).0 ∷ [])) (get_movers f' n (get_mover k n (tail d)).1)) eb in
+  (a ∙ c ∙ movers_more v f' n d h7' le' ∙ ap (λ k. pre_ok v (get_movers k n d)) (sym ef) ∙ inv0,
+   en ∙ en1 ∙ inv1)
+
+pub movers_ret : (v : List saveg-MoverSave) (f f' n : ℕ) (d d1 r : List ℕ)
+    (g : Result (List saveg-MoverSave × List ℕ) saveg-SaveError)
+    → f ≡ suc f' → head0 d ≡ 7 → r ≡ d1 → d1 ≡ tail d → pre_ok v (get_movers f n d) ≡ g
+    → with_rest (Ok v) r ≡ g
+movers_ret v f f' n d d1 r g ef h er ed1 inv0 =
+  ap (λ q. with_rest (Ok v) q) (er ∙ ed1) ∙ movers_end v f' n d h
+    ∙ ap (λ k. pre_ok v (get_movers k n d)) (sym ef) ∙ inv0
+
+pub movers_err : (v : List saveg-MoverSave) (f f' n b : ℕ) (d r : List ℕ)
+    (g : Result (List saveg-MoverSave × List ℕ) saveg-SaveError)
+    → f ≡ suc f' → b ≡ head0 d → b ≢ 7 → 7 < b → pre_ok v (get_movers f n d) ≡ g
+    → with_rest {A = saveg-MoverSave} (Err (Mover b)) r ≡ g
+movers_err v f f' n b d r g ef eb h7 lt inv0 =
+  let h7' : head0 d ≢ 7 = λ e. h7 (eb ∙ e) in
+  let lt' : 7 < head0 d = rw (eb) at lt in
+  let e0 : with_rest {A = saveg-MoverSave} (Err (Mover b)) r ≡ with_rest {A = saveg-MoverSave} (Err (Mover (head0 d))) r =
+    ap (λ k. with_rest {A = saveg-MoverSave} (Err (Mover k)) r) eb in
+  e0 ∙ movers_bad v f' n d h7' lt'
+    ∙ ap (λ k. pre_ok v (get_movers k n d)) (sym ef) ∙ inv0

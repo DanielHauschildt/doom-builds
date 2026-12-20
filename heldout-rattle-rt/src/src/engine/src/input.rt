@@ -255,7 +255,8 @@ fn next_weapon(w: &World, dir: i32) -> i32 {
         i = 0;
     }
     let first = i;
-    loop {
+    // At most 9 steps: after 9 of them `i` is back at `first`.
+    for _step in 0usize..9 {
         i = if dir > 0 { i.wrapping_add(1) % 9 } else { i.wrapping_add(8) % 9 };
         if i == first || weapon_selectable(w, p, WEAPON_ORDER[i]) {
             break;
@@ -267,7 +268,7 @@ fn next_weapon(w: &World, dir: i32) -> i32 {
     } else if wp == WP_SUPERSHOTGUN {
         2
     } else {
-        wp as i32
+        fixed::i32_of(wp)
     }
 }
 
@@ -362,14 +363,12 @@ pub fn build_ticcmd(
         cmd.buttons |= BT_CHANGE;
         cmd.buttons |= fixed::u8_of(n << 3);
     } else {
-        let mut i: usize = 0;
-        while i < 8 {
+        for i in 0usize..8 {
             if inp.key(c.key_weapon[i]) {
                 cmd.buttons |= BT_CHANGE;
                 cmd.buttons |= fixed::u8_of((i as i32) << 3);
                 break;
             }
-            i += 1;
         }
     }
     inp.next_weapon = 0;

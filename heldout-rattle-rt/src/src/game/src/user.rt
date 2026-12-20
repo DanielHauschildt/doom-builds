@@ -82,7 +82,7 @@ fn p_move_player(w: &mut World, p: usize) {
         p_thrust(w, mo, angle.wrapping_sub(ANG90), (cmd.sidemove as i32).wrapping_mul(2048));
     }
     if (cmd.forwardmove != 0 || cmd.sidemove != 0) && w.mo(mo).state == S_PLAYER {
-        crate::mobj::p_set_mobj_state(w, mo, S_PLAYER_CHASE_1);
+        crate::mobj::p_set_mobj_state(w, mo, S_PLAYER_CHASE_1, MAXDEPTH);
     }
 }
 

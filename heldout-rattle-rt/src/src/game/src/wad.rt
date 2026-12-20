@@ -1,4 +1,7 @@
 //! Game files (spec chapter 03 §1): lumps, finding them by name or by place.
+//!
+//! Contracts use `specs.wad` (`specs/Wad.antt`): what chapter 03 says the bytes of a file mean.
+//! The parser (`read_wad_lumps`) works on the file's bytes and does no IO; `add_file` reads the file.
 
 use std::fs;
 
@@ -19,8 +22,21 @@ pub struct Wad {
     pub file_names: Vec<String>,
 }
 
-/// Upper-cases a name into the 8-byte form used for comparisons. Stops at a zero byte.
-pub fn name8(name: &[u8]) -> [u8; 8] {
+/// Why a game file is refused (spec 03 §1.1): both are fatal errors.
+#[derive(Drop)]
+pub enum WadError {
+    /// The file doesn't start with `IWAD` or `PWAD` (or is shorter than its 12-byte header).
+    BadId,
+    /// A PWAD with more than 4046 lumps.
+    TooManyLumps,
+}
+
+/// Upper-cases a name into the 8-byte form used for comparisons (spec 03 §1.3): at most 8 letters,
+/// a zero byte ends the name, the rest is zero bytes.
+#[total]
+pub fn name8(name: &[u8]) -> [u8; 8]
+    ensures { result ≡ specs.wad.name_key name.now }
+{
     let mut out = [0u8; 8];
     let mut i: usize = 0;
     while i < 8 && i < name.len() {
@@ -35,11 +51,15 @@ pub fn name8(name: &[u8]) -> [u8; 8] {
 }
 
 /// The same for a string.
-pub fn name8s(name: &str) -> [u8; 8] {
+#[total]
+pub fn name8s(name: &str) -> [u8; 8]
+    ensures { result ≡ specs.wad.name_key name.now }
+{
     name8(name.as_bytes())
 }
 
 /// The name as text, up to the first zero byte.
+#[total]
 pub fn name_str(name: &[u8; 8]) -> String {
     let mut s = String::new();
     for c in name.iter() {
@@ -51,7 +71,11 @@ pub fn name_str(name: &[u8; 8]) -> String {
     s
 }
 
-pub fn rd_u8(d: &[u8], off: usize) -> u8 {
+/// Byte `off`; past the end 0.
+#[total]
+pub fn rd_u8(d: &[u8], off: usize) -> u8
+    ensures { result ≡ specs.wad.byte d.now off }
+{
     match d.get(off) {
         Some(v) => *v,
         None => 0,
@@ -59,7 +83,11 @@ pub fn rd_u8(d: &[u8], off: usize) -> u8 {
 }
 
 /// Signed 16-bit number, lowest byte first. Reads past the end give 0 bytes.
-pub fn rd_i16(d: &[u8], off: usize) -> i32 {
+#[total]
+pub fn rd_i16(d: &[u8], off: usize) -> i32
+    ensures value { off + 1 < specs.wad.offset_limit → result ≡ specs.wad.s16 d.now off }
+    ensures exact { result ≡ specs.wad.rd_s16 d.now off }
+{
     let lo = rd_u8(d, off) as u16;
     let hi = rd_u8(d, off.wrapping_add(1)) as u16;
     let v: u16 = lo | (hi << 8);
@@ -67,7 +95,11 @@ pub fn rd_i16(d: &[u8], off: usize) -> i32 {
 }
 
 /// Signed 16-bit number as i16.
-pub fn rd_s16(d: &[u8], off: usize) -> i16 {
+#[total]
+pub fn rd_s16(d: &[u8], off: usize) -> i16
+    ensures value { off + 1 < specs.wad.offset_limit → result ≡ specs.wad.s16 d.now off }
+    ensures exact { result ≡ specs.wad.rd_s16 d.now off }
+{
     let lo = rd_u8(d, off) as u16;
     let hi = rd_u8(d, off.wrapping_add(1)) as u16;
     let v: u16 = lo | (hi << 8);
@@ -75,21 +107,33 @@ pub fn rd_s16(d: &[u8], off: usize) -> i16 {
 }
 
 /// Unsigned 16-bit number.
-pub fn rd_u16(d: &[u8], off: usize) -> i32 {
-    let lo = rd_u8(d, off) as i32;
-    let hi = rd_u8(d, off.wrapping_add(1)) as i32;
-    lo | (hi << 8)
+#[total]
+pub fn rd_u16(d: &[u8], off: usize) -> i32
+    ensures value { off + 1 < specs.wad.offset_limit → result ≡ pos (specs.wad.u16 d.now off) }
+    ensures exact { result ≡ pos (specs.wad.rd_u16 d.now off) }
+{
+    // The same as `lo | (hi << 8)` on i32: the number is below 65536.
+    rd_u16u(d, off) as i32
 }
 
 /// Unsigned 16-bit number as u32.
-pub fn rd_u16u(d: &[u8], off: usize) -> u32 {
+#[total]
+pub fn rd_u16u(d: &[u8], off: usize) -> u32
+    ensures value { off + 1 < specs.wad.offset_limit → result ≡ specs.wad.u16 d.now off }
+    ensures exact { result ≡ specs.wad.rd_u16 d.now off }
+    ensures small { result < 65536 }
+{
     let lo = rd_u8(d, off) as u32;
     let hi = rd_u8(d, off.wrapping_add(1)) as u32;
     lo | (hi << 8)
 }
 
 /// Signed 32-bit number.
-pub fn rd_i32(d: &[u8], off: usize) -> i32 {
+#[total]
+pub fn rd_i32(d: &[u8], off: usize) -> i32
+    ensures value { off + 3 < specs.wad.offset_limit → result ≡ specs.wad.s32 d.now off }
+    ensures exact { result ≡ specs.wad.rd_s32 d.now off }
+{
     let b0 = rd_u8(d, off) as u32;
     let b1 = rd_u8(d, off.wrapping_add(1)) as u32;
     let b2 = rd_u8(d, off.wrapping_add(2)) as u32;
@@ -98,11 +142,98 @@ pub fn rd_i32(d: &[u8], off: usize) -> i32 {
     v.cast_signed()
 }
 
+/// Eight bytes from `off` (a name in a directory entry or a map record); past the end 0.
+#[total]
+pub fn rd_name8(d: &[u8], off: usize) -> [u8; 8]
+    ensures value { off + 7 < specs.wad.offset_limit → result ≡ specs.wad.bytes8 d.now off }
+    ensures exact { result ≡ specs.wad.rd_bytes8 d.now off }
+{
+    [
+        rd_u8(d, off),
+        rd_u8(d, off.wrapping_add(1)),
+        rd_u8(d, off.wrapping_add(2)),
+        rd_u8(d, off.wrapping_add(3)),
+        rd_u8(d, off.wrapping_add(4)),
+        rd_u8(d, off.wrapping_add(5)),
+        rd_u8(d, off.wrapping_add(6)),
+        rd_u8(d, off.wrapping_add(7)),
+    ]
+}
+
 /// A non-negative i32 as usize (negative gives 0).
-pub fn uidx(x: i32) -> usize {
+#[total]
+pub fn uidx(x: i32) -> usize
+    ensures value { result ≡ specs.wad.nat_of x }
+    ensures small { result < 2147483648 }
+{
     if x < 0 { 0 } else { x as usize }
 }
 
+/// The data that the code keeps for a directory entry with this offset and size: the bytes
+/// [offset, offset + size) of the file, cut off at its end (negative numbers count as 0).
+#[total]
+pub fn lump_bytes(d: &[u8], pos: i32, size: i32) -> Vec<u8>
+    ensures { result ≡ specs.wad.lump_data d.now pos size }
+{
+    let start = uidx(pos);
+    let len = uidx(size);
+    let end = start + len;
+    let mut ld: Vec<u8> = Vec::new();
+    if start <= end && end <= d.len() {
+        ld.extend_from_slice(&d[start..end]);
+    } else if start < d.len() {
+        ld.extend_from_slice(&d[start..]);
+    }
+    ld
+}
+
+/// Reads the directory of a game file's bytes `d` (spec 03 §1.1) and appends its lumps to
+/// `lumps`, all with the file number `file_no`. Returns the fatal error, if any; then nothing is added.
+#[total]
+pub fn read_wad_lumps(lumps: &mut Vec<Lump>, d: &[u8], file_no: u32) -> Option<WadError>
+    ensures fault { result ≡ specs.wad.fault d.now }
+    ensures read { result ≡ None → lumps.new ≡ lumps.old ++ specs.wad.lumps d.now file_no }
+    ensures refused { result ≢ None → lumps.new ≡ lumps.old }
+{
+    let magic_ok = d.len() >= 12 && (d[1] == b'W' && d[2] == b'A' && d[3] == b'D') && (d[0] == b'I' || d[0] == b'P');
+    if !magic_ok {
+        return Some(WadError::BadId);
+    }
+    let is_pwad = d[0] == b'P';
+    let numlumps = rd_i32(d, 4);
+    let infotableofs = rd_i32(d, 8);
+    if is_pwad && numlumps > 4046 {
+        return Some(WadError::TooManyLumps);
+    }
+    let n = uidx(numlumps);
+    let base = uidx(infotableofs);
+    let mut i: usize = 0;
+    while i < n {
+        let e = base + i * 16;
+        let pos = rd_i32(d, e);
+        let size = rd_i32(d, e + 4);
+        let nm = rd_name8(d, e + 8);
+        let ld = lump_bytes(d, pos, size);
+        lumps.push(Lump { name: nm, data: ld, file: file_no });
+        i += 1;
+    }
+    None
+}
+
+/// The lump of a file that isn't a WAD (spec 03 §1.2): named after the base name up to the first dot.
+#[total]
+fn single_lump_name(base: &str) -> [u8; 8] {
+    let mut nm: Vec<u8> = Vec::new();
+    for c in base.as_bytes().iter() {
+        if *c == b'.' {
+            break;
+        }
+        nm.push(*c);
+    }
+    name8(&nm)
+}
+
+#[total]
 fn base_name(path: &str) -> String {
     let b = path.as_bytes();
     let mut start: usize = 0;
@@ -122,6 +253,7 @@ fn base_name(path: &str) -> String {
     s
 }
 
+#[total]
 fn ends_with_wad(name: &str) -> bool {
     let b = name.as_bytes();
     let n = b.len();
@@ -132,6 +264,7 @@ fn ends_with_wad(name: &str) -> bool {
 }
 
 impl Wad {
+    #[total]
     pub fn new() -> Wad {
         Wad { lumps: Vec::new(), file_names: Vec::new() }
     }
@@ -139,6 +272,7 @@ impl Wad {
     /// Adds a file (spec 03 §1.1, §1.2). Returns an error text for a fatal error;
     /// `Ok(false)` if the file can't be opened (left out with a message).
     #[unconfined]
+    #[partial]
     pub fn add_file(&mut self, path: &str) -> Result<bool, String> {
         let data = match fs::read(path) {
             Ok(d) => d,
@@ -147,67 +281,40 @@ impl Wad {
         let file_no = fixed::u32_of(self.file_names.len());
         let base = base_name(path);
         if !ends_with_wad(path) {
-            // A single lump named after the file, up to the first dot.
-            let mut nm: Vec<u8> = Vec::new();
-            for c in base.as_bytes().iter() {
-                if *c == b'.' {
-                    break;
-                }
-                nm.push(*c);
-            }
-            self.lumps.push(Lump { name: name8(&nm), data, file: file_no });
+            self.lumps.push(Lump { name: single_lump_name(&base), data, file: file_no });
             self.file_names.push(base);
             return Ok(true);
         }
-        let d: &[u8] = &data;
-        let magic_ok = d.len() >= 12 && (d[1] == b'W' && d[2] == b'A' && d[3] == b'D') && (d[0] == b'I' || d[0] == b'P');
-        if !magic_ok {
-            return Err(format!("Wad file {} doesn't have IWAD or PWAD id", path));
-        }
-        let is_pwad = d[0] == b'P';
-        let numlumps = rd_i32(d, 4);
-        let infotableofs = rd_i32(d, 8);
-        if is_pwad && numlumps > 4046 {
-            return Err(format!("Wad file {} has too many lumps", path));
-        }
-        let mut i: i32 = 0;
-        while i < numlumps {
-            let e = uidx(infotableofs).wrapping_add(uidx(i).wrapping_mul(16));
-            let pos = rd_i32(d, e);
-            let size = rd_i32(d, e.wrapping_add(4));
-            let mut nm = [0u8; 8];
-            let mut k: usize = 0;
-            while k < 8 {
-                nm[k] = rd_u8(d, e.wrapping_add(8).wrapping_add(k));
-                k += 1;
-            }
-            let start = uidx(pos);
-            let len = uidx(size);
-            let end = start.wrapping_add(len);
-            let mut ld: Vec<u8> = Vec::new();
-            if start <= end && end <= d.len() {
-                ld.extend_from_slice(&d[start..end]);
-            } else if start < d.len() {
-                ld.extend_from_slice(&d[start..]);
-            }
-            self.lumps.push(Lump { name: nm, data: ld, file: file_no });
-            i = i.wrapping_add(1);
+        match read_wad_lumps(&mut self.lumps, &data, file_no) {
+            Some(WadError::BadId) => return Err(format!("Wad file {} doesn't have IWAD or PWAD id", path)),
+            Some(WadError::TooManyLumps) => return Err(format!("Wad file {} has too many lumps", path)),
+            None => {}
         }
         self.file_names.push(base);
         Ok(true)
     }
 
+    #[total]
     pub fn num_lumps(&self) -> usize {
         self.lumps.len()
     }
 
     /// Finds a lump by name; the last one in the list wins (spec 03 §1.3).
-    pub fn check_num_for_name(&self, name: &str) -> Option<usize> {
+    #[total]
+    pub fn check_num_for_name(&self, name: &str) -> Option<usize>
+        ensures hit { (i : ℕ) → result ≡ Some i → specs.wad.IsLastNamed self.now.lumps (specs.wad.name_key name.now) i }
+        ensures miss { result ≡ None → specs.wad.NoneNamed self.now.lumps (specs.wad.name_key name.now) }
+    {
         let key = name8s(name);
         self.find8(&key)
     }
 
-    pub fn find8(&self, key: &[u8; 8]) -> Option<usize> {
+    /// The same for a name in the 8-byte form of `name8`.
+    #[total]
+    pub fn find8(&self, key: &[u8; 8]) -> Option<usize>
+        ensures hit { (i : ℕ) → result ≡ Some i → specs.wad.IsLastNamed self.now.lumps key.now i }
+        ensures miss { result ≡ None → specs.wad.NoneNamed self.now.lumps key.now }
+    {
         let mut found: Option<usize> = None;
         let mut i: usize = 0;
         while i < self.lumps.len() {
@@ -220,6 +327,7 @@ impl Wad {
     }
 
     /// Data of lump `i` (empty if there is none).
+    #[total]
     pub fn lump(&self, i: usize) -> &[u8] {
         match self.lumps.get(i) {
             Some(l) => &l.data,
@@ -227,6 +335,7 @@ impl Wad {
         }
     }
 
+    #[total]
     pub fn lump_name(&self, i: usize) -> [u8; 8] {
         match self.lumps.get(i) {
             Some(l) => name8(&l.name),
@@ -235,6 +344,7 @@ impl Wad {
     }
 
     /// Data of the lump with this name, if any.
+    #[total]
     pub fn lump_by_name(&self, name: &str) -> Option<&[u8]> {
         match self.check_num_for_name(name) {
             Some(i) => Some(self.lump(i)),

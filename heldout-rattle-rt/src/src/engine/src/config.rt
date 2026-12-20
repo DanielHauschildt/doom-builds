@@ -86,6 +86,7 @@ const WEAPONKEYS: [(&str, i32); 7] =
     [("key_weapon2", 3), ("key_weapon3", 4), ("key_weapon4", 5), ("key_weapon5", 6), ("key_weapon6", 7), ("key_weapon7", 8), ("key_weapon8", 9)];
 
 /// Reads a number: decimal, hexadecimal after 0x, octal after a leading 0.
+#[partial]
 fn parse_number(s: &str) -> Option<i32> {
     let b = s.as_bytes();
     let (neg, start) = if b.len() > 0 && b[0] == b'-' { (true, 1) } else { (false, 0) };
@@ -132,10 +133,8 @@ impl Settings {
         for d in WEAPONKEYS.iter() {
             list.push(Setting { name: d.0, value: d.1, text: None });
         }
-        let mut k: usize = 0;
-        while k < 10 {
+        for k in 0..10 {
             list.push(Setting { name: CHATNAMES[k], value: 0, text: Some(String::from(CHATMACROS[k])) });
-            k += 1;
         }
         Settings { list, path }
     }
@@ -175,6 +174,7 @@ impl Settings {
 
     /// Reads the file (a missing file is no error).
     #[unconfined]
+    #[partial]
     pub fn load(&mut self) {
         let data = match std::fs::read(&self.path) {
             Ok(d) => d,
@@ -211,6 +211,7 @@ impl Settings {
 
     /// Writes the file: name, spaces up to column 30, value.
     #[unconfined]
+    #[partial]
     pub fn save(&self) {
         let mut out = String::new();
         for s in self.list.iter() {
@@ -262,10 +263,8 @@ pub fn apply_controls(st: &Settings, c: &mut crate::input::Controls) {
     c.key_prevweapon = st.key("key_prevweapon");
     c.key_nextweapon = st.key("key_nextweapon");
     c.key_weapon[0] = st.key("key_weapon1");
-    let mut k = 0usize;
-    while k < 7 {
+    for k in 0usize..7 {
         c.key_weapon[k + 1] = st.key(WEAPONKEYS[k].0);
-        k += 1;
     }
     c.mouseb_fire = st.get("mouseb_fire");
     c.mouseb_strafe = st.get("mouseb_strafe");
@@ -296,6 +295,7 @@ impl crate::Engine {
     /// Writes the settings file when the program ends normally (spec 01 §8.1), with the values
     /// the menu may have changed.
     #[unconfined]
+    #[partial]
     pub fn save_settings(&mut self) {
         if let Some(u) = self.ui.as_ref() {
             let st = &mut self.settings;

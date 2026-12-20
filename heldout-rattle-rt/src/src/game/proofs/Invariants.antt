@@ -1,0 +1,766 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌-◌, ◌<◌
+from Rattle.game.crate.given use maputl-r_point_in_subsector-given
+from Rattle.game.specs.Geometry use bsp_walk
+from std.Option use some
+from std.Path use ◌≡◌
+
+use Rattle.game.crate.given as given
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌≥◌, ◌⊎◌
+
+-- ---- Sector and special code (spec, doors, floor, ceiling, plats, lights, telept, switch, tables).
+
+from Rattle.game.crate.given use spec-p_find_lowest_floor_surrounding-given
+from Rattle.game.crate.given use spec-p_find_highest_floor_surrounding-given
+from Rattle.game.crate.given use spec-p_find_lowest_ceiling_surrounding-given
+from Rattle.game.crate.given use spec-p_find_highest_ceiling_surrounding-given
+from Rattle.game.crate.given use spec-p_find_min_surrounding_light-given
+from Rattle.game.crate.given use spec-next_highest_floor-given
+from Rattle.game.crate.given use spec-p_find_sector_from_tag-given
+from Rattle.game.crate.given use spec-p_update_specials-given
+from Rattle.game.crate.given use spec-p_spawn_specials-given
+from Rattle.game.crate.given use spec-texture_heights-given
+from Rattle.game.crate.given use spec-p_init_pic_anims-given
+from Rattle.game.crate.given use doors-ev_do_door-given
+from Rattle.game.crate.given use floor-ev_do_floor_tag-given
+from Rattle.game.crate.given use floor-start_floor-given
+from Rattle.game.crate.given use floor-lower_and_change-given
+from Rattle.game.crate.given use floor-ev_build_stairs-given
+from Rattle.game.crate.given use floor-ev_do_donut-given
+from Rattle.game.crate.given use ceiling-p_add_active_ceiling-given
+from Rattle.game.crate.given use ceiling-unlist_ceiling-given
+from Rattle.game.crate.given use ceiling-p_activate_in_stasis_ceiling-given
+from Rattle.game.crate.given use ceiling-ev_ceiling_crush_stop-given
+from Rattle.game.crate.given use ceiling-ev_do_ceiling-given
+from Rattle.game.crate.given use plats-p_add_active_plat-given
+from Rattle.game.crate.given use plats-unlist_plat-given
+from Rattle.game.crate.given use plats-p_activate_in_stasis-given
+from Rattle.game.crate.given use plats-ev_stop_plat-given
+from Rattle.game.crate.given use plats-ev_do_plat-given
+from Rattle.game.crate.given use lights-ev_start_light_strobing-given
+from Rattle.game.crate.given use lights-ev_light_turn_on-given
+from Rattle.game.crate.given use lights-ev_turn_tag_lights_off-given
+from Rattle.game.crate.given use telept-ev_teleport-given
+from Rattle.game.crate.given use switch-p_init_switch_list-given
+from Rattle.game.crate.given use switch-p_change_switch_texture-given
+from Rattle.game.crate.given use switch-p_start_button-given
+from Rattle.game.crate.given use tables-impl-Tables-new-given
+from Rattle.game.crate.given use tables-impl-Tables-cheat_line-given
+from Rattle.game.crate.given use tables-impl-Tables-text_line-given
+from Rattle.game.crate.given use tables-impl-Tables-apply_dehacked-given
+from Rattle.game.crate.given use tables-contains-given
+from Rattle.game.crate.given use tables-trim-given
+from Rattle.game.crate.given use tables-eq_ignore_case-given
+from Rattle.game.crate.given use tables-parse_int-given
+
+-- ---- Imports for wad.rt and level.rt (spec 03)
+from native.List use get_elem?, replicate
+from std.List use map
+from Rattle.core.specs.Text.Char use to_ascii_uppercase
+from Rattle.game.crate.given use
+    wad-base_name-given, wad-impl-Wad-find8-given, wad-name8-given, wad-read_wad_lumps-given
+from Rattle.game.specs.Wad use
+    directory_offset, entries, lump_count, lump_of, name_key, nat_of, until_zero
+from Rattle.game.types use wad-Lump
+from Rattle.game.crate.given use
+    level-group_lines-given, level-impl-GfxNames-check_texture_num-given, level-impl-GfxNames-load-given,
+    level-load_map_geometry-given, level-load_things-given
+
+-- ---- Imports for the states of mobj.rt and pspr.rt (spec 04 §2, 07 §1.1)
+from Rattle.game.crate.given use mobj-p_set_mobj_state-given, pspr-p_set_psprite-given
+from Rattle.game.specs.States use chain, chain_limit, like_entered, pic_run, pic_way
+from Rattle.game.types use world-Player, world-PspDef
+from Rattle.game.types use world-Mobj
+
+
+abbrev pub spec-p_find_lowest_floor_surrounding {𝓁} : spec-p_find_lowest_floor_surrounding-given {𝓁, _}
+spec-p_find_lowest_floor_surrounding = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. now.n - now.i;
+}
+
+abbrev pub spec-p_find_highest_floor_surrounding {𝓁} : spec-p_find_highest_floor_surrounding-given {𝓁, _}
+spec-p_find_highest_floor_surrounding = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. now.n - now.i;
+}
+
+abbrev pub spec-p_find_lowest_ceiling_surrounding {𝓁} : spec-p_find_lowest_ceiling_surrounding-given {𝓁, _}
+spec-p_find_lowest_ceiling_surrounding = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. now.n - now.i;
+}
+
+abbrev pub spec-p_find_highest_ceiling_surrounding {𝓁} : spec-p_find_highest_ceiling_surrounding-given {𝓁, _}
+spec-p_find_highest_ceiling_surrounding = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. now.n - now.i;
+}
+
+abbrev pub spec-p_find_min_surrounding_light {𝓁} : spec-p_find_min_surrounding_light-given {𝓁, _}
+spec-p_find_min_surrounding_light = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. now.n - now.i;
+}
+
+abbrev pub spec-next_highest_floor {𝓁} : spec-next_highest_floor-given {𝓁, _}
+spec-next_highest_floor = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. now.n - now.i;
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. length now.list - now.k;
+}
+
+abbrev pub spec-p_find_sector_from_tag {𝓁} : spec-p_find_sector_from_tag-given {𝓁, _}
+spec-p_find_sector_from_tag = record {
+  loop-i = λ now. now.args.start ≢ 4294967295 → now.args.start < now.i;
+  loop-i-measure = λ now. length now.w.sectors - now.i;
+}
+
+abbrev pub spec-p_update_specials {𝓁} : spec-p_update_specials-given {𝓁, _}
+spec-p_update_specials = record {
+  loop-a = λ now. ⊤;
+  loop-a-measure = λ now. length now.w.anims - now.a;
+  loop-i = λ now. ⊤;
+  loop-_step = λ now. ⊤;
+  loop-_step-2 = λ now. ⊤;
+}
+
+abbrev pub spec-p_spawn_specials {𝓁} : spec-p_spawn_specials-given {𝓁, _}
+spec-p_spawn_specials = record {
+  loop-_step = λ now. ⊤;
+  loop-l = λ now. ⊤;
+  loop-l-measure = λ now. length now.w.lines - now.l;
+  loop-b = λ now. ⊤;
+  loop-b-measure = λ now. 16 - now.b;
+}
+
+abbrev pub spec-texture_heights {𝓁} : spec-texture_heights-given {𝓁, _}
+spec-texture_heights = record {
+  loop-li = λ now. ⊤;
+  loop-li-measure = λ now. length now.lists - now.li;
+  loop-i = λ now. ⊤;
+}
+
+abbrev pub spec-p_init_pic_anims {𝓁} : spec-p_init_pic_anims-given {𝓁, _}
+spec-p_init_pic_anims = record {
+  loop-i = λ now. ⊤;
+  loop-i-2 = λ now. ⊤;
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. 22 - now.k;
+}
+
+abbrev pub doors-ev_do_door {𝓁} : doors-ev_do_door-given {𝓁, _}
+doors-ev_do_door = record {
+  loop-s = λ now. ⊤;
+  loop-s-measure = λ now. 4294967295 - now.s;
+}
+
+abbrev pub floor-ev_do_floor_tag {𝓁} : floor-ev_do_floor_tag-given {𝓁, _}
+floor-ev_do_floor_tag = record {
+  loop-s = λ now. ⊤;
+  loop-s-measure = λ now. 4294967295 - now.s;
+}
+
+abbrev pub floor-start_floor {𝓁} : floor-start_floor-given {𝓁, _}
+floor-start_floor = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. now.cnt - now.i;
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. 2 - now.k;
+}
+
+abbrev pub floor-lower_and_change {𝓁} : floor-lower_and_change-given {𝓁, _}
+floor-lower_and_change = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. 4294967296 - now.i;
+}
+
+abbrev pub floor-ev_build_stairs {𝓁} : floor-ev_build_stairs-given {𝓁, _}
+floor-ev_build_stairs = record {
+  loop-_step = λ now. ⊤;
+  loop-_step2 = λ now. ⊤;
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. now.cnt - now.i;
+}
+
+abbrev pub floor-ev_do_donut {𝓁} : floor-ev_do_donut-given {𝓁, _}
+floor-ev_do_donut = record {
+  loop-s1 = λ now. ⊤;
+  loop-s1-measure = λ now. 4294967295 - now.s1;
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. now.cnt - now.i;
+}
+
+abbrev pub ceiling-p_add_active_ceiling {𝓁} : ceiling-p_add_active_ceiling-given {𝓁, _}
+ceiling-p_add_active_ceiling = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.w.activeceilings - now.i;
+}
+
+abbrev pub ceiling-unlist_ceiling {𝓁} : ceiling-unlist_ceiling-given {𝓁, _}
+ceiling-unlist_ceiling = record {
+  loop-i = λ now. (now.w.old ≡ now.args.w.old) × (now.i ≤ length now.w.old.activeceilings)
+    × ((j : ℕ) → j < now.i → get_elem? now.w.old.activeceilings j ≢ Some now.n);
+  loop-i-measure = λ now. length now.w.activeceilings - now.i;
+}
+
+abbrev pub ceiling-p_activate_in_stasis_ceiling {𝓁} : ceiling-p_activate_in_stasis_ceiling-given {𝓁, _}
+ceiling-p_activate_in_stasis_ceiling = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.w.activeceilings - now.i;
+}
+
+abbrev pub ceiling-ev_ceiling_crush_stop {𝓁} : ceiling-ev_ceiling_crush_stop-given {𝓁, _}
+ceiling-ev_ceiling_crush_stop = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.w.activeceilings - now.i;
+}
+
+abbrev pub ceiling-ev_do_ceiling {𝓁} : ceiling-ev_do_ceiling-given {𝓁, _}
+ceiling-ev_do_ceiling = record {
+  loop-s = λ now. ⊤;
+  loop-s-measure = λ now. 4294967295 - now.s;
+}
+
+abbrev pub plats-p_add_active_plat {𝓁} : plats-p_add_active_plat-given {𝓁, _}
+plats-p_add_active_plat = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.w.activeplats - now.i;
+}
+
+abbrev pub plats-unlist_plat {𝓁} : plats-unlist_plat-given {𝓁, _}
+plats-unlist_plat = record {
+  loop-i = λ now. (now.w.old ≡ now.args.w.old) × (now.i ≤ length now.w.old.activeplats)
+    × ((j : ℕ) → j < now.i → get_elem? now.w.old.activeplats j ≢ Some now.n);
+  loop-i-measure = λ now. length now.w.activeplats - now.i;
+}
+
+abbrev pub plats-p_activate_in_stasis {𝓁} : plats-p_activate_in_stasis-given {𝓁, _}
+plats-p_activate_in_stasis = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.w.activeplats - now.i;
+}
+
+abbrev pub plats-ev_stop_plat {𝓁} : plats-ev_stop_plat-given {𝓁, _}
+plats-ev_stop_plat = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.w.activeplats - now.i;
+}
+
+abbrev pub plats-ev_do_plat {𝓁} : plats-ev_do_plat-given {𝓁, _}
+plats-ev_do_plat = record {
+  loop-s = λ now. ⊤;
+  loop-s-measure = λ now. 4294967295 - now.s;
+}
+
+abbrev pub lights-ev_start_light_strobing {𝓁} : lights-ev_start_light_strobing-given {𝓁, _}
+lights-ev_start_light_strobing = record {
+  loop-s = λ now. ⊤;
+  loop-s-measure = λ now. 4294967295 - now.s;
+}
+
+abbrev pub lights-ev_light_turn_on {𝓁} : lights-ev_light_turn_on-given {𝓁, _}
+lights-ev_light_turn_on = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.w.sectors - now.i;
+  loop-j = λ now. ⊤;
+  loop-j-measure = λ now. now.cnt - now.j;
+}
+
+abbrev pub lights-ev_turn_tag_lights_off {𝓁} : lights-ev_turn_tag_lights_off-given {𝓁, _}
+lights-ev_turn_tag_lights_off = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.w.sectors - now.i;
+  loop-j = λ now. ⊤;
+  loop-j-measure = λ now. now.cnt - now.j;
+}
+
+abbrev pub telept-ev_teleport {𝓁} : telept-ev_teleport-given {𝓁, _}
+telept-ev_teleport = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.w.sectors - now.i;
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. length now.w.thinkers - now.k;
+}
+
+abbrev pub switch-p_init_switch_list {𝓁} : switch-p_init_switch_list-given {𝓁, _}
+switch-p_init_switch_list = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. 40 - now.i;
+}
+
+abbrev pub switch-p_change_switch_texture {𝓁} : switch-p_change_switch_texture-given {𝓁, _}
+switch-p_change_switch_texture = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.w.switchlist - now.i;
+}
+
+abbrev pub switch-p_start_button {𝓁} : switch-p_start_button-given {𝓁, _}
+switch-p_start_button = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.w.buttonlist - now.i;
+  loop-i-2 = λ now. ⊤;
+  loop-i-2-measure = λ now. length now.w.buttonlist - now.i;
+}
+
+abbrev pub tables-impl-Tables-new {𝓁} : tables-impl-Tables-new-given {𝓁, _}
+tables-impl-Tables-new = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. 298 - now.i;
+  loop-c = λ now. ⊤;
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. 967 - now.k;
+  loop-k-2 = λ now. ⊤;
+  loop-k-2-measure = λ now. 137 - now.k;
+  loop-k-3 = λ now. ⊤;
+  loop-k-3-measure = λ now. 9 - now.k;
+}
+
+abbrev pub tables-impl-Tables-cheat_line {𝓁} : tables-impl-Tables-cheat_line-given {𝓁, _}
+tables-impl-Tables-cheat_line = record {
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. 17 - now.k;
+  loop-c = λ now. ⊤;
+}
+
+abbrev pub tables-impl-Tables-text_line {𝓁} : tables-impl-Tables-text_line-given {𝓁, _}
+tables-impl-Tables-text_line = record {
+  loop-b = λ now. ⊤;
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. 298 - now.k;
+  loop-j = λ now. ⊤;
+  loop-j-measure = λ now. length now.vb - now.j;
+  loop-k2 = λ now. ⊤;
+  loop-k2-measure = λ now. 298 - now.k2;
+}
+
+abbrev pub tables-impl-Tables-apply_dehacked {𝓁} : tables-impl-Tables-apply_dehacked-given {𝓁, _}
+tables-impl-Tables-apply_dehacked = record {
+  loop-b = λ now. ⊤;
+  loop-i = λ now. now.i ≤ length now.lines;
+  loop-i-measure = λ now. length now.lines - now.i;
+  loop-line = λ now. (now.i-initial ≤ now.i) × (now.i ≤ length now.lines);
+  loop-line-measure = λ now. length now.lines - now.i;
+  loop-k = λ now. ⊤;
+  loop-k-measure = λ now. length now.next - now.k;
+  loop-k-then-block-eq3 = λ now. ⊤;
+  loop-k-then-block-eq3-measure = λ now. length now.line - now.k;
+  loop-s = λ now. ⊤;
+  loop-s-measure = λ now. length now.line - now.s;
+  loop-q = λ now. ⊤;
+  loop-q-measure = λ now. length now.body - now.q;
+}
+
+abbrev pub tables-contains {𝓁} : tables-contains-given {𝓁, _}
+tables-contains = record {
+  loop-rest = λ now. ⊤;
+  loop-rest-measure = λ now. length now.rest;
+}
+
+abbrev pub tables-trim {𝓁} : tables-trim-given {𝓁, _}
+tables-trim = record {
+  loop-a = λ now. ⊤;
+  loop-a-measure = λ now. length now.s - now.a;
+  loop-r = λ now. ⊤;
+  loop-r-measure = λ now. length now.r;
+}
+
+abbrev pub tables-eq_ignore_case {𝓁} : tables-eq_ignore_case-given {𝓁, _}
+tables-eq_ignore_case = record {
+  loop-i = λ now. length now.a.now ≡ length now.b.now;
+  loop-i-measure = λ now. length now.a - now.i;
+}
+
+abbrev pub tables-parse_int {𝓁} : tables-parse_int-given {𝓁, _}
+tables-parse_int = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+-- ---- Objects, collision, monsters (map, maputl, sight, mobj, inter, enemy, pspr, user, tick, setup, world).
+
+-- Sizes of the cycle of the play rules: the `depth` argument (see `world::MAXDEPTH`).
+abbrev pub enemy-set_state-size {𝓁} : given.enemy-set_state-size-type {𝓁}
+enemy-set_state-size _ _ _ depth = depth
+
+abbrev pub enemy-recursive_sound-size {𝓁} : given.enemy-recursive_sound-size-type {𝓁}
+enemy-recursive_sound-size _ _ _ depth = depth
+
+abbrev pub enemy-p_move-size {𝓁} : given.enemy-p_move-size-type {𝓁}
+enemy-p_move-size _ _ depth = depth
+
+abbrev pub enemy-p_try_walk-size {𝓁} : given.enemy-p_try_walk-size-type {𝓁}
+enemy-p_try_walk-size _ _ depth = depth
+
+abbrev pub enemy-try_dir-size {𝓁} : given.enemy-try_dir-size-type {𝓁}
+enemy-try_dir-size _ _ _ depth = depth
+
+abbrev pub enemy-p_new_chase_dir-size {𝓁} : given.enemy-p_new_chase_dir-size-type {𝓁}
+enemy-p_new_chase_dir-size _ _ depth = depth
+
+abbrev pub enemy-a_look-size {𝓁} : given.enemy-a_look-size-type {𝓁}
+enemy-a_look-size _ _ depth = depth
+
+abbrev pub enemy-a_chase-size {𝓁} : given.enemy-a_chase-size-type {𝓁}
+enemy-a_chase-size _ _ depth = depth
+
+abbrev pub enemy-bullet-size {𝓁} : given.enemy-bullet-size-type {𝓁}
+enemy-bullet-size _ _ _ _ depth = depth
+
+abbrev pub enemy-a_pos_attack-size {𝓁} : given.enemy-a_pos_attack-size-type {𝓁}
+enemy-a_pos_attack-size _ _ depth = depth
+
+abbrev pub enemy-a_spos_attack-size {𝓁} : given.enemy-a_spos_attack-size-type {𝓁}
+enemy-a_spos_attack-size _ _ depth = depth
+
+abbrev pub enemy-a_cpos_attack-size {𝓁} : given.enemy-a_cpos_attack-size-type {𝓁}
+enemy-a_cpos_attack-size _ _ depth = depth
+
+abbrev pub enemy-a_refire-size {𝓁} : given.enemy-a_refire-size-type {𝓁}
+enemy-a_refire-size _ _ _ depth = depth
+
+abbrev pub enemy-a_bspi_attack-size {𝓁} : given.enemy-a_bspi_attack-size-type {𝓁}
+enemy-a_bspi_attack-size _ _ depth = depth
+
+abbrev pub enemy-melee_hit-size {𝓁} : given.enemy-melee_hit-size-type {𝓁}
+enemy-melee_hit-size _ _ _ _ depth = depth
+
+abbrev pub enemy-a_troop_attack-size {𝓁} : given.enemy-a_troop_attack-size-type {𝓁}
+enemy-a_troop_attack-size _ _ depth = depth
+
+abbrev pub enemy-a_sarg_attack-size {𝓁} : given.enemy-a_sarg_attack-size-type {𝓁}
+enemy-a_sarg_attack-size _ _ depth = depth
+
+abbrev pub enemy-a_head_attack-size {𝓁} : given.enemy-a_head_attack-size-type {𝓁}
+enemy-a_head_attack-size _ _ depth = depth
+
+abbrev pub enemy-a_cyber_attack-size {𝓁} : given.enemy-a_cyber_attack-size-type {𝓁}
+enemy-a_cyber_attack-size _ _ depth = depth
+
+abbrev pub enemy-a_bruis_attack-size {𝓁} : given.enemy-a_bruis_attack-size-type {𝓁}
+enemy-a_bruis_attack-size _ _ depth = depth
+
+abbrev pub enemy-a_skel_missile-size {𝓁} : given.enemy-a_skel_missile-size-type {𝓁}
+enemy-a_skel_missile-size _ _ depth = depth
+
+abbrev pub enemy-a_tracer-size {𝓁} : given.enemy-a_tracer-size-type {𝓁}
+enemy-a_tracer-size _ _ depth = depth
+
+abbrev pub enemy-a_skel_fist-size {𝓁} : given.enemy-a_skel_fist-size-type {𝓁}
+enemy-a_skel_fist-size _ _ depth = depth
+
+abbrev pub enemy-a_fat_attack-size {𝓁} : given.enemy-a_fat_attack-size-type {𝓁}
+enemy-a_fat_attack-size _ _ _ depth = depth
+
+abbrev pub enemy-pit_vile_check-size {𝓁} : given.enemy-pit_vile_check-size-type {𝓁}
+enemy-pit_vile_check-size _ _ depth = depth
+
+abbrev pub enemy-a_vile_chase-size {𝓁} : given.enemy-a_vile_chase-size-type {𝓁}
+enemy-a_vile_chase-size _ _ depth = depth
+
+abbrev pub enemy-raise_corpse-size {𝓁} : given.enemy-raise_corpse-size-type {𝓁}
+enemy-raise_corpse-size _ _ _ depth = depth
+
+abbrev pub enemy-a_vile_attack-size {𝓁} : given.enemy-a_vile_attack-size-type {𝓁}
+enemy-a_vile_attack-size _ _ depth = depth
+
+abbrev pub enemy-a_pain_shoot_skull-size {𝓁} : given.enemy-a_pain_shoot_skull-size-type {𝓁}
+enemy-a_pain_shoot_skull-size _ _ _ depth = depth
+
+abbrev pub enemy-a_pain_attack-size {𝓁} : given.enemy-a_pain_attack-size-type {𝓁}
+enemy-a_pain_attack-size _ _ depth = depth
+
+abbrev pub enemy-a_pain_die-size {𝓁} : given.enemy-a_pain_die-size-type {𝓁}
+enemy-a_pain_die-size _ _ depth = depth
+
+abbrev pub enemy-a_explode-size {𝓁} : given.enemy-a_explode-size-type {𝓁}
+enemy-a_explode-size _ _ depth = depth
+
+abbrev pub enemy-brain_explosion-size {𝓁} : given.enemy-brain_explosion-size-type {𝓁}
+enemy-brain_explosion-size _ _ _ depth = depth
+
+abbrev pub enemy-a_brain_scream-size {𝓁} : given.enemy-a_brain_scream-size-type {𝓁}
+enemy-a_brain_scream-size _ _ depth = depth
+
+abbrev pub enemy-a_brain_explode-size {𝓁} : given.enemy-a_brain_explode-size-type {𝓁}
+enemy-a_brain_explode-size _ _ depth = depth
+
+abbrev pub enemy-a_brain_spit-size {𝓁} : given.enemy-a_brain_spit-size-type {𝓁}
+enemy-a_brain_spit-size _ _ depth = depth
+
+abbrev pub enemy-a_spawn_fly-size {𝓁} : given.enemy-a_spawn_fly-size-type {𝓁}
+enemy-a_spawn_fly-size _ _ depth = depth
+
+abbrev pub enemy-mobj_action-size {𝓁} : given.enemy-mobj_action-size-type {𝓁}
+enemy-mobj_action-size _ _ _ depth = depth
+
+abbrev pub inter-p_kill_mobj-size {𝓁} : given.inter-p_kill_mobj-size-type {𝓁}
+inter-p_kill_mobj-size _ _ _ depth = depth
+
+abbrev pub inter-p_damage_mobj-size {𝓁} : given.inter-p_damage_mobj-size-type {𝓁}
+inter-p_damage_mobj-size _ _ _ _ _ depth = depth
+
+abbrev pub map-pit_check_thing-size {𝓁} : given.map-pit_check_thing-size-type {𝓁}
+map-pit_check_thing-size _ _ depth = depth
+
+abbrev pub map-p_check_position-size {𝓁} : given.map-p_check_position-size-type {𝓁}
+map-p_check_position-size _ _ _ _ depth = depth
+
+abbrev pub map-p_try_move-size {𝓁} : given.map-p_try_move-size-type {𝓁}
+map-p_try_move-size _ _ _ _ depth = depth
+
+abbrev pub map-pit_stomp_thing-size {𝓁} : given.map-pit_stomp_thing-size-type {𝓁}
+map-pit_stomp_thing-size _ _ depth = depth
+
+abbrev pub map-p_teleport_move-size {𝓁} : given.map-p_teleport_move-size-type {𝓁}
+map-p_teleport_move-size _ _ _ _ depth = depth
+
+abbrev pub map-p_line_attack-size {𝓁} : given.map-p_line_attack-size-type {𝓁}
+map-p_line_attack-size _ _ _ _ _ _ depth = depth
+
+abbrev pub map-pit_radius_attack-size {𝓁} : given.map-pit_radius_attack-size-type {𝓁}
+map-pit_radius_attack-size _ _ depth = depth
+
+abbrev pub map-p_radius_attack-size {𝓁} : given.map-p_radius_attack-size-type {𝓁}
+map-p_radius_attack-size _ _ _ _ depth = depth
+
+abbrev pub map-p_thing_height_clip-size {𝓁} : given.map-p_thing_height_clip-size-type {𝓁}
+map-p_thing_height_clip-size _ _ depth = depth
+
+abbrev pub map-pit_change_sector-size {𝓁} : given.map-pit_change_sector-size-type {𝓁}
+map-pit_change_sector-size _ _ depth = depth
+
+abbrev pub mobj-p_set_mobj_state-size {𝓁} : given.mobj-p_set_mobj_state-size-type {𝓁}
+mobj-p_set_mobj_state-size _ _ _ depth = depth
+
+abbrev pub mobj-p_explode_missile-size {𝓁} : given.mobj-p_explode_missile-size-type {𝓁}
+mobj-p_explode_missile-size _ _ depth = depth
+
+abbrev pub mobj-p_check_missile_spawn-size {𝓁} : given.mobj-p_check_missile_spawn-size-type {𝓁}
+mobj-p_check_missile_spawn-size _ _ depth = depth
+
+abbrev pub mobj-p_spawn_missile-size {𝓁} : given.mobj-p_spawn_missile-size-type {𝓁}
+mobj-p_spawn_missile-size _ _ _ _ depth = depth
+
+abbrev pub mobj-p_spawn_player_missile-size {𝓁} : given.mobj-p_spawn_player_missile-size-type {𝓁}
+mobj-p_spawn_player_missile-size _ _ _ depth = depth
+
+abbrev pub mobj-p_spawn_puff-size {𝓁} : given.mobj-p_spawn_puff-size-type {𝓁}
+mobj-p_spawn_puff-size _ _ _ _ depth = depth
+
+abbrev pub mobj-p_spawn_blood-size {𝓁} : given.mobj-p_spawn_blood-size-type {𝓁}
+mobj-p_spawn_blood-size _ _ _ _ _ depth = depth
+
+abbrev pub pspr-p_set_psprite-size {𝓁} : given.pspr-p_set_psprite-size-type {𝓁}
+pspr-p_set_psprite-size _ _ _ _ depth = depth
+
+abbrev pub pspr-psprite_action-size {𝓁} : given.pspr-psprite_action-size-type {𝓁}
+pspr-psprite_action-size _ _ _ _ depth = depth
+
+abbrev pub pspr-p_bring_up_weapon-size {𝓁} : given.pspr-p_bring_up_weapon-size-type {𝓁}
+pspr-p_bring_up_weapon-size _ _ depth = depth
+
+abbrev pub pspr-p_check_ammo-size {𝓁} : given.pspr-p_check_ammo-size-type {𝓁}
+pspr-p_check_ammo-size _ _ depth = depth
+
+abbrev pub pspr-p_fire_weapon-size {𝓁} : given.pspr-p_fire_weapon-size-type {𝓁}
+pspr-p_fire_weapon-size _ _ depth = depth
+
+abbrev pub pspr-p_drop_weapon-size {𝓁} : given.pspr-p_drop_weapon-size-type {𝓁}
+pspr-p_drop_weapon-size _ _ depth = depth
+
+abbrev pub pspr-a_weapon_ready-size {𝓁} : given.pspr-a_weapon_ready-size-type {𝓁}
+pspr-a_weapon_ready-size _ _ _ depth = depth
+
+abbrev pub pspr-a_refire-size {𝓁} : given.pspr-a_refire-size-type {𝓁}
+pspr-a_refire-size _ _ depth = depth
+
+abbrev pub pspr-a_lower-size {𝓁} : given.pspr-a_lower-size-type {𝓁}
+pspr-a_lower-size _ _ _ depth = depth
+
+abbrev pub pspr-a_raise-size {𝓁} : given.pspr-a_raise-size-type {𝓁}
+pspr-a_raise-size _ _ _ depth = depth
+
+abbrev pub pspr-a_gun_flash-size {𝓁} : given.pspr-a_gun_flash-size-type {𝓁}
+pspr-a_gun_flash-size _ _ depth = depth
+
+abbrev pub pspr-a_punch-size {𝓁} : given.pspr-a_punch-size-type {𝓁}
+pspr-a_punch-size _ _ depth = depth
+
+abbrev pub pspr-a_saw-size {𝓁} : given.pspr-a_saw-size-type {𝓁}
+pspr-a_saw-size _ _ depth = depth
+
+abbrev pub pspr-p_gun_shot-size {𝓁} : given.pspr-p_gun_shot-size-type {𝓁}
+pspr-p_gun_shot-size _ _ _ depth = depth
+
+abbrev pub pspr-a_fire_pistol-size {𝓁} : given.pspr-a_fire_pistol-size-type {𝓁}
+pspr-a_fire_pistol-size _ _ depth = depth
+
+abbrev pub pspr-a_fire_shotgun-size {𝓁} : given.pspr-a_fire_shotgun-size-type {𝓁}
+pspr-a_fire_shotgun-size _ _ depth = depth
+
+abbrev pub pspr-a_fire_shotgun2-size {𝓁} : given.pspr-a_fire_shotgun2-size-type {𝓁}
+pspr-a_fire_shotgun2-size _ _ depth = depth
+
+abbrev pub pspr-a_fire_cgun-size {𝓁} : given.pspr-a_fire_cgun-size-type {𝓁}
+pspr-a_fire_cgun-size _ _ _ depth = depth
+
+abbrev pub pspr-a_bfg_spray-size {𝓁} : given.pspr-a_bfg_spray-size-type {𝓁}
+pspr-a_bfg_spray-size _ _ depth = depth
+
+abbrev pub spec-p_cross_special_line-size {𝓁} : given.spec-p_cross_special_line-size-type {𝓁}
+spec-p_cross_special_line-size _ _ _ _ depth = depth
+
+abbrev pub spec-cross_again-size {𝓁} : given.spec-cross_again-size-type {𝓁}
+spec-cross_again-size _ _ _ _ _ _ _ depth = depth
+
+abbrev pub telept-ev_teleport-size {𝓁} : given.telept-ev_teleport-size-type {𝓁}
+telept-ev_teleport-size _ _ _ _ depth = depth
+
+abbrev pub telept-teleport_to-size {𝓁} : given.telept-teleport_to-size-type {𝓁}
+telept-teleport_to-size _ _ _ depth = depth
+
+abbrev pub maputl-p_block_things_iterator-size {𝓁} : given.maputl-p_block_things_iterator-size-type {𝓁}
+maputl-p_block_things_iterator-size _ _ _ _ depth = depth
+
+abbrev pub sight-p_cross_bsp_node-size {𝓁} : given.sight-p_cross_bsp_node-size-type {𝓁}
+sight-p_cross_bsp_node-size _ _ depth = depth
+
+abbrev pub maputl-sorted_intercepts {𝓁} : given.maputl-sorted_intercepts-given {𝓁, _}
+maputl-sorted_intercepts = record {
+  loop-ic = λ now. ⊤;
+  loop-k = λ now. now.k ≤ length now.v;
+  loop-k-measure = λ now. now.k;
+}
+
+-- ---- end of objects, collision, monsters.
+
+
+-- ---- wad.rt (spec 03 §1) and level.rt (spec 03 §2)
+
+abbrev pub wad-name8 {𝓁} : wad-name8-given {𝓁, _}
+wad-name8 = record {
+  loop-i = λ now. (now.i ≤ 8) × (now.i ≤ length now.name.now)
+    × (until_zero (take now.i now.name.now) ≡ take now.i now.name.now)
+    × (now.out ≡ map to_ascii_uppercase (take now.i now.name.now) ++ replicate (8 - now.i) 0);
+  loop-i-measure = λ now. 8 - now.i;
+}
+
+abbrev pub wad-impl-Wad-find8 {𝓁} : wad-impl-Wad-find8-given {𝓁, _}
+wad-impl-Wad-find8 = record {
+  loop-i = λ now. (now.i ≤ length now.self.now.lumps)
+    × (now.found ≡ None → (j : ℕ) → j < now.i → (m : wad-Lump) → get_elem? now.self.now.lumps j ≡ Some m
+        → name_key m.name ≢ now.key.now)
+    × ((k : ℕ) → now.found ≡ Some k → (k < now.i)
+        × ((l : wad-Lump) × (get_elem? now.self.now.lumps k ≡ Some l) × (name_key l.name ≡ now.key.now))
+        × ((j : ℕ) → k < j → j < now.i → (m : wad-Lump) → get_elem? now.self.now.lumps j ≡ Some m
+            → name_key m.name ≢ now.key.now));
+  loop-i-measure = λ now. length now.self.lumps - now.i;
+}
+
+abbrev pub wad-read_wad_lumps {𝓁} : wad-read_wad_lumps-given {𝓁, _}
+wad-read_wad_lumps = record {
+  loop-i = λ now. (now.i ≤ now.n) × (now.n < 2147483648) × (now.base < 2147483648)
+    × (now.n ≡ nat_of (lump_count now.d.now)) × (now.base ≡ nat_of (directory_offset now.d.now))
+    × (now.lumps.old ≡ now.args.lumps.old ++ map (lump_of now.d.now now.file_no) (entries now.d.now now.i));
+  loop-i-measure = λ now. now.n - now.i;
+}
+
+abbrev pub wad-base_name {𝓁} : wad-base_name-given {𝓁, _}
+wad-base_name = record {
+  loop-i = λ now. (now.start ≤ now.i) × (now.i ≤ length now.b.now);
+  loop-i-measure = λ now. length now.b - now.i;
+  loop-j = λ now. (now.j ≤ length now.b.now);
+  loop-j-measure = λ now. length now.b - now.j;
+}
+
+-- ---- level.rt (spec 03 §2): termination of the loops over records
+
+abbrev pub level-impl-GfxNames-load {𝓁} : level-impl-GfxNames-load-given {𝓁, _}
+level-impl-GfxNames-load = record {
+  loop-li = λ now. ⊤;
+  loop-i = λ now. now.i ≤ now.n;
+  loop-i-measure = λ now. now.n - now.i;
+}
+
+abbrev pub level-impl-GfxNames-check_texture_num {𝓁} : level-impl-GfxNames-check_texture_num-given {𝓁, _}
+level-impl-GfxNames-check_texture_num = record {
+  loop-i = λ now. now.i ≤ length now.self.now.texture_names;
+  loop-i-measure = λ now. length now.self.texture_names - now.i;
+}
+
+abbrev pub level-load_things {𝓁} : level-load_things-given {𝓁, _}
+level-load_things = record {
+  loop-i = λ now. now.i ≤ now.n;
+  loop-i-measure = λ now. now.n - now.i;
+}
+
+abbrev pub level-load_map_geometry {𝓁} : level-load_map_geometry-given {𝓁, _}
+level-load_map_geometry = record {
+  loop-i = λ now. now.i ≤ now.count;
+  loop-i-measure = λ now. now.count - now.i;
+  loop-i-2 = λ now. now.i ≤ now.n;
+  loop-i-2-measure = λ now. now.n - now.i;
+  loop-i-3 = λ now. now.i ≤ now.n;
+  loop-i-3-measure = λ now. now.n - now.i;
+  loop-i-4 = λ now. now.i ≤ now.n;
+  loop-i-4-measure = λ now. now.n - now.i;
+  loop-i-5 = λ now. now.i ≤ now.n;
+  loop-i-5-measure = λ now. now.n - now.i;
+  loop-i-6 = λ now. now.i ≤ now.n;
+  loop-i-6-measure = λ now. now.n - now.i;
+  loop-i-7 = λ now. now.i ≤ now.n;
+  loop-i-7-measure = λ now. now.n - now.i;
+  loop-i-8 = λ now. now.i ≤ now.n;
+  loop-i-8-measure = λ now. now.n - now.i;
+  loop-i-9 = λ now. now.i ≤ length now.w.old.subsectors;
+  loop-i-9-measure = λ now. length now.w.subsectors - now.i;
+  loop-r = λ now. ⊤;
+  loop-r-measure = λ now. now.need - length now.r;
+}
+
+abbrev pub level-group_lines {𝓁} : level-group_lines-given {𝓁, _}
+level-group_lines = record {
+  loop-s = λ now. now.s ≤ now.ns;
+  loop-s-measure = λ now. now.ns - now.s;
+  loop-j = λ now. now.j ≤ length now.w.old.lines;
+  loop-j-measure = λ now. length now.w.lines - now.j;
+}
+
+-- 05 §1.3: every walk from the root that ends after `f` steps has `step` of them behind it and
+-- ends from the current part after the rest.
+abbrev pub maputl-r_point_in_subsector {𝓁} : maputl-r_point_in_subsector-given {𝓁, _}
+maputl-r_point_in_subsector = record {
+  loop-step = λ now. (f s : ℕ) → bsp_walk f now.w.now.nodes now.x now.y now.nodenum-initial ≡ some s
+    → (now.step < f) × (bsp_walk (f - now.step) now.w.now.nodes now.x now.y now.nodenum ≡ some s);
+}
+
+-- ---- States (spec 04 §2, 07 §1.1): mobj.rt and pspr.rt.
+
+-- 04 §2: if the chain from the first state has no action, the code is `fuel - _guard` states into it,
+-- the table is as it was, and the object differs from the first one only in what entering sets.
+abbrev pub mobj-p_set_mobj_state {𝓁} : mobj-p_set_mobj_state-given {𝓁, _}
+mobj-p_set_mobj_state = record {
+  loop-_guard = λ now. (m : world-Mobj) (r : ℕ) → get_elem? now.args.w.old.mobjs now.args.mo ≡ some m
+    → chain chain_limit now.args.w.old.tables.states now.args.state ≡ some r
+    → (chain (chain_limit - now._guard) now.args.w.old.tables.states now.st ≡ some r)
+      × (now.w.old.tables.states ≡ now.args.w.old.tables.states)
+      × like_entered (get_elem? now.w.old.mobjs now.args.mo) m;
+}
+
+-- 07 §1.1: as for objects, with the picture itself in place of the object's fields.
+abbrev pub pspr-p_set_psprite {𝓁} : pspr-p_set_psprite-given {𝓁, _}
+pspr-p_set_psprite = record {
+  loop-_guard = λ now. (pl : world-Player) (ps final : world-PspDef) → get_elem? now.args.w.old.players now.args.p ≡ some pl
+    → get_elem? pl.psprites now.args.pos ≡ some ps
+    → pic_run chain_limit now.args.w.old.tables.states now.args.state ps ≡ some final
+    → (now.w.old.tables.states ≡ now.args.w.old.tables.states)
+      × pic_way (get_elem? now.w.old.players now.args.p) pl now.args.pos now.args.w.old.tables.states
+          (chain_limit - now._guard) now.st final;
+}

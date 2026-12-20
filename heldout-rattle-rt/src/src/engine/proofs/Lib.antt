@@ -1,4 +1,17 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
-pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+from Rattle.core.specs.Lemmas.Auto use auto, with_elements
+
+pub mod Bytes
+pub mod DecodeSteps
+pub mod Demo
+pub mod Lists
+pub mod Saveg
+pub mod Snapshot
+pub mod SavegCode
+pub mod Restore
+
+from Rattle.engine.crate.proofs.Snapshot use all_get, all_set, all_snoc
+
+pub ruleset default_tactic = (with_elements, all_snoc, all_set, all_get)

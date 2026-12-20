@@ -76,7 +76,7 @@ fn main() -> u8 {
                 u.time = now_tics(&p);
             }
             if let Some(uev) = to_ui_event(ev) {
-                engine::requests::process_event(&mut e, &uev);
+                e.handle_event(&uev);
             }
         }
         if window_closed {

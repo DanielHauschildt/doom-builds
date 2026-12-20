@@ -6,7 +6,11 @@ use info::sounds;
 use info::things::{MT_TELEPORT_DESTINATION, MT_TELEPORT_FOG};
 
 /// `thing` crossed teleport line `line` from side `side` (spec 08 §9). True if it moved.
-pub fn ev_teleport(w: &mut World, line: u32, side: i32, thing: u32) -> bool {
+pub fn ev_teleport(w: &mut World, line: u32, side: i32, thing: u32, depth: u32) -> bool {
+    if depth == 0 {
+        return false;
+    }
+    let depth = depth - 1;
     if (w.mo(thing).flags & MF_MISSILE) != 0 {
         return false;
     }
@@ -22,7 +26,7 @@ pub fn ev_teleport(w: &mut World, line: u32, side: i32, thing: u32) -> bool {
             while k < w.thinkers.len() {
                 if let Thinker::Mobj(m) = w.thinkers[k] {
                     if !w.mo(m).removed && w.mo(m).kind == MT_TELEPORT_DESTINATION && mobj_sector(w, m) == s {
-                        return teleport_to(w, thing, m);
+                        return teleport_to(w, thing, m, depth);
                     }
                 }
                 k += 1;
@@ -33,14 +37,18 @@ pub fn ev_teleport(w: &mut World, line: u32, side: i32, thing: u32) -> bool {
     false
 }
 
-fn teleport_to(w: &mut World, thing: u32, m: u32) -> bool {
+fn teleport_to(w: &mut World, thing: u32, m: u32, depth: u32) -> bool {
+    if depth == 0 {
+        return false;
+    }
+    let depth = depth - 1;
     let oldx = w.mo(thing).x;
     let oldy = w.mo(thing).y;
     let oldz = w.mo(thing).z;
     let dx = w.mo(m).x;
     let dy = w.mo(m).y;
     let dangle = w.mo(m).angle;
-    if !crate::map::p_teleport_move(w, thing, dx, dy) {
+    if !crate::map::p_teleport_move(w, thing, dx, dy, depth) {
         return false;
     }
     if w.gameversion != GameVersion::Final {

@@ -16,10 +16,6 @@ pub fn version_number(v: GameVersion) -> i32 {
     }
 }
 
-#[unconfined]
-fn write_file(path: &str, data: &[u8]) -> bool {
-    std::fs::write(path, data).is_ok()
-}
 
 /// A file given to -playdemo is added as one lump named after the file (spec 03, W_AddFile):
 /// the name without folders and extension.
@@ -33,6 +29,197 @@ pub fn lump_name_of(name: &str) -> String {
         None => base,
     };
     String::from(stem)
+}
+
+ghost { use Rattle.engine.specs.Demo as dspec };
+ghost { from native.List use get_or };
+ghost { from std.List use map };
+
+// ---------------------------------------------------------------------------------------------
+// The format of a recording (spec 12 §1), as pure functions. Their contracts say that they are the
+// functions of `specs/Demo.antt`; `proofs/Demo.antt` proves the round trips.
+
+/// The header of a recording (spec 12 §1.1). Version 0 (that of 1.2) stands for the short header
+/// of 1.2: skill, episode, map and the players in the game.
+#[derive(Clone, Copy)]
+pub struct DemoHeader {
+    pub version: u8,
+    pub skill: u8,
+    pub episode: u8,
+    pub map: u8,
+    pub deathmatch: u8,
+    pub respawn: bool,
+    pub fast: bool,
+    pub nomonsters: bool,
+    pub consoleplayer: u8,
+    pub playeringame: [bool; MAXPLAYERS],
+}
+
+/// A command as a recording stores it (spec 12 §1.2): forward, sideways, the upper byte of the
+/// turn, buttons.
+#[derive(Clone, Copy)]
+pub struct DemoCmd {
+    pub forward: i8,
+    pub side: i8,
+    pub turn: u8,
+    pub buttons: u8,
+}
+
+/// The byte at `k`; past the end 0.
+#[total]
+pub fn byte_at(d: &[u8], k: usize) -> u8
+    ensures { result ≡ dspec.at d.now k }
+{
+    match d.get(k) {
+        Some(v) => *v,
+        None => 0,
+    }
+}
+
+#[total]
+pub fn flag(b: bool) -> u8
+    ensures { result ≡ dspec.flag b }
+{
+    if b { 1 } else { 0 }
+}
+
+#[total]
+pub fn encode_header(h: &DemoHeader) -> Vec<u8>
+    ensures { result ≡ dspec.encode_header h.now }
+{
+    let mut d: Vec<u8> = Vec::new();
+    if h.version == 0 {
+        d.push(h.skill);
+        d.push(h.episode);
+        d.push(h.map);
+    } else {
+        d.push(h.version);
+        d.push(h.skill);
+        d.push(h.episode);
+        d.push(h.map);
+        d.push(h.deathmatch);
+        d.push(flag(h.respawn));
+        d.push(flag(h.fast));
+        d.push(flag(h.nomonsters));
+        d.push(h.consoleplayer);
+    }
+    d.push(flag(h.playeringame[0]));
+    d.push(flag(h.playeringame[1]));
+    d.push(flag(h.playeringame[2]));
+    d.push(flag(h.playeringame[3]));
+    d
+}
+
+#[total]
+pub fn ingame_at(d: &[u8], p: usize) -> [bool; MAXPLAYERS]
+    requires { p < 64 }
+    ensures { result ≡ dspec.ingame_at d.now p }
+{
+    [byte_at(d, p) != 0, byte_at(d, p + 1) != 0, byte_at(d, p + 2) != 0, byte_at(d, p + 3) != 0]
+}
+
+/// Reads the header as a game of version number `want` does (spec 12 §1.4, chapter 16): the header
+/// and the offset of the first command, or the version byte that is refused.
+#[total]
+pub fn decode_header(d: &[u8], want: u8) -> Result<(DemoHeader, usize), u8>
+    ensures { result ≡ dspec.decode_header want d.now }
+{
+    let b0 = byte_at(d, 0);
+    if b0 <= 4 && want == 0 {
+        let h = DemoHeader {
+            version: 0,
+            skill: b0,
+            episode: byte_at(d, 1),
+            map: byte_at(d, 2),
+            deathmatch: 0,
+            respawn: false,
+            fast: false,
+            nomonsters: false,
+            consoleplayer: 0,
+            playeringame: ingame_at(d, 3),
+        };
+        return Ok((h, 7));
+    }
+    let ok = b0 > 4 && (b0 == want || (want == 0 && b0 == 109));
+    if !ok {
+        return Err(b0);
+    }
+    let h = DemoHeader {
+        version: b0,
+        skill: byte_at(d, 1),
+        episode: byte_at(d, 2),
+        map: byte_at(d, 3),
+        deathmatch: byte_at(d, 4),
+        respawn: byte_at(d, 5) != 0,
+        fast: byte_at(d, 6) != 0,
+        nomonsters: byte_at(d, 7) != 0,
+        consoleplayer: byte_at(d, 8) % 4,
+        playeringame: ingame_at(d, 9),
+    };
+    Ok((h, 13))
+}
+
+#[total]
+pub fn encode_cmd(c: DemoCmd) -> [u8; 4]
+    ensures { result ≡ dspec.encode_cmd c }
+{
+    [c.forward.cast_unsigned(), c.side.cast_unsigned(), c.turn, c.buttons]
+}
+
+#[total]
+pub fn decode_cmd(b: [u8; 4]) -> DemoCmd
+    ensures { result ≡ dspec.decode_cmd b }
+{
+    DemoCmd { forward: b[0].cast_signed(), side: b[1].cast_signed(), turn: b[2], buttons: b[3] }
+}
+
+/// The upper byte of the turn plus 128 (spec 12 §1.2, §2).
+#[total]
+pub fn turn_byte(a: i16) -> u8
+    ensures { result ≡ dspec.turn_byte a }
+{
+    let u = a.cast_unsigned() as u32;
+    (((u + 128) / 256) % 256) as u8
+}
+
+/// The turn that a stored byte stands for: the lower byte counts as 0.
+#[total]
+pub fn turn_value(t: u8) -> i16
+    ensures { result ≡ dspec.turn_value t }
+{
+    ((t as u16) << 8).cast_signed()
+}
+
+/// What a recording stores of a command.
+#[total]
+pub fn demo_cmd_of(c: &TicCmd) -> DemoCmd
+    ensures { result ≡ dspec.demo_cmd_of c.now }
+{
+    DemoCmd { forward: c.forwardmove, side: c.sidemove, turn: turn_byte(c.angleturn), buttons: c.buttons }
+}
+
+/// A read command replaces forward, sideways, turn and buttons (spec 12 §3.2).
+#[total]
+pub fn apply_cmd(c: &mut TicCmd, d: DemoCmd)
+    ensures { c.new ≡ dspec.apply_cmd c.old d }
+{
+    c.forwardmove = d.forward;
+    c.sidemove = d.side;
+    c.angleturn = turn_value(d.turn);
+    c.buttons = d.buttons;
+}
+
+/// The next command at offset `p` and the offset after it; none at the end mark or the end of the
+/// file (spec 12 §1.3). Bytes past the end read as 0.
+#[total]
+pub fn next_cmd(d: &[u8], p: usize) -> Option<(DemoCmd, usize)>
+    ensures { result ≡ dspec.next_cmd d.now p }
+{
+    if byte_at(d, p) == 0x80 || p >= d.len() {
+        return None;
+    }
+    let c = decode_cmd([byte_at(d, p), byte_at(d, p + 1), byte_at(d, p + 2), byte_at(d, p + 3)]);
+    Some((c, p + 4))
 }
 
 impl Engine {
@@ -51,45 +238,26 @@ impl Engine {
         };
         let mut buf: Vec<u8> = Vec::new();
         buf.extend_from_slice(self.wad.lump(lump));
-        let b0 = game::wad::rd_u8(&buf, 0) as i32;
         let v = self.w.gameversion;
-        let mut p: usize = 0;
-        let (skill, episode, map);
-        if b0 <= 4 && v == GameVersion::V1_2 {
-            skill = b0;
-            episode = game::wad::rd_u8(&buf, 1) as i32;
-            map = game::wad::rd_u8(&buf, 2) as i32;
-            self.w.deathmatch = 0;
-            self.w.respawnparm = false;
-            self.w.fastparm = false;
-            self.w.nomonsters = false;
-            self.w.consoleplayer = 0;
-            p = 3;
-        } else {
-            let want = version_number(v);
-            let ok = b0 > 4 && (b0 == want || (v == GameVersion::V1_2 && b0 == 109));
-            if !ok {
+        let want = version_number(v);
+        let (h, p) = match decode_header(&buf, fixed::u8_of(want)) {
+            Ok(r) => r,
+            Err(b0) => {
                 return Err(format!(
                     "Demo is from a different game version!\n(read {}, should be {})",
                     b0, want
                 ));
             }
-            skill = game::wad::rd_u8(&buf, 1) as i32;
-            episode = game::wad::rd_u8(&buf, 2) as i32;
-            map = game::wad::rd_u8(&buf, 3) as i32;
-            self.w.deathmatch = game::wad::rd_u8(&buf, 4) as i32;
-            self.w.respawnparm = game::wad::rd_u8(&buf, 5) != 0;
-            self.w.fastparm = game::wad::rd_u8(&buf, 6) != 0;
-            self.w.nomonsters = game::wad::rd_u8(&buf, 7) != 0;
-            self.w.consoleplayer = (game::wad::rd_u8(&buf, 8) & 3) as usize;
-            p = 9;
-        }
-        let mut i: usize = 0;
-        while i < MAXPLAYERS {
-            self.w.playeringame[i] = game::wad::rd_u8(&buf, p) != 0;
-            p = p.wrapping_add(1);
-            i += 1;
-        }
+        };
+        let skill = h.skill as i32;
+        let episode = h.episode as i32;
+        let map = h.map as i32;
+        self.w.deathmatch = h.deathmatch as i32;
+        self.w.respawnparm = h.respawn;
+        self.w.fastparm = h.fast;
+        self.w.nomonsters = h.nomonsters;
+        self.w.consoleplayer = h.consoleplayer as usize;
+        self.w.playeringame = h.playeringame;
         if self.w.playeringame[1] || self.solonet || self.netdemo {
             self.w.netgame = true;
             self.netdemo = true;
@@ -104,57 +272,39 @@ impl Engine {
     }
 
     /// Reads player `i`'s command from the recording (spec 12 §1.2, §3.2).
-    #[unconfined]
     pub fn read_demo_ticcmd(&mut self, i: usize) {
-        let b = game::wad::rd_u8(&self.demobuffer, self.demo_p);
-        if b == 0x80 || self.demo_p >= self.demobuffer.len() {
-            self.check_demo_status();
-            return;
+        match next_cmd(&self.demobuffer, self.demo_p) {
+            None => {
+                self.check_demo_status();
+            }
+            Some((c, p)) => {
+                apply_cmd(&mut self.w.player_mut(i).cmd, c);
+                self.demo_p = p;
+            }
         }
-        let d = &self.demobuffer;
-        let fm = game::wad::rd_u8(d, self.demo_p).cast_signed();
-        let sm = game::wad::rd_u8(d, self.demo_p + 1).cast_signed();
-        let at = game::wad::rd_u8(d, self.demo_p + 2) as u16;
-        let bt = game::wad::rd_u8(d, self.demo_p + 3);
-        let cmd = &mut self.w.player_mut(i).cmd;
-        cmd.forwardmove = fm;
-        cmd.sidemove = sm;
-        cmd.angleturn = (at << 8).cast_signed();
-        cmd.buttons = bt;
-        self.demo_p += 4;
     }
 
     /// Starts recording (spec 12 §2): the header.
     pub fn begin_recording(&mut self) {
-        let mut d: Vec<u8> = Vec::new();
-        let v = self.w.gameversion;
         let s = |x: i32| fixed::u8_of(x);
-        if v == GameVersion::V1_2 {
-            d.push(s(self.w.gameskill));
-            d.push(s(self.w.gameepisode));
-            d.push(s(self.w.gamemap));
-        } else {
-            d.push(s(version_number(v)));
-            d.push(s(self.w.gameskill));
-            d.push(s(self.w.gameepisode));
-            d.push(s(self.w.gamemap));
-            d.push(s(self.w.deathmatch));
-            d.push(if self.w.respawnparm { 1 } else { 0 });
-            d.push(if self.w.fastparm { 1 } else { 0 });
-            d.push(if self.w.nomonsters { 1 } else { 0 });
-            d.push(s(fixed::i32_of(self.w.consoleplayer)));
-        }
-        let mut i: usize = 0;
-        while i < MAXPLAYERS {
-            d.push(if self.w.playeringame[i] { 1 } else { 0 });
-            i += 1;
-        }
+        let h = DemoHeader {
+            version: s(version_number(self.w.gameversion)),
+            skill: s(self.w.gameskill),
+            episode: s(self.w.gameepisode),
+            map: s(self.w.gamemap),
+            deathmatch: s(self.w.deathmatch),
+            respawn: self.w.respawnparm,
+            fast: self.w.fastparm,
+            nomonsters: self.w.nomonsters,
+            consoleplayer: s(fixed::i32_of(self.w.consoleplayer)),
+            playeringame: self.w.playeringame,
+        };
+        let d = encode_header(&h);
         self.demobuffer = d;
         self.w.demorecording = true;
     }
 
     /// Writes player `i`'s command (spec 12 §2), then reads it back as a playback would.
-    #[unconfined]
     pub fn write_demo_ticcmd(&mut self, i: usize) {
         let q = self.input.controls.key_demo_quit;
         let cmd = self.w.player(i).cmd;
@@ -164,17 +314,13 @@ impl Engine {
             self.check_demo_status();
             return;
         }
-        self.demobuffer.push(cmd.forwardmove.cast_unsigned());
-        self.demobuffer.push(cmd.sidemove.cast_unsigned());
-        let at = cmd.angleturn as i32;
-        self.demobuffer.push(fixed::u8_of((at.wrapping_add(128)) >> 8));
-        self.demobuffer.push(cmd.buttons);
-        let c = &mut self.w.player_mut(i).cmd;
-        c.angleturn = fixed::i16_of(((at.wrapping_add(128)) >> 8) << 8);
+        let bytes = encode_cmd(demo_cmd_of(&cmd));
+        self.demobuffer.extend_from_slice(&bytes);
+        // The player then acts on what a later playback reads (spec 12 §2).
+        apply_cmd(&mut self.w.player_mut(i).cmd, decode_cmd(bytes));
     }
 
     /// The end of a recording or playback (spec 12 §2, §3.3). Returns true if one ended.
-    #[unconfined]
     pub fn check_demo_status(&mut self) -> bool {
         if self.timingdemo {
             let msg = format!("timed {} gametics in %REALTICS% realtics", self.w.gametic);
@@ -208,15 +354,12 @@ impl Engine {
     }
 
     /// Adds the end mark, writes the recording and ends the program (spec 12 §2).
-    #[unconfined]
     pub fn end_recording(&mut self) {
         self.demobuffer.push(0x80);
         self.w.demorecording = false;
-        if !write_file(&self.demoname, &self.demobuffer) {
-            let msg = format!("Couldn't write demo {}", self.demoname);
-            self.request_quit(1, msg);
-            return;
-        }
+        let path = self.demoname.clone();
+        let data = self.demobuffer.clone();
+        self.io.writes.push(crate::io::IoWrite::Recording { path, data });
         let msg = format!("Demo {} recorded", self.demoname);
         self.request_quit(0, msg);
     }

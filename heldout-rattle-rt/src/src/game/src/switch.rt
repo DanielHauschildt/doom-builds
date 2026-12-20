@@ -109,7 +109,7 @@ fn p_start_button(w: &mut World, line: u32, where_: i32, texture: i32, time: i32
         }
         i += 1;
     }
-    panic!("P_StartButton: no button slots left!");
+    fatal_error(w, "P_StartButton: no button slots left!");
 }
 
 /// A player or monster uses line `line` from side `side` (spec 08 §1.2). Returns false if nothing happened.

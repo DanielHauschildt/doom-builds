@@ -161,3 +161,32 @@ The Rattle build (`heldout-rattle`, engine name "Hellgate") was built in a sandb
 
 So a fifth build, written in a different way (proved plain Rattle), agrees exactly with the majority. That is more
 evidence that the spec pins these rules down.
+
+### Phase 2 of `heldout-rattle-rt`: more proofs (2026-12-20)
+
+**How it ran**
+- The same sandbox session was resumed with a follow-up task to prove more. The first phase's source is kept in
+  `heldout-rattle-rt/src-phase1`.
+- It ran from 00:02 to 02:06, with one stop when its sign-in expired at 00:57, after which it was resumed with
+  "continue".
+- The session total went from $79.54 to $172.93, so this phase cost about $93.
+
+**Proofs**
+- `bazel --batch build` of all 8 targets passes again on the host, with no `proved = False`, no unproved modules and
+  no axioms outside SDL. The agent's REPORT.md, §2a, has the theorem tables.
+- **Determinism:** `Engine::tic` makes no system calls.
+- **Termination:** all game crates are `#![total]`, so a tic and a picture always end and never panic.
+- **Round trips:** recordings, saved games (`decode (encode s) = s`), and the WAD directory checked against
+  chapter 03.
+- **Geometry of chapters 02 and 05:** functional contracts.
+- **Data tables:** state changes, and the pickups and damage dice of chapter 07, as contracts against the tables.
+- **Chapter 08:** an AnTT model of the plane step, doors, lifts, floors and ceilings, with proofs that the code
+  refines it.
+- **Not proved:** functional contracts of monsters, collision and sight; tying each random draw to its contract;
+  starting a mover and building stairs.
+- **New behaviour in broken cases, outside the spec:** step bounds in place of endless loops or stack overflow.
+  None of these cases occurs in the recordings.
+
+**Results**
+- DEMO1, both IWADs: the end states are unchanged.
+- The pictures are identical (0 %) to rust and to phase 1 at all 14 sampled tics.

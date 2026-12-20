@@ -10,12 +10,15 @@ use info::sounds;
 // ---------------------------------------------------------------------------------------------
 // Small helpers.
 
-/// A list position as a 32-bit number (lists stay far below 2^28 entries).
-pub fn idx32(n: usize) -> u32 {
+/// A list position as a 32-bit number (lists stay far below 2^28 entries; a longer one, which can't
+/// happen, gives NONE).
+pub fn idx32(n: usize) -> u32
+    ensures { result ≢ 4294967295 → result ≡ n }
+{
     if n < 0x1000_0000 {
         n as u32
     } else {
-        panic!("too many entries")
+        NONE
     }
 }
 
@@ -24,7 +27,7 @@ pub fn mobj_sector(w: &World, mo: u32) -> u32 {
     let ss = w.mo(mo).subsector;
     match w.subsectors.get(ss as usize) {
         Some(s) => s.sector,
-        None => panic!("bad subsector number"),
+        None => NONE,
     }
 }
 
@@ -123,8 +126,27 @@ pub fn p_find_highest_floor_surrounding(w: &World, sec: u32) -> i32 {
     floor
 }
 
-/// Next higher floor with the overflow emulation of spec 08 §0.2 / 13 #9.
-pub fn p_find_next_highest_floor(w: &World, sec: u32, currentheight: i32) -> i32 {
+/// Next higher floor with the overflow emulation of spec 08 §0.2 / 13 #9. The 23rd higher neighbor is
+/// a fatal error (recorded in `w.fatal`; the result is then `currentheight`).
+pub fn p_find_next_highest_floor(w: &mut World, sec: u32, currentheight: i32) -> i32 {
+    match next_highest_floor(w, sec, currentheight) {
+        Some(h) => h,
+        None => {
+            fatal_error(w, "Sector with more than 22 adjoining sectors. Vanilla will crash here");
+            currentheight
+        }
+    }
+}
+
+/// Records fatal error `msg` (the first one counts); the engine stops after the tic.
+pub fn fatal_error(w: &mut World, msg: &str) {
+    if w.fatal.is_none() {
+        w.fatal = Some(String::from(msg));
+    }
+}
+
+/// `p_find_next_highest_floor`, or None for the fatal error.
+fn next_highest_floor(w: &World, sec: u32, currentheight: i32) -> Option<i32> {
     let mut height = currentheight;
     let mut list: Vec<i32> = Vec::new();
     let n = sector_line_count(w, sec);
@@ -137,7 +159,7 @@ pub fn p_find_next_highest_floor(w: &World, sec: u32, currentheight: i32) -> i32
                 if list.len() == 21 {
                     height = h;
                 } else if list.len() >= 22 {
-                    panic!("Sector with more than 22 adjoining sectors. Vanilla will crash here");
+                    return None;
                 }
                 list.push(h);
             }
@@ -146,9 +168,9 @@ pub fn p_find_next_highest_floor(w: &World, sec: u32, currentheight: i32) -> i32
     }
     if list.len() == 0 {
         if (w.gameversion as i32) <= (GameVersion::V1_2 as i32) {
-            return 0;
+            return Some(0);
         }
-        return currentheight;
+        return Some(currentheight);
     }
     let mut min = list[0];
     let mut k: usize = 1;
@@ -158,7 +180,7 @@ pub fn p_find_next_highest_floor(w: &World, sec: u32, currentheight: i32) -> i32
         }
         k += 1;
     }
-    min
+    Some(min)
 }
 
 pub fn p_find_lowest_ceiling_surrounding(w: &World, sec: u32) -> i32 {
@@ -214,8 +236,10 @@ pub fn p_find_min_surrounding_light(w: &World, sec: u32, max: i32) -> i32 {
 }
 
 /// The next sector after `start` (or from the first, if `start` is NONE) whose tag is `tag`; NONE if none.
-pub fn p_find_sector_from_tag(w: &World, tag: i32, start: u32) -> u32 {
-    let mut i: usize = if start == NONE { 0 } else { (start as usize).wrapping_add(1) };
+pub fn p_find_sector_from_tag(w: &World, tag: i32, start: u32) -> u32
+    ensures { start ≢ 4294967295 → result ≢ 4294967295 → start < result }
+{
+    let mut i: usize = if start == NONE { 0 } else { (start as usize) + 1 };
     while i < w.sectors.len() {
         if w.sectors[i].tag == tag {
             return idx32(i);
@@ -235,64 +259,10 @@ pub enum MoveResult {
     PastDest,
 }
 
-fn set_plane(w: &mut World, sector: u32, ceiling: bool, h: i32) {
-    let s = w.sector_mut(sector);
-    if ceiling {
-        s.ceilingheight = h;
-    } else {
-        s.floorheight = h;
-    }
-}
-
-fn plane(w: &World, sector: u32, ceiling: bool) -> i32 {
-    let s = w.sector(sector);
-    if ceiling { s.ceilingheight } else { s.floorheight }
-}
-
 /// Moves the floor (`ceiling` false) or ceiling of `sector` by `speed` toward `dest` in `direction` (1 up,
 /// -1 down) with crushing value `crush`.
 pub fn t_move_plane(w: &mut World, sector: u32, speed: i32, dest: i32, crush: i32, ceiling: bool, direction: i32) -> MoveResult {
-    let crunch = crush != 0;
-    let lastpos = plane(w, sector, ceiling);
-    if direction == -1 {
-        if lastpos.wrapping_sub(speed) < dest {
-            set_plane(w, sector, ceiling, dest);
-            if crate::map::p_change_sector(w, sector, crunch) {
-                set_plane(w, sector, ceiling, lastpos);
-                crate::map::p_change_sector(w, sector, crunch);
-            }
-            return MoveResult::PastDest;
-        }
-        set_plane(w, sector, ceiling, lastpos.wrapping_sub(speed));
-        if crate::map::p_change_sector(w, sector, crunch) {
-            if ceiling && crush == 1 {
-                return MoveResult::Crushed;
-            }
-            set_plane(w, sector, ceiling, lastpos);
-            crate::map::p_change_sector(w, sector, crunch);
-            return MoveResult::Crushed;
-        }
-    } else if direction == 1 {
-        if lastpos.wrapping_add(speed) > dest {
-            set_plane(w, sector, ceiling, dest);
-            if crate::map::p_change_sector(w, sector, crunch) {
-                set_plane(w, sector, ceiling, lastpos);
-                crate::map::p_change_sector(w, sector, crunch);
-            }
-            return MoveResult::PastDest;
-        }
-        set_plane(w, sector, ceiling, lastpos.wrapping_add(speed));
-        let flag = crate::map::p_change_sector(w, sector, crunch);
-        if flag && !ceiling {
-            if crush == 1 {
-                return MoveResult::Crushed;
-            }
-            set_plane(w, sector, ceiling, lastpos);
-            crate::map::p_change_sector(w, sector, crunch);
-            return MoveResult::Crushed;
-        }
-    }
-    MoveResult::Moved
+    crate::floor::move_plane(w, sector, speed, dest, crush, ceiling, direction).0
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -316,7 +286,11 @@ fn is_player(w: &World, mo: u32) -> bool {
 }
 
 /// An object crossed special line `line` from side `side` (spec 08 §1.1).
-pub fn p_cross_special_line(w: &mut World, line: u32, side: i32, thing: u32) {
+pub fn p_cross_special_line(w: &mut World, line: u32, side: i32, thing: u32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     use crate::ceiling::*;
     use crate::doors::*;
     use crate::floor::*;
@@ -367,7 +341,7 @@ pub fn p_cross_special_line(w: &mut World, line: u32, side: i32, thing: u32) {
         36 => { ev_do_floor(w, line, FLOOR_TURBO_LOWER); }
         37 => { ev_do_floor(w, line, FLOOR_LOWER_AND_CHANGE); }
         38 => { ev_do_floor(w, line, FLOOR_LOWER_TO_LOWEST); }
-        39 => { crate::telept::ev_teleport(w, line, side, thing); }
+        39 => { crate::telept::ev_teleport(w, line, side, thing, depth); }
         40 => {
             ev_do_ceiling(w, tag, CEIL_RAISE_TO_HIGHEST);
             ev_do_floor(w, line, FLOOR_LOWER_TO_LOWEST);
@@ -396,7 +370,7 @@ pub fn p_cross_special_line(w: &mut World, line: u32, side: i32, thing: u32) {
         }
         125 => {
             if !player {
-                crate::telept::ev_teleport(w, line, side, thing);
+                crate::telept::ev_teleport(w, line, side, thing, depth);
             } else {
                 once = false;
             }
@@ -407,7 +381,7 @@ pub fn p_cross_special_line(w: &mut World, line: u32, side: i32, thing: u32) {
         72 | 73 | 74 | 75 | 76 | 77 | 79 | 80 | 81 | 82 | 83 | 84 | 86 | 87 | 88 | 89 | 90 | 91 | 92 | 93 | 94 | 95 | 96
         | 97 | 98 | 105 | 106 | 107 | 120 | 126 | 128 | 129 => {
             once = false;
-            cross_again(w, line, special, tag, side, thing, player);
+            cross_again(w, line, special, tag, side, thing, player, depth);
         }
         _ => {
             once = false;
@@ -418,7 +392,11 @@ pub fn p_cross_special_line(w: &mut World, line: u32, side: i32, thing: u32) {
     }
 }
 
-fn cross_again(w: &mut World, line: u32, special: i32, tag: i32, side: i32, thing: u32, player: bool) {
+fn cross_again(w: &mut World, line: u32, special: i32, tag: i32, side: i32, thing: u32, player: bool, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     use crate::ceiling::*;
     use crate::doors::*;
     use crate::floor::*;
@@ -447,7 +425,7 @@ fn cross_again(w: &mut World, line: u32, special: i32, tag: i32, side: i32, thin
         94 => { ev_do_floor(w, line, FLOOR_RAISE_CRUSH); }
         95 => { ev_do_plat(w, line, PLAT_RAISE_NEAREST_CHANGE, 0); }
         96 => { ev_do_floor(w, line, FLOOR_RAISE_TO_TEXTURE); }
-        97 => { crate::telept::ev_teleport(w, line, side, thing); }
+        97 => { crate::telept::ev_teleport(w, line, side, thing, depth); }
         98 => { ev_do_floor(w, line, FLOOR_TURBO_LOWER); }
         105 => { ev_do_door(w, tag, DOOR_BLAZE_RAISE); }
         106 => { ev_do_door(w, tag, DOOR_BLAZE_OPEN); }
@@ -455,7 +433,7 @@ fn cross_again(w: &mut World, line: u32, special: i32, tag: i32, side: i32, thin
         120 => { ev_do_plat(w, line, PLAT_BLAZE_DWUS, 0); }
         126 => {
             if !player {
-                crate::telept::ev_teleport(w, line, side, thing);
+                crate::telept::ev_teleport(w, line, side, thing, depth);
             }
         }
         128 => { ev_do_floor(w, line, FLOOR_RAISE_TO_NEAREST); }
@@ -509,18 +487,18 @@ pub fn p_player_in_special_sector(w: &mut World, player: usize) {
     match special {
         5 => {
             if w.player(player).powers[PW_IRONFEET] == 0 && tic32 {
-                crate::inter::p_damage_mobj(w, mo, NONE, NONE, 10);
+                crate::inter::p_damage_mobj(w, mo, NONE, NONE, 10, MAXDEPTH);
             }
         }
         7 => {
             if w.player(player).powers[PW_IRONFEET] == 0 && tic32 {
-                crate::inter::p_damage_mobj(w, mo, NONE, NONE, 5);
+                crate::inter::p_damage_mobj(w, mo, NONE, NONE, 5, MAXDEPTH);
             }
         }
         4 | 16 => {
             let hurt = if w.player(player).powers[PW_IRONFEET] == 0 { true } else { w.p_random() < 5 };
             if hurt && tic32 {
-                crate::inter::p_damage_mobj(w, mo, NONE, NONE, 20);
+                crate::inter::p_damage_mobj(w, mo, NONE, NONE, 20, MAXDEPTH);
             }
         }
         9 => {
@@ -532,14 +510,15 @@ pub fn p_player_in_special_sector(w: &mut World, player: usize) {
             let p = w.player_mut(player);
             p.cheats = p.cheats & !CF_GODMODE;
             if tic32 {
-                crate::inter::p_damage_mobj(w, mo, NONE, NONE, 20);
+                crate::inter::p_damage_mobj(w, mo, NONE, NONE, 20, MAXDEPTH);
             }
             if w.player(player).health <= 10 {
                 g_exit_level(w);
             }
         }
         _ => {
-            panic!("P_PlayerInSpecialSector: unknown special {}", special);
+            let msg = format!("P_PlayerInSpecialSector: unknown special {}", special);
+            fatal_error(w, &msg);
         }
     }
 }
@@ -562,9 +541,8 @@ pub fn p_update_specials(w: &mut World) {
         let anim = w.anims[a];
         if anim.speed != 0 && anim.numpics > 0 {
             let t = w.leveltime.wrapping_div(anim.speed);
-            let mut i = anim.basepic;
             let end = anim.basepic.wrapping_add(anim.numpics);
-            while i < end {
+            for i in anim.basepic..end {
                 let pic = anim.basepic.wrapping_add(t.wrapping_add(i).wrapping_rem(anim.numpics));
                 if anim.istexture {
                     if let Some(x) = w.texturetranslation.get_mut(uidx(i)) {
@@ -573,14 +551,17 @@ pub fn p_update_specials(w: &mut World) {
                 } else if let Some(x) = w.flattranslation.get_mut(uidx(i)) {
                     *x = pic;
                 }
-                i = i.wrapping_add(1);
             }
         }
         a += 1;
     }
     // Scrolling walls.
+    // (Step-bounded: the body changes `w` through accessors; the list's length stays the same.)
     let mut k: usize = 0;
-    while k < w.linespeciallist.len() {
+    for _step in 0..usize::MAX {
+        if !(k < w.linespeciallist.len()) {
+            break;
+        }
         let l = w.linespeciallist[k];
         if w.line(l).special == 48 {
             let sd = w.line(l).sidenum[0];
@@ -593,7 +574,10 @@ pub fn p_update_specials(w: &mut World) {
     }
     // Switches that return.
     let mut b: usize = 0;
-    while b < w.buttonlist.len() {
+    for _step in 0..usize::MAX {
+        if !(b < w.buttonlist.len()) {
+            break;
+        }
         if w.buttonlist[b].btimer != 0 {
             w.buttonlist[b].btimer = w.buttonlist[b].btimer.wrapping_sub(1);
             if w.buttonlist[b].btimer == 0 {
@@ -631,8 +615,12 @@ pub fn p_spawn_specials(w: &mut World) {
         w.leveltimecount = w.timelimit.wrapping_mul(2100);
     }
     // Sectors.
+    // (Step-bounded: the movers and lights started here change `w`; the sectors stay the same.)
     let mut i: usize = 0;
-    while i < w.sectors.len() {
+    for _step in 0..usize::MAX {
+        if !(i < w.sectors.len()) {
+            break;
+        }
         let s = idx32(i);
         let special = w.sectors[i].special;
         match special {
@@ -667,7 +655,8 @@ pub fn p_spawn_specials(w: &mut World) {
     while l < w.lines.len() {
         if w.lines[l].special == 48 {
             if w.linespeciallist.len() >= limit {
-                panic!("Too many scrolling wall linedefs! (Vanilla limit is 64)");
+                fatal_error(w, "Too many scrolling wall linedefs! (Vanilla limit is 64)");
+                return;
             }
             w.linespeciallist.push(idx32(l));
         }
@@ -735,12 +724,10 @@ fn texture_heights(wad: &Wad) -> Vec<i32> {
     while li < lists.len() {
         let d = wad.lump(lists[li]);
         let n = rd_i32(d, 0);
-        let mut i: i32 = 0;
-        while i < n {
+        for i in 0..n {
             let off = rd_i32(d, uidx(i).wrapping_mul(4).wrapping_add(4));
             let h = rd_i16(d, uidx(off).wrapping_add(14));
             v.push(h.wrapping_shl(16));
-            i = i.wrapping_add(1);
         }
         li += 1;
     }
@@ -753,16 +740,13 @@ pub fn p_init_pic_anims(w: &mut World, wad: &Wad, gfx: &GfxNames) -> Result<(), 
     let nt = gfx.num_textures();
     let nf = gfx.num_flats();
     w.texturetranslation = Vec::new();
-    let mut i: i32 = 0;
-    while i <= nt {
+    // (With a count of i32::MAX the original would never end; that can't come from game files.)
+    for i in 0..nt.saturating_add(1) {
         w.texturetranslation.push(i);
-        i = i.wrapping_add(1);
     }
     w.flattranslation = Vec::new();
-    i = 0;
-    while i <= nf {
+    for i in 0..nf.saturating_add(1) {
         w.flattranslation.push(i);
-        i = i.wrapping_add(1);
     }
     w.textureheight = texture_heights(wad);
     w.anims = Vec::new();

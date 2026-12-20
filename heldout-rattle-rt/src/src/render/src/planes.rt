@@ -2,7 +2,8 @@
 
 use crate::draw::{draw_column, draw_span, ColParams, ColSrc};
 use crate::{Renderer, Visplane, MAXVISPLANES};
-use fixed::{cos_angle, fixed_div, fixed_mul, sin_angle, ANG90};
+use fixed::{cos_angle, fixed_mul, sin_angle, ANG90};
+use game::maputl::fdiv;
 use game::wad::uidx;
 use game::world::World;
 
@@ -21,8 +22,8 @@ impl Renderer {
         }
         self.lastvisplane = 0;
         let angle = self.viewangle.wrapping_sub(ANG90);
-        self.basexscale = fixed_div(cos_angle(angle), self.view.centerxfrac);
-        self.baseyscale = fixed_div(sin_angle(angle), self.view.centerxfrac).wrapping_neg();
+        self.basexscale = fdiv(cos_angle(angle), self.view.centerxfrac);
+        self.baseyscale = fdiv(sin_angle(angle), self.view.centerxfrac).wrapping_neg();
     }
 
     fn new_plane(&mut self, height: i32, picnum: i32, lightlevel: i32, minx: i32, maxx: i32) -> Result<usize, String> {
@@ -78,14 +79,12 @@ impl Renderer {
         };
         let (intrl, unionl) = if start < minx { (minx, start) } else { (start, minx) };
         let (intrh, unionh) = if stop > maxx { (maxx, stop) } else { (stop, maxx) };
-        let mut x = intrl;
         let mut used = false;
-        while x <= intrh {
+        for x in intrl..=intrh {
             if self.plane_top(pl, x) != 0xff {
                 used = true;
                 break;
             }
-            x = x.wrapping_add(1);
         }
         if !used {
             if let Some(p) = self.visplanes.get_mut(pl) {
@@ -133,8 +132,10 @@ impl Renderer {
 
     /// R_DrawPlanes: all surfaces in the order of creation.
     pub fn draw_planes(&mut self, w: &World, screen: &mut [u8]) -> Result<(), String> {
+        // Drawing doesn't change the number of surfaces.
+        let n = self.lastvisplane;
         let mut i: usize = 0;
-        while i < self.lastvisplane && i < self.visplanes.len() {
+        while i < n && i < self.visplanes.len() {
             let (minx, maxx, picnum) = {
                 let p = &self.visplanes[i];
                 (p.minx, p.maxx, p.picnum)
@@ -161,8 +162,7 @@ impl Renderer {
             None => return Ok(()),
         };
         let iscale = if self.view.detailshift != 0 { self.view.pspriteiscale >> 1 } else { self.view.pspriteiscale };
-        let mut x = p.minx;
-        while x <= p.maxx {
+        for x in p.minx..=p.maxx {
             let yl = self.plane_top(pl, x) as i32;
             let yh = self.plane_bottom(pl, x) as i32;
             if yl <= yh {
@@ -173,7 +173,6 @@ impl Renderer {
                 let prm = ColParams { x, yl, yh, colormap: 0, texturemid: 100 << 16, iscale, translation: 0 };
                 draw_column(&self.view, &self.colormaps, screen, ColSrc { data: src, base: 0 }, prm)?;
             }
-            x = x.wrapping_add(1);
         }
         Ok(())
     }
@@ -212,14 +211,12 @@ impl Renderer {
             }
         }
         let stop = maxx.wrapping_add(1);
-        let mut x = minx;
-        while x <= stop {
+        for x in minx..=stop {
             let t1 = self.plane_top(pl, x.wrapping_sub(1)) as i32;
             let b1 = self.plane_bottom(pl, x.wrapping_sub(1)) as i32;
             let t2 = self.plane_top(pl, x) as i32;
             let b2 = self.plane_bottom(pl, x) as i32;
             self.make_spans(screen, x, t1, b1, t2, b2, lumpnum, planeheight, light)?;
-            x = x.wrapping_add(1);
         }
         Ok(())
     }
@@ -230,21 +227,33 @@ impl Renderer {
         let mut b1 = b1_0;
         let mut t2 = t2_0;
         let mut b2 = b2_0;
-        while t1 < t2 && t1 <= b1 {
+        for _step in 0..usize::MAX {
+            if !(t1 < t2 && t1 <= b1) {
+                break;
+            }
             let s = self.span_start(t1);
             self.map_plane(screen, t1, s, x.wrapping_sub(1), lumpnum, planeheight, light)?;
             t1 += 1;
         }
-        while b1 > b2 && b1 >= t1 {
+        for _step in 0..usize::MAX {
+            if !(b1 > b2 && b1 >= t1) {
+                break;
+            }
             let s = self.span_start(b1);
             self.map_plane(screen, b1, s, x.wrapping_sub(1), lumpnum, planeheight, light)?;
             b1 -= 1;
         }
-        while t2 < t1 && t2 <= b2 {
+        for _step in 0..usize::MAX {
+            if !(t2 < t1 && t2 <= b2) {
+                break;
+            }
             self.set_span_start(t2, x);
             t2 += 1;
         }
-        while b2 > b1 && b2 >= t2 {
+        for _step in 0..usize::MAX {
+            if !(b2 > b1 && b2 >= t2) {
+                break;
+            }
             self.set_span_start(b2, x);
             b2 -= 1;
         }

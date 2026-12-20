@@ -1,0 +1,74 @@
+from RattleGenerated.Prelude use ThisTarget
+mod GeometryOpening ⦃this_target : ThisTarget⦄ where
+
+-- Answers to the goals of p_line_opening (spec 05 §1.5).
+
+from Rattle.game.crate.needs use
+    maputl-p_line_opening-returns-then-back-eq4294967295-goal, maputl-p_line_opening-returns-goal,
+    maputl-p_line_opening-returns-in-None-goal, maputl-opening_sector-returns-clause-found-goal
+from Rattle.game.crate.proofs.Geometry use get_or_of_elem
+from RattleIntegers.Integer use pos
+from native.List use get_or
+from std.Logic use inl, inr
+from native.List use get_elem?-eq-none, length
+from Prim.Native.Nat use ◌≤◌
+from std.Path use ◌≡◌, ◌∙◌
+from Rattle.game.specs.Geometry use lower_edge, lower_floor, opening_height, upper_edge
+
+pub maputl-p_line_opening-returns-then-back-eq4294967295 {𝓁} : maputl-p_line_opening-returns-then-back-eq4294967295-goal {𝓁}
+maputl-p_line_opening-returns-then-back-eq4294967295 known l hl =
+    let same : known.in-Some.field-0.now ≡ l =
+      grind only (known.deref.ensures.value, known.get.ensures.value, known.in-Some.is, hl) in
+    let side = get_or_of_elem _ 1 (pos 0) _ known.element-l-sidenum.is in
+    (λ _. known.end-w,
+     λ f b hb hf hbk. elim known.after-if-s1-eq-2.branch [
+         inl way ↦ absurd (grind only (same, side, hb, way.if-s1-eq.is))
+       | inr way ↦ absurd (grind only (same, side, hb, way.if-back-eq4294967295.is)) ])
+
+pub maputl-p_line_opening-returns {𝓁} : maputl-p_line_opening-returns-goal {𝓁}
+maputl-p_line_opening-returns known l hl =
+    let same : known.in-Some.field-0.now ≡ l =
+      grind only (known.deref.ensures.value, known.get.ensures.value, known.in-Some.is, hl) in
+    let side = get_or_of_elem _ 1 (pos 0) _ known.element-l-sidenum.is in
+    (λ hb. absurd (grind only (same, side, hb, known.if-s1-eq.is, known.if-back-eq4294967295.is)),
+     λ f b hb hf hbk.
+       let front : known.opening_sector-f.result.now ≡ f =
+         grind only (same, hf, known.opening_sector-f.ensures.found f) in
+       let back : known.opening_sector-b.result.now ≡ b =
+         grind only (same, hbk, known.opening_sector-b.ensures.found b) in
+       let e_top : known.if-fc-bc.value ≡ upper_edge f.ceilingheight b.ceilingheight =
+         elim known.if-fc-bc.branch [
+             inl way ↦ grind only (front, back, way.if-fc-bc.is, way.value-is)
+           | inr way ↦ grind only (front, back, way.if-fc-bc.is, way.value-is) ] in
+       let e_bottom : known.if-ff-bf.w-openbottom ≡ lower_edge f.floorheight b.floorheight =
+         elim known.if-ff-bf.branch [
+             inl way ↦ grind only (front, back, way.if-ff-bf.is, way.w-openbottom-is)
+           | inr way ↦ grind only (front, back, way.if-ff-bf.is, way.w-openbottom-is) ] in
+       let e_low : known.if-ff-bf.w-lowfloor ≡ lower_floor f.floorheight b.floorheight =
+         elim known.if-ff-bf.branch [
+             inl way ↦ grind only (front, back, way.if-ff-bf.is, way.w-lowfloor-is)
+           | inr way ↦ grind only (front, back, way.if-ff-bf.is, way.w-lowfloor-is) ] in
+       let e_range : known.wrapping_sub-openrange.result
+           ≡ opening_height f.floorheight f.ceilingheight b.floorheight b.ceilingheight =
+         grind (e_top, e_bottom, known.wrapping_sub-openrange.ensures.value) in
+       known.end-w ∙ (λ i. record known.args.w.old {
+           opentop = e_top i; openbottom = e_bottom i; lowfloor = e_low i; openrange = e_range i }))
+
+-- A bad line number: there is no line for the contract to speak of.
+pub maputl-p_line_opening-returns-in-None {𝓁} : maputl-p_line_opening-returns-in-None-goal {𝓁}
+maputl-p_line_opening-returns-in-None known l hl =
+    let g = rw known.in-None.is at known.get.ensures.value in
+    let past : length known.deref.result.now ≤ known.args.line = omega (g) in
+    absurd (grind only (known.deref.ensures.value, get_elem?-eq-none known.deref.result.now past, hl))
+
+-- Sector `i` (not the made-up number): the list's entry, or none at all.
+pub maputl-opening_sector-returns-clause-found {𝓁} : maputl-opening_sector-returns-clause-found-goal {𝓁}
+maputl-opening_sector-returns-clause-found known s hs =
+    elim known.match-get.branch [
+        inl way ↦ grind only (known.deref.ensures.value, known.get.ensures.value, way.in-Some.is, way.value-is,
+            known.if-i-eq4294967294.is, hs)
+      | inr way ↦
+          let g = rw way.in-None.is at known.get.ensures.value in
+          let past : length known.deref.result.now ≤ known.args.i = omega (g) in
+          absurd (grind only (known.deref.ensures.value, get_elem?-eq-none known.deref.result.now past,
+            known.if-i-eq4294967294.is, hs)) ]

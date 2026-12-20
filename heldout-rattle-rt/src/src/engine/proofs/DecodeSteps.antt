@@ -1,0 +1,228 @@
+-- The stages of `decode` in `src/saveg.rt`, put together: what the code has read after each step is
+-- what the stages of `specs/Saveg.antt` read.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], cond, eqb, false, length, true, ◌++◌, ◌∷◌, ◌≢◌
+from Rattle.engine.types use
+    saveg-Layout, saveg-LineSave, saveg-MobjSave, saveg-MoverSave, saveg-PlayerSave, saveg-SaveError,
+    saveg-SaveHead, saveg-SavedGame, saveg-SectorSave, End, Version
+from Rattle.engine.specs.Saveg use
+    before_lines, before_mobjs, before_sectors, d_desc, d_finish, d_players, d_time, decode,
+    decode_body, decode_head, get8, get_lines, get_mobjs, get_movers, get_opt_player, get_sector,
+    head0, most, rep, with_rest
+from native.Bool use eqb-eq-false_iff, eqb-eq-true_iff
+from native.List use get_elem?, get_or
+from std.Path use ap, ap₂, refl, sym, ◌∙◌, ◌≡◌
+
+pub get_or_some : {A : Type 0} (xs : List A) (k : ℕ) (z x : A) → get_elem? xs k ≡ Some x → get_or xs k z ≡ x
+get_or_some [] k z x h = absurd cc
+get_or_some (y ∷ ys) zero z x h = cc
+get_or_some (y ∷ ys) (suc k) z x h = get_or_some ys k z x h
+
+-- The players' part, as `d_players` reads it.
+abbrev pub s_t2 : List ℕ → List ℕ
+s_t2 d = (d_time (d_desc d).1).1
+
+abbrev pub s_p0 : List ℕ → saveg-SaveHead → Option saveg-PlayerSave × List ℕ
+s_p0 d h = get_opt_player (get_or h.playeringame 0 false) (length d) (s_t2 d)
+
+abbrev pub s_p1 : List ℕ → saveg-SaveHead → Option saveg-PlayerSave × List ℕ
+s_p1 d h = get_opt_player (get_or h.playeringame 1 false) (length d) (s_p0 d h).1
+
+abbrev pub s_p2 : List ℕ → saveg-SaveHead → Option saveg-PlayerSave × List ℕ
+s_p2 d h = get_opt_player (get_or h.playeringame 2 false) (length d) (s_p1 d h).1
+
+abbrev pub s_p3 : List ℕ → saveg-SaveHead → Option saveg-PlayerSave × List ℕ
+s_p3 d h = get_opt_player (get_or h.playeringame 3 false) (length d) (s_p2 d h).1
+
+-- One player read by the code, from where the stage before it left off.
+pub player_stage : (g : List Bool) (k : ℕ) (b : Bool) (n m n' : ℕ) (r q r' : List ℕ)
+    (x : Option saveg-PlayerSave) (p : Option saveg-PlayerSave × List ℕ)
+    → p ≡ get_opt_player (get_or g k false) m q
+    → get_elem? g k ≡ Some b → n ≡ m → r ≡ q
+    → x ≡ (get_opt_player b n r).0 → r' ≡ (get_opt_player b n r).1 → n' ≡ n
+    → (x ≡ p.0) × (r' ≡ p.1) × (n' ≡ m)
+player_stage g k b n m n' r q r' x p ep eb en er ex er' en' =
+  let eg : b ≡ get_or g k false = sym (get_or_some g k false b eb) in
+  let e : get_opt_player b n r ≡ p = ap₂ (λ c s. get_opt_player c n s) eg er
+    ∙ ap (λ j. get_opt_player (get_or g k false) j q) en ∙ sym ep in
+  (ex ∙ ap (λ z. z.0) e, er' ∙ ap (λ z. z.1) e, en' ∙ en)
+
+-- What `decode` has read when it comes to the objects.
+pub stages : (d : List ℕ) (l : saveg-Layout) (h : saveg-SaveHead) (sides : List (Bool × Bool))
+    (desc : List ℕ) (t : ℕ) (x0 x1 x2 x3 : Option saveg-PlayerSave) (secs : List saveg-SectorSave)
+    (lns : List saveg-LineSave) (g0 g1 g2 g3 : Bool) (n1 n2 n3 n4 n5 n6 n7 n8 : ℕ)
+    (r1 r2 r3 r4 r5 r6 r7 r8 : List ℕ)
+    → desc ≡ (rep get8 24 d).0 → r1 ≡ (rep get8 24 d).1 → n1 ≡ length d
+    → t ≡ (d_time r1).0 → r2 ≡ (d_time r1).1 → n2 ≡ n1
+    → get_elem? h.playeringame 0 ≡ Some g0
+    → x0 ≡ (get_opt_player g0 n2 r2).0 → r3 ≡ (get_opt_player g0 n2 r2).1 → n3 ≡ n2
+    → get_elem? h.playeringame 1 ≡ Some g1
+    → x1 ≡ (get_opt_player g1 n3 r3).0 → r4 ≡ (get_opt_player g1 n3 r3).1 → n4 ≡ n3
+    → get_elem? h.playeringame 2 ≡ Some g2
+    → x2 ≡ (get_opt_player g2 n4 r4).0 → r5 ≡ (get_opt_player g2 n4 r4).1 → n5 ≡ n4
+    → get_elem? h.playeringame 3 ≡ Some g3
+    → x3 ≡ (get_opt_player g3 n5 r5).0 → r6 ≡ (get_opt_player g3 n5 r5).1 → n6 ≡ n5
+    → secs ≡ (rep get_sector l.sectors r6).0 → r7 ≡ (rep get_sector l.sectors r6).1 → n7 ≡ n6
+    → sides ≡ l.lines → lns ≡ (get_lines sides r7).0 → r8 ≡ (get_lines sides r7).1 → n8 ≡ n7
+    → (r8 ≡ before_mobjs d l h) × (n8 ≡ length d) × (desc ≡ (d_desc d).0)
+      × (t ≡ (d_time (d_desc d).1).0)
+      × ((x0 ∷ x1 ∷ x2 ∷ x3 ∷ []) ≡ (d_players h.playeringame (length d) (d_time (d_desc d).1).1).0)
+      × (secs ≡ (rep get_sector l.sectors (before_sectors d h)).0)
+      × (lns ≡ (get_lines l.lines (before_lines d l h)).0)
+stages d l h sides desc t x0 x1 x2 x3 secs lns g0 g1 g2 g3 n1 n2 n3 n4 n5 n6 n7 n8 r1 r2 r3 r4 r5 r6 r7 r8
+    edesc er1 en1 et er2 en2 eg0 ex0 er3 en3 eg1 ex1 er4 en4 eg2 ex2 er5 en5 eg3 ex3 er6 en6
+    esecs er7 en7 esides elns er8 en8 =
+  let N2 : n2 ≡ length d = en2 ∙ en1 in
+  let R2 : r2 ≡ s_t2 d = er2 ∙ ap (λ r. (d_time r).1) er1 in
+  let P0 = player_stage h.playeringame 0 g0 n2 (length d) n3 r2 (s_t2 d) r3 x0 (s_p0 d h) refl eg0 N2 R2
+    ex0 er3 en3 in
+  let P1 = player_stage h.playeringame 1 g1 n3 (length d) n4 r3 (s_p0 d h).1 r4 x1 (s_p1 d h) refl eg1
+    P0.2 P0.1 ex1 er4 en4 in
+  let P2 = player_stage h.playeringame 2 g2 n4 (length d) n5 r4 (s_p1 d h).1 r5 x2 (s_p2 d h) refl eg2
+    P1.2 P1.1 ex2 er5 en5 in
+  let P3 = player_stage h.playeringame 3 g3 n5 (length d) n6 r5 (s_p2 d h).1 r6 x3 (s_p3 d h) refl eg3
+    P2.2 P2.1 ex3 er6 en6 in
+  let R6 : r6 ≡ before_sectors d h = P3.1 in
+  let S : rep get_sector l.sectors r6 ≡ rep get_sector l.sectors (before_sectors d h) =
+    ap (λ r. rep get_sector l.sectors r) R6 in
+  let R7 : r7 ≡ before_lines d l h = er7 ∙ ap (λ z. z.1) S in
+  let L : get_lines sides r7 ≡ get_lines l.lines (before_lines d l h) = ap₂ (λ s r. get_lines s r) esides R7 in
+  let XS : (x0 ∷ x1 ∷ x2 ∷ x3 ∷ []) ≡ ((s_p0 d h).0 ∷ (s_p1 d h).0 ∷ (s_p2 d h).0 ∷ (s_p3 d h).0 ∷ []) =
+    λ i. P0.0 i ∷ P1.0 i ∷ P2.0 i ∷ P3.0 i ∷ [] in
+  (er8 ∙ ap (λ z. z.1) L, en8 ∙ en7 ∙ P3.2, edesc, et ∙ ap (λ r. (d_time r).0) er1, XS,
+   esecs ∙ ap (λ z. z.0) S, elns ∙ ap (λ z. z.0) L)
+
+-- ---- The ways that `decode` ends.
+
+pub decode_some : (d : List ℕ) (l : saveg-Layout) (h : saveg-SaveHead) → decode_head d ≡ Some h
+    → decode d l ≡ decode_body d l h
+decode_some d l h e =
+  let f : Option saveg-SaveHead → Result saveg-SavedGame saveg-SaveError =
+    λ o. elim o [ None ↦ Err Version | Some k ↦ decode_body d l k ] in
+  ap f e
+
+pub body_mobjs : (d : List ℕ) (l : saveg-Layout) (h : saveg-SaveHead)
+    (x : Result (List saveg-MobjSave × List ℕ) saveg-SaveError)
+    → get_mobjs most (length d) (before_mobjs d l h) ≡ x
+    → decode_body d l h ≡ elim x [ Err e ↦ Err e | Ok o ↦ d_finish d l h o.0 o.1 ]
+body_mobjs d l h x e =
+  let f : Result (List saveg-MobjSave × List ℕ) saveg-SaveError → Result saveg-SavedGame saveg-SaveError =
+    λ y. elim y [ Err e ↦ Err e | Ok o ↦ d_finish d l h o.0 o.1 ] in
+  ap f e
+
+-- The value that `d_finish` gives.
+abbrev pub d_rec : List ℕ → saveg-Layout → saveg-SaveHead → List saveg-MobjSave → List saveg-MoverSave
+    → saveg-SavedGame
+d_rec d l h mobjs movers = record {
+    description = (d_desc d).0; skill = h.skill; episode = h.episode; map = h.map;
+    players = (d_players h.playeringame (length d) (d_time (d_desc d).1).1).0;
+    leveltime = (d_time (d_desc d).1).0;
+    sectors = (rep get_sector l.sectors (before_sectors d h)).0;
+    lines = (get_lines l.lines (before_lines d l h)).0; mobjs = mobjs; movers = movers;
+  }
+
+pub finish_movers : (d : List ℕ) (l : saveg-Layout) (h : saveg-SaveHead) (ms : List saveg-MobjSave)
+    (r : List ℕ) (x : Result (List saveg-MoverSave × List ℕ) saveg-SaveError)
+    → get_movers most (length d) r ≡ x
+    → d_finish d l h ms r
+      ≡ elim x [ Err e ↦ Err e | Ok m ↦ cond (eqb (head0 m.1) 29) (Ok (d_rec d l h ms m.0)) (Err End) ]
+finish_movers d l h ms r x e =
+  let f : Result (List saveg-MoverSave × List ℕ) saveg-SaveError → Result saveg-SavedGame saveg-SaveError =
+    λ y. elim y [ Err e ↦ Err e | Ok m ↦ cond (eqb (head0 m.1) 29) (Ok (d_rec d l h ms m.0)) (Err End) ] in
+  ap f e
+
+pub mobjs_read : (d : List ℕ) (l : saveg-Layout) (h : saveg-SaveHead) (n8 : ℕ) (r8 r9 : List ℕ)
+    (res : Result (List saveg-MobjSave) saveg-SaveError)
+    → r8 ≡ before_mobjs d l h → n8 ≡ length d → with_rest res r9 ≡ get_mobjs most n8 r8
+    → get_mobjs most (length d) (before_mobjs d l h) ≡ with_rest res r9
+mobjs_read d l h n8 r8 r9 res er8 en8 ens = sym (ap₂ (λ n r. get_mobjs most n r) en8 er8) ∙ sym ens
+
+pub to_finish : (d : List ℕ) (l : saveg-Layout) (h : saveg-SaveHead) (n8 : ℕ) (r8 r9 : List ℕ)
+    (res : Result (List saveg-MobjSave) saveg-SaveError) (ms : List saveg-MobjSave)
+    → decode_head d ≡ Some h → r8 ≡ before_mobjs d l h → n8 ≡ length d
+    → with_rest res r9 ≡ get_mobjs most n8 r8 → res ≡ Ok ms
+    → decode d l ≡ d_finish d l h ms r9
+to_finish d l h n8 r8 r9 res ms eh er8 en8 ens eres =
+  let q : get_mobjs most (length d) (before_mobjs d l h) ≡ Ok (ms, r9) =
+    mobjs_read d l h n8 r8 r9 res er8 en8 ens ∙ ap (λ y. with_rest y r9) eres in
+  decode_some d l h eh ∙ body_mobjs d l h (Ok (ms, r9)) q
+
+pub dec_err_mobjs : (d : List ℕ) (l : saveg-Layout) (h : saveg-SaveHead) (n8 : ℕ) (r8 r9 : List ℕ)
+    (res : Result (List saveg-MobjSave) saveg-SaveError) (e : saveg-SaveError)
+    → decode_head d ≡ Some h → r8 ≡ before_mobjs d l h → n8 ≡ length d
+    → with_rest res r9 ≡ get_mobjs most n8 r8 → res ≡ Err e
+    → Err e ≡ decode d l
+dec_err_mobjs d l h n8 r8 r9 res e eh er8 en8 ens eres =
+  let q : get_mobjs most (length d) (before_mobjs d l h) ≡ Err e =
+    mobjs_read d l h n8 r8 r9 res er8 en8 ens ∙ ap (λ y. with_rest y r9) eres in
+  sym (decode_some d l h eh ∙ body_mobjs d l h (Err e) q)
+
+pub movers_read : (d : List ℕ) (n8 n9 : ℕ) (r9 r10 : List ℕ)
+    (res : Result (List saveg-MoverSave) saveg-SaveError)
+    → n8 ≡ length d → n9 ≡ n8 → with_rest res r10 ≡ get_movers most n9 r9
+    → get_movers most (length d) r9 ≡ with_rest res r10
+movers_read d n8 n9 r9 r10 res en8 en9 ens = sym (ap (λ n. get_movers most n r9) (en9 ∙ en8)) ∙ sym ens
+
+pub dec_err_movers : (d : List ℕ) (l : saveg-Layout) (h : saveg-SaveHead) (n8 n9 : ℕ) (r8 r9 r10 : List ℕ)
+    (res : Result (List saveg-MobjSave) saveg-SaveError) (ms : List saveg-MobjSave)
+    (res2 : Result (List saveg-MoverSave) saveg-SaveError) (e : saveg-SaveError)
+    → decode_head d ≡ Some h → r8 ≡ before_mobjs d l h → n8 ≡ length d
+    → with_rest res r9 ≡ get_mobjs most n8 r8 → res ≡ Ok ms
+    → n9 ≡ n8 → with_rest res2 r10 ≡ get_movers most n9 r9 → res2 ≡ Err e
+    → Err e ≡ decode d l
+dec_err_movers d l h n8 n9 r8 r9 r10 res ms res2 e eh er8 en8 ens eres en9 ens2 eres2 =
+  let q : get_movers most (length d) r9 ≡ Err e =
+    movers_read d n8 n9 r9 r10 res2 en8 en9 ens2 ∙ ap (λ y. with_rest y r10) eres2 in
+  sym (to_finish d l h n8 r8 r9 res ms eh er8 en8 ens eres ∙ finish_movers d l h ms r9 (Err e) q)
+
+pub dec_end : (d : List ℕ) (l : saveg-Layout) (h : saveg-SaveHead) (n8 n9 b : ℕ) (r8 r9 r10 : List ℕ)
+    (res : Result (List saveg-MobjSave) saveg-SaveError) (ms : List saveg-MobjSave)
+    (res2 : Result (List saveg-MoverSave) saveg-SaveError) (mv : List saveg-MoverSave)
+    → decode_head d ≡ Some h → r8 ≡ before_mobjs d l h → n8 ≡ length d
+    → with_rest res r9 ≡ get_mobjs most n8 r8 → res ≡ Ok ms
+    → n9 ≡ n8 → with_rest res2 r10 ≡ get_movers most n9 r9 → res2 ≡ Ok mv
+    → b ≡ head0 r10 → b ≢ 29
+    → ◌≡◌ {A = Result saveg-SavedGame saveg-SaveError} (Err End) (decode d l)
+dec_end d l h n8 n9 b r8 r9 r10 res ms res2 mv eh er8 en8 ens eres en9 ens2 eres2 eb hb =
+  let q : get_movers most (length d) r9 ≡ Ok (mv, r10) =
+    movers_read d n8 n9 r9 r10 res2 en8 en9 ens2 ∙ ap (λ y. with_rest y r10) eres2 in
+  let c : eqb (head0 r10) 29 ≡ false = (eqb-eq-false_iff (head0 r10) 29).1 (λ e. hb (eb ∙ e)) in
+  let g : Bool → Result saveg-SavedGame saveg-SaveError = λ k. cond k (Ok (d_rec d l h ms mv)) (Err End) in
+  sym (to_finish d l h n8 r8 r9 res ms eh er8 en8 ens eres ∙ finish_movers d l h ms r9 (Ok (mv, r10)) q
+    ∙ ap g c)
+
+pub dec_ok : (d : List ℕ) (l : saveg-Layout) (h : saveg-SaveHead) (n8 n9 b : ℕ) (r8 r9 r10 : List ℕ)
+    (res : Result (List saveg-MobjSave) saveg-SaveError) (ms : List saveg-MobjSave)
+    (res2 : Result (List saveg-MoverSave) saveg-SaveError) (mv : List saveg-MoverSave)
+    (desc : List ℕ) (t : ℕ) (xs : List (Option saveg-PlayerSave)) (secs : List saveg-SectorSave)
+    (lns : List saveg-LineSave)
+    → decode_head d ≡ Some h → r8 ≡ before_mobjs d l h → n8 ≡ length d
+    → with_rest res r9 ≡ get_mobjs most n8 r8 → res ≡ Ok ms
+    → n9 ≡ n8 → with_rest res2 r10 ≡ get_movers most n9 r9 → res2 ≡ Ok mv
+    → b ≡ head0 r10 → b ≡ 29
+    → desc ≡ (d_desc d).0 → t ≡ (d_time (d_desc d).1).0
+    → xs ≡ (d_players h.playeringame (length d) (d_time (d_desc d).1).1).0
+    → secs ≡ (rep get_sector l.sectors (before_sectors d h)).0
+    → lns ≡ (get_lines l.lines (before_lines d l h)).0
+    → ◌≡◌ {A = Result saveg-SavedGame saveg-SaveError} (Ok (record {
+        description = desc; skill = h.skill; episode = h.episode; map = h.map; players = xs;
+        leveltime = t; sectors = secs; lines = lns; mobjs = ms; movers = mv;
+      })) (decode d l)
+dec_ok d l h n8 n9 b r8 r9 r10 res ms res2 mv desc t xs secs lns eh er8 en8 ens eres en9 ens2 eres2 eb hb
+    edesc et exs esecs elns =
+  let q : get_movers most (length d) r9 ≡ Ok (mv, r10) =
+    movers_read d n8 n9 r9 r10 res2 en8 en9 ens2 ∙ ap (λ y. with_rest y r10) eres2 in
+  let c : eqb (head0 r10) 29 ≡ true = (eqb-eq-true_iff (head0 r10) 29).1 (sym eb ∙ hb) in
+  let g : Bool → Result saveg-SavedGame saveg-SaveError = λ k. cond k (Ok (d_rec d l h ms mv)) (Err End) in
+  let v : ◌≡◌ {A = Result saveg-SavedGame saveg-SaveError} (Ok (record {
+        description = desc; skill = h.skill; episode = h.episode; map = h.map; players = xs;
+        leveltime = t; sectors = secs; lines = lns; mobjs = ms; movers = mv;
+      })) (Ok (d_rec d l h ms mv)) =
+    λ i. Ok (record {
+        description = edesc i; skill = h.skill; episode = h.episode; map = h.map; players = exs i;
+        leveltime = et i; sectors = esecs i; lines = elns i; mobjs = ms; movers = mv;
+      }) in
+  v ∙ sym (to_finish d l h n8 r8 r9 res ms eh er8 en8 ens eres ∙ finish_movers d l h ms r9 (Ok (mv, r10)) q
+    ∙ ap g c)

@@ -1,0 +1,31 @@
+-- Lemmas for the item and damage rules of spec 07 (specs/Items.antt).
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌
+from RattleIntegers.Integer use pos, ℤ
+from native.List use get_elem?, get_or, length
+from std.List use List, [], ◌∷◌
+from std.Option use none, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_set_same, at_set_other, has_some
+from Rattle.game.crate.proofs.Geometry use get_or_of_elem
+from Rattle.game.specs.Items use weapon_ammo_step
+from Rattle.game.types use world-Player
+
+
+-- A list of four is the list of its four items.
+pub four_items : {A : Type 0} (xs : List A) (a b c d : A) → length xs ≡ 4
+    → get_elem? xs 0 ≡ some a → get_elem? xs 1 ≡ some b → get_elem? xs 2 ≡ some c → get_elem? xs 3 ≡ some d
+    → xs ≡ [ a, b, c, d ]
+four_items [] _ _ _ _ n _ _ _ _ = absurd (grind only n)
+four_items (x0 ∷ []) _ _ _ _ n _ _ _ _ = absurd (grind only n)
+four_items (x0 ∷ x1 ∷ []) _ _ _ _ n _ _ _ _ = absurd (grind only n)
+four_items (x0 ∷ x1 ∷ x2 ∷ []) _ _ _ _ n _ _ _ _ = absurd (grind only n)
+four_items (x0 ∷ x1 ∷ x2 ∷ x3 ∷ []) a b c d n ea eb ec ed = grind
+four_items (x0 ∷ x1 ∷ x2 ∷ x3 ∷ x4 ∷ rest) _ _ _ _ n _ _ _ _ = absurd (grind only n)
+
+-- The ammo rule leaves the weapons as they are.
+pub ammo_step_weapons : (pl : world-Player) (a : ℕ) (loads skill : ℤ)
+    → (weapon_ammo_step pl a loads skill).weaponowned ≡ pl.weaponowned
+ammo_step_weapons pl a loads skill = grind_qf
+
+pub ruleset items_rules = (get_or_of_elem, at_set_same, at_bound)

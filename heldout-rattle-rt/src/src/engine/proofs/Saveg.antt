@@ -1,0 +1,744 @@
+-- Reading a saved game gives back what was written (spec 12 §5, §6.1): `decode_encode`.
+--
+-- Each part of the file is written by a function that only adds bytes at the end (`… ≡ d ++ …`),
+-- and read by one that takes the bytes from the front. Once the bytes of a part are known as a
+-- list, reading them is computation, and what is left to show is that each value comes back
+-- from its bytes, which needs that it fits them (`wf`).
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌, ◌^◌
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], cond, eqb, false, length, not, true, ⊤,
+    ◌++◌, ◌∷◌, ◌≢◌, drop
+from RattleIntegers.Integer use modulo, negsuc, pos, ℤ
+from RattleIntegers.Proofs.Modulo use modulo-lt
+from Rattle.core.specs.Numbers.Int use Fits, signed, unsigned
+from Rattle.engine.types use
+    saveg-Layout, saveg-LineSave, saveg-MobjSave, saveg-MoverSave, saveg-PlayerSave, saveg-PspSave,
+    saveg-SaveError, saveg-SaveHead, saveg-SavedGame, saveg-SectorSave, saveg-SideSave
+from Rattle.engine.types use Ceiling, Door, Floor, Plat, Flash, Strobe, Glow
+from Rattle.game.types use world-TicCmd, world-MapThing
+from Rattle.engine.specs.Saveg use
+    All, F16, F32, U32, bytes16, bytes32, ceiling_fields, door_fields, flash_fields, floor_fields,
+    get16, get32, get8, get_cmd, get_line, get_mobj, get_psp, get_sector, get_side, getbool, getu32,
+    glow_fields, mobj_body, mobj_fields, mover_fields, mover_head, no_psp, plat_fields, player_a,
+    player_fields, present, put16, put32, put8, put_cmd, put_line, put_mobj, put_mover, put_player,
+    put_player_b, put_player_c, put_psp, put_sector, put_side, putbool, putpad, putu32, strobe_fields,
+    wf_cmd, wf_line, wf_mobj, wf_mover, wf_player, wf_psp, wf_sector, wf_side, wf_spawn,
+    cons_ok, get_lines, get_mobjs, get_mover, get_movers, get_opt_player, get_player, pad_count, puts,
+    put_opt_player, rep, sides_of, skippad, wf_opt_player, after_lines, after_mobjs, after_players,
+    after_sectors, before_lines, before_mobjs, before_sectors, d_desc, d_finish, d_players, d_time,
+    decode, decode_body, encode, head0, layout_of, most, put_head, tail, version_text, wf
+from Rattle.engine.crate.proofs.Bytes use signed16_unsigned16, signed8_unsigned8
+from Rattle.engine.crate.proofs.DecodeSteps use body_mobjs, d_rec, finish_movers
+from Rattle.engine.specs.Demo use flag, nonzero
+from std.List use append-nil, append_assoc
+from native.List use get_or, length-append, replicate
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- ---- Numbers from their bytes
+
+pub signed32_unsigned32 : (a : ℤ) → Fits 32 a → signed 32 (unsigned 32 a) ≡ a
+signed32_unsigned32 (pos m) f = let h : m ≤ 2147483647 = omega f.1.by_parts in grind
+signed32_unsigned32 (negsuc m) f = let h : m ≤ 2147483647 = omega f.0.by_parts in grind
+
+pub unsigned32_below : (a : ℤ) → unsigned 32 a < 4294967296
+unsigned32_below a = modulo-lt 4294967296 (omega) a
+
+pub unsigned16_below : (a : ℤ) → unsigned 16 a < 65536
+unsigned16_below a = modulo-lt 65536 (omega) a
+
+pub join32 : (u : ℕ) → u < 4294967296
+    → u % 256 + u / 256 % 256 * 256 + u / 65536 % 256 * 65536 + u / 16777216 * 16777216 ≡ u
+join32 u h = omega
+
+pub join16 : (u : ℕ) → u < 65536 → u % 256 + u / 256 * 256 ≡ u
+join16 u h = omega
+
+pub back_u32 : (u : ℕ) → U32 u → (getu32 (bytes32 u ++ [])).0 ≡ u
+back_u32 u h = join32 u h
+
+pub back_32 : (v : ℤ) → F32 v → (get32 (bytes32 (unsigned 32 v) ++ [])).0 ≡ v
+back_32 v f = ap (signed 32) (join32 (unsigned 32 v) (unsigned32_below v)) ∙ signed32_unsigned32 v f
+
+pub back_16 : (v : ℤ) → F16 v → (get16 (bytes16 (unsigned 16 v) ++ [])).0 ≡ v
+back_16 v f = ap (signed 16) (join16 (unsigned 16 v) (unsigned16_below v)) ∙ signed16_unsigned16 v f
+
+pub back_bool : (b : Bool) → (getbool (bytes32 (unsigned 32 (cond b (pos 1) (pos 0))) ++ [])).0 ≡ b
+back_bool true = refl
+back_bool false = refl
+
+-- ---- A sector
+
+pub sector_ext : (d : List ℕ) (s : saveg-SectorSave) → put_sector d s ≡ d ++ put_sector [] s
+sector_ext d s = simp (append_assoc) refl
+
+pub sector_back : (s : saveg-SectorSave) (t : List ℕ) → wf_sector s → get_sector (put_sector [] s ++ t) ≡ (s, t)
+sector_back s t w =
+  λ i. (record {
+    floorheight = back_16 s.floorheight w.0 i; ceilingheight = back_16 s.ceilingheight w.1 i;
+    floorpic = back_16 s.floorpic w.2 i; ceilingpic = back_16 s.ceilingpic w.3 i;
+    lightlevel = back_16 s.lightlevel w.4 i; special = back_16 s.special w.5 i; tag = back_16 s.tag w.6 i;
+  }, t)
+
+-- ---- The other parts that have no alignment inside
+
+pub side_ext : (d : List ℕ) (o : Option saveg-SideSave) → put_side d o ≡ d ++ put_side [] o
+side_ext d (Some s) = simp (append_assoc) refl
+side_ext d None = sym (append-nil d)
+
+pub side_back : (o : Option saveg-SideSave) (t : List ℕ) → wf_side o
+    → get_side (present o) (put_side [] o ++ t) ≡ (o, t)
+side_back (Some s) t w =
+  λ i. (Some (record {
+    textureoffset = back_16 s.textureoffset w.0 i; rowoffset = back_16 s.rowoffset w.1 i;
+    toptexture = back_16 s.toptexture w.2 i; bottomtexture = back_16 s.bottomtexture w.3 i;
+    midtexture = back_16 s.midtexture w.4 i;
+  }), t)
+side_back None t w = refl
+
+-- The three numbers at the front of a line.
+abbrev pub line_top : saveg-LineSave → List ℕ
+line_top l = put16 (put16 (put16 [] l.flags) l.special) l.tag
+
+pub line_ext : (d : List ℕ) (l : saveg-LineSave)
+    → put_line d l ≡ d ++ (line_top l ++ (put_side [] l.front ++ put_side [] l.back))
+line_ext d l =
+  let a = put16 (put16 (put16 d l.flags) l.special) l.tag in
+  let ea : a ≡ d ++ line_top l = simp (append_assoc) refl in
+  side_ext (put_side a l.front) l.back
+    ∙ ap (λ x. x ++ put_side [] l.back) (side_ext a l.front)
+    ∙ ap (λ x. (x ++ put_side [] l.front) ++ put_side [] l.back) ea
+    ∙ append_assoc (d ++ line_top l) (put_side [] l.front) (put_side [] l.back)
+    ∙ append_assoc d (line_top l) (put_side [] l.front ++ put_side [] l.back)
+
+pub line_back : (l : saveg-LineSave) (t : List ℕ) → wf_line l
+    → get_line (present l.front, present l.back)
+        ((line_top l ++ (put_side [] l.front ++ put_side [] l.back)) ++ t) ≡ (l, t)
+line_back l t w =
+  let x = put_side [] l.back ++ t in
+  let e0 : (line_top l ++ (put_side [] l.front ++ put_side [] l.back)) ++ t
+      ≡ line_top l ++ (put_side [] l.front ++ x) =
+    append_assoc (line_top l) (put_side [] l.front ++ put_side [] l.back) t
+      ∙ ap (λ y. line_top l ++ y) (append_assoc (put_side [] l.front) (put_side [] l.back) t) in
+  let k1 : Option saveg-SideSave × List ℕ → saveg-LineSave × List ℕ =
+    λ q. let g = get_side (present l.back) q.1 in
+      (record { flags = (get16 (bytes16 (unsigned 16 l.flags) ++ [])).0;
+        special = (get16 (bytes16 (unsigned 16 l.special) ++ [])).0;
+        tag = (get16 (bytes16 (unsigned 16 l.tag) ++ [])).0; front = q.0; back = g.0 }, g.1) in
+  let k2 : Option saveg-SideSave × List ℕ → saveg-LineSave × List ℕ =
+    λ q. (record { flags = (get16 (bytes16 (unsigned 16 l.flags) ++ [])).0;
+        special = (get16 (bytes16 (unsigned 16 l.special) ++ [])).0;
+        tag = (get16 (bytes16 (unsigned 16 l.tag) ++ [])).0; front = l.front; back = q.0 }, q.1) in
+  let p1 : get_line (present l.front, present l.back) (line_top l ++ (put_side [] l.front ++ x))
+      ≡ k1 (get_side (present l.front) (put_side [] l.front ++ x)) = refl in
+  let p2 : k1 (l.front, x) ≡ k2 (get_side (present l.back) x) = refl in
+  let p3 : k2 (l.back, t) ≡ (l, t) =
+    λ i. (record { flags = back_16 l.flags w.0 i; special = back_16 l.special w.1 i;
+      tag = back_16 l.tag w.2 i; front = l.front; back = l.back }, t) in
+  ap (get_line (present l.front, present l.back)) e0 ∙ p1 ∙ ap k1 (side_back l.front x w.3) ∙ p2
+    ∙ ap k2 (side_back l.back t w.4) ∙ p3
+
+-- ---- A player, after its alignment
+
+abbrev pub player_body : List ℕ → saveg-PlayerSave → List ℕ
+player_body e p = put_player_c (put_player_b (player_a e p) p) p
+
+pub player_ext : (e : List ℕ) (p : saveg-PlayerSave) → player_body e p ≡ e ++ player_body [] p
+player_ext e p = simp (append_assoc) refl
+
+pub cmd_back : (c : world-TicCmd) → wf_cmd c → (get_cmd (put_cmd [] c ++ [])).0 ≡ c
+cmd_back c w =
+  λ i. record {
+    forwardmove = signed8_unsigned8 c.forwardmove w.0 i; sidemove = signed8_unsigned8 c.sidemove w.1 i;
+    angleturn = back_16 c.angleturn w.2 i; consistancy = back_16 c.consistancy w.3 i;
+    chatchar = c.chatchar; buttons = c.buttons;
+  }
+
+pub psp_back : (s : saveg-PspSave) → wf_psp s → (get_psp (put_psp [] s ++ [])).0 ≡ s
+psp_back s w =
+  λ i. record { state = back_32 s.state w.0 i; tics = back_32 s.tics w.1 i; sx = back_32 s.sx w.2 i;
+    sy = back_32 s.sy w.3 i }
+
+pub back6 : (xs : List ℤ) → length xs ≡ 6 → All F32 xs
+    → ((get32 (bytes32 (unsigned 32 (get_or xs 0 (pos 0))) ++ [])).0
+       ∷ (get32 (bytes32 (unsigned 32 (get_or xs 1 (pos 0))) ++ [])).0
+       ∷ (get32 (bytes32 (unsigned 32 (get_or xs 2 (pos 0))) ++ [])).0
+       ∷ (get32 (bytes32 (unsigned 32 (get_or xs 3 (pos 0))) ++ [])).0
+       ∷ (get32 (bytes32 (unsigned 32 (get_or xs 4 (pos 0))) ++ [])).0
+       ∷ (get32 (bytes32 (unsigned 32 (get_or xs 5 (pos 0))) ++ [])).0 ∷ []) ≡ xs
+back6 (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ []) h w =
+  λ i. back_32 a w.0 i ∷ back_32 b w.1.0 i ∷ back_32 c w.1.1.0 i ∷ back_32 d w.1.1.1.0 i
+    ∷ back_32 e w.1.1.1.1.0 i ∷ back_32 f w.1.1.1.1.1.0 i ∷ []
+back6 [] h w = absurd (omega h)
+back6 (a ∷ []) h w = absurd (omega h)
+back6 (a ∷ b ∷ []) h w = absurd (omega h)
+back6 (a ∷ b ∷ c ∷ []) h w = absurd (omega h)
+back6 (a ∷ b ∷ c ∷ d ∷ []) h w = absurd (omega h)
+back6 (a ∷ b ∷ c ∷ d ∷ e ∷ []) h w = absurd (omega h)
+back6 (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ r) h w = absurd (omega h)
+
+pub back4 : (xs : List ℤ) → length xs ≡ 4 → All F32 xs
+    → ((get32 (bytes32 (unsigned 32 (get_or xs 0 (pos 0))) ++ [])).0
+       ∷ (get32 (bytes32 (unsigned 32 (get_or xs 1 (pos 0))) ++ [])).0
+       ∷ (get32 (bytes32 (unsigned 32 (get_or xs 2 (pos 0))) ++ [])).0
+       ∷ (get32 (bytes32 (unsigned 32 (get_or xs 3 (pos 0))) ++ [])).0 ∷ []) ≡ xs
+back4 (a ∷ b ∷ c ∷ d ∷ []) h w =
+  λ i. back_32 a w.0 i ∷ back_32 b w.1.0 i ∷ back_32 c w.1.1.0 i ∷ back_32 d w.1.1.1.0 i ∷ []
+back4 [] h w = absurd (omega h)
+back4 (a ∷ []) h w = absurd (omega h)
+back4 (a ∷ b ∷ []) h w = absurd (omega h)
+back4 (a ∷ b ∷ c ∷ []) h w = absurd (omega h)
+back4 (a ∷ b ∷ c ∷ d ∷ e ∷ r) h w = absurd (omega h)
+
+pub bools6 : (xs : List Bool) → length xs ≡ 6
+    → ((getbool (bytes32 (unsigned 32 (cond (get_or xs 0 false) (pos 1) (pos 0))) ++ [])).0
+       ∷ (getbool (bytes32 (unsigned 32 (cond (get_or xs 1 false) (pos 1) (pos 0))) ++ [])).0
+       ∷ (getbool (bytes32 (unsigned 32 (cond (get_or xs 2 false) (pos 1) (pos 0))) ++ [])).0
+       ∷ (getbool (bytes32 (unsigned 32 (cond (get_or xs 3 false) (pos 1) (pos 0))) ++ [])).0
+       ∷ (getbool (bytes32 (unsigned 32 (cond (get_or xs 4 false) (pos 1) (pos 0))) ++ [])).0
+       ∷ (getbool (bytes32 (unsigned 32 (cond (get_or xs 5 false) (pos 1) (pos 0))) ++ [])).0 ∷ [])
+      ≡ xs
+bools6 (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ []) h =
+  λ i. back_bool a i ∷ back_bool b i ∷ back_bool c i ∷ back_bool d i ∷ back_bool e i ∷ back_bool f i ∷ []
+bools6 [] h = absurd (omega h)
+bools6 (a ∷ []) h = absurd (omega h)
+bools6 (a ∷ b ∷ []) h = absurd (omega h)
+bools6 (a ∷ b ∷ c ∷ []) h = absurd (omega h)
+bools6 (a ∷ b ∷ c ∷ d ∷ []) h = absurd (omega h)
+bools6 (a ∷ b ∷ c ∷ d ∷ e ∷ []) h = absurd (omega h)
+bools6 (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ r) h = absurd (omega h)
+
+pub bools9 : (xs : List Bool) → length xs ≡ 9
+    → ((getbool (bytes32 (unsigned 32 (cond (get_or xs 0 false) (pos 1) (pos 0))) ++ [])).0
+       ∷ (getbool (bytes32 (unsigned 32 (cond (get_or xs 1 false) (pos 1) (pos 0))) ++ [])).0
+       ∷ (getbool (bytes32 (unsigned 32 (cond (get_or xs 2 false) (pos 1) (pos 0))) ++ [])).0
+       ∷ (getbool (bytes32 (unsigned 32 (cond (get_or xs 3 false) (pos 1) (pos 0))) ++ [])).0
+       ∷ (getbool (bytes32 (unsigned 32 (cond (get_or xs 4 false) (pos 1) (pos 0))) ++ [])).0
+       ∷ (getbool (bytes32 (unsigned 32 (cond (get_or xs 5 false) (pos 1) (pos 0))) ++ [])).0
+       ∷ (getbool (bytes32 (unsigned 32 (cond (get_or xs 6 false) (pos 1) (pos 0))) ++ [])).0
+       ∷ (getbool (bytes32 (unsigned 32 (cond (get_or xs 7 false) (pos 1) (pos 0))) ++ [])).0
+       ∷ (getbool (bytes32 (unsigned 32 (cond (get_or xs 8 false) (pos 1) (pos 0))) ++ [])).0 ∷ [])
+      ≡ xs
+bools9 (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ k ∷ m ∷ []) h =
+  λ i. back_bool a i ∷ back_bool b i ∷ back_bool c i ∷ back_bool d i ∷ back_bool e i ∷ back_bool f i
+    ∷ back_bool g i ∷ back_bool k i ∷ back_bool m i ∷ []
+bools9 [] h = absurd (omega h)
+bools9 (a ∷ []) h = absurd (omega h)
+bools9 (a ∷ b ∷ []) h = absurd (omega h)
+bools9 (a ∷ b ∷ c ∷ []) h = absurd (omega h)
+bools9 (a ∷ b ∷ c ∷ d ∷ []) h = absurd (omega h)
+bools9 (a ∷ b ∷ c ∷ d ∷ e ∷ []) h = absurd (omega h)
+bools9 (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ []) h = absurd (omega h)
+bools9 (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ []) h = absurd (omega h)
+bools9 (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ k ∷ []) h = absurd (omega h)
+bools9 (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ k ∷ m ∷ n ∷ r) h = absurd (omega h)
+
+pub psps2 : (xs : List saveg-PspSave) → length xs ≡ 2 → All wf_psp xs
+    → ((get_psp (put_psp [] (get_or xs 0 no_psp) ++ [])).0
+       ∷ (get_psp (put_psp [] (get_or xs 1 no_psp) ++ [])).0 ∷ []) ≡ xs
+psps2 (a ∷ b ∷ []) h w = λ i. psp_back a w.0 i ∷ psp_back b w.1.0 i ∷ []
+psps2 [] h w = absurd (omega h)
+psps2 (a ∷ []) h w = absurd (omega h)
+psps2 (a ∷ b ∷ c ∷ r) h w = absurd (omega h)
+
+pub player_back : (p : saveg-PlayerSave) (t : List ℕ) → wf_player p
+    → player_fields (player_body [] p ++ t) ≡ (p, t)
+player_back p t w =
+  λ i. (record {
+    playerstate = back_32 p.playerstate w.0 i;
+    cmd = cmd_back p.cmd w.1 i;
+    viewz = back_32 p.viewz w.2 i;
+    viewheight = back_32 p.viewheight w.3 i;
+    deltaviewheight = back_32 p.deltaviewheight w.4 i;
+    bob = back_32 p.bob w.5 i;
+    health = back_32 p.health w.6 i;
+    armorpoints = back_32 p.armorpoints w.7 i;
+    armortype = back_32 p.armortype w.8 i;
+    powers = back6 p.powers w.9 w.10 i;
+    cards = bools6 p.cards w.11 i;
+    backpack = back_bool p.backpack i;
+    frags = back4 p.frags w.12 w.13 i;
+    readyweapon = back_32 p.readyweapon w.14 i;
+    pendingweapon = back_32 p.pendingweapon w.15 i;
+    weaponowned = bools9 p.weaponowned w.16 i;
+    ammo = back4 p.ammo w.17 w.18 i;
+    maxammo = back4 p.maxammo w.19 w.20 i;
+    attackdown = back_bool p.attackdown i;
+    usedown = back_bool p.usedown i;
+    cheats = back_32 p.cheats w.21 i;
+    refire = back_32 p.refire w.22 i;
+    killcount = back_32 p.killcount w.23 i;
+    itemcount = back_32 p.itemcount w.24 i;
+    secretcount = back_32 p.secretcount w.25 i;
+    damagecount = back_32 p.damagecount w.26 i;
+    bonuscount = back_32 p.bonuscount w.27 i;
+    extralight = back_32 p.extralight w.28 i;
+    fixedcolormap = back_32 p.fixedcolormap w.29 i;
+    colormap = back_32 p.colormap w.30 i;
+    psprites = psps2 p.psprites w.31 w.32 i;
+    didsecret = back_bool p.didsecret i;
+  }, t)
+
+-- ---- An object, after its kind byte and the alignment
+
+pub mobj_ext : (e : List ℕ) (m : saveg-MobjSave) → mobj_body e m ≡ e ++ mobj_body [] m
+mobj_ext e m = simp (append_assoc) refl
+
+pub spawn_back : (s : world-MapThing) → wf_spawn s
+    → record {
+        x = (get16 (bytes16 (unsigned 16 s.x) ++ [])).0; y = (get16 (bytes16 (unsigned 16 s.y) ++ [])).0;
+        angle = (get16 (bytes16 (unsigned 16 s.angle) ++ [])).0;
+        kind = (get16 (bytes16 (unsigned 16 s.kind) ++ [])).0;
+        options = (get16 (bytes16 (unsigned 16 s.options) ++ [])).0 } ≡ s
+spawn_back s w =
+  λ i. record { x = back_16 s.x w.0 i; y = back_16 s.y w.1 i; angle = back_16 s.angle w.2 i;
+    kind = back_16 s.kind w.3 i; options = back_16 s.options w.4 i }
+
+pub mobj_back : (m : saveg-MobjSave) (t : List ℕ) → wf_mobj m → mobj_fields (mobj_body [] m ++ t) ≡ (m, t)
+unfolding native.List.replicate
+mobj_back m t w =
+  λ i. (record {
+    x = back_32 m.x w.0 i; y = back_32 m.y w.1 i; z = back_32 m.z w.2 i;
+    angle = back_u32 m.angle w.3 i; sprite = back_32 m.sprite w.4 i; frame = back_32 m.frame w.5 i;
+    radius = back_32 m.radius w.6 i; height = back_32 m.height w.7 i; momx = back_32 m.momx w.8 i;
+    momy = back_32 m.momy w.9 i; momz = back_32 m.momz w.10 i; kind = back_32 m.kind w.11 i;
+    tics = back_32 m.tics w.12 i; state = back_32 m.state w.13 i; flags = back_u32 m.flags w.14 i;
+    health = back_32 m.health w.15 i; movedir = back_32 m.movedir w.16 i;
+    movecount = back_32 m.movecount w.17 i; reactiontime = back_32 m.reactiontime w.18 i;
+    threshold = back_32 m.threshold w.19 i; player = back_32 m.player w.20 i;
+    lastlook = back_32 m.lastlook w.21 i; spawnpoint = spawn_back m.spawnpoint w.22 i;
+  }, t)
+
+-- ---- A mover, after its kind byte and the alignment
+
+abbrev pub mover_kind : saveg-MoverSave → ℕ
+mover_kind (Ceiling c) = 0
+mover_kind (Door c) = 1
+mover_kind (Floor c) = 2
+mover_kind (Plat c) = 3
+mover_kind (Flash c) = 4
+mover_kind (Strobe c) = 5
+mover_kind (Glow c) = 6
+
+abbrev pub mover_body : List ℕ → saveg-MoverSave → List ℕ
+mover_body e (Ceiling c) = ceiling_fields (mover_head e c.running) c
+mover_body e (Door c) = door_fields (mover_head e c.running) c
+mover_body e (Floor c) = floor_fields (mover_head e c.running) c
+mover_body e (Plat c) = plat_fields (mover_head e c.running) c
+mover_body e (Flash c) = flash_fields (mover_head e c.running) c
+mover_body e (Strobe c) = strobe_fields (mover_head e c.running) c
+mover_body e (Glow c) = glow_fields (mover_head e c.running) c
+
+pub put_mover_is : (d : List ℕ) (m : saveg-MoverSave)
+    → put_mover d m ≡ mover_body (putpad (put8 d (mover_kind m))) m
+put_mover_is d (Ceiling c) = refl
+put_mover_is d (Door c) = refl
+put_mover_is d (Floor c) = refl
+put_mover_is d (Plat c) = refl
+put_mover_is d (Flash c) = refl
+put_mover_is d (Strobe c) = refl
+put_mover_is d (Glow c) = refl
+
+pub mover_ext : (e : List ℕ) (m : saveg-MoverSave) → mover_body e m ≡ e ++ mover_body [] m
+mover_ext e (Ceiling c) = simp (append_assoc) refl
+mover_ext e (Door c) = simp (append_assoc) refl
+mover_ext e (Floor c) = simp (append_assoc) refl
+mover_ext e (Plat c) = simp (append_assoc) refl
+mover_ext e (Flash c) = simp (append_assoc) refl
+mover_ext e (Strobe c) = simp (append_assoc) refl
+mover_ext e (Glow c) = simp (append_assoc) refl
+
+pub mover_back : (m : saveg-MoverSave) (t : List ℕ) → wf_mover m
+    → mover_fields (mover_kind m) (mover_body [] m ++ t) ≡ (m, t)
+unfolding native.List.replicate
+mover_back (Ceiling c) t w =
+  λ i. (Ceiling (record {
+    running = back_32 c.running w.0 i; kind = back_32 c.kind w.1 i; sector = back_u32 c.sector w.2 i;
+    bottomheight = back_32 c.bottomheight w.3 i; topheight = back_32 c.topheight w.4 i;
+    speed = back_32 c.speed w.5 i; crush = back_32 c.crush w.6 i; direction = back_32 c.direction w.7 i;
+    tag = back_32 c.tag w.8 i; olddirection = back_32 c.olddirection w.9 i }), t)
+mover_back (Door c) t w =
+  λ i. (Door (record {
+    running = back_32 c.running w.0 i; kind = back_32 c.kind w.1 i; sector = back_u32 c.sector w.2 i;
+    topheight = back_32 c.topheight w.3 i; speed = back_32 c.speed w.4 i;
+    direction = back_32 c.direction w.5 i; topwait = back_32 c.topwait w.6 i;
+    topcountdown = back_32 c.topcountdown w.7 i }), t)
+mover_back (Floor c) t w =
+  λ i. (Floor (record {
+    running = back_32 c.running w.0 i; kind = back_32 c.kind w.1 i; crush = back_32 c.crush w.2 i;
+    sector = back_u32 c.sector w.3 i; direction = back_32 c.direction w.4 i;
+    newspecial = back_32 c.newspecial w.5 i; texture = back_16 c.texture w.6 i;
+    floordestheight = back_32 c.floordestheight w.7 i; speed = back_32 c.speed w.8 i }), t)
+mover_back (Plat c) t w =
+  λ i. (Plat (record {
+    running = back_32 c.running w.0 i; sector = back_u32 c.sector w.1 i; speed = back_32 c.speed w.2 i;
+    low = back_32 c.low w.3 i; high = back_32 c.high w.4 i; wait = back_32 c.wait w.5 i;
+    count = back_32 c.count w.6 i; status = back_32 c.status w.7 i; oldstatus = back_32 c.oldstatus w.8 i;
+    crush = back_32 c.crush w.9 i; tag = back_32 c.tag w.10 i; kind = back_32 c.kind w.11 i }), t)
+mover_back (Flash c) t w =
+  λ i. (Flash (record {
+    running = back_32 c.running w.0 i; sector = back_u32 c.sector w.1 i; count = back_32 c.count w.2 i;
+    maxlight = back_32 c.maxlight w.3 i; minlight = back_32 c.minlight w.4 i;
+    maxtime = back_32 c.maxtime w.5 i; mintime = back_32 c.mintime w.6 i }), t)
+mover_back (Strobe c) t w =
+  λ i. (Strobe (record {
+    running = back_32 c.running w.0 i; sector = back_u32 c.sector w.1 i; count = back_32 c.count w.2 i;
+    minlight = back_32 c.minlight w.3 i; maxlight = back_32 c.maxlight w.4 i;
+    darktime = back_32 c.darktime w.5 i; brighttime = back_32 c.brighttime w.6 i }), t)
+mover_back (Glow c) t w =
+  λ i. (Glow (record {
+    running = back_32 c.running w.0 i; sector = back_u32 c.sector w.1 i;
+    minlight = back_32 c.minlight w.2 i; maxlight = back_32 c.maxlight w.3 i;
+    direction = back_32 c.direction w.4 i }), t)
+
+-- ---- The alignment
+
+pub drop_rep : (k : ℕ) (s : List ℕ) → drop k (replicate k 0 ++ s) ≡ s
+unfolding replicate
+drop_rep zero s = refl
+drop_rep (suc k) s = drop_rep k s
+
+-- Reading past the zeros that writing after `e` put in, in a file of length `n`.
+pub skippad_at : (n : ℕ) (e s : List ℕ) → n ≡ length e + length (replicate (pad_count (length e)) 0 ++ s)
+    → skippad n (replicate (pad_count (length e)) 0 ++ s) ≡ s
+skippad_at n e s h =
+  let r = replicate (pad_count (length e)) 0 ++ s in
+  let m : n - length r ≡ length e = omega h in
+  ap (λ k. drop (pad_count k) r) m ∙ drop_rep (pad_count (length e)) s
+
+-- ---- The players
+
+abbrev pub OC : List ℕ → Option saveg-PlayerSave → List ℕ
+OC a (Some p) = replicate (pad_count (length a)) 0 ++ player_body [] p
+OC a None = []
+
+pub opt_ext : (a : List ℕ) (o : Option saveg-PlayerSave) → put_opt_player a o ≡ a ++ OC a o
+opt_ext a (Some p) =
+  player_ext (putpad a) p ∙ append_assoc a (replicate (pad_count (length a)) 0) (player_body [] p)
+opt_ext a None = sym (append-nil a)
+
+pub opt_back : (a t : List ℕ) (n : ℕ) (o : Option saveg-PlayerSave) → n ≡ length a + length (OC a o ++ t)
+    → wf_opt_player o → get_opt_player (present o) n (OC a o ++ t) ≡ (o, t)
+opt_back a t n (Some p) h w =
+  let z = replicate (pad_count (length a)) 0 in
+  let r' = z ++ (player_body [] p ++ t) in
+  let ea : (z ++ player_body [] p) ++ t ≡ r' = append_assoc z (player_body [] p) t in
+  let en : n ≡ length a + length r' = h ∙ ap (λ x. length a + length x) ea in
+  let q : get_player n r' ≡ (p, t) =
+    ap player_fields (skippad_at n a (player_body [] p ++ t) en) ∙ player_back p t w in
+  let k : saveg-PlayerSave × List ℕ → Option saveg-PlayerSave × List ℕ = λ x. (Some x.0, x.1) in
+  ap (get_opt_player true n) ea ∙ ap k q
+opt_back a t n None h w = refl
+
+-- ---- The sectors and the lines
+
+abbrev pub SCs : List saveg-SectorSave → List ℕ
+SCs [] = []
+SCs (x ∷ xs) = put_sector [] x ++ SCs xs
+
+pub sectors_ext : (a : List ℕ) (xs : List saveg-SectorSave) → puts put_sector a xs ≡ a ++ SCs xs
+sectors_ext a [] = sym (append-nil a)
+sectors_ext a (x ∷ xs) =
+  sectors_ext (put_sector a x) xs ∙ ap (λ y. y ++ SCs xs) (sector_ext a x)
+    ∙ append_assoc a (put_sector [] x) (SCs xs)
+
+pub sectors_back : (xs : List saveg-SectorSave) (t : List ℕ) → All wf_sector xs
+    → rep get_sector (length xs) (SCs xs ++ t) ≡ (xs, t)
+sectors_back [] t w = refl
+sectors_back (x ∷ xs) t w =
+  let y = SCs xs ++ t in
+  let e : (put_sector [] x ++ SCs xs) ++ t ≡ put_sector [] x ++ y = append_assoc (put_sector [] x) (SCs xs) t in
+  let k : saveg-SectorSave × List ℕ → List saveg-SectorSave × List ℕ =
+    λ a. let b = rep get_sector (length xs) a.1 in (a.0 ∷ b.0, b.1) in
+  let k2 : List saveg-SectorSave × List ℕ → List saveg-SectorSave × List ℕ = λ b. (x ∷ b.0, b.1) in
+  ap (rep get_sector (suc (length xs))) e ∙ ap k (sector_back x y w.0) ∙ ap k2 (sectors_back xs t w.1)
+
+abbrev pub LC : saveg-LineSave → List ℕ
+LC l = line_top l ++ (put_side [] l.front ++ put_side [] l.back)
+
+abbrev pub LCs : List saveg-LineSave → List ℕ
+LCs [] = []
+LCs (l ∷ ls) = LC l ++ LCs ls
+
+pub lines_ext : (a : List ℕ) (xs : List saveg-LineSave) → puts put_line a xs ≡ a ++ LCs xs
+lines_ext a [] = sym (append-nil a)
+lines_ext a (l ∷ ls) =
+  lines_ext (put_line a l) ls ∙ ap (λ y. y ++ LCs ls) (line_ext a l) ∙ append_assoc a (LC l) (LCs ls)
+
+pub lines_back : (xs : List saveg-LineSave) (t : List ℕ) → All wf_line xs
+    → get_lines (sides_of xs) (LCs xs ++ t) ≡ (xs, t)
+lines_back [] t w = refl
+lines_back (l ∷ ls) t w =
+  let y = LCs ls ++ t in
+  let e : (LC l ++ LCs ls) ++ t ≡ LC l ++ y = append_assoc (LC l) (LCs ls) t in
+  let k : saveg-LineSave × List ℕ → List saveg-LineSave × List ℕ =
+    λ a. let b = get_lines (sides_of ls) a.1 in (a.0 ∷ b.0, b.1) in
+  let k2 : List saveg-LineSave × List ℕ → List saveg-LineSave × List ℕ = λ b. (l ∷ b.0, b.1) in
+  ap (get_lines (sides_of (l ∷ ls))) e ∙ ap k (line_back l y w.0) ∙ ap k2 (lines_back ls t w.1)
+
+-- ---- The objects
+
+abbrev pub MC : List ℕ → saveg-MobjSave → List ℕ
+MC a m = 1 ∷ (replicate (pad_count (length (a ++ (1 ∷ [])))) 0 ++ mobj_body [] m)
+
+pub mobj_put_ext : (a : List ℕ) (m : saveg-MobjSave) → put_mobj a m ≡ a ++ MC a m
+mobj_put_ext a m =
+  let a1 = a ++ (1 ∷ []) in
+  let z = replicate (pad_count (length a1)) 0 in
+  mobj_ext (putpad a1) m ∙ append_assoc a1 z (mobj_body [] m) ∙ append_assoc a (1 ∷ []) (z ++ mobj_body [] m)
+
+abbrev pub MCs : List ℕ → List saveg-MobjSave → List ℕ
+MCs a [] = []
+MCs a (m ∷ ms) = MC a m ++ MCs (put_mobj a m) ms
+
+pub mobjs_ext : (a : List ℕ) (xs : List saveg-MobjSave) → puts put_mobj a xs ≡ a ++ MCs a xs
+mobjs_ext a [] = sym (append-nil a)
+mobjs_ext a (m ∷ ms) =
+  mobjs_ext (put_mobj a m) ms ∙ ap (λ y. y ++ MCs (put_mobj a m) ms) (mobj_put_ext a m)
+    ∙ append_assoc a (MC a m) (MCs (put_mobj a m) ms)
+
+pub mobjs_back : (xs : List saveg-MobjSave) (a t : List ℕ) (fuel n : ℕ)
+    → n ≡ length a + length (MCs a xs ++ (0 ∷ t)) → length xs < fuel → All wf_mobj xs
+    → get_mobjs fuel n (MCs a xs ++ (0 ∷ t)) ≡ Ok (xs, t)
+mobjs_back xs a t zero n h f w = absurd (omega f)
+mobjs_back [] a t (suc f) n h fl w = refl
+mobjs_back (m ∷ ms) a t (suc f) n h fl w =
+  let a1 = a ++ (1 ∷ []) in
+  let z = replicate (pad_count (length a1)) 0 in
+  let a' = put_mobj a m in
+  let y = MCs a' ms ++ (0 ∷ t) in
+  let x = z ++ (mobj_body [] m ++ y) in
+  let e : (MC a m ++ MCs a' ms) ++ (0 ∷ t) ≡ 1 ∷ x =
+    append_assoc (MC a m) (MCs a' ms) (0 ∷ t) ∙ ap (λ q. 1 ∷ q) (append_assoc z (mobj_body [] m) y) in
+  let l1 : length a1 ≡ length a + 1 = length-append a (1 ∷ []) in
+  let l2 : length a' ≡ length a + length (MC a m) = ap length (mobj_put_ext a m) ∙ length-append a (MC a m) in
+  let l3 : length ((MC a m ++ MCs a' ms) ++ (0 ∷ t)) ≡ length (MC a m) + length y =
+    ap length (append_assoc (MC a m) (MCs a' ms) (0 ∷ t)) ∙ length-append (MC a m) y in
+  let l4 : length (MC a m) ≡ suc (length (z ++ mobj_body [] m)) = refl in
+  let l5 : length x ≡ length (z ++ mobj_body [] m) + length y =
+    ap length (sym (append_assoc z (mobj_body [] m) y)) ∙ length-append (z ++ mobj_body [] m) y in
+  let nx : n ≡ length a1 + length x = omega (h, l1, l3, l4, l5) in
+  let ny : n ≡ length a' + length y = omega (h, l2, l3) in
+  let k : saveg-MobjSave × List ℕ → Result (List saveg-MobjSave × List ℕ) saveg-SaveError =
+    λ q. cons_ok q.0 (get_mobjs f n q.1) in
+  let g : get_mobj n x ≡ (m, y) =
+    ap mobj_fields (skippad_at n a1 (mobj_body [] m ++ y) nx) ∙ mobj_back m y w.0 in
+  ap (get_mobjs (suc f) n) e ∙ ap k g
+    ∙ ap (cons_ok m) (mobjs_back ms a' t f n ny (omega fl) w.1)
+
+-- ---- The movers
+
+abbrev pub VC : List ℕ → saveg-MoverSave → List ℕ
+VC a m = mover_kind m ∷ (replicate (pad_count (length (a ++ (mover_kind m ∷ [])))) 0 ++ mover_body [] m)
+
+pub mover_put_ext : (a : List ℕ) (m : saveg-MoverSave) → put_mover a m ≡ a ++ VC a m
+mover_put_ext a m =
+  let a1 = a ++ (mover_kind m ∷ []) in
+  let z = replicate (pad_count (length a1)) 0 in
+  put_mover_is a m ∙ mover_ext (putpad a1) m ∙ append_assoc a1 z (mover_body [] m)
+    ∙ append_assoc a (mover_kind m ∷ []) (z ++ mover_body [] m)
+
+abbrev pub VCs : List ℕ → List saveg-MoverSave → List ℕ
+VCs a [] = []
+VCs a (m ∷ ms) = VC a m ++ VCs (put_mover a m) ms
+
+pub movers_ext : (a : List ℕ) (xs : List saveg-MoverSave) → puts put_mover a xs ≡ a ++ VCs a xs
+movers_ext a [] = sym (append-nil a)
+movers_ext a (m ∷ ms) =
+  movers_ext (put_mover a m) ms ∙ ap (λ y. y ++ VCs (put_mover a m) ms) (mover_put_ext a m)
+    ∙ append_assoc a (VC a m) (VCs (put_mover a m) ms)
+
+-- A mover's kind byte is no end mark.
+pub movers_step : (m : saveg-MoverSave) (f n : ℕ) (x : List ℕ)
+    → get_movers (suc f) n (mover_kind m ∷ x)
+      ≡ cons_ok (get_mover (mover_kind m) n x).0 (get_movers f n (get_mover (mover_kind m) n x).1)
+movers_step (Ceiling c) f n x = refl
+movers_step (Door c) f n x = refl
+movers_step (Floor c) f n x = refl
+movers_step (Plat c) f n x = refl
+movers_step (Flash c) f n x = refl
+movers_step (Strobe c) f n x = refl
+movers_step (Glow c) f n x = refl
+
+pub movers_back : (xs : List saveg-MoverSave) (a t : List ℕ) (fuel n : ℕ)
+    → n ≡ length a + length (VCs a xs ++ (7 ∷ t)) → length xs < fuel → All wf_mover xs
+    → get_movers fuel n (VCs a xs ++ (7 ∷ t)) ≡ Ok (xs, t)
+movers_back xs a t zero n h f w = absurd (omega f)
+movers_back [] a t (suc f) n h fl w = refl
+movers_back (m ∷ ms) a t (suc f) n h fl w =
+  let a1 = a ++ (mover_kind m ∷ []) in
+  let z = replicate (pad_count (length a1)) 0 in
+  let a' = put_mover a m in
+  let y = VCs a' ms ++ (7 ∷ t) in
+  let x = z ++ (mover_body [] m ++ y) in
+  let e : (VC a m ++ VCs a' ms) ++ (7 ∷ t) ≡ mover_kind m ∷ x =
+    append_assoc (VC a m) (VCs a' ms) (7 ∷ t)
+      ∙ ap (λ q. mover_kind m ∷ q) (append_assoc z (mover_body [] m) y) in
+  let l1 : length a1 ≡ length a + 1 = length-append a (mover_kind m ∷ []) in
+  let l2 : length a' ≡ length a + length (VC a m) = ap length (mover_put_ext a m) ∙ length-append a (VC a m) in
+  let l3 : length ((VC a m ++ VCs a' ms) ++ (7 ∷ t)) ≡ length (VC a m) + length y =
+    ap length (append_assoc (VC a m) (VCs a' ms) (7 ∷ t)) ∙ length-append (VC a m) y in
+  let l4 : length (VC a m) ≡ suc (length (z ++ mover_body [] m)) = refl in
+  let l5 : length x ≡ length (z ++ mover_body [] m) + length y =
+    ap length (sym (append_assoc z (mover_body [] m) y)) ∙ length-append (z ++ mover_body [] m) y in
+  let nx : n ≡ length a1 + length x = omega (h, l1, l3, l4, l5) in
+  let ny : n ≡ length a' + length y = omega (h, l2, l3) in
+  let k : saveg-MoverSave × List ℕ → Result (List saveg-MoverSave × List ℕ) saveg-SaveError =
+    λ q. cons_ok q.0 (get_movers f n q.1) in
+  let g : get_mover (mover_kind m) n x ≡ (m, y) =
+    ap (mover_fields (mover_kind m)) (skippad_at n a1 (mover_body [] m ++ y) nx) ∙ mover_back m y w.0 in
+  ap (get_movers (suc f) n) e ∙ movers_step m f n x ∙ ap k g
+    ∙ ap (cons_ok m) (movers_back ms a' t f n ny (omega fl) w.1)
+
+-- ---- The beginning of the file
+
+abbrev pub HB : saveg-SavedGame → List ℕ
+HB s = version_text ++ (s.skill ∷ s.episode ∷ s.map ∷ flag (present (get_or s.players 0 None))
+    ∷ flag (present (get_or s.players 1 None)) ∷ flag (present (get_or s.players 2 None))
+    ∷ flag (present (get_or s.players 3 None)) ∷ s.leveltime / 65536 % 256 ∷ s.leveltime / 256 % 256
+    ∷ s.leveltime % 256 ∷ [])
+
+pub head_is : (s : saveg-SavedGame) → put_head [] s ≡ s.description ++ HB s
+head_is s = simp (append_assoc) refl
+
+-- The first `n` bytes, one by one.
+abbrev pub firsts : ℕ → List ℕ → List ℕ
+firsts zero a = []
+firsts (suc n) a = head0 a ∷ firsts n (tail a)
+
+pub firsts_eq : (a : List ℕ) (n : ℕ) → length a ≡ n → firsts n a ≡ a
+firsts_eq [] zero h = refl
+firsts_eq [] (suc n) h = absurd (omega h)
+firsts_eq (x ∷ a) zero h = absurd (omega h)
+firsts_eq (x ∷ a) (suc n) h = ap (λ r. x ∷ r) (firsts_eq a n (omega h))
+
+pub time_join : (t : ℕ) → t < 16777216 → t / 65536 % 256 * 65536 + t / 256 % 256 * 256 + t % 256 ≡ t
+time_join t h = omega
+
+pub nz_flag : (b : Bool) → nonzero (flag b) ≡ b
+nz_flag true = refl
+nz_flag false = refl
+
+pub list4 : {A : Type 0} (xs : List A) (z : A) → length xs ≡ 4
+    → xs ≡ get_or xs 0 z ∷ get_or xs 1 z ∷ get_or xs 2 z ∷ get_or xs 3 z ∷ []
+list4 (a ∷ b ∷ c ∷ d ∷ []) z h = refl
+list4 [] z h = absurd (omega h)
+list4 (a ∷ []) z h = absurd (omega h)
+list4 (a ∷ b ∷ []) z h = absurd (omega h)
+list4 (a ∷ b ∷ c ∷ []) z h = absurd (omega h)
+list4 (a ∷ b ∷ c ∷ d ∷ e ∷ r) z h = absurd (omega h)
+
+-- The four players, one after the other.
+pub players_read : (g : List Bool) (n : ℕ) (r t1 t2 t3 t4 : List ℕ) (x0 x1 x2 x3 : Option saveg-PlayerSave)
+    → get_opt_player (get_or g 0 false) n r ≡ (x0, t1) → get_opt_player (get_or g 1 false) n t1 ≡ (x1, t2)
+    → get_opt_player (get_or g 2 false) n t2 ≡ (x2, t3) → get_opt_player (get_or g 3 false) n t3 ≡ (x3, t4)
+    → d_players g n r ≡ (x0 ∷ x1 ∷ x2 ∷ x3 ∷ [], t4)
+players_read g n r t1 t2 t3 t4 x0 x1 x2 x3 e0 e1 e2 e3 =
+  let k0 : Option saveg-PlayerSave × List ℕ → List (Option saveg-PlayerSave) × List ℕ =
+    λ q. let p1 = get_opt_player (get_or g 1 false) n q.1 in
+      let p2 = get_opt_player (get_or g 2 false) n p1.1 in
+      let p3 = get_opt_player (get_or g 3 false) n p2.1 in (q.0 ∷ p1.0 ∷ p2.0 ∷ p3.0 ∷ [], p3.1) in
+  let k1 : Option saveg-PlayerSave × List ℕ → List (Option saveg-PlayerSave) × List ℕ =
+    λ q. let p2 = get_opt_player (get_or g 2 false) n q.1 in
+      let p3 = get_opt_player (get_or g 3 false) n p2.1 in (x0 ∷ q.0 ∷ p2.0 ∷ p3.0 ∷ [], p3.1) in
+  let k2 : Option saveg-PlayerSave × List ℕ → List (Option saveg-PlayerSave) × List ℕ =
+    λ q. let p3 = get_opt_player (get_or g 3 false) n q.1 in (x0 ∷ x1 ∷ q.0 ∷ p3.0 ∷ [], p3.1) in
+  let k3 : Option saveg-PlayerSave × List ℕ → List (Option saveg-PlayerSave) × List ℕ =
+    λ q. (x0 ∷ x1 ∷ x2 ∷ q.0 ∷ [], q.1) in
+  ap k0 e0 ∙ ap k1 e1 ∙ ap k2 e2 ∙ ap k3 e3
+
+pub step_back : (w a c t b : List ℕ) → b ≡ a ++ c → w ≡ b ++ t → w ≡ a ++ (c ++ t)
+step_back w a c t b h1 h2 = h2 ∙ ap (λ x. x ++ t) h1 ∙ append_assoc a c t
+
+pub len_split : (w a t : List ℕ) → w ≡ a ++ t → length w ≡ length a + length t
+len_split w a t h = ap length h ∙ length-append a t
+
+-- ---- The whole file
+
+-- Reading what was written gives back the saved game, for the level that it was written for.
+pub decode_encode : (s : saveg-SavedGame) → wf s → decode (encode s) (layout_of s) ≡ Ok s
+decode_encode s w =
+  let o0 = get_or s.players 0 None in
+  let o1 = get_or s.players 1 None in
+  let o2 = get_or s.players 2 None in
+  let o3 = get_or s.players 3 None in
+  let a0 = put_head [] s in
+  let a1 = put_opt_player a0 o0 in
+  let a2 = put_opt_player a1 o1 in
+  let a3 = put_opt_player a2 o2 in
+  let a4 = after_players s in
+  let a5 = after_sectors s in
+  let a6 = after_lines s in
+  let a7 = after_mobjs s in
+  let t7 = VCs a7 s.movers ++ (7 ∷ (29 ∷ [])) in
+  let t6 = MCs a6 s.mobjs ++ (0 ∷ t7) in
+  let t5 = LCs s.lines ++ t6 in
+  let t4 = SCs s.sectors ++ t5 in
+  let t3 = OC a3 o3 ++ t4 in
+  let t2 = OC a2 o2 ++ t3 in
+  let t1 = OC a1 o1 ++ t2 in
+  let t0 = OC a0 o0 ++ t1 in
+  let ww = encode s in
+  -- The file, from its end to its beginning.
+  let mv = puts put_mover a7 s.movers in
+  let w7 : ww ≡ a7 ++ t7 =
+    append_assoc mv (7 ∷ []) (29 ∷ []) ∙ ap (λ x. x ++ (7 ∷ (29 ∷ []))) (movers_ext a7 s.movers)
+      ∙ append_assoc a7 (VCs a7 s.movers) (7 ∷ (29 ∷ [])) in
+  let ms = puts put_mobj a6 s.mobjs in
+  let w6 : ww ≡ a6 ++ t6 =
+    w7 ∙ append_assoc ms (0 ∷ []) t7 ∙ ap (λ x. x ++ (0 ∷ t7)) (mobjs_ext a6 s.mobjs)
+      ∙ append_assoc a6 (MCs a6 s.mobjs) (0 ∷ t7) in
+  let w5 : ww ≡ a5 ++ t5 = step_back ww a5 (LCs s.lines) t6 a6 (lines_ext a5 s.lines) w6 in
+  let w4 : ww ≡ a4 ++ t4 = step_back ww a4 (SCs s.sectors) t5 a5 (sectors_ext a4 s.sectors) w5 in
+  let w3 : ww ≡ a3 ++ t3 = step_back ww a3 (OC a3 o3) t4 a4 (opt_ext a3 o3) w4 in
+  let w2 : ww ≡ a2 ++ t2 = step_back ww a2 (OC a2 o2) t3 a3 (opt_ext a2 o2) w3 in
+  let w1 : ww ≡ a1 ++ t1 = step_back ww a1 (OC a1 o1) t2 a2 (opt_ext a1 o1) w2 in
+  let w0 : ww ≡ a0 ++ t0 = step_back ww a0 (OC a0 o0) t1 a1 (opt_ext a0 o0) w1 in
+  -- With the description as 24 bytes, the beginning is known byte by byte.
+  let desc = s.description in
+  let ww' = firsts 24 desc ++ (HB s ++ t0) in
+  let ew : ww ≡ ww' =
+    w0 ∙ ap (λ x. x ++ t0) (head_is s) ∙ append_assoc desc (HB s) t0
+      ∙ ap (λ x. x ++ (HB s ++ t0)) (sym (firsts_eq desc 24 w.0)) in
+  let n = length ww' in
+  let ln : (a t : List ℕ) → ww ≡ a ++ t → n ≡ length a + length t =
+    λ a t h. ap length (sym ew) ∙ len_split ww a t h in
+  -- The players.
+  let ep : s.players ≡ o0 ∷ o1 ∷ o2 ∷ o3 ∷ [] = list4 s.players None w.1 in
+  let wp : All wf_opt_player (o0 ∷ o1 ∷ o2 ∷ o3 ∷ []) = subst (All wf_opt_player) ep w.2 in
+  let g = nonzero (flag (present o0)) ∷ nonzero (flag (present o1)) ∷ nonzero (flag (present o2))
+    ∷ nonzero (flag (present o3)) ∷ [] in
+  let rp : (b : Bool) (o : Option saveg-PlayerSave) (a t : List ℕ) → b ≡ present o → ww ≡ a ++ (OC a o ++ t)
+      → wf_opt_player o → get_opt_player b n (OC a o ++ t) ≡ (o, t) =
+    λ b o a t eb h wo. ap (λ c. get_opt_player c n (OC a o ++ t)) eb ∙ opt_back a t n o (ln a (OC a o ++ t) h) wo in
+  let pl : d_players g n t0 ≡ (o0 ∷ o1 ∷ o2 ∷ o3 ∷ [], t4) =
+    players_read g n t0 t1 t2 t3 t4 o0 o1 o2 o3
+      (rp (nonzero (flag (present o0))) o0 a0 t1 (nz_flag (present o0)) w0 wp.0)
+      (rp (nonzero (flag (present o1))) o1 a1 t2 (nz_flag (present o1)) w1 wp.1.0)
+      (rp (nonzero (flag (present o2))) o2 a2 t3 (nz_flag (present o2)) w2 wp.1.1.0)
+      (rp (nonzero (flag (present o3))) o3 a3 t4 (nz_flag (present o3)) w3 wp.1.1.1.0) in
+  let h : saveg-SaveHead = record { skill = s.skill; episode = s.episode; map = s.map; playeringame = g } in
+  let l = layout_of s in
+  -- The rest.
+  let bs : before_sectors ww' h ≡ t4 = ap (λ z. z.1) pl in
+  let sc : rep get_sector l.sectors (before_sectors ww' h) ≡ (s.sectors, t5) =
+    ap (rep get_sector l.sectors) bs ∙ sectors_back s.sectors t5 w.4 in
+  let bl : before_lines ww' l h ≡ t5 = ap (λ z. z.1) sc in
+  let li : get_lines l.lines (before_lines ww' l h) ≡ (s.lines, t6) =
+    ap (get_lines l.lines) bl ∙ lines_back s.lines t6 w.5 in
+  let bm : before_mobjs ww' l h ≡ t6 = ap (λ z. z.1) li in
+  let mo : get_mobjs most n (before_mobjs ww' l h) ≡ Ok (s.mobjs, t7) =
+    ap (get_mobjs most n) bm ∙ mobjs_back s.mobjs a6 t7 most n (ln a6 t6 w6) w.7 w.6 in
+  let mvr : get_movers most n t7 ≡ Ok (s.movers, 29 ∷ []) =
+    movers_back s.movers a7 (29 ∷ []) most n (ln a7 t7 w7) w.9 w.8 in
+  let r : d_rec ww' l h s.mobjs s.movers ≡ s =
+    λ i. record {
+      description = firsts_eq desc 24 w.0 i; skill = s.skill; episode = s.episode; map = s.map;
+      players = (ap (λ z. z.0) pl ∙ sym ep) i; leveltime = time_join s.leveltime w.3 i;
+      sectors = ap (λ z. z.0) sc i; lines = ap (λ z. z.0) li i; mobjs = s.mobjs; movers = s.movers;
+    } in
+  let e1 : decode ww' l ≡ decode_body ww' l h = refl in
+  let e2 : decode_body ww' l h ≡ d_finish ww' l h s.mobjs t7 = body_mobjs ww' l h (Ok (s.mobjs, t7)) mo in
+  let e3 : d_finish ww' l h s.mobjs t7 ≡ Ok (d_rec ww' l h s.mobjs s.movers) =
+    finish_movers ww' l h s.mobjs t7 (Ok (s.movers, 29 ∷ [])) mvr in
+  ap (λ x. decode x l) ew ∙ e1 ∙ e2 ∙ e3 ∙ ap Ok r

@@ -11,6 +11,7 @@ use game::world::*;
 impl Engine {
     /// Steps 1–5 of spec 01 §1.1. `raw` is the command line without the program name.
     #[unconfined]
+    #[partial]
     pub fn start(raw: Vec<String>) -> Result<Engine, String> {
         let args = Args::new(raw)?;
         let iwad = startup::find_iwad(&args)?;
@@ -137,6 +138,7 @@ impl Engine {
             last_drawn_state: -1,
             ui: None,
             quit_wait: false,
+            io: crate::io::IoQueue::new(),
             settings: crate::config::Settings::defaults(String::from("default.cfg")),
             rend: None,
             disp: None,
@@ -234,8 +236,11 @@ impl Engine {
     }
 
     /// Makes the local command for the coming tic (spec 01 §2.5) and runs one tic (§3.1).
-    #[unconfined]
-    pub fn run_tic(&mut self) -> Result<(), String> {
+    /// Determinism: the tic makes no system call (no IO, no clock); its result depends only on
+    /// the engine's state, which holds the game files, the commands and the recording.
+    pub fn tic(&mut self) -> Result<(), String>
+        spec { λ run. limited_to (λ _ _. all_but system_calls) this-clauses run }
+    {
         let cp = self.w.consoleplayer;
         let shorttics = (self.w.demorecording && self.w.gameversion != GameVersion::V1_2) || self.args.has("-shorttics");
         let fm = self.forwardmove;
@@ -269,15 +274,23 @@ impl Engine {
         }
         self.dup_left = self.dup_left.wrapping_sub(1);
         crate::requests::drain(self);
-        if let Err(m) = self.ticker() {
+        // A fatal error found inside the tic (game rules, sound) ends the program after it.
+        let r = match self.ticker() {
+            Ok(()) => match self.w.fatal.take() {
+                Some(m) => Err(m),
+                None => Ok(()),
+            },
+            Err(m) => Err(m),
+        };
+        if r.is_err() {
             // A fatal error writes a recording that is being made (spec 12 §2).
             if self.w.demorecording {
                 self.end_recording();
             }
-            return Err(m);
+            return r;
         }
         crate::requests::drain(self);
         self.w.gametic = self.w.gametic.wrapping_add(1);
-        Ok(())
+        r
     }
 }

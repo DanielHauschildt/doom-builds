@@ -1,0 +1,80 @@
+from RattleGenerated.Prelude use ThisTarget
+mod ItemsAnswers ⦃this_target : ThisTarget⦄ where
+
+-- Answers to the goals of the item rules (spec 07 §4, §5.2) in inter.rt.
+
+from Prim.Native.Nat use ℕ
+from RattleIntegers.Integer use pos, ℤ
+from Rattle.game.crate.needs use
+    inter-backpack_to-returns-goal, inter-give_net_weapon-returns-clause-given-goal,
+    inter-p_give_weapon-returns-clause-given-goal
+from Rattle.game.crate.proofs.Items use ammo_step_weapons, four_items
+from Rattle.game.crate.proofs.Geometry use get_or_of_elem
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound
+from Rattle.game.specs.Items use
+    backpack_given, doubled, flashed_and_owned, net_loads, net_weapon_given, owns, weapon_ammo_step,
+    weapon_ammo_success, weapon_given, weapon_loads, weapon_success, weapon_taken
+from native.List use get_elem?, get_or
+from std.Option use none, some
+from std.Bool use cond, false, true
+from std.Logic use inl, inr
+from std.Path use ap, sym, ◌∙◌, ◌≡◌
+
+pub inter-backpack_to-returns {𝓁} : inter-backpack_to-returns-goal {𝓁}
+inter-backpack_to-returns known =
+    elim known.if-not-backpack.branch [
+      inl way ↦
+        let e = four_items known.args.pl.old.maxammo _ _ _ _ known.ranges.pl-maxammo-length
+          way.element-m.is way.element-m-2.is way.element-m-3.is way.element-m-4.is in
+        grind_qf (e)
+    | inr way ↦ grind_qf ]
+
+pub inter-give_net_weapon-returns-clause-given {𝓁} : inter-give_net_weapon-returns-clause-given-goal {𝓁}
+inter-give_net_weapon-returns-clause-given known a pl am aa found =
+    let wp = known.args.weapon in
+    let not_owned : owns pl wp ≡ false =
+      elim known.match-get.branch [
+        inl way ↦
+          grind only (known.get.ensures.value, way.in-Some.is, way.element-pl-weaponowned.is, way.owned-is,
+            known.if-owned.is, found, get_or_of_elem)
+      | inr way ↦ absurd (grind only (known.get.ensures.value, way.in-None.is, found, at_bound)) ] in
+    let f1 = known.flash_and_own_w.ensures.given pl found in
+    let g = known.give_weapon_ammo.ensures.given a (flashed_and_owned pl wp) am aa f1 in
+    let s = known.set_pending_w.ensures.given _ g.1 in
+    let same = known.flash_and_own_w.ensures.same in
+    let dm : known.if-deathmatch-ne0.loads ≡ net_loads known.args.w.old.deathmatch =
+      elim known.if-deathmatch-ne0.branch [
+        inl way ↦ grind only (way.if-deathmatch-ne0.is, way.loads-is, same)
+      | inr way ↦ grind only (way.if-deathmatch-ne0.is, way.loads-is, same) ] in
+    (grind only (not_owned), grind only (s, dm, same, not_owned))
+
+pub inter-p_give_weapon-returns-clause-given {𝓁} : inter-p_give_weapon-returns-clause-given-goal {𝓁}
+inter-p_give_weapon-returns-clause-given known a pl wlt notnet am aa found =
+    let wp = known.args.weapon in
+    let p = known.args.p in
+    let skill = known.args.w.old.gameskill in
+    let loads = weapon_loads known.args.dropped in
+    let pl1 = weapon_ammo_step pl a loads skill in
+    let ammo_eq : known.weapon_ammo-ammo.result ≡ pos a = known.weapon_ammo-ammo.ensures.value ∙ am in
+    let step : (get_elem? known.if-ammo.w.players p ≡ some pl1) × (known.if-ammo.gaveammo ≡ weapon_ammo_success pl a) =
+      elim known.if-ammo.branch [
+        inl way ↦
+          let ld : way.if-dropped.value ≡ loads =
+            elim way.if-dropped.branch [
+              inl d ↦ grind only (d.if-dropped.is, d.value-is)
+            | inr d ↦ grind only (d.if-dropped.is, d.value-is) ] in
+          let g = way.give_weapon_ammo-gaveammo.ensures.given a pl ammo_eq aa found in
+          (grind only (way.w-is, g, ld), grind only (way.gaveammo-is, g))
+      | inr way ↦
+          let a5 : a ≡ 5 = grind only (way.if-ammo.is, ammo_eq) in
+          (grind only (way.w-is, found, a5), grind only (way.gaveammo-is, a5)) ] in
+    let t = known.take_weapon_w-gaveweapon.ensures.given pl1 step.0 in
+    let own : owns pl1 wp ≡ owns pl wp = ap (λ l. get_or l wp false) (ammo_step_weapons pl a loads skill) in
+    let res : known.after-if-gaveweapon.value ≡ weapon_success pl wp a =
+      elim known.after-if-gaveweapon.branch [
+        inl way ↦
+          elim way.after-if-gaveweapon-2.branch [
+            inl v ↦ grind only (way.value-is, v.if-gaveweapon.is, t, own)
+          | inr v ↦ grind only (way.value-is, v.if-gaveweapon.is, v.if-gaveammo.is, step, t, own) ]
+      | inr way ↦ grind only (way.value-is, way.if-gaveweapon.is, way.if-gaveammo.is, step, t, own) ] in
+    (res, grind only (t, own))

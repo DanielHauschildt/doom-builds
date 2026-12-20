@@ -61,9 +61,9 @@ impl Renderer {
         if dx == 0 && dy == 0 {
             return 0;
         }
-        let q = fixed::fixed_div(dy, dx) >> 5;
+        let q = game::maputl::fdiv(dy, dx) >> 5;
         let angle = fixed::tantoangle(uidx(q)).wrapping_add(ANG90);
-        fixed::fixed_div(dx, sin_angle(angle))
+        game::maputl::fdiv(dx, sin_angle(angle))
     }
 
     /// R_ScaleFromGlobalAngle (spec 09 §5.2, 13 #30).
@@ -75,7 +75,7 @@ impl Renderer {
         let num = fixed_mul(self.view.projection, sineb).wrapping_shl(crate::draw::dshift(&self.view));
         let den = fixed_mul(distance, sinea);
         if den > (num >> 16) {
-            let mut scale = fixed::fixed_div(num, den);
+            let mut scale = game::maputl::fdiv(num, den);
             if scale > 64 * 65536 {
                 scale = 64 * 65536;
             } else if scale < 256 {
@@ -275,10 +275,8 @@ impl Renderer {
                 let base = crate::ilen(self.openings.len()).wrapping_sub(sl.rw_x);
                 sl.maskedbase = base;
                 ds.maskedtexturecol = Clip::Open(base);
-                let mut k = sl.rw_x;
-                while k < sl.rw_stopx {
+                for _k in sl.rw_x..sl.rw_stopx {
                     self.openings.push(0);
-                    k += 1;
                 }
             }
         }
@@ -347,27 +345,23 @@ impl Renderer {
         let silh = ds.silhouette;
         if ((silh & SIL_TOP) != 0 || sl.maskedtexture) && ds.sprtopclip == Clip::Nothing {
             let base = crate::ilen(self.openings.len()).wrapping_sub(start);
-            let mut x = start;
-            while x < sl.rw_stopx {
+            for x in start..sl.rw_stopx {
                 let v = match self.ceilingclip.get(uidx(x)) {
                     Some(v) => *v,
                     None => 0,
                 };
                 self.openings.push(v);
-                x += 1;
             }
             ds.sprtopclip = Clip::Open(base);
         }
         if ((silh & SIL_BOTTOM) != 0 || sl.maskedtexture) && ds.sprbottomclip == Clip::Nothing {
             let base = crate::ilen(self.openings.len()).wrapping_sub(start);
-            let mut x = start;
-            while x < sl.rw_stopx {
+            for x in start..sl.rw_stopx {
                 let v = match self.floorclip.get(uidx(x)) {
                     Some(v) => *v,
                     None => 0,
                 };
                 self.openings.push(v);
-                x += 1;
             }
             ds.sprbottomclip = Clip::Open(base);
         }
@@ -416,8 +410,10 @@ impl Renderer {
     /// R_RenderSegLoop (spec 09 §5.4).
     fn render_seg_loop(&mut self, screen: &mut [u8], sl: &mut SegLoop) -> Result<(), String> {
         let vh = self.view.viewheight;
-        while sl.rw_x < sl.rw_stopx {
-            let x = sl.rw_x;
+        let x0 = sl.rw_x;
+        let stopx = sl.rw_stopx;
+        // sl.rw_x stays equal to x.
+        for x in x0..stopx {
             let cclip = Self::clip_at(&self.ceilingclip, x);
             let fclip = Self::clip_at(&self.floorclip, x);
             let mut yl = (sl.topfrac.wrapping_add(4095)) >> 12;
@@ -567,8 +563,7 @@ impl Renderer {
             c.wrapping_sub(self.viewz)
         };
         texturemid = texturemid.wrapping_add(side.rowoffset);
-        let mut x = x1;
-        while x <= x2 {
+        for x in x1..=x2 {
             let mi = mbase.wrapping_add(x);
             let col = if mi >= 0 {
                 match self.openings.get(uidx(mi)) {
@@ -618,7 +613,6 @@ impl Renderer {
                 }
             }
             spryscale = spryscale.wrapping_add(ds.scalestep);
-            x = x.wrapping_add(1);
         }
         Ok(())
     }

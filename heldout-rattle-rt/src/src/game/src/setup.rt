@@ -55,8 +55,10 @@ pub fn g_check_spot(w: &mut World, p: usize, mt: MapThing) -> bool {
     let old = w.player(p).mo;
     if old == NONE || w.loading_level {
         // First spawn of the level: only the bodies of lower players count.
-        let mut i: usize = 0;
-        while i < p && i < MAXPLAYERS {
+        for i in 0..MAXPLAYERS {
+            if i >= p {
+                break;
+            }
             if w.playeringame[i] {
                 let mo = w.players[i].mo;
                 if mo != NONE {
@@ -66,11 +68,10 @@ pub fn g_check_spot(w: &mut World, p: usize, mt: MapThing) -> bool {
                     }
                 }
             }
-            i += 1;
         }
         return true;
     }
-    if !crate::map::p_check_position(w, old, x, y) {
+    if !crate::map::p_check_position(w, old, x, y, MAXDEPTH) {
         return false;
     }
     // The old body joins the queue.
@@ -109,8 +110,7 @@ pub fn g_death_match_spawn_player(w: &mut World, p: usize) -> Result<(), String>
     if selections < 4 {
         return Err(format!("Only {} deathmatch spots, 4 required", selections));
     }
-    let mut j = 0;
-    while j < 20 {
+    for _j in 0..20u8 {
         let r = crate::wad::uidx(w.p_random());
         let i = r % selections;
         let mt = match w.deathmatchstarts.get(i) {
@@ -126,7 +126,6 @@ pub fn g_death_match_spawn_player(w: &mut World, p: usize) -> Result<(), String>
             crate::mobj::p_spawn_player(w, mt2);
             return Ok(());
         }
-        j += 1;
     }
     if !w.playerstart_seen[p] {
         if w.loading_level {
@@ -161,8 +160,7 @@ pub fn g_do_reborn(w: &mut World, p: usize) -> Result<(), String> {
         crate::mobj::p_spawn_player(w, own);
         return Ok(());
     }
-    let mut i: usize = 0;
-    while i < MAXPLAYERS {
+    for i in 0..MAXPLAYERS {
         let mt = w.playerstarts[i];
         if g_check_spot(w, p, mt) {
             w.playerstarts[i].kind = START_KIND[p];
@@ -171,7 +169,6 @@ pub fn g_do_reborn(w: &mut World, p: usize) -> Result<(), String> {
             w.playerstarts[i].kind = START_KIND[i];
             return Ok(());
         }
-        i += 1;
     }
     let own = w.playerstarts[p];
     crate::mobj::p_spawn_player(w, own);
@@ -186,13 +183,11 @@ pub fn p_setup_level(w: &mut World, wad: &Wad, gfx: &GfxNames, episode: i32, map
     w.totalsecret = 0;
     w.wminfo.maxfrags = 0;
     w.wminfo.partime = 180;
-    let mut i: usize = 0;
-    while i < MAXPLAYERS {
+    for i in 0..MAXPLAYERS {
         let pl = &mut w.players[i];
         pl.killcount = 0;
         pl.secretcount = 0;
         pl.itemcount = 0;
-        i += 1;
     }
     // 2. Mark: no tic has run.
     let cp = w.consoleplayer;
@@ -210,12 +205,10 @@ pub fn p_setup_level(w: &mut World, wad: &Wad, gfx: &GfxNames, episode: i32, map
     w.fires.clear();
     w.activeceilings.clear();
     w.activeplats.clear();
-    let mut i: usize = 0;
-    while i < MAXPLAYERS {
+    for i in 0..MAXPLAYERS {
         let pl = &mut w.players[i];
         pl.mo = NONE;
         pl.attacker = NONE;
-        i += 1;
     }
     w.tmthing = NONE;
     w.linetarget = NONE;
@@ -244,10 +237,7 @@ pub fn p_setup_level(w: &mut World, wad: &Wad, gfx: &GfxNames, episode: i32, map
     let things = crate::level::load_things(wad, lumpnum);
     let mut seen = [false; MAXPLAYERS];
     let commercial = w.gamemode == GameMode::Commercial;
-    let mut k: usize = 0;
-    while k < things.len() {
-        let mt = things[k];
-        k += 1;
+    for &mt in &things {
         if !commercial {
             let t = mt.kind as i32;
             if t == 68 || t == 64 || t == 88 || t == 89 || t == 69 || t == 67 || t == 71 || t == 65 || t == 66 || t == 84 {
@@ -260,19 +250,16 @@ pub fn p_setup_level(w: &mut World, wad: &Wad, gfx: &GfxNames, episode: i32, map
         }
     }
     if w.deathmatch == 0 {
-        let mut p: usize = 0;
-        while p < MAXPLAYERS {
+        for p in 0..MAXPLAYERS {
             if w.playeringame[p] && !seen[p] {
                 w.loading_level = false;
                 return Err(format!("P_SetupLevel: missing start of player {}", p + 1));
             }
-            p += 1;
         }
     }
     // 8. Deathmatch bodies.
     if w.deathmatch != 0 {
-        let mut p: usize = 0;
-        while p < MAXPLAYERS {
+        for p in 0..MAXPLAYERS {
             if w.playeringame[p] {
                 w.players[p].mo = NONE;
                 if let Err(e) = g_death_match_spawn_player(w, p) {
@@ -280,7 +267,6 @@ pub fn p_setup_level(w: &mut World, wad: &Wad, gfx: &GfxNames, episode: i32, map
                     return Err(e);
                 }
             }
-            p += 1;
         }
     }
     w.loading_level = false;

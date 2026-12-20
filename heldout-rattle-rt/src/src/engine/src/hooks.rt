@@ -77,8 +77,6 @@ pub fn intermission_start(e: &mut Engine) {
         u.wi_start(&mut e.w);
     }
 }
-
-#[unconfined]
 pub fn intermission_ticker(e: &mut Engine) {
     if let Some(u) = e.ui.as_mut() {
         u.wi_ticker(&mut e.w);
@@ -97,8 +95,6 @@ pub fn finale_start(e: &mut Engine) {
         }
     }
 }
-
-#[unconfined]
 pub fn finale_ticker(e: &mut Engine) {
     if let Some(u) = e.ui.as_mut() {
         u.f_ticker(&mut e.w);
@@ -117,13 +113,9 @@ pub fn pause_music(e: &mut Engine, pause: bool) {
 pub fn change_music_by_name(e: &mut Engine, music: usize) {
     game::snd::change_music(&mut e.w, music, true);
 }
-
-#[unconfined]
 pub fn save_game(e: &mut Engine) -> Result<(), String> {
     e.do_save_game()
 }
-
-#[unconfined]
 pub fn load_game(e: &mut Engine) -> Result<(), String> {
     e.do_load_game()?;
     after_play(e);
@@ -131,6 +123,7 @@ pub fn load_game(e: &mut Engine) -> Result<(), String> {
 }
 
 /// Starts the parts of the program that need the game files (picture, interface, sound).
+#[partial]
 #[unconfined]
 pub fn startup_systems(e: &mut Engine) -> Result<(), String> {
     let sfx_device = !e.nodrawers && !e.args.has("-nosound") && !e.args.has("-nosfx");

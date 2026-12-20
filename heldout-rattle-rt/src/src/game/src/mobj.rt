@@ -4,6 +4,10 @@ use crate::snd::{start_sound, stop_sound, SoundOrigin};
 use crate::world::*;
 use fixed::{approx_distance, cos_angle, fixed_mul, point_to_angle2, sin_angle, ANG180, FRACUNIT};
 use info::states::{S_BLOOD_2, S_BLOOD_3, S_BULLET_PUFF_3, S_PLAYER, S_PLAYER_CHASE_1};
+ghost { from Rattle.game.specs.States use chain, chain_limit, counted_down, endless, entered, is_null };
+ghost { from Rattle.info.types use State };
+ghost { from native.List use get_elem?, length };
+ghost { from native.Bool use eqb };
 use info::things::{MT_BLOOD, MT_BULLET_PUFF, MT_INVULNERABILITY, MT_ITEM_FOG, MT_LOST_SOUL, MT_PARTIAL_INVISIBILITY, MT_PLAYER, MT_TELEPORT_FOG};
 
 /// Items that may come back: at most this many (spec 04 §8.2).
@@ -13,33 +17,111 @@ const FRICTION: i32 = 0xe800;
 const FLOATSPEED: i32 = 4 * 65536;
 
 /// Enters state `state` (spec 04 §2). Returns false if the object was removed.
-pub fn p_set_mobj_state(w: &mut World, mo: u32, state: usize) -> bool {
+///
+/// The actions stay abstract (they can do anything, also to this object). So the contract says
+/// what holds whatever they do (`removed`, `settled`), and what the chain gives when no state on
+/// the way has an action (`chain`); `enter_state` gives step 2 for each state on the way.
+pub fn p_set_mobj_state(w: &mut World, mo: u32, state: usize, depth: u32) -> bool
+    ensures removed { result ≡ false → (m : types.world-Mobj) → get_elem? w.new.mobjs mo ≡ Some m → m.removed ≡ true }
+    ensures settled {
+        result ≡ true → depth ≢ 0 → w.new.fatal ≡ None → (m : types.world-Mobj) → get_elem? w.new.mobjs mo ≡ Some m
+          → m.tics ≢ pos 0
+    }
+    ensures chain {
+        (m : types.world-Mobj) (r : ℕ) → depth ≢ 0 → get_elem? w.old.mobjs mo ≡ Some m
+          → chain chain_limit w.old.tables.states state ≡ Some r
+          → result ≡ not (eqb r 0)
+            × (r ≢ 0 → (s : State) → get_elem? w.old.tables.states r ≡ Some s → get_elem? w.new.mobjs mo ≡ Some (entered m r s))
+    }
+{
+    if depth == 0 {
+        return true;
+    }
+    let depth = depth - 1;
     let mut st = state;
-    let mut guard: u32 = 0;
-    loop {
+    // At most 100001 states without a duration (the original then stops with a fatal error).
+    for _guard in 0..100001u32 {
         if st == 0 {
-            w.mo_mut(mo).state = 0;
+            set_mobj_state_number(w, mo, 0);
             p_remove_mobj(w, mo);
             return false;
         }
-        let s = *w.state(st);
-        {
-            let m = w.mo_mut(mo);
+        let s = enter_state(w, mo, st);
+        if has_action(s.action) {
+            crate::enemy::mobj_action(w, mo, s.action, depth);
+        }
+        st = s.next as usize;
+        if mobj_tics(w, mo) != 0 {
+            return true;
+        }
+    }
+    w.fatal = Some(String::from("P_SetMobjState: endless chain of states"));
+    true
+}
+
+/// Step 2 of spec 04 §2: the object takes state `st`, its duration, sprite and picture. Returns the
+/// table entry.
+fn enter_state(w: &mut World, mo: u32, st: usize) -> info::State
+    ensures entry { (s : State) → get_elem? w.old.tables.states st ≡ Some s → result ≡ s }
+    ensures object {
+        (m : types.world-Mobj) (s : State) → get_elem? w.old.mobjs mo ≡ Some m → get_elem? w.old.tables.states st ≡ Some s
+          → get_elem? w.new.mobjs mo ≡ Some (entered m st s)
+    }
+    ensures others {
+        (k : ℕ) → k ≢ mo → get_elem? w.new.mobjs k ≡ get_elem? w.old.mobjs k
+    }
+    ensures tables { w.new.tables ≡ w.old.tables × length w.new.mobjs ≡ length w.old.mobjs }
+{
+    let s = match w.tables.states.get(st) {
+        Some(s) => *s,
+        None => w.spare_state,
+    };
+    match w.mobjs.get_mut(mo as usize) {
+        Some(m) => {
             m.state = st;
             m.tics = s.tics;
             m.sprite = s.sprite as i32;
             m.frame = s.frame as i32;
         }
-        if s.action != info::Action::Null {
-            crate::enemy::mobj_action(w, mo, s.action);
+        None => {
+            w.fatal = Some(String::from("bad object number"));
+            let m = &mut w.spare_mobj;
+            m.state = st;
+            m.tics = s.tics;
+            m.sprite = s.sprite as i32;
+            m.frame = s.frame as i32;
         }
-        st = s.next as usize;
-        if w.mo(mo).tics != 0 {
-            return true;
-        }
-        guard = guard.wrapping_add(1);
-        if guard > 100000 {
-            panic!("P_SetMobjState: endless chain of states");
+    }
+    s
+}
+
+/// A state's action is not "none".
+pub fn has_action(a: info::Action) -> bool
+    ensures { result ≡ not (is_null a) }
+{
+    match a {
+        info::Action::Null => false,
+        _ => true,
+    }
+}
+
+/// The remaining duration of an object.
+fn mobj_tics(w: &World, mo: u32) -> i32
+    ensures { (m : types.world-Mobj) → get_elem? w.now.mobjs mo ≡ Some m → result ≡ m.tics }
+{
+    match w.mobjs.get(mo as usize) {
+        Some(m) => m.tics,
+        None => w.spare_mobj.tics,
+    }
+}
+
+/// Sets an object's state number only.
+fn set_mobj_state_number(w: &mut World, mo: u32, st: usize) {
+    match w.mobjs.get_mut(mo as usize) {
+        Some(m) => m.state = st,
+        None => {
+            w.fatal = Some(String::from("bad object number"));
+            w.spare_mobj.state = st;
         }
     }
 }
@@ -108,8 +190,14 @@ pub fn p_spawn_mobj(w: &mut World, x: i32, y: i32, z: i32, kind: usize) -> u32 {
 }
 
 /// Removes an object (spec 04 §3.2).
-pub fn p_remove_mobj(w: &mut World, mo: u32) {
-    if w.mo(mo).removed {
+pub fn p_remove_mobj(w: &mut World, mo: u32)
+    ensures { (m : types.world-Mobj) → get_elem? w.new.mobjs mo ≡ Some m → m.removed ≡ true }
+{
+    let removed = match w.mobjs.get(mo as usize) {
+        Some(m) => m.removed,
+        None => w.spare_mobj.removed,
+    };
+    if removed {
         return;
     }
     let (flags, kind, sp) = {
@@ -129,7 +217,13 @@ pub fn p_remove_mobj(w: &mut World, mo: u32) {
     }
     p_unset_thing_position(w, mo);
     stop_sound(w, SoundOrigin::Mobj(mo));
-    w.mo_mut(mo).removed = true;
+    match w.mobjs.get_mut(mo as usize) {
+        Some(m) => m.removed = true,
+        None => {
+            w.fatal = Some(String::from("bad object number"));
+            w.spare_mobj.removed = true;
+        }
+    }
 }
 
 /// Shortens a duration (spec 04 §6): one draw, remainder by 4 subtracted, at least 1.
@@ -143,7 +237,11 @@ fn shorten(w: &mut World, mo: u32) {
 }
 
 /// A missile explodes (spec 04 §6.1).
-pub fn p_explode_missile(w: &mut World, mo: u32) {
+pub fn p_explode_missile(w: &mut World, mo: u32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     {
         let m = w.mo_mut(mo);
         m.momx = 0;
@@ -152,7 +250,7 @@ pub fn p_explode_missile(w: &mut World, mo: u32) {
     }
     let kind = w.mo(mo).kind;
     let death = w.mobjinfo(kind).deathstate as usize;
-    p_set_mobj_state(w, mo, death);
+    p_set_mobj_state(w, mo, death, depth);
     shorten(w, mo);
     w.mo_mut(mo).flags &= !MF_MISSILE;
     let ds = w.mobjinfo(kind).deathsound as usize;
@@ -162,7 +260,11 @@ pub fn p_explode_missile(w: &mut World, mo: u32) {
 }
 
 /// The launch check (spec 04 §6.2).
-pub fn p_check_missile_spawn(w: &mut World, mo: u32) {
+pub fn p_check_missile_spawn(w: &mut World, mo: u32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     shorten(w, mo);
     let (x, y) = {
         let m = w.mo_mut(mo);
@@ -171,13 +273,17 @@ pub fn p_check_missile_spawn(w: &mut World, mo: u32) {
         m.z = m.z.wrapping_add(m.momz >> 1);
         (m.x, m.y)
     };
-    if !crate::map::p_try_move(w, mo, x, y) {
-        p_explode_missile(w, mo);
+    if !crate::map::p_try_move(w, mo, x, y, depth) {
+        p_explode_missile(w, mo, depth);
     }
 }
 
 /// A monster's missile (spec 04 §6.2). Returns the missile.
-pub fn p_spawn_missile(w: &mut World, source: u32, dest: u32, kind: usize) -> u32 {
+pub fn p_spawn_missile(w: &mut World, source: u32, dest: u32, kind: usize, depth: u32) -> u32 {
+    if depth == 0 {
+        return NONE;
+    }
+    let depth = depth - 1;
     let (sx, sy, sz) = {
         let m = w.mo(source);
         (m.x, m.y, m.z)
@@ -212,12 +318,16 @@ pub fn p_spawn_missile(w: &mut World, source: u32, dest: u32, kind: usize) -> u3
         m.momy = fixed_mul(speed, sin_angle(an));
         m.momz = dz.wrapping_sub(sz).wrapping_div(dist);
     }
-    p_check_missile_spawn(w, th);
+    p_check_missile_spawn(w, th, depth);
     th
 }
 
 /// A player's missile (spec 04 §6.2).
-pub fn p_spawn_player_missile(w: &mut World, source: u32, kind: usize) {
+pub fn p_spawn_player_missile(w: &mut World, source: u32, kind: usize, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     let base = w.mo(source).angle;
     let mut an = base;
     let mut slope = crate::map::p_aim_line_attack(w, source, an, 16 * 64 * FRACUNIT);
@@ -250,30 +360,38 @@ pub fn p_spawn_player_missile(w: &mut World, source: u32, kind: usize) {
         m.momy = fixed_mul(info.speed, sin_angle(an));
         m.momz = fixed_mul(info.speed, slope);
     }
-    p_check_missile_spawn(w, th);
+    p_check_missile_spawn(w, th, depth);
 }
 
 /// Bullet puff (spec 04 §6.3).
-pub fn p_spawn_puff(w: &mut World, x: i32, y: i32, z: i32) {
+pub fn p_spawn_puff(w: &mut World, x: i32, y: i32, z: i32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     let z2 = z.wrapping_add(spread(w, 10));
     let th = p_spawn_mobj(w, x, y, z2, MT_BULLET_PUFF);
     w.mo_mut(th).momz = FRACUNIT;
     shorten(w, th);
     if w.attackrange == MELEERANGE {
-        p_set_mobj_state(w, th, S_BULLET_PUFF_3);
+        p_set_mobj_state(w, th, S_BULLET_PUFF_3, depth);
     }
 }
 
 /// Blood (spec 04 §6.4).
-pub fn p_spawn_blood(w: &mut World, x: i32, y: i32, z: i32, damage: i32) {
+pub fn p_spawn_blood(w: &mut World, x: i32, y: i32, z: i32, damage: i32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     let z2 = z.wrapping_add(spread(w, 10));
     let th = p_spawn_mobj(w, x, y, z2, MT_BLOOD);
     w.mo_mut(th).momz = 2 * FRACUNIT;
     shorten(w, th);
     if damage <= 12 && damage >= 9 {
-        p_set_mobj_state(w, th, S_BLOOD_2);
+        p_set_mobj_state(w, th, S_BLOOD_2, depth);
     } else if damage < 9 {
-        p_set_mobj_state(w, th, S_BLOOD_3);
+        p_set_mobj_state(w, th, S_BLOOD_3, depth);
     }
 }
 
@@ -309,7 +427,7 @@ fn p_xy_movement(w: &mut World, mo: u32) {
                 m.momy = 0;
                 m.momz = 0;
             }
-            p_set_mobj_state(w, mo, spawn);
+            p_set_mobj_state(w, mo, spawn, MAXDEPTH);
         }
         return;
     }
@@ -328,7 +446,8 @@ fn p_xy_movement(w: &mut World, mo: u32) {
         }
         (m.momx, m.momy)
     };
-    loop {
+    // Each step halves the rest or takes all of it; the bound on steps is never reached.
+    for _step in 0..usize::MAX {
         let (x, y) = {
             let m = w.mo(mo);
             (m.x, m.y)
@@ -346,7 +465,7 @@ fn p_xy_movement(w: &mut World, mo: u32) {
             xmove = 0;
             ymove = 0;
         }
-        if !crate::map::p_try_move(w, mo, ptryx, ptryy) {
+        if !crate::map::p_try_move(w, mo, ptryx, ptryy, MAXDEPTH) {
             let (pl, fl) = {
                 let m = w.mo(mo);
                 (m.player, m.flags)
@@ -358,7 +477,7 @@ fn p_xy_movement(w: &mut World, mo: u32) {
                     p_remove_mobj(w, mo);
                     return;
                 }
-                p_explode_missile(w, mo);
+                p_explode_missile(w, mo, MAXDEPTH);
             } else {
                 let m = w.mo_mut(mo);
                 m.momx = 0;
@@ -416,7 +535,7 @@ fn p_xy_movement(w: &mut World, mo: u32) {
                 if body != NONE {
                     let st = w.mo(body).state;
                     if st >= S_PLAYER_CHASE_1 && st < S_PLAYER_CHASE_1 + 4 {
-                        p_set_mobj_state(w, body, S_PLAYER);
+                        p_set_mobj_state(w, body, S_PLAYER, MAXDEPTH);
                     }
                 }
             }
@@ -499,7 +618,7 @@ fn p_z_movement(w: &mut World, mo: u32) {
             m.momz = m.momz.wrapping_neg();
         }
         if flags & MF_MISSILE != 0 && flags & MF_NOCLIP == 0 {
-            p_explode_missile(w, mo);
+            p_explode_missile(w, mo, MAXDEPTH);
             return;
         }
     } else if flags & MF_NOGRAVITY == 0 {
@@ -527,7 +646,7 @@ fn p_z_movement(w: &mut World, mo: u32) {
             m.flags
         };
         if flags & MF_MISSILE != 0 && flags & MF_NOCLIP == 0 {
-            p_explode_missile(w, mo);
+            p_explode_missile(w, mo, MAXDEPTH);
         }
     }
 }
@@ -540,7 +659,7 @@ fn p_nightmare_respawn(w: &mut World, mo: u32) {
     };
     let x = (sp.x as i32).wrapping_shl(16);
     let y = (sp.y as i32).wrapping_shl(16);
-    if !crate::map::p_check_position(w, mo, x, y) {
+    if !crate::map::p_check_position(w, mo, x, y, MAXDEPTH) {
         return;
     }
     let sec = sector_at(w, ox, oy);
@@ -587,14 +706,7 @@ pub fn p_mobj_thinker(w: &mut World, mo: u32) {
             return;
         }
     }
-    let tics = w.mo(mo).tics;
-    if tics != -1 {
-        let t = tics.wrapping_sub(1);
-        w.mo_mut(mo).tics = t;
-        if t == 0 {
-            let next = w.state(w.mo(mo).state).next as usize;
-            p_set_mobj_state(w, mo, next);
-        }
+    if animate(w, mo) {
         return;
     }
     if w.mo(mo).flags & MF_COUNTKILL == 0 {
@@ -615,6 +727,76 @@ pub fn p_mobj_thinker(w: &mut World, mo: u32) {
         return;
     }
     p_nightmare_respawn(w, mo);
+}
+
+/// Step 3 of an object's turn (spec 04 §4): unless the remaining duration is −1, it goes down by
+/// 1, and at exactly 0 the object enters the state that follows its state in the table. False if
+/// it was −1.
+fn animate(w: &mut World, mo: u32) -> bool
+    ensures endless {
+        (m : types.world-Mobj) → get_elem? w.old.mobjs mo ≡ Some m → endless m.tics ≡ true → result ≡ false × w.new ≡ w.old
+    }
+    ensures counted {
+        (m : types.world-Mobj) → get_elem? w.old.mobjs mo ≡ Some m → endless m.tics ≡ false
+          → result ≡ true
+            × (counted_down m.tics ≢ pos 0 → get_elem? w.new.mobjs mo ≡ Some (record m { tics = counted_down m.tics }))
+    }
+    ensures next {
+        (m : types.world-Mobj) (s : State) (r : ℕ) → get_elem? w.old.mobjs mo ≡ Some m → endless m.tics ≡ false
+          → counted_down m.tics ≡ pos 0 → get_elem? w.old.tables.states m.state ≡ Some s
+          → chain chain_limit w.old.tables.states s.next ≡ Some r
+          → (r ≡ 0 → (m2 : types.world-Mobj) → get_elem? w.new.mobjs mo ≡ Some m2 → m2.removed ≡ true)
+            × (r ≢ 0 → (s2 : State) → get_elem? w.old.tables.states r ≡ Some s2
+                → get_elem? w.new.mobjs mo ≡ Some (entered (record m { tics = pos 0 }) r s2))
+    }
+{
+    let tics = mobj_tics(w, mo);
+    if tics == -1 {
+        return false;
+    }
+    let t = tics.wrapping_sub(1);
+    set_mobj_tics(w, mo, t);
+    if t == 0 {
+        let next = state_next(w, mobj_state(w, mo));
+        p_set_mobj_state(w, mo, next, MAXDEPTH);
+    }
+    true
+}
+
+/// The state number of an object.
+fn mobj_state(w: &World, mo: u32) -> usize
+    ensures { (m : types.world-Mobj) → get_elem? w.now.mobjs mo ≡ Some m → result ≡ m.state }
+{
+    match w.mobjs.get(mo as usize) {
+        Some(m) => m.state,
+        None => w.spare_mobj.state,
+    }
+}
+
+/// The state that follows state `st` in the table.
+pub fn state_next(w: &World, st: usize) -> usize
+    ensures { (s : State) → get_elem? w.now.tables.states st ≡ Some s → result ≡ s.next }
+{
+    match w.tables.states.get(st) {
+        Some(s) => s.next as usize,
+        None => w.spare_state.next as usize,
+    }
+}
+
+/// Sets an object's remaining duration.
+fn set_mobj_tics(w: &mut World, mo: u32, t: i32)
+    ensures {
+        (m : types.world-Mobj) → get_elem? w.old.mobjs mo ≡ Some m → get_elem? w.new.mobjs mo ≡ Some (record m { tics = t })
+    }
+    ensures same { w.new.tables ≡ w.old.tables }
+{
+    match w.mobjs.get_mut(mo as usize) {
+        Some(m) => m.tics = t,
+        None => {
+            w.fatal = Some(String::from("bad object number"));
+            w.spare_mobj.tics = t;
+        }
+    }
 }
 
 /// One item may come back (spec 04 §8.2).
@@ -638,7 +820,10 @@ pub fn p_respawn_specials(w: &mut World) {
     start_sound(w, SoundOrigin::Mobj(fog), info::sounds::SFX_ITMBK);
     let kind = match find_type(w, mt.kind as i32) {
         Some(k) => k,
-        None => panic!("P_RespawnSpecials: unknown thing number"),
+        None => {
+            w.fatal = Some(String::from("P_RespawnSpecials: unknown thing number"));
+            return;
+        }
     };
     let z = if w.mobjinfo(kind).flags & MF_SPAWNCEILING != 0 { ONCEILINGZ } else { ONFLOORZ };
     let n = p_spawn_mobj(w, x, y, z, kind);
@@ -647,18 +832,21 @@ pub fn p_respawn_specials(w: &mut World) {
         m.spawnpoint = mt;
         m.angle = mapthing_angle(mt.angle);
     }
-    w.itemrespawnque.remove(0);
-    w.itemrespawntime.remove(0);
+    // Both queues are still the ones tested above (creating objects doesn't change them).
+    if w.itemrespawnque.len() > 0 {
+        w.itemrespawnque.remove(0);
+    }
+    if w.itemrespawntime.len() > 0 {
+        w.itemrespawntime.remove(0);
+    }
 }
 
 /// The first type with this thing number.
 pub fn find_type(w: &World, doomednum: i32) -> Option<usize> {
-    let mut i: usize = 0;
-    while i < w.tables.mobjinfo.len() {
+    for i in 0..w.tables.mobjinfo.len() {
         if w.tables.mobjinfo[i].doomednum == doomednum {
             return Some(i);
         }
-        i += 1;
     }
     None
 }

@@ -1,5 +1,10 @@
+pub mod Allows
+
 -- What the numbers of the game are (spec chapter 02), written from the spec's text.
 -- Numbers of the game are integers (ℤ); "keep the lowest 32 bits as a signed number" is `lowest_32_bits`.
+
+pub mod AngleTables
+pub mod Angles
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
 from RattleIntegers.Integer use

@@ -58,9 +58,10 @@ pub fn point_in_subsector(w: &World, x: i32, y: i32) -> u32 {
         return 0;
     }
     let mut nodenum: u32 = crate::ilen(w.nodes.len()).wrapping_sub(1).cast_unsigned();
-    let mut guard: i32 = 0;
-    while nodenum & NF_SUBSECTOR == 0 && guard < 100000 {
-        guard += 1;
+    for _guard in 0..100000 {
+        if !(nodenum & NF_SUBSECTOR == 0) {
+            break;
+        }
         let node = match w.nodes.get(nodenum as usize) {
             Some(n) => *n,
             None => return 0,
@@ -101,8 +102,12 @@ impl Renderer {
         }
     }
 
-    /// R_RenderBSPNode.
-    pub fn render_bsp_node(&mut self, w: &World, screen: &mut [u8], bspnum: u32) -> Result<(), String> {
+    /// R_RenderBSPNode. `depth` bounds the recursion: at 0 nothing is drawn. A tree of n nodes
+    /// (no node below itself) needs depth n + 1 at most, which `render_view` gives.
+    pub fn render_bsp_node(&mut self, w: &World, screen: &mut [u8], bspnum: u32, depth: u32) -> Result<(), String> {
+        if depth == 0 {
+            return Ok(());
+        }
         if bspnum & NF_SUBSECTOR != 0 {
             return self.subsector(w, screen, bspnum & !NF_SUBSECTOR);
         }
@@ -111,11 +116,11 @@ impl Renderer {
             None => return Err(format!("R_RenderBSPNode: bad node {}", bspnum)),
         };
         let side = point_on_side(self.viewx, self.viewy, node.x, node.y, node.dx, node.dy) & 1;
-        self.render_bsp_node(w, screen, node.children[side])?;
+        self.render_bsp_node(w, screen, node.children[side], depth - 1)?;
         let other: usize = if side == 0 { 1 } else { 0 };
         let bb = if other == 0 { node.bbox[0] } else { node.bbox[1] };
         if self.check_bbox(&bb) {
-            self.render_bsp_node(w, screen, node.children[other])?;
+            self.render_bsp_node(w, screen, node.children[other], depth - 1)?;
         }
         Ok(())
     }

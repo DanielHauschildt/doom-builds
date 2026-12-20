@@ -1,0 +1,142 @@
+-- Reading bytes and little-endian numbers (spec 03, introduction): proofs for wad.rt's helpers.
+from RattleGenerated.Prelude use ThisTarget
+mod WadBytes ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌≥◌, ◌⊎◌
+from native.List use
+    elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, get_or-eq_default, lengths, replicate
+from std.Path use ap, subst, sym, ◌∙◌
+from native.Bits use bit_or_comm, mul-two-pow-bit_or
+from Rattle.game.crate.needs use
+    wad-rd_u8-returns-goal, wad-rd_u16u-returns-goal, wad-rd_u16u-returns-clause-exact-goal,
+    wad-rd_u16u-returns-clause-small-goal, wad-rd_i16-returns-goal, wad-rd_i16-returns-clause-exact-goal,
+    wad-rd_s16-returns-goal, wad-rd_s16-returns-clause-exact-goal, wad-rd_i32-returns-goal,
+    wad-rd_i32-returns-clause-exact-goal
+
+pub wad-rd_u8-returns {𝓁} : wad-rd_u8-returns-goal {𝓁}
+wad-rd_u8-returns known = elim known.match-get.branch [
+    inl way ↦
+      let g = rw way.in-Some.is at known.get.ensures.value in
+      let e = get_elem?-eq-get_or known.args.d.now 0 g.0 in
+      grind (g.1, e, way.value-is)
+  | inr way ↦
+      let g = rw way.in-None.is at known.get.ensures.value in
+      let past : length known.args.d.now ≤ known.args.off = omega (g) in
+      grind (way.value-is, get_or-eq_default known.args.d.now 0 past) ]
+
+-- ---- Little-endian numbers from bytes
+
+pub join16 : (lo hi : ℕ) → lo < 256 → hi < 256 → bit_or lo (hi * 2 ^ 8 % 2 ^ 32) ≡ lo + 256 * hi
+join16 lo hi a b =
+    let m : hi * 2 ^ 8 % 2 ^ 32 ≡ hi * 2 ^ 8 = omega in
+    let s : bit_or (hi * 2 ^ 8) lo ≡ hi * 2 ^ 8 + lo = mul-two-pow-bit_or 8 hi lo a in
+    let c : bit_or lo (hi * 2 ^ 8) ≡ bit_or (hi * 2 ^ 8) lo = bit_or_comm lo (hi * 2 ^ 8) in
+    let whole : bit_or lo (hi * 2 ^ 8 % 2 ^ 32) ≡ hi * 2 ^ 8 + lo = ap (λ x. bit_or lo x) m ∙ c ∙ s in
+    omega (whole)
+
+pub join16_16 : (lo hi : ℕ) → lo < 256 → hi < 256 → bit_or lo (hi * 2 ^ 8 % 2 ^ 16) ≡ lo + 256 * hi
+join16_16 lo hi a b =
+    let m : hi * 2 ^ 8 % 2 ^ 16 ≡ hi * 2 ^ 8 = omega in
+    let s : bit_or (hi * 2 ^ 8) lo ≡ hi * 2 ^ 8 + lo = mul-two-pow-bit_or 8 hi lo a in
+    let c : bit_or lo (hi * 2 ^ 8) ≡ bit_or (hi * 2 ^ 8) lo = bit_or_comm lo (hi * 2 ^ 8) in
+    let whole : bit_or lo (hi * 2 ^ 8 % 2 ^ 16) ≡ hi * 2 ^ 8 + lo = ap (λ x. bit_or lo x) m ∙ c ∙ s in
+    omega (whole)
+
+-- Adding a byte at bit `k` above a number below 2ᵏ (k = 16, 24), in a 32-bit word.
+pub join_above : (k low b : ℕ) → low < 2 ^ k → b * 2 ^ k < 2 ^ 32
+    → bit_or low (b * 2 ^ k % 2 ^ 32) ≡ low + b * 2 ^ k
+join_above k low b small fits =
+    let m : b * 2 ^ k % 2 ^ 32 ≡ b * 2 ^ k = omega in
+    let s : bit_or (b * 2 ^ k) low ≡ b * 2 ^ k + low = mul-two-pow-bit_or k b low small in
+    let c : bit_or low (b * 2 ^ k) ≡ bit_or (b * 2 ^ k) low = bit_or_comm low (b * 2 ^ k) in
+    let whole : bit_or low (b * 2 ^ k % 2 ^ 32) ≡ b * 2 ^ k + low = ap (λ x. bit_or low x) m ∙ c ∙ s in
+    omega (whole)
+
+pub join32 : (b0 b1 b2 b3 : ℕ) → b0 < 256 → b1 < 256 → b2 < 256 → b3 < 256
+    → bit_or (bit_or (bit_or b0 (b1 * 2 ^ 8 % 2 ^ 32)) (b2 * 2 ^ 16 % 2 ^ 32)) (b3 * 2 ^ 24 % 2 ^ 32)
+      ≡ b0 + 256 * b1 + 65536 * b2 + 16777216 * b3
+join32 b0 b1 b2 b3 h0 h1 h2 h3 =
+    let x1 = join16 b0 b1 h0 h1 in
+    let x2 = join_above 16 (bit_or b0 (b1 * 2 ^ 8 % 2 ^ 32)) b2 (omega (x1)) (omega) in
+    let x3 = join_above 24 (bit_or (bit_or b0 (b1 * 2 ^ 8 % 2 ^ 32)) (b2 * 2 ^ 16 % 2 ^ 32)) b3
+      (omega (x1, x2)) (omega) in
+    omega (x1, x2, x3)
+
+pub wad-rd_u16u-returns-clause-exact {𝓁} : wad-rd_u16u-returns-clause-exact-goal {𝓁}
+wad-rd_u16u-returns-clause-exact known =
+    let lo : known.lo.result < 256 = omega (known.lo.is, known.rd_u8.range) in
+    let hi : known.hi.result < 256 = omega (known.hi.is, known.rd_u8-2.range) in
+    let j = join16 known.lo.result known.hi.result lo hi in
+    grind (j, known.lo.is, known.hi.is, known.rd_u8.ensures.value, known.rd_u8-2.ensures.value,
+      known.wrapping_add.ensures.value)
+
+pub wad-rd_u16u-returns {𝓁} : wad-rd_u16u-returns-goal {𝓁}
+wad-rd_u16u-returns known =
+    let lo : known.lo.result < 256 = omega (known.lo.is, known.rd_u8.range) in
+    let hi : known.hi.result < 256 = omega (known.hi.is, known.rd_u8-2.range) in
+    let j = join16 known.lo.result known.hi.result lo hi in
+    grind (j, known.lo.is, known.hi.is, known.rd_u8.ensures.value, known.rd_u8-2.ensures.value,
+      known.wrapping_add.ensures.value)
+
+pub wad-rd_u16u-returns-clause-small {𝓁} : wad-rd_u16u-returns-clause-small-goal {𝓁}
+wad-rd_u16u-returns-clause-small known =
+    let lo : known.lo.result < 256 = omega (known.lo.is, known.rd_u8.range) in
+    let hi : known.hi.result < 256 = omega (known.hi.is, known.rd_u8-2.range) in
+    let j = join16 known.lo.result known.hi.result lo hi in
+    grind (j)
+
+pub wad-rd_i16-returns-clause-exact {𝓁} : wad-rd_i16-returns-clause-exact-goal {𝓁}
+wad-rd_i16-returns-clause-exact known =
+    let lo : known.lo.result < 256 = omega (known.lo.is, known.rd_u8.range) in
+    let hi : known.hi.result < 256 = omega (known.hi.is, known.rd_u8-2.range) in
+    let j = join16_16 known.lo.result known.hi.result lo hi in
+    grind (j, known.lo.is, known.hi.is, known.v.is, known.rd_u8.ensures.value, known.rd_u8-2.ensures.value,
+      known.wrapping_add.ensures.value, known.cast_signed.ensures.value)
+
+pub wad-rd_i16-returns {𝓁} : wad-rd_i16-returns-goal {𝓁}
+wad-rd_i16-returns known =
+    let lo : known.lo.result < 256 = omega (known.lo.is, known.rd_u8.range) in
+    let hi : known.hi.result < 256 = omega (known.hi.is, known.rd_u8-2.range) in
+    let j = join16_16 known.lo.result known.hi.result lo hi in
+    grind (j, known.lo.is, known.hi.is, known.v.is, known.rd_u8.ensures.value, known.rd_u8-2.ensures.value,
+      known.wrapping_add.ensures.value, known.cast_signed.ensures.value)
+
+pub wad-rd_s16-returns-clause-exact {𝓁} : wad-rd_s16-returns-clause-exact-goal {𝓁}
+wad-rd_s16-returns-clause-exact known =
+    let lo : known.lo.result < 256 = omega (known.lo.is, known.rd_u8.range) in
+    let hi : known.hi.result < 256 = omega (known.hi.is, known.rd_u8-2.range) in
+    let j = join16_16 known.lo.result known.hi.result lo hi in
+    grind (j, known.lo.is, known.hi.is, known.v.is, known.rd_u8.ensures.value, known.rd_u8-2.ensures.value,
+      known.wrapping_add.ensures.value, known.cast_signed.ensures.value)
+
+pub wad-rd_s16-returns {𝓁} : wad-rd_s16-returns-goal {𝓁}
+wad-rd_s16-returns known =
+    let lo : known.lo.result < 256 = omega (known.lo.is, known.rd_u8.range) in
+    let hi : known.hi.result < 256 = omega (known.hi.is, known.rd_u8-2.range) in
+    let j = join16_16 known.lo.result known.hi.result lo hi in
+    grind (j, known.lo.is, known.hi.is, known.v.is, known.rd_u8.ensures.value, known.rd_u8-2.ensures.value,
+      known.wrapping_add.ensures.value, known.cast_signed.ensures.value)
+
+pub wad-rd_i32-returns-clause-exact {𝓁} : wad-rd_i32-returns-clause-exact-goal {𝓁}
+wad-rd_i32-returns-clause-exact known =
+    let j = join32 known.b0.result known.b1.result known.b2.result known.b3.result
+      (omega (known.b0.is, known.rd_u8.range)) (omega (known.b1.is, known.rd_u8-2.range))
+      (omega (known.b2.is, known.rd_u8-3.range)) (omega (known.b3.is, known.rd_u8-4.range)) in
+    grind (j, known.b0.is, known.b1.is, known.b2.is, known.b3.is, known.v.is, known.rd_u8.ensures.value,
+      known.rd_u8-2.ensures.value, known.rd_u8-3.ensures.value, known.rd_u8-4.ensures.value,
+      known.wrapping_add.ensures.value, known.wrapping_add-2.ensures.value, known.wrapping_add-3.ensures.value,
+      known.cast_signed.ensures.value)
+
+pub wad-rd_i32-returns {𝓁} : wad-rd_i32-returns-goal {𝓁}
+wad-rd_i32-returns known =
+    let j = join32 known.b0.result known.b1.result known.b2.result known.b3.result
+      (omega (known.b0.is, known.rd_u8.range)) (omega (known.b1.is, known.rd_u8-2.range))
+      (omega (known.b2.is, known.rd_u8-3.range)) (omega (known.b3.is, known.rd_u8-4.range)) in
+    grind (j, known.b0.is, known.b1.is, known.b2.is, known.b3.is, known.v.is, known.rd_u8.ensures.value,
+      known.rd_u8-2.ensures.value, known.rd_u8-3.ensures.value, known.rd_u8-4.ensures.value,
+      known.wrapping_add.ensures.value, known.wrapping_add-2.ensures.value, known.wrapping_add-3.ensures.value,
+      known.cast_signed.ensures.value)

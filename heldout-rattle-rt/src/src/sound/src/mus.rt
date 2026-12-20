@@ -82,7 +82,8 @@ pub fn parse_mus(d: &[u8]) -> Result<MusScore, String> {
     }
     let mut events = Vec::new();
     let mut p: usize = start;
-    loop {
+    // Each step reads at least one byte of `d`, so the loop ends long before its bound.
+    for _event in 0..usize::MAX {
         let head = match byte(d, p) {
             Some(b) => b,
             None => return Err(String::from("MUS score ends early")),
@@ -149,7 +150,7 @@ pub fn parse_mus(d: &[u8]) -> Result<MusScore, String> {
         }
         let mut delay: u32 = 0;
         if head >= 128 {
-            loop {
+            for _part in 0..usize::MAX {
                 let t = match byte(d, p) {
                     Some(x) => x,
                     None => return Err(String::from("MUS score ends early")),
@@ -163,6 +164,7 @@ pub fn parse_mus(d: &[u8]) -> Result<MusScore, String> {
         }
         events.push(MusEvent { kind, channel, a, b, delay });
     }
+    Err(String::from("MUS score ends early"))
 }
 
 /// The state of a conversion to MIDI: which MIDI channel each MUS channel has, and the last note

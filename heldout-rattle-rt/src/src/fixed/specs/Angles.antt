@@ -1,0 +1,91 @@
+-- Angles and their tables (spec chapter 02 §4, §5), written from the spec's text. Angles are
+-- unsigned 32-bit numbers (ℕ below 2³²); all calculations with them wrap at a full turn.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from RattleIntegers.Integer use eqb_ℤ, leb_ℤ, ltb_ℤ, modulo, pos, ℤ, ◌-ℤ◌
+from native.Bool use eqb, leb, ltb
+from native.List use get_or
+from std.Bool use Bool, cond, false, true, ◌&&◌
+from Rattle.fixed.specs.AngleTables use arctangent_values, sine_values, tangent_values
+from Rattle.fixed.specs use lowest_32_bits, partial_index, size
+
+-- ---- 02 §4
+
+-- A full turn, 2³².
+abbrev pub turn : ℕ
+turn = 4294967296
+
+abbrev pub ang90 : ℕ
+ang90 = 1073741824
+
+abbrev pub ang180 : ℕ
+ang180 = 2147483648
+
+abbrev pub ang270 : ℕ
+ang270 = 3221225472
+
+-- An angle plus or minus an amount (below a full turn), wrapping at a full turn.
+abbrev pub angle_plus : ℕ → ℕ → ℕ
+angle_plus a b = (a + b) % turn
+
+abbrev pub angle_minus : ℕ → ℕ → ℕ
+angle_minus a b = (a + turn - b) % turn
+
+-- The table index of an angle: the angle divided by 2¹⁹, rounded down (0 to 8191).
+abbrev pub table_index : ℕ → ℕ
+table_index angle = angle / 524288
+
+-- Entry i of the sine table (10240 entries; past its end, 0).
+abbrev pub sine_entry : ℕ → ℤ
+sine_entry i = get_or sine_values i (pos 0)
+
+-- Entry i of the cosine table is sine entry i + 2048.
+abbrev pub cosine_entry : ℕ → ℤ
+cosine_entry i = sine_entry (i + 2048)
+
+-- Entry i of the tangent table (4096 entries). Read past its end, the sine table follows directly
+-- after it: tangent entry 4096 + k is sine entry k.
+abbrev pub tangent_entry : ℕ → ℤ
+tangent_entry i = cond (ltb i 4096) (get_or tangent_values i (pos 0)) (sine_entry (i - 4096))
+
+-- Entry i of the arctangent table (2049 entries; past its end, 0).
+abbrev pub arctangent_entry : ℕ → ℕ
+arctangent_entry i = get_or arctangent_values i 0
+
+-- Sine and cosine of an angle: the entries at its table index.
+abbrev pub sine_of : ℕ → ℤ
+sine_of angle = sine_entry (table_index angle)
+
+abbrev pub cosine_of : ℕ → ℤ
+cosine_of angle = cosine_entry (table_index angle)
+
+-- ---- 02 §5 Angle from one point to another
+
+-- A side as an unsigned number: its 32-bit pattern.
+abbrev pub unsigned : ℤ → ℕ
+unsigned n = modulo n turn
+
+-- The partial angle: the arctangent entry at the index of §5, both sides unsigned.
+abbrev pub partial_angle : (shorter longer : ℤ) → ℕ
+partial_angle shorter longer = arctangent_entry (partial_index (unsigned shorter) (unsigned longer))
+
+-- The angle of the direction (x difference, y difference), by the table of §5. The sizes are
+-- compared as signed numbers; "x larger" is: the size of x is larger than the size of y.
+abbrev pub direction_angle : (dx dy : ℤ) → ℕ
+direction_angle dx dy =
+    let x = size dx in
+    let y = size dy in
+    let x_larger = ltb_ℤ y x in
+    cond (eqb_ℤ dx (pos 0) && eqb_ℤ dy (pos 0)) 0
+      (cond (leb_ℤ (pos 0) dx)
+        (cond (leb_ℤ (pos 0) dy)
+          (cond x_larger (partial_angle y x) (angle_minus (ang90 - 1) (partial_angle x y)))
+          (cond x_larger (angle_minus 0 (partial_angle y x)) (angle_plus ang270 (partial_angle x y))))
+        (cond (leb_ℤ (pos 0) dy)
+          (cond x_larger (angle_minus (ang180 - 1) (partial_angle y x)) (angle_plus ang90 (partial_angle x y)))
+          (cond x_larger (angle_plus ang180 (partial_angle y x)) (angle_minus (ang270 - 1) (partial_angle x y)))))
+
+-- The angle from the first point to the second: the differences wrap.
+abbrev pub angle_between : (x1 y1 x2 y2 : ℤ) → ℕ
+angle_between x1 y1 x2 y2 =
+    direction_angle (lowest_32_bits (x2 -ℤ x1)) (lowest_32_bits (y2 -ℤ y1))

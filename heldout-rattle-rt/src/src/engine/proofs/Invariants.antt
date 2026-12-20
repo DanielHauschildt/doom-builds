@@ -1,0 +1,182 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.engine.crate.given use
+    input-next_weapon-given, saveg-restore_players-given, saveg-restore_sectors-given,
+    saveg-restore_lines-given, saveg-restore_line-given, saveg-impl-Engine-layout-given, saveg-impl-Engine-restore-given,
+    saveg-impl-Out-zeros-given, saveg-impl-Rd-a-skip-given, saveg-put_sectors-given,
+    saveg-put_lines-given, saveg-put_mobjs-given, saveg-put_movers-given, saveg-get_desc-given,
+    saveg-get_sectors-given, saveg-get_lines-given, saveg-get_mobjs-given, saveg-get_movers-given,
+    saveg-snap_description-given, saveg-snap_players-given, saveg-snap_sectors-given,
+    saveg-snap_lines-given, saveg-snap_mobjs-given, saveg-snap_movers-given
+from Rattle.engine.specs.Saveg use
+    get8, get_line, get_lines, get_mobjs, get_movers, get_sector, most, pre_ok, put_line, put_mobj,
+    put_mover, put_sector, puts, putzeros, rep, All, wf_line, wf_mobj, wf_mover, wf_opt_player,
+    wf_sector, wf_side, line_sides, Pairwise_below, opt_player_restored, sector_restored, line_restored
+from RattleGenerated.Prelude use ⊤, drop, length, ◌++◌, ◌-◌, ◌<◌, ◌≡◌, ◌≤◌
+
+abbrev pub saveg-impl-Out-zeros {𝓁} : saveg-impl-Out-zeros-given {𝓁, _}
+saveg-impl-Out-zeros = record {
+  loop-i = λ now. (now.self.old.d ≡ putzeros now.args.self.old.d now.i) × (now.i ≤ now.n);
+  loop-i-measure = λ now. now.n - now.i;
+}
+
+abbrev pub saveg-impl-Rd-a-skip {𝓁} : saveg-impl-Rd-a-skip-given {𝓁, _}
+saveg-impl-Rd-a-skip = record {
+  loop-i = λ now. (now.self.old.d.now ≡ drop now.i now.args.self.old.d.now)
+    × (now.self.old.n ≡ now.args.self.old.n) × (now.i ≤ now.n);
+  loop-i-measure = λ now. now.n - now.i;
+}
+
+abbrev pub saveg-put_sectors {𝓁} : saveg-put_sectors-given {𝓁, _}
+saveg-put_sectors = record {
+  loop-k = λ now. (puts put_sector now.o.old.d (drop now.k now.xs.now) ≡ puts put_sector now.args.o.old.d now.args.xs.now)
+    × (now.k ≤ length now.xs.now);
+  loop-k-measure = λ now. length now.xs - now.k;
+}
+
+abbrev pub saveg-put_lines {𝓁} : saveg-put_lines-given {𝓁, _}
+saveg-put_lines = record {
+  loop-k = λ now. (puts put_line now.o.old.d (drop now.k now.xs.now) ≡ puts put_line now.args.o.old.d now.args.xs.now)
+    × (now.k ≤ length now.xs.now);
+  loop-k-measure = λ now. length now.xs - now.k;
+}
+
+abbrev pub saveg-put_mobjs {𝓁} : saveg-put_mobjs-given {𝓁, _}
+saveg-put_mobjs = record {
+  loop-k = λ now. (puts put_mobj now.o.old.d (drop now.k now.xs.now) ≡ puts put_mobj now.args.o.old.d now.args.xs.now)
+    × (now.k ≤ length now.xs.now);
+  loop-k-measure = λ now. length now.xs - now.k;
+}
+
+abbrev pub saveg-put_movers {𝓁} : saveg-put_movers-given {𝓁, _}
+saveg-put_movers = record {
+  loop-k = λ now. (puts put_mover now.o.old.d (drop now.k now.xs.now) ≡ puts put_mover now.args.o.old.d now.args.xs.now)
+    × (now.k ≤ length now.xs.now);
+  loop-k-measure = λ now. length now.xs - now.k;
+}
+
+abbrev pub saveg-get_desc {𝓁} : saveg-get_desc-given {𝓁, _}
+saveg-get_desc = record {
+  loop-k = λ now. (now.v ++ (rep get8 (24 - now.k) now.i.old.d.now).0 ≡ (rep get8 24 now.args.i.old.d.now).0)
+    × ((rep get8 (24 - now.k) now.i.old.d.now).1 ≡ (rep get8 24 now.args.i.old.d.now).1)
+    × (now.i.old.n ≡ now.args.i.old.n) × (now.k ≤ 24);
+  loop-k-measure = λ now. 24 - now.k;
+}
+
+abbrev pub saveg-get_sectors {𝓁} : saveg-get_sectors-given {𝓁, _}
+saveg-get_sectors = record {
+  loop-k = λ now. (now.v ++ (rep get_sector (now.count - now.k) now.i.old.d.now).0 ≡ (rep get_sector now.count now.args.i.old.d.now).0)
+    × ((rep get_sector (now.count - now.k) now.i.old.d.now).1 ≡ (rep get_sector now.count now.args.i.old.d.now).1)
+    × (now.i.old.n ≡ now.args.i.old.n) × (now.k ≤ now.count);
+  loop-k-measure = λ now. now.count - now.k;
+}
+
+abbrev pub saveg-get_lines {𝓁} : saveg-get_lines-given {𝓁, _}
+saveg-get_lines = record {
+  loop-k = λ now.
+    (now.v ++ (get_lines (drop now.k now.sides.now) now.i.old.d.now).0 ≡ (get_lines now.sides.now now.args.i.old.d.now).0)
+    × ((get_lines (drop now.k now.sides.now) now.i.old.d.now).1 ≡ (get_lines now.sides.now now.args.i.old.d.now).1)
+    × (now.i.old.n ≡ now.args.i.old.n) × (now.k ≤ length now.sides.now);
+  loop-k-measure = λ now. length now.sides - now.k;
+}
+
+abbrev pub saveg-get_mobjs {𝓁} : saveg-get_mobjs-given {𝓁, _}
+saveg-get_mobjs = record {
+  mobjs = λ now.
+    (pre_ok now.v (get_mobjs now.fuel now.i.old.n now.i.old.d.now) ≡ get_mobjs most now.args.i.old.n now.args.i.old.d.now)
+    × (now.i.old.n ≡ now.args.i.old.n);
+  mobjs-measure = λ now. now.fuel;
+}
+
+abbrev pub saveg-get_movers {𝓁} : saveg-get_movers-given {𝓁, _}
+saveg-get_movers = record {
+  movers = λ now.
+    (pre_ok now.v (get_movers now.fuel now.i.old.n now.i.old.d.now) ≡ get_movers most now.args.i.old.n now.args.i.old.d.now)
+    × (now.i.old.n ≡ now.args.i.old.n);
+  movers-measure = λ now. now.fuel;
+}
+
+abbrev pub saveg-snap_description {𝓁} : saveg-snap_description-given {𝓁, _}
+saveg-snap_description = record {
+  loop-k = λ now. (length now.description ≡ now.k) × (now.k ≤ 24);
+  loop-k-measure = λ now. 24 - now.k;
+}
+
+abbrev pub saveg-snap_players {𝓁} : saveg-snap_players-given {𝓁, _}
+saveg-snap_players = record {
+  loop-k = λ now. All wf_opt_player now.players;
+  loop-k-measure = λ now. 4 - now.k;
+}
+
+abbrev pub saveg-snap_sectors {𝓁} : saveg-snap_sectors-given {𝓁, _}
+saveg-snap_sectors = record {
+  loop-s = λ now. All wf_sector now.sectors;
+}
+
+abbrev pub saveg-snap_lines {𝓁} : saveg-snap_lines-given {𝓁, _}
+saveg-snap_lines = record {
+  loop-l = λ now. All wf_line now.lines;
+  loop-j = λ now. All wf_line now.lines × All wf_side now.sides;
+  loop-j-measure = λ now. 2 - now.j;
+}
+
+abbrev pub saveg-snap_mobjs {𝓁} : saveg-snap_mobjs-given {𝓁, _}
+saveg-snap_mobjs = record {
+  loop-t = λ now. All wf_mobj now.mobjs;
+}
+
+abbrev pub saveg-snap_movers {𝓁} : saveg-snap_movers-given {𝓁, _}
+saveg-snap_movers = record {
+  loop-t = λ now. All wf_mover now.movers;
+}
+
+-- Termination of the tic and the picture (the crate is total).
+
+abbrev pub input-next_weapon {𝓁} : input-next_weapon-given {𝓁, _}
+input-next_weapon = record {
+  loop-i = λ now. now.i ≤ 9;
+  loop-i-measure = λ now. 9 - now.i;
+  loop-_step = λ now. now.i < 9;
+}
+
+abbrev pub saveg-impl-Engine-restore {𝓁} : saveg-impl-Engine-restore-given {𝓁, _}
+saveg-impl-Engine-restore = record {
+  loop-t = λ now. ⊤;
+  loop-t-measure = λ now. length now.t-iterator;
+  loop-ms = λ now. ⊤;
+  loop-ms-measure = λ now. length now.ms-iterator;
+  loop-mv = λ now. ⊤;
+  loop-mv-measure = λ now. length now.mv-iterator;
+}
+
+abbrev pub saveg-restore_players {𝓁} : saveg-restore_players-given {𝓁, _}
+saveg-restore_players = record {
+  loop-k = λ now. Pairwise_below opt_player_restored now.ps.now now.w.old.players now.k;
+}
+
+abbrev pub saveg-restore_sectors {𝓁} : saveg-restore_sectors-given {𝓁, _}
+saveg-restore_sectors = record {
+  loop-n = λ now. (length now.w.old.sectors ≡ length now.w-initial.old.sectors)
+    × Pairwise_below sector_restored now.xs.now now.w.old.sectors now.n;
+}
+
+abbrev pub saveg-restore_lines {𝓁} : saveg-restore_lines-given {𝓁, _}
+saveg-restore_lines = record {
+  loop-l = λ now. (length now.w.old.lines ≡ length now.w-initial.old.lines)
+    × Pairwise_below line_restored now.xs.now now.w.old.lines now.l
+    × (now.w.old.leveltime ≡ now.w-initial.old.leveltime) × (now.w.old.players ≡ now.w-initial.old.players)
+    × (now.w.old.sectors ≡ now.w-initial.old.sectors);
+}
+
+abbrev pub saveg-restore_line {𝓁} : saveg-restore_line-given {𝓁, _}
+saveg-restore_line = record {
+  loop-j = λ now. (now.w.old.lines ≡ now.w-initial.old.lines)
+    × (now.w.old.leveltime ≡ now.w-initial.old.leveltime) × (now.w.old.players ≡ now.w-initial.old.players)
+    × (now.w.old.sectors ≡ now.w-initial.old.sectors);
+}
+
+abbrev pub saveg-impl-Engine-layout {𝓁} : saveg-impl-Engine-layout-given {𝓁, _}
+saveg-impl-Engine-layout = record {
+  loop-l = λ now. now.lines ++ line_sides now.l-iterator ≡ line_sides now.self.now.w.lines;
+}

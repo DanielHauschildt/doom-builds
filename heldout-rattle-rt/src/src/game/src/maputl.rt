@@ -2,6 +2,13 @@
 use crate::world::*;
 use fixed::{fixed_div_checked, fixed_mul, FRACBITS, FRACUNIT};
 
+ghost {
+    from Rattle.game.specs.Geometry use
+        box_side, crossing_fraction, divline_back, has_back_side, line_back, lower_edge, lower_floor,
+        node_back, opening_height, point_subsector, quotient, sector_numbered, upper_edge
+};
+ghost { from native.List use get_elem?, get_or, length };
+
 /// One crossing of a trace (spec 05 §7.2): fraction along the trace, line or object, and its number.
 #[derive(Drop, Clone, Copy)]
 pub struct Intercept {
@@ -44,7 +51,9 @@ pub fn mapthing_angle(deg: i16) -> u32 {
 /// Fixed-point division as chapter 05 §0.1 uses it: it never fails. Chapter 02 §3 leaves only
 /// lowest number ÷ 0 without a result; by the sign rule of its step 1 (0 counts as positive) that
 /// is the lowest number.
-pub fn fdiv(a: i32, b: i32) -> i32 {
+pub fn fdiv(a: i32, b: i32) -> i32
+    ensures { result ≡ quotient a b }
+{
     match fixed_div_checked(a, b) {
         Some(v) => v,
         None => i32::MIN,
@@ -66,7 +75,8 @@ pub fn line_v1(w: &World, line: u32) -> (i32, i32) {
 pub fn subsector_sector(w: &World, ss: u32) -> u32 {
     match w.subsectors.get(ss as usize) {
         Some(s) => s.sector,
-        None => panic!("bad subsector number"),
+        // A broken map (the original reads past its list): the first sector.
+        None => 0,
     }
 }
 
@@ -76,11 +86,23 @@ pub fn mobj_sector(w: &World, mo: u32) -> u32 {
 }
 
 /// Side of a point of a line (spec 05 §1.1): 0 front, 1 back.
-pub fn p_point_on_line_side(w: &World, x: i32, y: i32, line: u32) -> i32 {
-    let l = w.line(line);
+pub fn p_point_on_line_side(w: &World, x: i32, y: i32, line: u32) -> i32
+    ensures {
+        (l : types.world-Line) (v : types.world-Vertex) → get_elem? w.now.lines line ≡ Some l
+          → get_elem? w.now.vertexes l.v1 ≡ Some v
+          → result ≡ cond (line_back x y v.x v.y l.dx l.dy) (pos 1) (pos 0)
+    }
+{
+    let l = match w.lines.get(line as usize) {
+        Some(l) => l,
+        None => return 0, // a bad line number: no side (the original reads wild memory)
+    };
     let ldx = l.dx;
     let ldy = l.dy;
-    let v = w.vertex(l.v1);
+    let v = match w.vertexes.get(l.v1 as usize) {
+        Some(v) => *v,
+        None => return 0,
+    };
     if ldx == 0 {
         if x <= v.x {
             return if ldy > 0 { 1 } else { 0 };
@@ -101,7 +123,9 @@ pub fn p_point_on_line_side(w: &World, x: i32, y: i32, line: u32) -> i32 {
 }
 
 /// Side of a point of a trace or other line given by start and lengths (spec 05 §1.2).
-pub fn p_point_on_divline_side(x: i32, y: i32, lx: i32, ly: i32, ldx: i32, ldy: i32) -> i32 {
+pub fn p_point_on_divline_side(x: i32, y: i32, lx: i32, ly: i32, ldx: i32, ldy: i32) -> i32
+    ensures { result ≡ cond (divline_back x y lx ly ldx ldy) (pos 1) (pos 0) }
+{
     if ldx == 0 {
         if x <= lx {
             return if ldy > 0 { 1 } else { 0 };
@@ -128,7 +152,9 @@ pub fn p_point_on_divline_side(x: i32, y: i32, lx: i32, ly: i32, ldx: i32, ldy: 
 }
 
 /// Side of a point of a split line (spec 05 §1.3).
-pub fn r_point_on_side(x: i32, y: i32, node: &Node) -> u32 {
+pub fn r_point_on_side(x: i32, y: i32, node: &Node) -> u32
+    ensures { result ≡ cond (node_back x y node.now.x node.now.y node.now.dx node.now.dy) 1 0 }
+{
     if node.dx == 0 {
         if x <= node.x {
             return if node.dy > 0 { 1 } else { 0 };
@@ -154,29 +180,46 @@ pub fn r_point_on_side(x: i32, y: i32, node: &Node) -> u32 {
     if right < left { 0 } else { 1 }
 }
 
-/// -1 if the box crosses the line, else its side.
-pub fn p_box_on_line_side(w: &World, bbox: &[i32; 4], line: u32) -> i32 {
-    let l = w.line(line);
+/// A side of p_box_on_line_side for a horizontal or vertical line: 1 if `beyond`, the other way
+/// round if `flip`.
+fn flip_side(beyond: bool, flip: bool) -> i32
+    ensures { result ≡ cond beyond (cond flip (pos 0) (pos 1)) (cond flip (pos 1) (pos 0)) }
+{
+    let mut p: i32 = if beyond { 1 } else { 0 };
+    if flip {
+        p ^= 1;
+    }
+    p
+}
+
+/// -1 if the box crosses the line, else its side (spec 05 §3.3).
+pub fn p_box_on_line_side(w: &World, bbox: &[i32; 4], line: u32) -> i32
+    ensures {
+        (l : types.world-Line) (v : types.world-Vertex) → get_elem? w.now.lines line ≡ Some l
+          → get_elem? w.now.vertexes l.v1 ≡ Some v
+          → result ≡ box_side (get_or bbox.now 0 (pos 0)) (get_or bbox.now 1 (pos 0))
+              (get_or bbox.now 2 (pos 0)) (get_or bbox.now 3 (pos 0)) l.slopetype v.x v.y l.dx l.dy
+    }
+{
+    let l = match w.lines.get(line as usize) {
+        Some(l) => l,
+        None => return 0,
+    };
     let slopetype = l.slopetype;
     let ldx = l.dx;
     let ldy = l.dy;
-    let v = w.vertex(l.v1);
-    let mut p: i32;
-    let mut p2: i32;
+    let v = match w.vertexes.get(l.v1 as usize) {
+        Some(v) => *v,
+        None => return 0,
+    };
+    let p: i32;
+    let p2: i32;
     if slopetype == ST_HORIZONTAL {
-        p = if bbox[BOXTOP] > v.y { 1 } else { 0 };
-        p2 = if bbox[BOXBOTTOM] > v.y { 1 } else { 0 };
-        if ldx < 0 {
-            p ^= 1;
-            p2 ^= 1;
-        }
+        p = flip_side(bbox[BOXTOP] > v.y, ldx < 0);
+        p2 = flip_side(bbox[BOXBOTTOM] > v.y, ldx < 0);
     } else if slopetype == ST_VERTICAL {
-        p = if bbox[BOXRIGHT] < v.x { 1 } else { 0 };
-        p2 = if bbox[BOXLEFT] < v.x { 1 } else { 0 };
-        if ldy < 0 {
-            p ^= 1;
-            p2 ^= 1;
-        }
+        p = flip_side(bbox[BOXRIGHT] < v.x, ldy < 0);
+        p2 = flip_side(bbox[BOXLEFT] < v.x, ldy < 0);
     } else if slopetype == ST_POSITIVE {
         p = p_point_on_line_side(w, bbox[BOXLEFT], bbox[BOXTOP], line);
         p2 = p_point_on_line_side(w, bbox[BOXRIGHT], bbox[BOXBOTTOM], line);
@@ -191,7 +234,9 @@ pub fn p_box_on_line_side(w: &World, bbox: &[i32; 4], line: u32) -> i32 {
 }
 
 /// Crossing fraction (spec 05 §1.4): trace (x, y, p, q), other line (u, v, r, s).
-pub fn p_intercept_vector(x: i32, y: i32, p: i32, q: i32, u: i32, v: i32, r: i32, s: i32) -> i32 {
+pub fn p_intercept_vector(x: i32, y: i32, p: i32, q: i32, u: i32, v: i32, r: i32, s: i32) -> i32
+    ensures { result ≡ crossing_fraction x y p q u v r s }
+{
     let den = fixed_mul(s >> 8, p).wrapping_sub(fixed_mul(r >> 8, q));
     if den == 0 {
         return 0;
@@ -200,10 +245,54 @@ pub fn p_intercept_vector(x: i32, y: i32, p: i32, q: i32, u: i32, v: i32, r: i32
     fdiv(num, den)
 }
 
+/// Sector `i` as `World::sector` gives it, also the made-up sector BOGUS_SECTOR; for a bad number
+/// (no such sector) the made-up sector as well.
+fn opening_sector(w: &World, i: u32) -> &Sector
+    ensures found {
+        (s : types.world-Sector) → sector_numbered w.now.sectors w.now.bogus_sector types.world-BOGUS_SECTOR i ≡ Some s
+          → result.now ≡ s
+    }
+    ensures missing {
+        sector_numbered w.now.sectors w.now.bogus_sector types.world-BOGUS_SECTOR i ≡ None
+          → result.now ≡ w.now.bogus_sector
+    }
+{
+    if i == BOGUS_SECTOR {
+        return &w.bogus_sector;
+    }
+    match w.sectors.get(i as usize) {
+        Some(s) => s,
+        None => &w.bogus_sector,
+    }
+}
+
 /// Sets the last opening (w.opentop, w.openbottom, w.openrange, w.lowfloor) for a line (spec 05 §1.5).
-pub fn p_line_opening(w: &mut World, line: u32) {
+/// Nothing else of the world changes.
+pub fn p_line_opening(w: &mut World, line: u32)
+    ensures {
+        (l : types.world-Line) → get_elem? w.old.lines line ≡ Some l
+          → (has_back_side (get_or l.sidenum 1 (pos 0)) l.backsector types.world-NONE ≡ false
+              → w.new ≡ record w.old { openrange = pos 0 })
+          × ((f b : types.world-Sector)
+              → has_back_side (get_or l.sidenum 1 (pos 0)) l.backsector types.world-NONE ≡ true
+              → sector_numbered w.old.sectors w.old.bogus_sector types.world-BOGUS_SECTOR l.frontsector ≡ Some f
+              → sector_numbered w.old.sectors w.old.bogus_sector types.world-BOGUS_SECTOR l.backsector ≡ Some b
+              → w.new ≡ record w.old {
+                  opentop = upper_edge f.ceilingheight b.ceilingheight;
+                  openbottom = lower_edge f.floorheight b.floorheight;
+                  lowfloor = lower_floor f.floorheight b.floorheight;
+                  openrange = opening_height f.floorheight f.ceilingheight b.floorheight b.ceilingheight
+                })
+    }
+{
     let (s1, front, back) = {
-        let l = w.line(line);
+        let l = match w.lines.get(line as usize) {
+            Some(l) => l,
+            None => {
+                w.openrange = 0;
+                return;
+            }
+        };
         (l.sidenum[1], l.frontsector, l.backsector)
     };
     if s1 == -1 || back == NONE {
@@ -211,11 +300,11 @@ pub fn p_line_opening(w: &mut World, line: u32) {
         return;
     }
     let (ff, fc) = {
-        let f = w.sector(front);
+        let f = opening_sector(w, front);
         (f.floorheight, f.ceilingheight)
     };
     let (bf, bc) = {
-        let b = w.sector(back);
+        let b = opening_sector(w, back);
         (b.floorheight, b.ceilingheight)
     };
     w.opentop = if fc < bc { fc } else { bc };
@@ -334,11 +423,16 @@ fn bmap_word(w: &World, i: usize) -> Option<u32> {
     }
 }
 
+/// The functions that the line iterator can call (spec 05 §3.3, §7.2, 16 §16.5.9).
+#[derive(Drop, Clone, Copy)]
+pub enum LineFn {
+    CheckLine,
+    AddLineIntercepts,
+    SightLineV12,
+}
+
 /// Calls `f` for each line of block (bx, by) not yet visited this validcount; stops when f returns false.
-pub fn p_block_lines_iterator(w: &mut World, bx: i32, by: i32, f: fn(&mut World, u32) -> bool) -> bool
-where
-    fn(&mut World, u32) -> bool: Unconditional,
-{
+pub fn p_block_lines_iterator(w: &mut World, bx: i32, by: i32, f: LineFn) -> bool {
     let i = match block_index(w, bx, by) {
         Some(i) => i,
         None => return true,
@@ -347,7 +441,7 @@ where
         Some(o) => o as usize,
         None => return true,
     };
-    loop {
+    for _step in 0..usize::MAX {
         let ld = match bmap_word(w, pos) {
             Some(v) => v,
             None => return true,
@@ -364,17 +458,34 @@ where
             continue;
         }
         w.line_mut(ld).validcount = vc;
-        if !f(w, ld) {
+        let go = match f {
+            LineFn::CheckLine => crate::map::pit_check_line(w, ld),
+            LineFn::AddLineIntercepts => pit_add_line_intercepts(w, ld),
+            LineFn::SightLineV12 => crate::sight::pit_sight_line_v12(w, ld),
+        };
+        if !go {
             return false;
         }
     }
+    true
 }
 
-/// Calls `f` for each object in block (bx, by); stops when f returns false.
-pub fn p_block_things_iterator(w: &mut World, bx: i32, by: i32, f: fn(&mut World, u32) -> bool) -> bool
-where
-    fn(&mut World, u32) -> bool: Unconditional,
-{
+/// The functions that the object iterator can call (spec 05 §3.2, §5, §11, §12, 06 §6.6).
+#[derive(Drop, Clone, Copy)]
+pub enum ThingFn {
+    CheckThing,
+    StompThing,
+    RadiusAttack,
+    ChangeSector,
+    VileCheck,
+}
+
+/// Calls `f` for each object in block (bx, by); stops when f returns false. `depth` bounds the
+/// nesting of calls (it runs out only in a broken game; then nothing is done).
+pub fn p_block_things_iterator(w: &mut World, bx: i32, by: i32, f: ThingFn, depth: u32) -> bool {
+    if depth == 0 {
+        return true;
+    }
     let i = match block_index(w, bx, by) {
         Some(i) => i,
         None => return true,
@@ -383,8 +494,18 @@ where
         Some(m) => *m,
         None => return true,
     };
-    while mo != NONE {
-        if !f(w, mo) {
+    for _step in 0..usize::MAX {
+        if mo == NONE {
+            break;
+        }
+        let go = match f {
+            ThingFn::CheckThing => crate::map::pit_check_thing(w, mo, depth - 1),
+            ThingFn::StompThing => crate::map::pit_stomp_thing(w, mo, depth - 1),
+            ThingFn::RadiusAttack => crate::map::pit_radius_attack(w, mo, depth - 1),
+            ThingFn::ChangeSector => crate::map::pit_change_sector(w, mo, depth - 1),
+            ThingFn::VileCheck => crate::enemy::pit_vile_check(w, mo, depth - 1),
+        };
+        if !go {
             return false;
         }
         mo = w.mo(mo).bnext;
@@ -392,16 +513,48 @@ where
     true
 }
 
-/// Subsector of a point (spec 05 §1.3).
-pub fn r_point_in_subsector(w: &World, x: i32, y: i32) -> u32 {
-    if w.nodes.len() == 0 {
+/// Collects the crossings of the objects in block (bx, by) (the object iterator with
+/// `pit_add_thing_intercepts`, which never stops it).
+fn block_thing_intercepts(w: &mut World, bx: i32, by: i32) {
+    let i = match block_index(w, bx, by) {
+        Some(i) => i,
+        None => return,
+    };
+    let mut mo = match w.blocklinks.get(i) {
+        Some(m) => *m,
+        None => return,
+    };
+    for _step in 0..usize::MAX {
+        if mo == NONE {
+            break;
+        }
+        pit_add_thing_intercepts(w, mo);
+        mo = w.mo(mo).bnext;
+    }
+}
+
+/// Subsector of a point (spec 05 §1.3). The walk takes at most usize::MAX steps (a tree with a
+/// loop would otherwise never end).
+pub fn r_point_in_subsector(w: &World, x: i32, y: i32) -> u32
+    ensures nodeless { length w.now.nodes ≡ 0 → result ≡ 0 }
+    ensures walked {
+        (steps s : ℕ) → length w.now.nodes ≤ 4294967296 → steps < 18446744073709551616
+          → point_subsector steps w.now.nodes x y ≡ Some s → result ≡ s
+    }
+{
+    let count = w.nodes.len();
+    if count == 0 {
         return 0;
     }
-    let mut nodenum: u32 = u32_of(w.nodes.len() - 1);
-    while nodenum & NF_SUBSECTOR == 0 {
+    let last: u32 = if count - 1 < 0x1_0000_0000 { (count - 1) as u32 } else { u32::MAX };
+    let mut nodenum: u32 = last;
+    for step in 0..usize::MAX {
+        if nodenum & NF_SUBSECTOR != 0 {
+            break;
+        }
         let node = match w.nodes.get(nodenum as usize) {
             Some(n) => n,
-            None => panic!("bad node number"),
+            None => break,
         };
         let side = r_point_on_side(x, y, node);
         nodenum = if side == 0 { node.children[0] } else { node.children[1] };
@@ -493,7 +646,7 @@ fn pit_add_line_intercepts(w: &mut World, ld: u32) -> bool {
 }
 
 /// Collects the crossing of an object (spec 05 §7.2).
-fn pit_add_thing_intercepts(w: &mut World, th: u32) -> bool {
+fn pit_add_thing_intercepts(w: &mut World, th: u32) {
     let (tx, ty, tdx, tdy) = (w.trace_x, w.trace_y, w.trace_dx, w.trace_dy);
     let (x, y, r) = {
         let m = w.mo(th);
@@ -508,22 +661,18 @@ fn pit_add_thing_intercepts(w: &mut World, th: u32) -> bool {
     let s1 = p_point_on_divline_side(x1, y1, tx, ty, tdx, tdy);
     let s2 = p_point_on_divline_side(x2, y2, tx, ty, tdx, tdy);
     if s1 == s2 {
-        return true;
+        return;
     }
     let frac = p_intercept_vector(tx, ty, tdx, tdy, x1, y1, x2.wrapping_sub(x1), y2.wrapping_sub(y1));
     if frac < 0 {
-        return true;
+        return;
     }
     add_intercept(w, frac, false, th);
-    true
 }
 
 /// Walks a trace through the blocks (spec 05 §7.1), collecting crossings into `w.intercepts`
 /// with `lines_fn` (and the objects if `things`). Returns false if the line function stopped it.
-pub fn p_path_collect(w: &mut World, x1_in: i32, y1_in: i32, x2_in: i32, y2_in: i32, lines_fn: fn(&mut World, u32) -> bool, things: bool) -> bool
-where
-    fn(&mut World, u32) -> bool: Unconditional,
-{
+pub fn p_path_collect(w: &mut World, x1_in: i32, y1_in: i32, x2_in: i32, y2_in: i32, lines_fn: LineFn, things: bool) -> bool {
     w.validcount = w.validcount.wrapping_add(1);
     w.intercepts.clear();
     let mut x1 = x1_in;
@@ -583,15 +732,12 @@ where
     let mut xintercept = (x1 >> MAPBTOFRAC).wrapping_add(fixed_mul(partial, xstep));
     let mut mapx = xt1;
     let mut mapy = yt1;
-    let mut count: i32 = 0;
-    while count < 64 {
+    for _count in 0..64u8 {
         if !p_block_lines_iterator(w, mapx, mapy, lines_fn) {
             return false;
         }
         if things {
-            if !p_block_things_iterator(w, mapx, mapy, pit_add_thing_intercepts) {
-                return false;
-            }
+            block_thing_intercepts(w, mapx, mapy);
         }
         if mapx == xt2 && mapy == yt2 {
             break;
@@ -603,7 +749,6 @@ where
             xintercept = xintercept.wrapping_add(xstep);
             mapy = mapy.wrapping_add(mapystep);
         }
-        count += 1;
     }
     true
 }
@@ -612,16 +757,14 @@ where
 /// which they are handed over (spec 05 §7.3): rising fraction, ties in order of finding, only up
 /// to `maxfrac`.
 pub fn p_path_traverse(w: &mut World, x1: i32, y1: i32, x2: i32, y2: i32, things: bool) -> Vec<Intercept> {
-    p_path_collect(w, x1, y1, x2, y2, pit_add_line_intercepts, things);
+    p_path_collect(w, x1, y1, x2, y2, LineFn::AddLineIntercepts, things);
     sorted_intercepts(w, FRACUNIT)
 }
 
 /// The collected crossings sorted by fraction (stable), without those above `maxfrac`.
 pub fn sorted_intercepts(w: &World, maxfrac: i32) -> Vec<Intercept> {
     let mut v: Vec<Intercept> = Vec::new();
-    let mut i: usize = 0;
-    while i < w.intercepts.len() {
-        let ic = w.intercepts[i];
+    for &ic in &w.intercepts {
         if ic.frac <= maxfrac {
             // Insert after all with a fraction at most this one (stable).
             let mut k: usize = v.len();
@@ -637,7 +780,6 @@ pub fn sorted_intercepts(w: &World, maxfrac: i32) -> Vec<Intercept> {
             }
             v.insert(k, ic);
         }
-        i += 1;
     }
     v
 }

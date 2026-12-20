@@ -2,6 +2,7 @@
 //! weapons, sectors, saved games and patches.
 
 #![targets("x86_64-linux")]
+#![total]
 
 // Foundation (shared; changes by the lead only, or by agents in their marked sections).
 pub mod level;

@@ -1,0 +1,1022 @@
+-- Saved games (spec chapter 12 §5, §6.1), written from the spec's text. Writing is a chain of
+-- `put` functions that add bytes to what is written so far (the alignment depends on its length);
+-- reading is a chain of `get` functions that take what is left of the file and give a value and
+-- the rest. `src/saveg.rt` is proved to compute exactly these functions; `proofs/Saveg.antt`
+-- proves that reading gives back what was written (`decode_encode`, for a saved game that is
+-- `wf`, with the layout `layout_of`).
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], cond, eqb, false, leb, length, ltb, not,
+    true, ⊤, ◌&&◌, ◌||◌, ◌++◌, ◌∷◌, ◌≡◌, ◌≢◌, drop
+from RattleIntegers.Integer use leb_ℤ, negsuc, pos, ℤ, ◌*ℤ◌
+from Rattle.core.specs.Numbers.Int use Fits, signed, unsigned
+from Rattle.engine.specs.Demo use at, flag, ingame_at
+from Rattle.engine.types use
+    saveg-CeilingSave, saveg-DoorSave, saveg-FlashSave, saveg-FloorSave, saveg-GlowSave,
+    saveg-Layout, saveg-LineSave, saveg-MobjSave, saveg-MoverSave, saveg-PlatSave,
+    saveg-PlayerSave, saveg-PspSave, saveg-SaveError, saveg-SaveHead, saveg-SavedGame,
+    saveg-SectorSave, saveg-SideSave, saveg-StrobeSave,
+    Ceiling, Door, Floor, Plat, Flash, Strobe, Glow, Version, Object, Mover, End, TooLong
+from Rattle.game.types use world-Line, world-MapThing, world-Mobj, world-Player, world-PspDef, world-Sector, world-TicCmd
+from native.List use get_elem?, get_or, replicate
+from std.List use map
+
+-- ---- Writing (12 §5.1: lowest byte first; yes is 1 and no is 0)
+
+abbrev pub put8 : List ℕ → ℕ → List ℕ
+put8 d b = d ++ (b ∷ [])
+
+-- The 2 bytes of a 16-bit pattern.
+abbrev pub bytes16 : ℕ → List ℕ
+bytes16 u = u % 256 ∷ u / 256 ∷ []
+
+abbrev pub put16 : List ℕ → ℤ → List ℕ
+put16 d v = d ++ bytes16 (unsigned 16 v)
+
+-- The 4 bytes of a 32-bit pattern.
+abbrev pub bytes32 : ℕ → List ℕ
+bytes32 u = u % 256 ∷ u / 256 % 256 ∷ u / 65536 % 256 ∷ u / 16777216 ∷ []
+
+abbrev pub putu32 : List ℕ → ℕ → List ℕ
+putu32 d u = d ++ bytes32 u
+
+abbrev pub put32 : List ℕ → ℤ → List ℕ
+put32 d v = putu32 d (unsigned 32 v)
+
+abbrev pub putbool : List ℕ → Bool → List ℕ
+putbool d b = put32 d (cond b (pos 1) (pos 0))
+
+abbrev pub putzeros : List ℕ → ℕ → List ℕ
+putzeros d n = d ++ replicate n 0
+
+-- Zero bytes until the offset is a multiple of 4.
+abbrev pub pad_count : ℕ → ℕ
+pad_count p = (4 - p % 4) % 4
+
+abbrev pub putpad : List ℕ → List ℕ
+putpad d = putzeros d (pad_count (length d))
+
+-- Writing the items of a list one after the other.
+abbrev pub puts : {A : Type 0} → (List ℕ → A → List ℕ) → List ℕ → List A → List ℕ
+puts f d [] = d
+puts f d (x ∷ xs) = puts f (f d x) xs
+
+abbrev pub put_cmd : List ℕ → world-TicCmd → List ℕ
+put_cmd d c =
+    put8 (put8 (put16 (put16 (put8 (put8 d (unsigned 8 c.forwardmove)) (unsigned 8 c.sidemove))
+      c.angleturn) c.consistancy) c.chatchar) c.buttons
+
+abbrev pub put_psp : List ℕ → saveg-PspSave → List ℕ
+put_psp d s = put32 (put32 (put32 (put32 d s.state) s.tics) s.sx) s.sy
+
+-- What a missing array element counts as.
+abbrev pub no_psp : saveg-PspSave
+no_psp = record { state = pos 0; tics = pos 0; sx = pos 0; sy = pos 0 }
+
+-- §5.2, offsets 0 to 44, after the alignment.
+abbrev pub player_a : List ℕ → saveg-PlayerSave → List ℕ
+player_a d p =
+  let d1 = put32 d (pos 0) in
+  let d2 = put32 d1 p.playerstate in
+  let e = put_cmd d2 p.cmd in
+  let f1 = put32 e p.viewz in
+  let f2 = put32 f1 p.viewheight in
+  let f3 = put32 f2 p.deltaviewheight in
+  let f4 = put32 f3 p.bob in
+  let f5 = put32 f4 p.health in
+  let f6 = put32 f5 p.armorpoints in
+  let f7 = put32 f6 p.armortype in
+  f7
+
+abbrev pub put_player_a : List ℕ → saveg-PlayerSave → List ℕ
+put_player_a d p = player_a (putpad d) p
+
+-- Offsets 44 to 188.
+abbrev pub put_player_b : List ℕ → saveg-PlayerSave → List ℕ
+put_player_b d p =
+  let d1 = put32 d (get_or p.powers 0 (pos 0)) in
+  let d2 = put32 d1 (get_or p.powers 1 (pos 0)) in
+  let d3 = put32 d2 (get_or p.powers 2 (pos 0)) in
+  let d4 = put32 d3 (get_or p.powers 3 (pos 0)) in
+  let d5 = put32 d4 (get_or p.powers 4 (pos 0)) in
+  let d6 = put32 d5 (get_or p.powers 5 (pos 0)) in
+  let d7 = putbool d6 (get_or p.cards 0 false) in
+  let d8 = putbool d7 (get_or p.cards 1 false) in
+  let d9 = putbool d8 (get_or p.cards 2 false) in
+  let d10 = putbool d9 (get_or p.cards 3 false) in
+  let d11 = putbool d10 (get_or p.cards 4 false) in
+  let d12 = putbool d11 (get_or p.cards 5 false) in
+  let d13 = putbool d12 p.backpack in
+  let d14 = put32 d13 (get_or p.frags 0 (pos 0)) in
+  let d15 = put32 d14 (get_or p.frags 1 (pos 0)) in
+  let d16 = put32 d15 (get_or p.frags 2 (pos 0)) in
+  let d17 = put32 d16 (get_or p.frags 3 (pos 0)) in
+  let d18 = put32 d17 p.readyweapon in
+  let d19 = put32 d18 p.pendingweapon in
+  let d20 = putbool d19 (get_or p.weaponowned 0 false) in
+  let d21 = putbool d20 (get_or p.weaponowned 1 false) in
+  let d22 = putbool d21 (get_or p.weaponowned 2 false) in
+  let d23 = putbool d22 (get_or p.weaponowned 3 false) in
+  let d24 = putbool d23 (get_or p.weaponowned 4 false) in
+  let d25 = putbool d24 (get_or p.weaponowned 5 false) in
+  let d26 = putbool d25 (get_or p.weaponowned 6 false) in
+  let d27 = putbool d26 (get_or p.weaponowned 7 false) in
+  let d28 = putbool d27 (get_or p.weaponowned 8 false) in
+  let d29 = put32 d28 (get_or p.ammo 0 (pos 0)) in
+  let d30 = put32 d29 (get_or p.ammo 1 (pos 0)) in
+  let d31 = put32 d30 (get_or p.ammo 2 (pos 0)) in
+  let d32 = put32 d31 (get_or p.ammo 3 (pos 0)) in
+  let d33 = put32 d32 (get_or p.maxammo 0 (pos 0)) in
+  let d34 = put32 d33 (get_or p.maxammo 1 (pos 0)) in
+  let d35 = put32 d34 (get_or p.maxammo 2 (pos 0)) in
+  let d36 = put32 d35 (get_or p.maxammo 3 (pos 0)) in
+  d36
+
+-- Offsets 188 to 280.
+abbrev pub put_player_c : List ℕ → saveg-PlayerSave → List ℕ
+put_player_c d p =
+  let d1 = putbool d p.attackdown in
+  let d2 = putbool d1 p.usedown in
+  let d3 = put32 d2 p.cheats in
+  let d4 = put32 d3 p.refire in
+  let d5 = put32 d4 p.killcount in
+  let d6 = put32 d5 p.itemcount in
+  let d7 = put32 d6 p.secretcount in
+  let d8 = put32 d7 (pos 0) in
+  let d9 = put32 d8 p.damagecount in
+  let d10 = put32 d9 p.bonuscount in
+  let d11 = put32 d10 (pos 0) in
+  let d12 = put32 d11 p.extralight in
+  let d13 = put32 d12 p.fixedcolormap in
+  let d14 = put32 d13 p.colormap in
+  let d15 = put_psp d14 (get_or p.psprites 0 no_psp) in
+  let d16 = put_psp d15 (get_or p.psprites 1 no_psp) in
+  let d17 = putbool d16 p.didsecret in
+  d17
+
+abbrev pub put_player : List ℕ → saveg-PlayerSave → List ℕ
+put_player d p = put_player_c (put_player_b (put_player_a d p) p) p
+
+abbrev pub put_opt_player : List ℕ → Option saveg-PlayerSave → List ℕ
+put_opt_player d (Some p) = put_player d p
+put_opt_player d None = d
+
+-- §5.3
+abbrev pub put_sector : List ℕ → saveg-SectorSave → List ℕ
+put_sector d s =
+    put16 (put16 (put16 (put16 (put16 (put16 (put16 d s.floorheight) s.ceilingheight) s.floorpic)
+      s.ceilingpic) s.lightlevel) s.special) s.tag
+
+abbrev pub put_side : List ℕ → Option saveg-SideSave → List ℕ
+put_side d (Some s) =
+    put16 (put16 (put16 (put16 (put16 d s.textureoffset) s.rowoffset) s.toptexture) s.bottomtexture)
+      s.midtexture
+put_side d None = d
+
+abbrev pub put_line : List ℕ → saveg-LineSave → List ℕ
+put_line d l = put_side (put_side (put16 (put16 (put16 d l.flags) l.special) l.tag) l.front) l.back
+
+-- §5.4: an object after its kind byte and the alignment.
+abbrev pub mobj_body : List ℕ → saveg-MobjSave → List ℕ
+mobj_body d m =
+  let d1 = putzeros d 12 in
+  let d2 = put32 d1 m.x in
+  let d3 = put32 d2 m.y in
+  let d4 = put32 d3 m.z in
+  let d5 = putzeros d4 8 in
+  let d6 = putu32 d5 m.angle in
+  let d7 = put32 d6 m.sprite in
+  let d8 = put32 d7 m.frame in
+  let d9 = putzeros d8 20 in
+  let d10 = put32 d9 m.radius in
+  let d11 = put32 d10 m.height in
+  let d12 = put32 d11 m.momx in
+  let d13 = put32 d12 m.momy in
+  let d14 = put32 d13 m.momz in
+  let d15 = put32 d14 (pos 0) in
+  let d16 = put32 d15 m.kind in
+  let d17 = put32 d16 (pos 0) in
+  let d18 = put32 d17 m.tics in
+  let d19 = put32 d18 m.state in
+  let d20 = putu32 d19 m.flags in
+  let d21 = put32 d20 m.health in
+  let d22 = put32 d21 m.movedir in
+  let d23 = put32 d22 m.movecount in
+  let d24 = put32 d23 (pos 0) in
+  let d25 = put32 d24 m.reactiontime in
+  let d26 = put32 d25 m.threshold in
+  let d27 = put32 d26 m.player in
+  let d28 = put32 d27 m.lastlook in
+  let d29 = put16 d28 m.spawnpoint.x in
+  let d30 = put16 d29 m.spawnpoint.y in
+  let d31 = put16 d30 m.spawnpoint.angle in
+  let d32 = put16 d31 m.spawnpoint.kind in
+  let d33 = put16 d32 m.spawnpoint.options in
+  let d34 = put32 d33 (pos 0) in
+  d34
+
+abbrev pub put_mobj : List ℕ → saveg-MobjSave → List ℕ
+put_mobj d m = mobj_body (putpad (put8 d 1)) m
+
+-- §5.5: kind byte, alignment, 8 unused bytes, then whether it runs.
+abbrev pub mover_head : List ℕ → ℤ → List ℕ
+mover_head d r = put32 (putzeros d 8) r
+
+abbrev pub put_mover_start : List ℕ → ℕ → ℤ → List ℕ
+put_mover_start d k r = mover_head (putpad (put8 d k)) r
+
+abbrev pub ceiling_fields : List ℕ → saveg-CeilingSave → List ℕ
+ceiling_fields d c =
+  let d1 = put32 d c.kind in
+  let d2 = putu32 d1 c.sector in
+  let d3 = put32 d2 c.bottomheight in
+  let d4 = put32 d3 c.topheight in
+  let d5 = put32 d4 c.speed in
+  let d6 = put32 d5 c.crush in
+  let d7 = put32 d6 c.direction in
+  let d8 = put32 d7 c.tag in
+  let d9 = put32 d8 c.olddirection in
+  d9
+
+abbrev pub door_fields : List ℕ → saveg-DoorSave → List ℕ
+door_fields d c =
+  let d1 = put32 d c.kind in
+  let d2 = putu32 d1 c.sector in
+  let d3 = put32 d2 c.topheight in
+  let d4 = put32 d3 c.speed in
+  let d5 = put32 d4 c.direction in
+  let d6 = put32 d5 c.topwait in
+  let d7 = put32 d6 c.topcountdown in
+  d7
+
+abbrev pub floor_fields : List ℕ → saveg-FloorSave → List ℕ
+floor_fields d c =
+  let d1 = put32 d c.kind in
+  let d2 = put32 d1 c.crush in
+  let d3 = putu32 d2 c.sector in
+  let d4 = put32 d3 c.direction in
+  let d5 = put32 d4 c.newspecial in
+  let d6 = put16 d5 c.texture in
+  let d7 = put32 d6 c.floordestheight in
+  let d8 = put32 d7 c.speed in
+  d8
+
+abbrev pub plat_fields : List ℕ → saveg-PlatSave → List ℕ
+plat_fields d c =
+  let d1 = putu32 d c.sector in
+  let d2 = put32 d1 c.speed in
+  let d3 = put32 d2 c.low in
+  let d4 = put32 d3 c.high in
+  let d5 = put32 d4 c.wait in
+  let d6 = put32 d5 c.count in
+  let d7 = put32 d6 c.status in
+  let d8 = put32 d7 c.oldstatus in
+  let d9 = put32 d8 c.crush in
+  let d10 = put32 d9 c.tag in
+  let d11 = put32 d10 c.kind in
+  d11
+
+abbrev pub flash_fields : List ℕ → saveg-FlashSave → List ℕ
+flash_fields d c =
+  let d1 = putu32 d c.sector in
+  let d2 = put32 d1 c.count in
+  let d3 = put32 d2 c.maxlight in
+  let d4 = put32 d3 c.minlight in
+  let d5 = put32 d4 c.maxtime in
+  let d6 = put32 d5 c.mintime in
+  d6
+
+abbrev pub strobe_fields : List ℕ → saveg-StrobeSave → List ℕ
+strobe_fields d c =
+  let d1 = putu32 d c.sector in
+  let d2 = put32 d1 c.count in
+  let d3 = put32 d2 c.minlight in
+  let d4 = put32 d3 c.maxlight in
+  let d5 = put32 d4 c.darktime in
+  let d6 = put32 d5 c.brighttime in
+  d6
+
+abbrev pub glow_fields : List ℕ → saveg-GlowSave → List ℕ
+glow_fields d c =
+  let d1 = putu32 d c.sector in
+  let d2 = put32 d1 c.minlight in
+  let d3 = put32 d2 c.maxlight in
+  let d4 = put32 d3 c.direction in
+  d4
+
+abbrev pub put_mover : List ℕ → saveg-MoverSave → List ℕ
+put_mover d (Ceiling c) = ceiling_fields (put_mover_start d 0 c.running) c
+put_mover d (Door c) = door_fields (put_mover_start d 1 c.running) c
+put_mover d (Floor c) = floor_fields (put_mover_start d 2 c.running) c
+put_mover d (Plat c) = plat_fields (put_mover_start d 3 c.running) c
+put_mover d (Flash c) = flash_fields (put_mover_start d 4 c.running) c
+put_mover d (Strobe c) = strobe_fields (put_mover_start d 5 c.running) c
+put_mover d (Glow c) = glow_fields (put_mover_start d 6 c.running) c
+
+abbrev pub present : {A : Type 0} → Option A → Bool
+present (Some _) = true
+present None = false
+
+-- `version 109`, filled up with zeros to 16 bytes.
+abbrev pub version_text : List ℕ
+version_text = 118 ∷ 101 ∷ 114 ∷ 115 ∷ 105 ∷ 111 ∷ 110 ∷ 32 ∷ 49 ∷ 48 ∷ 57 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ []
+
+-- §5.1, offsets 0 to 50: description, version, skill, episode, map, players in the game, the level
+-- clock highest byte first.
+abbrev pub put_head : List ℕ → saveg-SavedGame → List ℕ
+put_head d s =
+  let d1 = d ++ s.description ++ version_text in
+  let d2 = put8 (put8 (put8 d1 s.skill) s.episode) s.map in
+  let d3 = put8 (put8 (put8 (put8 d2 (flag (present (get_or s.players 0 None))))
+    (flag (present (get_or s.players 1 None)))) (flag (present (get_or s.players 2 None))))
+    (flag (present (get_or s.players 3 None))) in
+  put8 (put8 (put8 d3 (s.leveltime / 65536 % 256)) (s.leveltime / 256 % 256)) (s.leveltime % 256)
+
+-- The stages of writing, as the code goes through them.
+abbrev pub after_players : saveg-SavedGame → List ℕ
+after_players s =
+    put_opt_player (put_opt_player (put_opt_player (put_opt_player (put_head [] s)
+      (get_or s.players 0 None)) (get_or s.players 1 None)) (get_or s.players 2 None))
+      (get_or s.players 3 None)
+
+abbrev pub after_sectors : saveg-SavedGame → List ℕ
+after_sectors s = puts put_sector (after_players s) s.sectors
+
+abbrev pub after_lines : saveg-SavedGame → List ℕ
+after_lines s = puts put_line (after_sectors s) s.lines
+
+abbrev pub after_mobjs : saveg-SavedGame → List ℕ
+after_mobjs s = put8 (puts put_mobj (after_lines s) s.mobjs) 0
+
+-- §5: the whole file; after the movers the bytes 7 and 0x1D.
+abbrev pub encode : saveg-SavedGame → List ℕ
+encode s = put8 (put8 (puts put_mover (after_mobjs s) s.movers) 7) 29
+
+-- ---- Reading: from what is left of the file, a value and the rest. Past the end, 0.
+
+abbrev pub head0 : List ℕ → ℕ
+head0 [] = 0
+head0 (x ∷ _) = x
+
+abbrev pub tail : List ℕ → List ℕ
+tail [] = []
+tail (_ ∷ r) = r
+
+abbrev pub get8 : List ℕ → ℕ × List ℕ
+get8 r = (head0 r, tail r)
+
+abbrev pub get16 : List ℕ → ℤ × List ℕ
+get16 r = let a = get8 r in let b = get8 a.1 in (signed 16 (a.0 + b.0 * 256), b.1)
+
+abbrev pub getu32 : List ℕ → ℕ × List ℕ
+getu32 r =
+  let a = get8 r in let b = get8 a.1 in let c = get8 b.1 in let e = get8 c.1 in
+  (a.0 + b.0 * 256 + c.0 * 65536 + e.0 * 16777216, e.1)
+
+abbrev pub get32 : List ℕ → ℤ × List ℕ
+get32 r = let x = getu32 r in (signed 32 x.0, x.1)
+
+abbrev pub getbool : List ℕ → Bool × List ℕ
+getbool r = let x = getu32 r in (not (eqb x.0 0), x.1)
+
+-- The alignment: `n` is the length of the whole file, so the offset is `n - length r`.
+abbrev pub skippad : ℕ → List ℕ → List ℕ
+skippad n r = drop (pad_count (n - length r)) r
+
+-- Reading `c` items one after the other.
+abbrev pub rep : {A : Type 0} → (List ℕ → A × List ℕ) → ℕ → List ℕ → List A × List ℕ
+rep f zero r = ([], r)
+rep f (suc c) r = let a = f r in let b = rep f c a.1 in (a.0 ∷ b.0, b.1)
+
+abbrev pub get_cmd : List ℕ → world-TicCmd × List ℕ
+get_cmd r =
+  let a = get8 r in let b = get8 a.1 in let c = get16 b.1 in let e = get16 c.1 in
+  let f = get8 e.1 in let g = get8 f.1 in
+  (record {
+    forwardmove = signed 8 a.0; sidemove = signed 8 b.0; angleturn = c.0; consistancy = e.0;
+    chatchar = f.0; buttons = g.0;
+  }, g.1)
+
+abbrev pub get_psp : List ℕ → saveg-PspSave × List ℕ
+get_psp r =
+  let a = get32 r in let b = get32 a.1 in let c = get32 b.1 in let e = get32 c.1 in
+  (record { state = a.0; tics = b.0; sx = c.0; sy = e.0 }, e.1)
+
+-- §5.2: a player, after its alignment.
+abbrev pub player_fields : List ℕ → saveg-PlayerSave × List ℕ
+player_fields r =
+  let r1 = drop 4 r in
+  let playerstate = get32 r1 in
+  let cmd = get_cmd playerstate.1 in
+  let viewz = get32 cmd.1 in
+  let viewheight = get32 viewz.1 in
+  let deltaviewheight = get32 viewheight.1 in
+  let bob = get32 deltaviewheight.1 in
+  let health = get32 bob.1 in
+  let armorpoints = get32 health.1 in
+  let armortype = get32 armorpoints.1 in
+  let pw0 = get32 armortype.1 in
+  let pw1 = get32 pw0.1 in
+  let pw2 = get32 pw1.1 in
+  let pw3 = get32 pw2.1 in
+  let pw4 = get32 pw3.1 in
+  let pw5 = get32 pw4.1 in
+  let cd0 = getbool pw5.1 in
+  let cd1 = getbool cd0.1 in
+  let cd2 = getbool cd1.1 in
+  let cd3 = getbool cd2.1 in
+  let cd4 = getbool cd3.1 in
+  let cd5 = getbool cd4.1 in
+  let backpack = getbool cd5.1 in
+  let fr0 = get32 backpack.1 in
+  let fr1 = get32 fr0.1 in
+  let fr2 = get32 fr1.1 in
+  let fr3 = get32 fr2.1 in
+  let readyweapon = get32 fr3.1 in
+  let pendingweapon = get32 readyweapon.1 in
+  let wo0 = getbool pendingweapon.1 in
+  let wo1 = getbool wo0.1 in
+  let wo2 = getbool wo1.1 in
+  let wo3 = getbool wo2.1 in
+  let wo4 = getbool wo3.1 in
+  let wo5 = getbool wo4.1 in
+  let wo6 = getbool wo5.1 in
+  let wo7 = getbool wo6.1 in
+  let wo8 = getbool wo7.1 in
+  let am0 = get32 wo8.1 in
+  let am1 = get32 am0.1 in
+  let am2 = get32 am1.1 in
+  let am3 = get32 am2.1 in
+  let mx0 = get32 am3.1 in
+  let mx1 = get32 mx0.1 in
+  let mx2 = get32 mx1.1 in
+  let mx3 = get32 mx2.1 in
+  let attackdown = getbool mx3.1 in
+  let usedown = getbool attackdown.1 in
+  let cheats = get32 usedown.1 in
+  let refire = get32 cheats.1 in
+  let killcount = get32 refire.1 in
+  let itemcount = get32 killcount.1 in
+  let secretcount = get32 itemcount.1 in
+  let SKIP4a = drop 4 secretcount.1 in
+  let damagecount = get32 SKIP4a in
+  let bonuscount = get32 damagecount.1 in
+  let SKIP4b = drop 4 bonuscount.1 in
+  let extralight = get32 SKIP4b in
+  let fixedcolormap = get32 extralight.1 in
+  let colormap = get32 fixedcolormap.1 in
+  let psp0 = get_psp colormap.1 in
+  let psp1 = get_psp psp0.1 in
+  let didsecret = getbool psp1.1 in
+  (record {
+    playerstate = playerstate.0;
+    cmd = cmd.0;
+    viewz = viewz.0;
+    viewheight = viewheight.0;
+    deltaviewheight = deltaviewheight.0;
+    bob = bob.0;
+    health = health.0;
+    armorpoints = armorpoints.0;
+    armortype = armortype.0;
+    powers = pw0.0 ∷ pw1.0 ∷ pw2.0 ∷ pw3.0 ∷ pw4.0 ∷ pw5.0 ∷ [];
+    cards = cd0.0 ∷ cd1.0 ∷ cd2.0 ∷ cd3.0 ∷ cd4.0 ∷ cd5.0 ∷ [];
+    backpack = backpack.0;
+    frags = fr0.0 ∷ fr1.0 ∷ fr2.0 ∷ fr3.0 ∷ [];
+    readyweapon = readyweapon.0;
+    pendingweapon = pendingweapon.0;
+    weaponowned = wo0.0 ∷ wo1.0 ∷ wo2.0 ∷ wo3.0 ∷ wo4.0 ∷ wo5.0 ∷ wo6.0 ∷ wo7.0 ∷ wo8.0 ∷ [];
+    ammo = am0.0 ∷ am1.0 ∷ am2.0 ∷ am3.0 ∷ [];
+    maxammo = mx0.0 ∷ mx1.0 ∷ mx2.0 ∷ mx3.0 ∷ [];
+    attackdown = attackdown.0;
+    usedown = usedown.0;
+    cheats = cheats.0;
+    refire = refire.0;
+    killcount = killcount.0;
+    itemcount = itemcount.0;
+    secretcount = secretcount.0;
+    damagecount = damagecount.0;
+    bonuscount = bonuscount.0;
+    extralight = extralight.0;
+    fixedcolormap = fixedcolormap.0;
+    colormap = colormap.0;
+    psprites = psp0.0 ∷ psp1.0 ∷ [];
+    didsecret = didsecret.0;
+  }, didsecret.1)
+
+-- §5.2: a player, from before its alignment.
+abbrev pub get_player : ℕ → List ℕ → saveg-PlayerSave × List ℕ
+get_player n r = player_fields (skippad n r)
+
+abbrev pub get_opt_player : Bool → ℕ → List ℕ → Option saveg-PlayerSave × List ℕ
+get_opt_player g n r = cond g (let x = get_player n r in (Some x.0, x.1)) (None, r)
+
+abbrev pub get_sector : List ℕ → saveg-SectorSave × List ℕ
+get_sector r =
+  let a = get16 r in let b = get16 a.1 in let c = get16 b.1 in let e = get16 c.1 in
+  let f = get16 e.1 in let g = get16 f.1 in let h = get16 g.1 in
+  (record {
+    floorheight = a.0; ceilingheight = b.0; floorpic = c.0; ceilingpic = e.0; lightlevel = f.0;
+    special = g.0; tag = h.0;
+  }, h.1)
+
+abbrev pub get_side : Bool → List ℕ → Option saveg-SideSave × List ℕ
+get_side here r =
+    cond here
+      (let a = get16 r in let b = get16 a.1 in let c = get16 b.1 in let e = get16 c.1 in
+        let f = get16 e.1 in
+        (Some (record {
+          textureoffset = a.0; rowoffset = b.0; toptexture = c.0; bottomtexture = e.0;
+          midtexture = f.0;
+        }), f.1))
+      (None, r)
+
+abbrev pub get_line : Bool × Bool → List ℕ → saveg-LineSave × List ℕ
+get_line s r =
+  let a = get16 r in let b = get16 a.1 in let c = get16 b.1 in
+  let f = get_side s.0 c.1 in let g = get_side s.1 f.1 in
+  (record { flags = a.0; special = b.0; tag = c.0; front = f.0; back = g.0 }, g.1)
+
+abbrev pub get_lines : List (Bool × Bool) → List ℕ → List saveg-LineSave × List ℕ
+get_lines [] r = ([], r)
+get_lines (s ∷ ss) r = let a = get_line s r in let b = get_lines ss a.1 in (a.0 ∷ b.0, b.1)
+
+-- §5.4: an object, after its kind byte and the alignment.
+abbrev pub mobj_fields : List ℕ → saveg-MobjSave × List ℕ
+mobj_fields r0 =
+  let S12 = drop 12 r0 in
+  let x = get32 S12 in
+  let y = get32 x.1 in
+  let z = get32 y.1 in
+  let S8 = drop 8 z.1 in
+  let angle = getu32 S8 in
+  let sprite = get32 angle.1 in
+  let frame = get32 sprite.1 in
+  let S20 = drop 20 frame.1 in
+  let radius = get32 S20 in
+  let height = get32 radius.1 in
+  let momx = get32 height.1 in
+  let momy = get32 momx.1 in
+  let momz = get32 momy.1 in
+  let S4a = drop 4 momz.1 in
+  let kind = get32 S4a in
+  let S4b = drop 4 kind.1 in
+  let tics = get32 S4b in
+  let state = get32 tics.1 in
+  let flags = getu32 state.1 in
+  let health = get32 flags.1 in
+  let movedir = get32 health.1 in
+  let movecount = get32 movedir.1 in
+  let S4c = drop 4 movecount.1 in
+  let reactiontime = get32 S4c in
+  let threshold = get32 reactiontime.1 in
+  let player = get32 threshold.1 in
+  let lastlook = get32 player.1 in
+  let spx = get16 lastlook.1 in
+  let spy = get16 spx.1 in
+  let spangle = get16 spy.1 in
+  let spkind = get16 spangle.1 in
+  let spoptions = get16 spkind.1 in
+  let S4d = drop 4 spoptions.1 in
+  (record {
+    x = x.0;
+    y = y.0;
+    z = z.0;
+    angle = angle.0;
+    sprite = sprite.0;
+    frame = frame.0;
+    radius = radius.0;
+    height = height.0;
+    momx = momx.0;
+    momy = momy.0;
+    momz = momz.0;
+    kind = kind.0;
+    tics = tics.0;
+    state = state.0;
+    flags = flags.0;
+    health = health.0;
+    movedir = movedir.0;
+    movecount = movecount.0;
+    reactiontime = reactiontime.0;
+    threshold = threshold.0;
+    player = player.0;
+    lastlook = lastlook.0;
+    spawnpoint = record { x = spx.0; y = spy.0; angle = spangle.0; kind = spkind.0; options = spoptions.0 };
+  }, S4d)
+
+-- §5.4: an object, after its kind byte.
+abbrev pub get_mobj : ℕ → List ℕ → saveg-MobjSave × List ℕ
+get_mobj n r = mobj_fields (skippad n r)
+
+abbrev pub get_ceiling : ℤ → List ℕ → saveg-MoverSave × List ℕ
+get_ceiling run r0 =
+  let kind = get32 r0 in
+  let sector = getu32 kind.1 in
+  let bottomheight = get32 sector.1 in
+  let topheight = get32 bottomheight.1 in
+  let speed = get32 topheight.1 in
+  let crush = get32 speed.1 in
+  let direction = get32 crush.1 in
+  let tag = get32 direction.1 in
+  let olddirection = get32 tag.1 in
+  (Ceiling (record { running = run; kind = kind.0; sector = sector.0; bottomheight = bottomheight.0; topheight = topheight.0; speed = speed.0; crush = crush.0; direction = direction.0; tag = tag.0; olddirection = olddirection.0 }), olddirection.1)
+
+abbrev pub get_door : ℤ → List ℕ → saveg-MoverSave × List ℕ
+get_door run r0 =
+  let kind = get32 r0 in
+  let sector = getu32 kind.1 in
+  let topheight = get32 sector.1 in
+  let speed = get32 topheight.1 in
+  let direction = get32 speed.1 in
+  let topwait = get32 direction.1 in
+  let topcountdown = get32 topwait.1 in
+  (Door (record { running = run; kind = kind.0; sector = sector.0; topheight = topheight.0; speed = speed.0; direction = direction.0; topwait = topwait.0; topcountdown = topcountdown.0 }), topcountdown.1)
+
+abbrev pub get_floor : ℤ → List ℕ → saveg-MoverSave × List ℕ
+get_floor run r0 =
+  let kind = get32 r0 in
+  let crush = get32 kind.1 in
+  let sector = getu32 crush.1 in
+  let direction = get32 sector.1 in
+  let newspecial = get32 direction.1 in
+  let texture = get16 newspecial.1 in
+  let floordestheight = get32 texture.1 in
+  let speed = get32 floordestheight.1 in
+  (Floor (record { running = run; kind = kind.0; crush = crush.0; sector = sector.0; direction = direction.0; newspecial = newspecial.0; texture = texture.0; floordestheight = floordestheight.0; speed = speed.0 }), speed.1)
+
+abbrev pub get_plat : ℤ → List ℕ → saveg-MoverSave × List ℕ
+get_plat run r0 =
+  let sector = getu32 r0 in
+  let speed = get32 sector.1 in
+  let low = get32 speed.1 in
+  let high = get32 low.1 in
+  let wait = get32 high.1 in
+  let count = get32 wait.1 in
+  let status = get32 count.1 in
+  let oldstatus = get32 status.1 in
+  let crush = get32 oldstatus.1 in
+  let tag = get32 crush.1 in
+  let kind = get32 tag.1 in
+  (Plat (record { running = run; sector = sector.0; speed = speed.0; low = low.0; high = high.0; wait = wait.0; count = count.0; status = status.0; oldstatus = oldstatus.0; crush = crush.0; tag = tag.0; kind = kind.0 }), kind.1)
+
+abbrev pub get_flash : ℤ → List ℕ → saveg-MoverSave × List ℕ
+get_flash run r0 =
+  let sector = getu32 r0 in
+  let count = get32 sector.1 in
+  let maxlight = get32 count.1 in
+  let minlight = get32 maxlight.1 in
+  let maxtime = get32 minlight.1 in
+  let mintime = get32 maxtime.1 in
+  (Flash (record { running = run; sector = sector.0; count = count.0; maxlight = maxlight.0; minlight = minlight.0; maxtime = maxtime.0; mintime = mintime.0 }), mintime.1)
+
+abbrev pub get_strobe : ℤ → List ℕ → saveg-MoverSave × List ℕ
+get_strobe run r0 =
+  let sector = getu32 r0 in
+  let count = get32 sector.1 in
+  let minlight = get32 count.1 in
+  let maxlight = get32 minlight.1 in
+  let darktime = get32 maxlight.1 in
+  let brighttime = get32 darktime.1 in
+  (Strobe (record { running = run; sector = sector.0; count = count.0; minlight = minlight.0; maxlight = maxlight.0; darktime = darktime.0; brighttime = brighttime.0 }), brighttime.1)
+
+abbrev pub get_glow : ℤ → List ℕ → saveg-MoverSave × List ℕ
+get_glow run r0 =
+  let sector = getu32 r0 in
+  let minlight = get32 sector.1 in
+  let maxlight = get32 minlight.1 in
+  let direction = get32 maxlight.1 in
+  (Glow (record { running = run; sector = sector.0; minlight = minlight.0; maxlight = maxlight.0; direction = direction.0 }), direction.1)
+
+-- §5.5: a mover of kind 0 to 6, after its kind byte and the alignment (any other kind counts as 6).
+abbrev pub mover_fields : ℕ → List ℕ → saveg-MoverSave × List ℕ
+mover_fields k r =
+  let run = get32 (drop 8 r) in
+  cond (eqb k 0) (get_ceiling run.0 run.1)
+    (cond (eqb k 1) (get_door run.0 run.1)
+      (cond (eqb k 2) (get_floor run.0 run.1)
+        (cond (eqb k 3) (get_plat run.0 run.1)
+          (cond (eqb k 4) (get_flash run.0 run.1)
+            (cond (eqb k 5) (get_strobe run.0 run.1) (get_glow run.0 run.1))))))
+
+-- §5.5: a mover of kind 0 to 6, after its kind byte.
+abbrev pub get_mover : ℕ → ℕ → List ℕ → saveg-MoverSave × List ℕ
+get_mover k n r = mover_fields k (skippad n r)
+
+abbrev pub cons_ok : {A : Type 0} → A → Result (List A × List ℕ) saveg-SaveError
+    → Result (List A × List ℕ) saveg-SaveError
+cons_ok x (Ok p) = Ok (x ∷ p.0, p.1)
+cons_ok x (Err e) = Err e
+
+-- What a loop has read so far, in front of what it reads from here on.
+abbrev pub pre_ok : {A : Type 0} → List A → Result (List A × List ℕ) saveg-SaveError
+    → Result (List A × List ℕ) saveg-SaveError
+pre_ok v (Ok p) = Ok (v ++ p.0, p.1)
+pre_ok v (Err e) = Err e
+
+-- §5.4: objects, each after a byte 1, until a byte 0 (at most `fuel` of them).
+abbrev pub get_mobjs : ℕ → ℕ → List ℕ → Result (List saveg-MobjSave × List ℕ) saveg-SaveError
+get_mobjs zero n r = Err TooLong
+get_mobjs (suc fuel) n r =
+  let k = get8 r in
+  cond (eqb k.0 0) (Ok ([], k.1))
+    (cond (eqb k.0 1) (let m = get_mobj n k.1 in cons_ok m.0 (get_mobjs fuel n m.1))
+      (Err (Object k.0)))
+
+-- §5.5: movers, each after its kind byte, until a byte 7.
+abbrev pub get_movers : ℕ → ℕ → List ℕ → Result (List saveg-MoverSave × List ℕ) saveg-SaveError
+get_movers zero n r = Err TooLong
+get_movers (suc fuel) n r =
+  let k = get8 r in
+  cond (eqb k.0 7) (Ok ([], k.1))
+    (cond (ltb 7 k.0) (Err (Mover k.0))
+      (let m = get_mover k.0 n k.1 in cons_ok m.0 (get_movers fuel n m.1)))
+
+-- A list read by the code and the rest of the file, as the spec's readers give them.
+abbrev pub with_rest : {A : Type 0} → Result (List A) saveg-SaveError → List ℕ
+    → Result (List A × List ℕ) saveg-SaveError
+with_rest (Ok v) r = Ok (v, r)
+with_rest (Err e) r = Err e
+
+-- The largest number of a `usize`.
+abbrev pub most : ℕ
+most = 18446744073709551615
+
+-- §6.1 step 2: the version text, compared up to its ending zero.
+abbrev pub version_ok : List ℕ → Bool
+version_ok d =
+    eqb (at d 24) 118 && (eqb (at d 25) 101 && (eqb (at d 26) 114 && (eqb (at d 27) 115
+    && (eqb (at d 28) 105 && (eqb (at d 29) 111 && (eqb (at d 30) 110 && (eqb (at d 31) 32
+    && (eqb (at d 32) 49 && (eqb (at d 33) 48 && (eqb (at d 34) 57 && eqb (at d 35) 0))))))))))
+
+abbrev pub decode_head : List ℕ → Option saveg-SaveHead
+decode_head d =
+    cond (version_ok d)
+      (Some (record { skill = at d 40; episode = at d 41; map = at d 42; playeringame = ingame_at d 43 }))
+      None
+
+-- The stages of reading, as the code goes through them.
+abbrev pub d_desc : List ℕ → List ℕ × List ℕ
+d_desc d = rep get8 24 d
+
+abbrev pub d_time : List ℕ → ℕ × List ℕ
+d_time r =
+  let a = get8 (drop 23 r) in let b = get8 a.1 in let c = get8 b.1 in
+  (a.0 * 65536 + b.0 * 256 + c.0, c.1)
+
+abbrev pub d_players : List Bool → ℕ → List ℕ → List (Option saveg-PlayerSave) × List ℕ
+d_players g n r =
+  let p0 = get_opt_player (get_or g 0 false) n r in
+  let p1 = get_opt_player (get_or g 1 false) n p0.1 in
+  let p2 = get_opt_player (get_or g 2 false) n p1.1 in
+  let p3 = get_opt_player (get_or g 3 false) n p2.1 in
+  (p0.0 ∷ p1.0 ∷ p2.0 ∷ p3.0 ∷ [], p3.1)
+
+abbrev pub before_sectors : List ℕ → saveg-SaveHead → List ℕ
+before_sectors d h = (d_players h.playeringame (length d) (d_time (d_desc d).1).1).1
+
+abbrev pub before_lines : List ℕ → saveg-Layout → saveg-SaveHead → List ℕ
+before_lines d l h = (rep get_sector l.sectors (before_sectors d h)).1
+
+abbrev pub before_mobjs : List ℕ → saveg-Layout → saveg-SaveHead → List ℕ
+before_mobjs d l h = (get_lines l.lines (before_lines d l h)).1
+
+-- The movers, the end mark and the whole value, once the objects are read.
+abbrev pub d_finish : List ℕ → saveg-Layout → saveg-SaveHead → List saveg-MobjSave → List ℕ
+    → Result saveg-SavedGame saveg-SaveError
+d_finish d l h mobjs r =
+    elim (get_movers most (length d) r) [
+    | Err e ↦ Err e
+    | Ok m ↦
+        cond (eqb (head0 m.1) 29)
+          (Ok (record {
+            description = (d_desc d).0; skill = h.skill; episode = h.episode; map = h.map;
+            players = (d_players h.playeringame (length d) (d_time (d_desc d).1).1).0;
+            leveltime = (d_time (d_desc d).1).0;
+            sectors = (rep get_sector l.sectors (before_sectors d h)).0;
+            lines = (get_lines l.lines (before_lines d l h)).0; mobjs = mobjs; movers = m.0;
+          }))
+          (Err End)
+    ]
+
+abbrev pub decode_body : List ℕ → saveg-Layout → saveg-SaveHead → Result saveg-SavedGame saveg-SaveError
+decode_body d l h =
+    elim (get_mobjs most (length d) (before_mobjs d l h)) [
+    | Err e ↦ Err e
+    | Ok o ↦ d_finish d l h o.0 o.1
+    ]
+
+-- §6.1: a whole saved game, for a level of the given layout.
+abbrev pub decode : List ℕ → saveg-Layout → Result saveg-SavedGame saveg-SaveError
+decode d l = elim (decode_head d) [ None ↦ Err Version | Some h ↦ decode_body d l h ]
+
+
+-- ---- What a saved game has to be for reading to give it back (spec terms of 12 §5).
+
+-- Every value fits the bytes that the file has for it.
+abbrev pub F32 : ℤ → Type 0
+F32 v = Fits 32 v
+
+abbrev pub F16 : ℤ → Type 0
+F16 v = Fits 16 v
+
+abbrev pub U32 : ℕ → Type 0
+U32 u = u < 4294967296
+
+-- Every item of a list.
+abbrev pub All : {A : Type 0} → (A → Type 0) → List A → Type 0
+All P [] = ⊤
+All P (x ∷ xs) = P x × All P xs
+
+abbrev pub wf_cmd : world-TicCmd → Type 0
+wf_cmd c = Fits 8 c.forwardmove × Fits 8 c.sidemove × F16 c.angleturn × F16 c.consistancy
+
+abbrev pub wf_psp : saveg-PspSave → Type 0
+wf_psp s = F32 s.state × F32 s.tics × F32 s.sx × F32 s.sy
+
+-- The arrays have their lengths (6 powers, 6 keys, 4 frags, 9 weapons, 4 ammo kinds, 2 pictures).
+abbrev pub wf_player : saveg-PlayerSave → Type 0
+wf_player p =
+    F32 p.playerstate × wf_cmd p.cmd × F32 p.viewz × F32 p.viewheight × F32 p.deltaviewheight
+    × F32 p.bob × F32 p.health × F32 p.armorpoints × F32 p.armortype
+    × (length p.powers ≡ 6) × All F32 p.powers × (length p.cards ≡ 6) × (length p.frags ≡ 4)
+    × All F32 p.frags × F32 p.readyweapon × F32 p.pendingweapon × (length p.weaponowned ≡ 9)
+    × (length p.ammo ≡ 4) × All F32 p.ammo × (length p.maxammo ≡ 4) × All F32 p.maxammo
+    × F32 p.cheats × F32 p.refire × F32 p.killcount × F32 p.itemcount × F32 p.secretcount
+    × F32 p.damagecount × F32 p.bonuscount × F32 p.extralight × F32 p.fixedcolormap × F32 p.colormap
+    × (length p.psprites ≡ 2) × All wf_psp p.psprites
+
+abbrev pub wf_opt_player : Option saveg-PlayerSave → Type 0
+wf_opt_player (Some p) = wf_player p
+wf_opt_player None = ⊤
+
+abbrev pub wf_sector : saveg-SectorSave → Type 0
+wf_sector s =
+    F16 s.floorheight × F16 s.ceilingheight × F16 s.floorpic × F16 s.ceilingpic × F16 s.lightlevel
+    × F16 s.special × F16 s.tag
+
+abbrev pub wf_side : Option saveg-SideSave → Type 0
+wf_side (Some s) =
+    F16 s.textureoffset × F16 s.rowoffset × F16 s.toptexture × F16 s.bottomtexture × F16 s.midtexture
+wf_side None = ⊤
+
+abbrev pub wf_line : saveg-LineSave → Type 0
+wf_line l = F16 l.flags × F16 l.special × F16 l.tag × wf_side l.front × wf_side l.back
+
+abbrev pub wf_spawn : world-MapThing → Type 0
+wf_spawn t = F16 t.x × F16 t.y × F16 t.angle × F16 t.kind × F16 t.options
+
+abbrev pub wf_mobj : saveg-MobjSave → Type 0
+wf_mobj m =
+    F32 m.x × F32 m.y × F32 m.z × U32 m.angle × F32 m.sprite × F32 m.frame × F32 m.radius
+    × F32 m.height × F32 m.momx × F32 m.momy × F32 m.momz × F32 m.kind × F32 m.tics × F32 m.state
+    × U32 m.flags × F32 m.health × F32 m.movedir × F32 m.movecount × F32 m.reactiontime
+    × F32 m.threshold × F32 m.player × F32 m.lastlook × wf_spawn m.spawnpoint
+
+abbrev pub wf_mover : saveg-MoverSave → Type 0
+wf_mover (Ceiling c) =
+    F32 c.running × F32 c.kind × U32 c.sector × F32 c.bottomheight × F32 c.topheight × F32 c.speed
+    × F32 c.crush × F32 c.direction × F32 c.tag × F32 c.olddirection
+wf_mover (Door c) =
+    F32 c.running × F32 c.kind × U32 c.sector × F32 c.topheight × F32 c.speed × F32 c.direction
+    × F32 c.topwait × F32 c.topcountdown
+wf_mover (Floor c) =
+    F32 c.running × F32 c.kind × F32 c.crush × U32 c.sector × F32 c.direction × F32 c.newspecial
+    × F16 c.texture × F32 c.floordestheight × F32 c.speed
+wf_mover (Plat c) =
+    F32 c.running × U32 c.sector × F32 c.speed × F32 c.low × F32 c.high × F32 c.wait × F32 c.count
+    × F32 c.status × F32 c.oldstatus × F32 c.crush × F32 c.tag × F32 c.kind
+wf_mover (Flash c) =
+    F32 c.running × U32 c.sector × F32 c.count × F32 c.maxlight × F32 c.minlight × F32 c.maxtime
+    × F32 c.mintime
+wf_mover (Strobe c) =
+    F32 c.running × U32 c.sector × F32 c.count × F32 c.minlight × F32 c.maxlight × F32 c.darktime
+    × F32 c.brighttime
+wf_mover (Glow c) = F32 c.running × U32 c.sector × F32 c.minlight × F32 c.maxlight × F32 c.direction
+
+abbrev pub wf_some_mover : Option saveg-MoverSave → Type 0
+wf_some_mover (Some m) = wf_mover m
+wf_some_mover None = ⊤
+
+-- §5.1: a description of 24 bytes, 4 players, a level clock of 24 bits; fewer objects and fewer
+-- movers than a `usize` counts.
+abbrev pub wf : saveg-SavedGame → Type 0
+wf s =
+    (length s.description ≡ 24) × (length s.players ≡ 4) × All wf_opt_player s.players
+    × (s.leveltime < 16777216) × All wf_sector s.sectors × All wf_line s.lines
+    × All wf_mobj s.mobjs × (length s.mobjs < most) × All wf_mover s.movers
+    × (length s.movers < most)
+
+-- The layout of the level that a saved game was written for: its sectors, and for each line
+-- whether it has a front and a back side.
+abbrev pub sides_of : List saveg-LineSave → List (Bool × Bool)
+sides_of [] = []
+sides_of (l ∷ ls) = (present l.front, present l.back) ∷ sides_of ls
+
+abbrev pub layout_of : saveg-SavedGame → saveg-Layout
+layout_of s = record { sectors = length s.sectors; lines = sides_of s.lines }
+
+-- The layout of a loaded level (12 §5.3): its number of sectors, and for each line whether it has a
+-- front and a back side (a side number that isn't negative).
+abbrev pub has_side : ℤ → Bool
+has_side n = leb_ℤ (pos 0) n
+
+abbrev pub line_sides : List world-Line → List (Bool × Bool)
+line_sides [] = []
+line_sides (l ∷ ls) = (has_side (get_or l.sidenum 0 (pos 0)), has_side (get_or l.sidenum 1 (pos 0))) ∷ line_sides ls
+
+abbrev pub level_layout : List world-Sector → List world-Line → saveg-Layout
+level_layout ss ls = record { sectors = length ss; lines = line_sides ls }
+
+
+-- ---- Restoring the stored values (12 §6.1 steps 5–7)
+
+-- The level clock.
+abbrev pub clock_of : ℕ → ℤ
+clock_of t = signed 32 t
+
+-- A stored number as an index (`fixed::idx`): a negative one gives usize::MAX.
+abbrev pub as_index : ℤ → ℕ
+as_index (pos n) = n
+as_index (negsuc n) = most
+
+-- A weapon or flash picture: state (a negative one is none), remaining duration, x, y.
+abbrev pub psp_state : ℤ → ℕ
+psp_state (pos n) = n
+psp_state (negsuc n) = 0
+
+abbrev pub psp_of : saveg-PspSave → world-PspDef
+psp_of s = record { state = psp_state s.state; tics = s.tics; sx = s.sx; sy = s.sy }
+
+-- Step 6: all values of §5.2 replace the current ones; the player has no body, no attacker and
+-- no message.
+abbrev pub player_restored : saveg-PlayerSave → world-Player → Type 0
+player_restored s p =
+    (p.mo ≡ 4294967295) × (p.playerstate ≡ s.playerstate) × (p.cmd ≡ s.cmd) × (p.viewz ≡ s.viewz)
+    × (p.viewheight ≡ s.viewheight) × (p.deltaviewheight ≡ s.deltaviewheight) × (p.bob ≡ s.bob)
+    × (p.health ≡ s.health) × (p.armorpoints ≡ s.armorpoints) × (p.armortype ≡ s.armortype)
+    × (p.powers ≡ s.powers) × (p.cards ≡ s.cards) × (p.backpack ≡ s.backpack) × (p.frags ≡ s.frags)
+    × (p.readyweapon ≡ as_index s.readyweapon) × (p.pendingweapon ≡ as_index s.pendingweapon)
+    × (p.weaponowned ≡ s.weaponowned) × (p.ammo ≡ s.ammo) × (p.maxammo ≡ s.maxammo)
+    × (p.attackdown ≡ s.attackdown) × (p.usedown ≡ s.usedown) × (p.cheats ≡ s.cheats)
+    × (p.refire ≡ s.refire) × (p.killcount ≡ s.killcount) × (p.itemcount ≡ s.itemcount)
+    × (p.secretcount ≡ s.secretcount) × (p.message ≡ None) × (p.damagecount ≡ s.damagecount)
+    × (p.bonuscount ≡ s.bonuscount) × (p.attacker ≡ 4294967295) × (p.extralight ≡ s.extralight)
+    × (p.fixedcolormap ≡ s.fixedcolormap) × (p.colormap ≡ s.colormap)
+    × (p.psprites ≡ map psp_of s.psprites) × (p.didsecret ≡ s.didsecret)
+
+-- Item k of the first list and item k of the second are in relation R, for each k below n that
+-- both lists have; `Pairwise` is the same for every k.
+abbrev pub Pairwise_below : {A B : Type 0} → (A → B → Type 0) → List A → List B → ℕ → Type 0
+Pairwise_below {A} {B} R xs ys n =
+    (k : ℕ) (a : A) (b : B) → k < n → get_elem? xs k ≡ Some a → get_elem? ys k ≡ Some b → R a b
+
+abbrev pub Pairwise : {A B : Type 0} → (A → B → Type 0) → List A → List B → Type 0
+Pairwise {A} {B} R xs ys = (k : ℕ) (a : A) (b : B) → get_elem? xs k ≡ Some a → get_elem? ys k ≡ Some b → R a b
+
+-- A player that the file has is restored (a player that isn't in the game is left alone).
+abbrev pub opt_player_restored : Option saveg-PlayerSave → world-Player → Type 0
+opt_player_restored (Some s) p = player_restored s p
+opt_player_restored None p = ⊤
+
+abbrev pub players_restored : List (Option saveg-PlayerSave) → List world-Player → Type 0
+players_restored xs ys = Pairwise opt_player_restored xs ys
+
+-- Step 7: heights in whole units; no mover attached, no sound target, no noise.
+abbrev pub sector_restored : saveg-SectorSave → world-Sector → Type 0
+sector_restored s d =
+    (d.floorheight ≡ s.floorheight *ℤ pos 65536) × (d.ceilingheight ≡ s.ceilingheight *ℤ pos 65536)
+    × (d.floorpic ≡ s.floorpic) × (d.ceilingpic ≡ s.ceilingpic) × (d.lightlevel ≡ s.lightlevel)
+    × (d.special ≡ s.special) × (d.tag ≡ s.tag) × (d.specialdata ≡ 4294967295)
+    × (d.soundtarget ≡ 4294967295) × (d.soundtraversed ≡ pos 0)
+
+-- Every sector that the file and the level have is restored.
+abbrev pub sectors_restored : List saveg-SectorSave → List world-Sector → Type 0
+sectors_restored xs ys = Pairwise sector_restored xs ys
+
+abbrev pub line_restored : saveg-LineSave → world-Line → Type 0
+line_restored s l = (l.flags ≡ s.flags) × (l.special ≡ s.special) × (l.tag ≡ s.tag)
+
+abbrev pub line_restored_at : saveg-LineSave → List world-Line → ℕ → Type 0
+line_restored_at s ls k = (l : world-Line) → get_elem? ls k ≡ Some l → line_restored s l
+
+abbrev pub others_kept : List world-Line → List world-Line → ℕ → Type 0
+others_kept old new k = (j : ℕ) → j ≢ k → get_elem? new j ≡ get_elem? old j
+
+-- Every line that the file and the level have is restored (its sides aren't claimed: a side that
+-- belongs to several lines gets the values stored with the last of them).
+abbrev pub lines_restored : List saveg-LineSave → List world-Line → Type 0
+lines_restored xs ys = Pairwise line_restored xs ys
+
+-- Step 8: an object of the file, before it is linked into the map: the values of §5.4, no target
+-- and no second target, in no list yet. (Its player number is the stored one minus 1, wrapping,
+-- which is left out here.)
+abbrev pub mobj_restored : saveg-MobjSave → world-Mobj → Type 0
+mobj_restored s m =
+    (m.x ≡ s.x) × (m.y ≡ s.y) × (m.z ≡ s.z) × (m.angle ≡ s.angle) × (m.sprite ≡ s.sprite)
+    × (m.frame ≡ s.frame) × (m.radius ≡ s.radius) × (m.height ≡ s.height) × (m.momx ≡ s.momx)
+    × (m.momy ≡ s.momy) × (m.momz ≡ s.momz) × (m.kind ≡ as_index s.kind) × (m.tics ≡ s.tics)
+    × (m.state ≡ as_index s.state) × (m.flags ≡ s.flags) × (m.health ≡ s.health)
+    × (m.movedir ≡ s.movedir) × (m.movecount ≡ s.movecount) × (m.reactiontime ≡ s.reactiontime)
+    × (m.threshold ≡ s.threshold) × (m.lastlook ≡ s.lastlook) × (m.spawnpoint ≡ s.spawnpoint)
+    × (m.target ≡ 4294967295) × (m.tracer ≡ 4294967295) × (m.snext ≡ 4294967295)
+    × (m.sprev ≡ 4294967295) × (m.bnext ≡ 4294967295) × (m.bprev ≡ 4294967295) × (m.removed ≡ false)

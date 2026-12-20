@@ -17,6 +17,7 @@ fn lower(s: &str) -> String {
 }
 
 /// Splits the text of a response file into words: white space separates, double quotes group.
+#[partial]
 fn split_words(text: &str, out: &mut Vec<String>) -> Result<(), String> {
     let b = text.as_bytes();
     let mut i: usize = 0;
@@ -56,6 +57,7 @@ fn split_words(text: &str, out: &mut Vec<String>) -> Result<(), String> {
 impl Args {
     /// Expands files with options (spec 01 §1.2). Fatal errors give Err.
     #[unconfined]
+    #[partial]
     pub fn new(raw: Vec<String>) -> Result<Args, String> {
         let mut words: Vec<String> = Vec::new();
         let mut i: usize = 0;
@@ -90,12 +92,10 @@ impl Args {
     /// Place of the first occurrence of an option (names ignore case), if any.
     pub fn check(&self, name: &str) -> Option<usize> {
         let key = lower(name);
-        let mut i: usize = 0;
-        while i < self.words.len() {
+        for i in 0..self.words.len() {
             if lower(&self.words[i]) == key {
                 return Some(i);
             }
-            i += 1;
         }
         None
     }
@@ -119,13 +119,11 @@ impl Args {
     pub fn values(&self, name: &str) -> Vec<String> {
         let mut out: Vec<String> = Vec::new();
         if let Some(i) = self.check(name) {
-            let mut j = i.wrapping_add(1);
-            while j < self.words.len() {
+            for j in i.wrapping_add(1)..self.words.len() {
                 if self.words[j].starts_with('-') {
                     break;
                 }
                 out.push(self.words[j].clone());
-                j += 1;
             }
         }
         out

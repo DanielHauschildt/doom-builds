@@ -1,9 +1,15 @@
 //! Ceilings and crushers (spec chapter 08 §7). OWNER: agent B.
-use crate::snd::{start_sound, SoundOrigin};
 use crate::spec::*;
 use crate::world::*;
 use fixed::FRACUNIT;
-use info::sounds;
+use crate::floor::{detach_mover, eighth_tic, move_plane, play_mover_sound, MoverSound};
+
+ghost {
+    from Rattle.game.specs.Movers use
+        ceiling_change, ceiling_ends, ceiling_heights, ceiling_next, ceiling_noise_1, ceiling_noise_2,
+        ceiling_sound_1, ceiling_sound_2, every_8th, listed, sector_at, sector_heights
+};
+ghost { from native.List use get_elem?, length };
 
 // Ceiling types (spec 08 §7.1).
 pub const CEIL_LOWER_TO_FLOOR: i32 = 0;
@@ -15,11 +21,9 @@ pub const CEIL_SILENT_CRUSH_RAISE: i32 = 5;
 
 pub const CEILSPEED: i32 = FRACUNIT;
 
-fn ceiling_mut(w: &mut World, n: u32) -> &mut Ceiling {
-    match w.ceilings.get_mut(n as usize) {
-        Some(c) => c,
-        None => panic!("bad ceiling number"),
-    }
+/// Ceiling `n` (None for a bad number, which can't happen).
+fn ceiling_mut(w: &mut World, n: u32) -> Option<&mut Ceiling> {
+    w.ceilings.get_mut(n as usize)
 }
 
 /// Enters ceiling `n` in the first free place of the list (spec 08 §7.3); nothing if the list is full.
@@ -34,72 +38,176 @@ pub fn p_add_active_ceiling(w: &mut World, n: u32) {
     }
 }
 
-/// Ends ceiling `n` if it is listed (spec 08 §7.3).
-fn p_remove_active_ceiling(w: &mut World, n: u32) {
+/// Takes ceiling `n` off the list (spec 08 §7.3). False if it isn't listed. Nothing else changes
+/// but the list.
+fn unlist_ceiling(w: &mut World, n: u32) -> bool
+    ensures found { result ≡ listed n w.old.activeceilings }
+    ensures sectors { (s : ℕ) → sector_at w.new s ≡ sector_at w.old s }
+{
     let mut i: usize = 0;
     while i < w.activeceilings.len() {
         if w.activeceilings[i] == n {
             w.activeceilings[i] = NONE;
-            let sec = ceiling_mut(w, n).sector;
-            detach(w, sec);
-            ceiling_mut(w, n).removed = true;
-            return;
+            return true;
         }
         i += 1;
     }
+    false
 }
 
-/// A ceiling's turn (spec 08 §7.2).
-pub fn t_move_ceiling(w: &mut World, n: u32) {
-    let c = match w.ceilings.get(n as usize) {
-        Some(c) => c.clone(),
-        None => return,
-    };
-    if c.removed || c.paused {
-        return;
+/// A copy of ceiling `c`.
+fn copy_ceiling(c: &Ceiling) -> Ceiling
+    ensures { result ≡ c.now }
+{
+    Ceiling {
+        kind: c.kind,
+        sector: c.sector,
+        bottomheight: c.bottomheight,
+        topheight: c.topheight,
+        speed: c.speed,
+        crush: c.crush,
+        direction: c.direction,
+        tag: c.tag,
+        olddirection: c.olddirection,
+        paused: c.paused,
+        removed: c.removed,
     }
-    let sec = c.sector;
-    if c.direction == 1 {
-        let res = t_move_plane(w, sec, c.speed, c.topheight, 0, true, 1);
-        if (w.leveltime & 7) == 0 && c.kind != CEIL_SILENT_CRUSH_RAISE {
-            start_sound(w, SoundOrigin::Sector(sec), sounds::SFX_STNMOV);
+}
+
+/// Whether ceiling `c` ends in this turn, given the result of its plane move (spec 08 §7.2).
+fn ceiling_ending(c: &Ceiling, res: MoveResult) -> bool
+    ensures { result ≡ ceiling_ends c.now res }
+{
+    match res {
+        MoveResult::PastDest => {
+            (c.direction == 1 && c.kind == CEIL_RAISE_TO_HIGHEST)
+                || (c.direction == -1 && (c.kind == CEIL_LOWER_AND_CRUSH || c.kind == CEIL_LOWER_TO_FLOOR))
         }
-        if res == MoveResult::PastDest {
+        _ => false,
+    }
+}
+
+/// The ceiling after its turn, given the result of its plane move and whether it was taken off the
+/// list; and the sounds of the turn (spec 08 §7.2).
+fn ceiling_after(c: &Ceiling, res: MoveResult, eighth: bool, unlisted: bool) -> (Ceiling, MoverSound, MoverSound)
+    ensures next { result.0 ≡ ceiling_change c.now res unlisted }
+    ensures first { result.1 ≡ ceiling_noise_1 c.now eighth }
+    ensures second { result.2 ≡ ceiling_noise_2 c.now res }
+{
+    let mut e = copy_ceiling(c);
+    let mut s1 = MoverSound::Quiet;
+    let mut s2 = MoverSound::Quiet;
+    let arrived = match res {
+        MoveResult::PastDest => true,
+        _ => false,
+    };
+    let crushed = match res {
+        MoveResult::Crushed => true,
+        _ => false,
+    };
+    if c.direction == 1 {
+        if eighth && c.kind != CEIL_SILENT_CRUSH_RAISE {
+            s1 = MoverSound::Stnmov;
+        }
+        if arrived {
             if c.kind == CEIL_RAISE_TO_HIGHEST {
-                p_remove_active_ceiling(w, n);
+                if unlisted {
+                    e.removed = true;
+                }
             } else if c.kind == CEIL_SILENT_CRUSH_RAISE {
-                start_sound(w, SoundOrigin::Sector(sec), sounds::SFX_PSTOP);
-                ceiling_mut(w, n).direction = -1;
+                s2 = MoverSound::Pstop;
+                e.direction = -1;
             } else if c.kind == CEIL_FAST_CRUSH_RAISE || c.kind == CEIL_CRUSH_RAISE {
-                ceiling_mut(w, n).direction = -1;
+                e.direction = -1;
             }
         }
     } else if c.direction == -1 {
-        let res = t_move_plane(w, sec, c.speed, c.bottomheight, c.crush, true, -1);
-        if (w.leveltime & 7) == 0 && c.kind != CEIL_SILENT_CRUSH_RAISE {
-            start_sound(w, SoundOrigin::Sector(sec), sounds::SFX_STNMOV);
+        if eighth && c.kind != CEIL_SILENT_CRUSH_RAISE {
+            s1 = MoverSound::Stnmov;
         }
-        if res == MoveResult::PastDest {
+        if arrived {
             if c.kind == CEIL_SILENT_CRUSH_RAISE {
-                start_sound(w, SoundOrigin::Sector(sec), sounds::SFX_PSTOP);
-                let cm = ceiling_mut(w, n);
-                cm.speed = CEILSPEED;
-                cm.direction = 1;
+                s2 = MoverSound::Pstop;
+                e.speed = CEILSPEED;
+                e.direction = 1;
             } else if c.kind == CEIL_CRUSH_RAISE {
-                let cm = ceiling_mut(w, n);
-                cm.speed = CEILSPEED;
-                cm.direction = 1;
+                e.speed = CEILSPEED;
+                e.direction = 1;
             } else if c.kind == CEIL_FAST_CRUSH_RAISE {
-                ceiling_mut(w, n).direction = 1;
+                e.direction = 1;
             } else if c.kind == CEIL_LOWER_AND_CRUSH || c.kind == CEIL_LOWER_TO_FLOOR {
-                p_remove_active_ceiling(w, n);
+                if unlisted {
+                    e.removed = true;
+                }
             }
-        } else if res == MoveResult::Crushed {
+        } else if crushed {
             if c.kind == CEIL_SILENT_CRUSH_RAISE || c.kind == CEIL_CRUSH_RAISE || c.kind == CEIL_LOWER_AND_CRUSH {
-                ceiling_mut(w, n).speed = CEILSPEED / 8;
+                e.speed = CEILSPEED / 8;
             }
         }
     }
+    (e, s1, s2)
+}
+
+/// Ceiling `n`'s turn without its sounds (spec 08 §7.2): its effect on the ceiling and the heights
+/// of its sector is the model's, with the squeeze check's answer (returned third) and the answer
+/// of the search of the list when the ceiling ends (returned fifth) as the oracles. Returns the two
+/// sounds and the sector.
+pub fn ceiling_turn(w: &mut World, n: u32) -> (MoverSound, MoverSound, bool, u32, bool)
+    ensures ceiling {
+        (c : types.world-Ceiling) → get_elem? w.old.ceilings n ≡ Some c → n < length w.new.ceilings
+          → get_elem? w.new.ceilings n ≡ Some (ceiling_next c (sector_heights w.old c.sector) result.2 result.4)
+    }
+    ensures planes {
+        (c : types.world-Ceiling) → get_elem? w.old.ceilings n ≡ Some c
+          → sector_heights w.new c.sector ≡ ceiling_heights c (sector_heights w.old c.sector) result.2
+    }
+    ensures sounds {
+        (c : types.world-Ceiling) → get_elem? w.old.ceilings n ≡ Some c
+          → result.0 ≡ ceiling_sound_1 c (every_8th w.old.leveltime)
+          × result.1 ≡ ceiling_sound_2 c (sector_heights w.old c.sector) result.2
+          × result.3 ≡ c.sector
+    }
+    ensures detached {
+        (c : types.world-Ceiling) → get_elem? w.old.ceilings n ≡ Some c → c.removed ≡ false
+          → (ceiling_next c (sector_heights w.old c.sector) result.2 result.4).removed ≡ true
+          → (sector_at w.new c.sector).specialdata ≡ types.world-NONE
+    }
+    ensures missing { get_elem? w.old.ceilings n ≡ None → w.new ≡ w.old × result.1 ≡ types.Quiet }
+{
+    let i = n as usize;
+    if i >= w.ceilings.len() {
+        return (MoverSound::Quiet, MoverSound::Quiet, false, NONE, false);
+    }
+    let c = copy_ceiling(&w.ceilings[i]);
+    let sec = c.sector;
+    if c.removed || c.paused {
+        return (MoverSound::Quiet, MoverSound::Quiet, false, sec, false);
+    }
+    let eighth = eighth_tic(w.leveltime);
+    let (res, stuck) = if c.direction == 1 {
+        move_plane(w, sec, c.speed, c.topheight, 0, true, 1)
+    } else if c.direction == -1 {
+        move_plane(w, sec, c.speed, c.bottomheight, c.crush, true, -1)
+    } else {
+        (MoveResult::Moved, false)
+    };
+    let unlisted = if ceiling_ending(&c, res) { unlist_ceiling(w, n) } else { false };
+    if unlisted {
+        detach_mover(w, sec);
+    }
+    let (e, s1, s2) = ceiling_after(&c, res, eighth, unlisted);
+    if i < w.ceilings.len() {
+        w.ceilings[i] = e;
+    }
+    (s1, s2, stuck, sec, unlisted)
+}
+
+/// A ceiling's turn (spec 08 §7.2): `ceiling_turn`, then its sounds.
+pub fn t_move_ceiling(w: &mut World, n: u32) {
+    let (s1, s2, _, sec, _) = ceiling_turn(w, n);
+    play_mover_sound(w, sec, s1);
+    play_mover_sound(w, sec, s2);
 }
 
 /// Starts ceilings of `kind` in the tagged sectors (spec 08 §7.1, §7.3).
@@ -167,10 +275,11 @@ pub fn p_activate_in_stasis_ceiling(w: &mut World, tag: i32) {
     while i < w.activeceilings.len() {
         let n = w.activeceilings[i];
         if n != NONE {
-            let c = ceiling_mut(w, n);
-            if c.tag == tag && c.direction == 0 {
-                c.direction = c.olddirection;
-                c.paused = false;
+            if let Some(c) = w.ceilings.get_mut(n as usize) {
+                if c.tag == tag && c.direction == 0 {
+                    c.direction = c.olddirection;
+                    c.paused = false;
+                }
             }
         }
         i += 1;
@@ -184,12 +293,13 @@ pub fn ev_ceiling_crush_stop(w: &mut World, tag: i32) -> bool {
     while i < w.activeceilings.len() {
         let n = w.activeceilings[i];
         if n != NONE {
-            let c = ceiling_mut(w, n);
-            if c.tag == tag && c.direction != 0 {
-                c.olddirection = c.direction;
-                c.paused = true;
-                c.direction = 0;
-                rtn = true;
+            if let Some(c) = w.ceilings.get_mut(n as usize) {
+                if c.tag == tag && c.direction != 0 {
+                    c.olddirection = c.direction;
+                    c.paused = true;
+                    c.direction = 0;
+                    rtn = true;
+                }
             }
         }
         i += 1;

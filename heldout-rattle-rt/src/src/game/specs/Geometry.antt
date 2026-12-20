@@ -1,0 +1,208 @@
+-- Sides of lines, crossing fractions, openings and the subsector of a point (spec chapter 05 §0.1,
+-- §1), written from the spec's text. Numbers are integers (ℤ); "wraps at 32 bits" is
+-- `lowest_32_bits` of chapter 02.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from RattleIntegers.Integer use
+    difference, floor_div, leb_ℤ, ltb_ℤ, eqb_ℤ, magnitude, modulo, negsuc, pos, ℤ, ◌*ℤ◌, ◌+ℤ◌, ◌-ℤ◌, ◌/ℤ◌
+from native.Bool use eqb, leb, ltb
+from std.Bool use Bool, beq, cond, false, true, ◌&&◌, ◌||◌, not
+from native.List use get_elem?, get_or, length
+from Rattle.game.types use world-Node
+from std.List use List
+from std.Option use Option, none, some
+from Rattle.fixed.specs use division_fatal, fixed_product, fixed_quotient, is_negative, lowest, lowest_32_bits
+
+-- ---- 05 §0.1 Notation
+
+-- a ⊘ b never fails: where chapter 02 §3 has no result (the lowest number ÷ 0), the result is
+-- "the largest or smallest number ... also when dividing by 0": by the sign rule of 02 §3 step 1
+-- (0 counts as positive), the smallest.
+abbrev pub quotient : ℤ → ℤ → ℤ
+quotient a b = cond (division_fatal a b) lowest (fixed_quotient a b)
+
+-- A difference that wraps at 32 bits.
+abbrev pub minus : ℤ → ℤ → ℤ
+minus a b = lowest_32_bits (a -ℤ b)
+
+-- A sum that wraps at 32 bits.
+abbrev pub plus : ℤ → ℤ → ℤ
+plus a b = lowest_32_bits (a +ℤ b)
+
+-- Whole units of a raw number: ⌊raw / 65536⌋.
+abbrev pub whole : ℤ → ℤ
+whole a = floor_div a 65536
+
+-- ⌊a / 256⌋.
+abbrev pub div256 : ℤ → ℤ
+div256 a = floor_div a 256
+
+-- ---- 05 §1.1 Side of a line. Sides are given as "is it the back?".
+
+-- A line given by its first point (lx, ly) and its lengths (ldx, ldy) is vertical if its x
+-- length is 0, otherwise horizontal if its y length is 0.
+abbrev pub is_vertical : ℤ → ℤ → Bool
+is_vertical ldx ldy = eqb_ℤ ldx (pos 0)
+
+abbrev pub is_horizontal : ℤ → ℤ → Bool
+is_horizontal ldx ldy = not (eqb_ℤ ldx (pos 0)) && eqb_ℤ ldy (pos 0)
+
+-- The table of §1.1, for vertical and horizontal lines (both lengths 0: vertical with y
+-- length 0, which gives front in both rows).
+abbrev pub table_back : (x y lx ly ldx ldy : ℤ) → Bool
+table_back x y lx ly ldx ldy =
+    cond (is_vertical ldx ldy)
+      (cond (leb_ℤ x lx) (ltb_ℤ (pos 0) ldy) (ltb_ℤ ldy (pos 0)))
+      (cond (leb_ℤ y ly) (ltb_ℤ ldx (pos 0)) (ltb_ℤ (pos 0) ldx))
+
+-- Diagonal lines: product A = (y length in whole units) ⊗ (x offset), product B = (y offset) ⊗
+-- (x length in whole units); front if B is less than A, otherwise back.
+abbrev pub products_back : (dx dy ldx ldy : ℤ) → Bool
+products_back dx dy ldx ldy =
+    not (ltb_ℤ (fixed_product dy (whole ldx)) (fixed_product (whole ldy) dx))
+
+abbrev pub line_back : (x y lx ly ldx ldy : ℤ) → Bool
+line_back x y lx ly ldx ldy =
+    cond (is_vertical ldx ldy || is_horizontal ldx ldy)
+      (table_back x y lx ly ldx ldy)
+      (products_back (minus x lx) (minus y ly) ldx ldy)
+
+-- ---- 05 §1.2 Side of a trace
+
+-- How many of four numbers are negative.
+abbrev pub negatives : (a b c d : ℤ) → ℕ
+negatives a b c d =
+    cond (is_negative a) 1 0 + cond (is_negative b) 1 0 + cond (is_negative c) 1 0
+      + cond (is_negative d) 1 0
+
+-- Step 1: the count is odd.
+abbrev pub odd_negatives : (dx dy ldx ldy : ℤ) → Bool
+odd_negatives dx dy ldx ldy = eqb (negatives ldx ldy dx dy % 2) 1
+
+-- Step 1's side: back if exactly one of y length and x offset is negative.
+abbrev pub sign_back : (dx ldy : ℤ) → Bool
+sign_back dx ldy = not (eqb_ℤ (cond (is_negative ldy) (pos 1) (pos 0)) (cond (is_negative dx) (pos 1) (pos 0)))
+
+-- Step 2: A = ⌊y length / 256⌋ ⊗ ⌊x offset / 256⌋, B = ⌊y offset / 256⌋ ⊗ ⌊x length / 256⌋.
+abbrev pub fine_products_back : (dx dy ldx ldy : ℤ) → Bool
+fine_products_back dx dy ldx ldy =
+    not (ltb_ℤ (fixed_product (div256 dy) (div256 ldx)) (fixed_product (div256 ldy) (div256 dx)))
+
+abbrev pub divline_back : (x y lx ly ldx ldy : ℤ) → Bool
+divline_back x y lx ly ldx ldy =
+    cond (is_vertical ldx ldy || is_horizontal ldx ldy)
+      (table_back x y lx ly ldx ldy)
+      (cond (odd_negatives (minus x lx) (minus y ly) ldx ldy)
+        (sign_back (minus x lx) ldy)
+        (fine_products_back (minus x lx) (minus y ly) ldx ldy))
+
+-- ---- 05 §1.3 Side of a dividing line: §1.2 with the products of §1.1 in step 2.
+
+abbrev pub node_back : (x y lx ly ldx ldy : ℤ) → Bool
+node_back x y lx ly ldx ldy =
+    cond (is_vertical ldx ldy || is_horizontal ldx ldy)
+      (table_back x y lx ly ldx ldy)
+      (cond (odd_negatives (minus x lx) (minus y ly) ldx ldy)
+        (sign_back (minus x lx) ldy)
+        (products_back (minus x lx) (minus y ly) ldx ldy))
+
+-- ---- 05 §1.4 Crossing fraction
+
+-- Trace from (x, y) with lengths p, q; other line from (u, v) with lengths r, s:
+-- (⌊(u − x) / 256⌋ ⊗ s + ⌊(y − v) / 256⌋ ⊗ r) ⊘ (⌊s / 256⌋ ⊗ p − ⌊r / 256⌋ ⊗ q), and 0 if the
+-- divisor is 0.
+abbrev pub crossing_fraction : (x y p q u v r s : ℤ) → ℤ
+crossing_fraction x y p q u v r s =
+    let divisor = minus (fixed_product (div256 s) p) (fixed_product (div256 r) q) in
+    cond (eqb_ℤ divisor (pos 0)) (pos 0)
+      (quotient
+        (plus (fixed_product (div256 (minus u x)) s) (fixed_product (div256 (minus y v)) r))
+        divisor)
+
+-- ---- 05 §3.3 Box on the side of a line
+
+-- The sides of two opposite corners of a box (top, bottom, left, right) as seen from a line, and
+-- −1 if they differ. The line's slope is the one recorded for it (chapter 03 §2.2): 0 horizontal,
+-- 1 vertical, 2 rising, 3 falling. For a rising line the corners are the top left and bottom
+-- right ones, for a falling line the top right and bottom left ones, each by §1.1. For a
+-- horizontal line, a corner is on the back if its y is above the line's y, and the other way
+-- round if the x length is negative; for a vertical line, if its x is below the line's x, and
+-- the other way round if the y length is negative. (Only the top and bottom edge, or the right
+-- and left edge, count.)
+abbrev pub box_side : (top bottom left right slope lx ly ldx ldy : ℤ) → ℤ
+box_side top bottom left right slope lx ly ldx ldy =
+    let first =
+      cond (eqb_ℤ slope (pos 0)) (not (beq (ltb_ℤ ly top) (ltb_ℤ ldx (pos 0))))
+        (cond (eqb_ℤ slope (pos 1)) (not (beq (ltb_ℤ right lx) (ltb_ℤ ldy (pos 0))))
+          (cond (eqb_ℤ slope (pos 2)) (line_back left top lx ly ldx ldy) (line_back right top lx ly ldx ldy))) in
+    let second =
+      cond (eqb_ℤ slope (pos 0)) (not (beq (ltb_ℤ ly bottom) (ltb_ℤ ldx (pos 0))))
+        (cond (eqb_ℤ slope (pos 1)) (not (beq (ltb_ℤ left lx) (ltb_ℤ ldy (pos 0))))
+          (cond (eqb_ℤ slope (pos 2)) (line_back right bottom lx ly ldx ldy) (line_back left bottom lx ly ldx ldy))) in
+    cond (beq first second) (cond first (pos 1) (pos 0)) (negsuc 0)
+
+-- ---- 05 §1.5 Opening of a line
+
+-- A line has a back side if its second side number isn't −1. (The code also takes a line
+-- without a back sector for one without a back side; map loading gives every line with a back
+-- side its back sector, chapter 03.)
+abbrev pub has_back_side : ℤ → ℕ → ℕ → Bool
+has_back_side second_side backsector no_sector = not (eqb_ℤ second_side (negsuc 0)) && not (eqb backsector no_sector)
+
+-- The upper edge is the lower of the two ceilings.
+abbrev pub upper_edge : (front_ceiling back_ceiling : ℤ) → ℤ
+upper_edge fc bc = cond (ltb_ℤ fc bc) fc bc
+
+-- The lower edge is the higher of the two floors.
+abbrev pub lower_edge : (front_floor back_floor : ℤ) → ℤ
+lower_edge ff bf = cond (ltb_ℤ bf ff) ff bf
+
+-- The lower floor is the lower of the two floors.
+abbrev pub lower_floor : (front_floor back_floor : ℤ) → ℤ
+lower_floor ff bf = cond (ltb_ℤ bf ff) bf ff
+
+-- The opening height is upper edge minus lower edge, wrapping.
+abbrev pub opening_height : (front_floor front_ceiling back_floor back_ceiling : ℤ) → ℤ
+opening_height ff fc bf bc = minus (upper_edge fc bc) (lower_edge ff bf)
+
+-- Sector number `i`, where the number `bogus` stands for the made-up back sector of chapter 03
+-- §2.5.
+abbrev pub sector_numbered : {A : Type 0} → List A → A → (bogus i : ℕ) → Option A
+sector_numbered sectors made_up bogus i = cond (eqb i bogus) (some made_up) (get_elem? sectors i)
+
+-- ---- 05 §1.3 and 03 §2.7 Subsector of a point
+
+-- A part number with its highest bit (32768) set is a subsector; the remaining bits are its
+-- number.
+abbrev pub is_subsector : ℕ → Bool
+is_subsector n = eqb (n / 32768 % 2) 1
+
+abbrev pub subsector_number : ℕ → ℕ
+subsector_number n = n - 32768
+
+-- The part of split `n` that the point lies in: the right part (first child) if it is in front
+-- of the dividing line by the test of §1.3, the left part otherwise. None if there is no split
+-- `n`.
+abbrev pub next_part : List world-Node → ℤ → ℤ → ℕ → Option ℕ
+next_part nodes x y n = next_of x y (get_elem? nodes n)
+  where
+    next_of : ℤ → ℤ → Option world-Node → Option ℕ
+    next_of x y none = none
+    next_of x y (some node) =
+      some (get_or node.children (cond (node_back x y node.x node.y node.dx node.dy) 1 0) 0)
+
+abbrev pub then_walk : Option ℕ → (ℕ → Option ℕ) → Option ℕ
+then_walk none _ = none
+then_walk (some n) go = go n
+
+-- Walking down the tree from part `n` for at most `steps` steps: the subsector where the walk
+-- ends, or None if it doesn't end within those steps (or meets a split that doesn't exist).
+abbrev pub bsp_walk : (steps : ℕ) → List world-Node → ℤ → ℤ → ℕ → Option ℕ
+bsp_walk zero nodes x y n = none
+bsp_walk (suc steps) nodes x y n =
+    cond (is_subsector n) (some (subsector_number n)) (then_walk (next_part nodes x y n) (bsp_walk steps nodes x y))
+
+-- The tree starts at the last split; a map without splits has only subsector 0.
+abbrev pub point_subsector : (steps : ℕ) → List world-Node → ℤ → ℤ → Option ℕ
+point_subsector steps nodes x y =
+    cond (eqb (length nodes) 0) (some 0) (bsp_walk steps nodes x y (length nodes - 1))

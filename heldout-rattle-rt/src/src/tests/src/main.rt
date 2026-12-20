@@ -214,14 +214,14 @@ fn main() {
     println!("truncated rejected: {}", sound::mus::parse_mus(&mus[0..30]).is_err());
     // Level music.
     println!("level music: E1M1 {} E3M9 {} E4M1 {} E4M9 {} MAP01 {} MAP32 {} MAP33 {} MAP35 {}",
-        info::sounds::MUSIC_NAMES[sound::music::level_music(false, 1, 1)],
-        info::sounds::MUSIC_NAMES[sound::music::level_music(false, 3, 9)],
-        info::sounds::MUSIC_NAMES[sound::music::level_music(false, 4, 1)],
-        info::sounds::MUSIC_NAMES[sound::music::level_music(false, 4, 9)],
-        info::sounds::MUSIC_NAMES[sound::music::level_music(true, 1, 1)],
-        info::sounds::MUSIC_NAMES[sound::music::level_music(true, 1, 32)],
-        info::sounds::MUSIC_NAMES[sound::music::level_music(true, 1, 33)],
-        info::sounds::MUSIC_NAMES[sound::music::level_music(true, 1, 35)]);
+        info::sounds::MUSIC_NAMES[sound::music::level_music(false, 1, 1).unwrap_or(0)],
+        info::sounds::MUSIC_NAMES[sound::music::level_music(false, 3, 9).unwrap_or(0)],
+        info::sounds::MUSIC_NAMES[sound::music::level_music(false, 4, 1).unwrap_or(0)],
+        info::sounds::MUSIC_NAMES[sound::music::level_music(false, 4, 9).unwrap_or(0)],
+        info::sounds::MUSIC_NAMES[sound::music::level_music(true, 1, 1).unwrap_or(0)],
+        info::sounds::MUSIC_NAMES[sound::music::level_music(true, 1, 32).unwrap_or(0)],
+        info::sounds::MUSIC_NAMES[sound::music::level_music(true, 1, 33).unwrap_or(0)],
+        info::sounds::MUSIC_NAMES[sound::music::level_music(true, 1, 35).unwrap_or(0)]);
     // Same music again: nothing happens; pause and resume.
     w.snd.change_music(info::sounds::MUS_RUNNIN, true);
     w.snd.change_music(info::sounds::MUS_RUNNIN, false);
@@ -434,6 +434,24 @@ fn rule_checks(wad: &Wad) {
     evs.clear();
     conv.convert(&sound::MusEvent { kind: 1, channel: 3, a: 60, b: 255, delay: 0 }, &mut evs);
     check(&mut fails, "§7.2/7.3 last note volume carries over to the next track (MIDI channel 0)", evs.len() == 2 && evs[1].data2 == 33);
+
+    // Fatal errors are recorded in w.fatal (first one kept) instead of stopping.
+    let mut w = rule_world(wad, &spots);
+    let r = w.display_rng.index;
+    snd::start_sound(&mut w, SoundOrigin::None, 0);
+    check(&mut fails, "fatal: bad sfx number recorded, no draw, no channel",
+        w.fatal == Some(String::from("Bad sfx number")) && draws(&w, r) == 0 && w.snd.busy_channels() == 0);
+    snd::change_music(&mut w, info::sounds::NUMMUSIC, true);
+    check(&mut fails, "fatal: first one kept", w.fatal == Some(String::from("Bad sfx number")) && w.snd.fatal.is_none());
+    let mut w = rule_world(wad, &spots);
+    w.gamemode = game::world::GameMode::Retail;
+    w.gameepisode = 4;
+    w.gamemap = 10;
+    snd::level_start(&mut w);
+    check(&mut fails, "fatal: bad level music", w.fatal == Some(String::from("Bad music number")));
+    let mut w = rule_world(wad, &spots);
+    snd::set_sfx_volume(&mut w, 16);
+    check(&mut fails, "fatal: sfx volume 16", w.fatal == Some(String::from("Attempt to set sfx volume")));
 
     println!("rule checks: {} failed", fails);
 }

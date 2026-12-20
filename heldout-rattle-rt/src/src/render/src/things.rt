@@ -4,7 +4,8 @@ use crate::bsp::point_on_side;
 use crate::draw::draw_masked_column;
 use crate::segs::{SIL_BOTTOM, SIL_TOP};
 use crate::{Clip, Renderer, VisSprite, MAXVISSPRITES};
-use fixed::{fixed_div, fixed_mul, FRACUNIT};
+use fixed::{fixed_mul, FRACUNIT};
+use game::maputl::fdiv;
 use game::wad::{rd_i16, rd_i32, uidx};
 use game::world::{World, MF_SHADOW, MF_TRANSLATION, MF_TRANSSHIFT, NONE, PW_INVISIBILITY};
 
@@ -81,7 +82,7 @@ impl Renderer {
         if tz < MINZ {
             return Ok(());
         }
-        let xscale = fixed_div(self.view.projection, tz);
+        let xscale = fdiv(self.view.projection, tz);
         let gxt2 = fixed_mul(tr_x, self.viewsin).wrapping_neg();
         let gyt2 = fixed_mul(tr_y, self.viewcos);
         let mut tx = gyt2.wrapping_add(gxt2).wrapping_neg();
@@ -112,7 +113,7 @@ impl Renderer {
             return Ok(());
         }
         let ds = crate::draw::dshift(&self.view);
-        let iscale = fixed_div(FRACUNIT, xscale);
+        let iscale = fdiv(FRACUNIT, xscale);
         let mut vis = VisSprite {
             x1: if x1 < 0 { 0 } else { x1 },
             x2: if x2 >= vw { vw.wrapping_sub(1) } else { x2 },
@@ -205,15 +206,13 @@ impl Renderer {
             Some(s) => *s,
             None => return Ok(()),
         };
-        let mut x = spr.x1;
-        while x <= spr.x2 {
+        for x in spr.x1..=spr.x2 {
             if let Some(c) = self.clipbot.get_mut(uidx(x)) {
                 *c = -2;
             }
             if let Some(c) = self.cliptop.get_mut(uidx(x)) {
                 *c = -2;
             }
-            x = x.wrapping_add(1);
         }
         let mut d = self.drawsegs.len();
         while d > 0 {
@@ -242,8 +241,7 @@ impl Renderer {
             if spr.gzt <= ds.tsilheight {
                 silhouette &= !SIL_TOP;
             }
-            let mut x = r1;
-            while x <= r2 {
+            for x in r1..=r2 {
                 let xi = uidx(x);
                 if silhouette & SIL_BOTTOM != 0 {
                     let cur = match self.clipbot.get(xi) {
@@ -269,12 +267,10 @@ impl Renderer {
                         }
                     }
                 }
-                x += 1;
             }
         }
         let vh = self.view.viewheight;
-        let mut x = spr.x1;
-        while x <= spr.x2 {
+        for x in spr.x1..=spr.x2 {
             if let Some(c) = self.clipbot.get_mut(uidx(x)) {
                 if *c == -2 {
                     *c = crate::segs::wrap16(vh);
@@ -285,7 +281,6 @@ impl Renderer {
                     *c = -1;
                 }
             }
-            x += 1;
         }
         self.draw_vis_sprite(screen, &spr, true)
     }
@@ -321,8 +316,7 @@ impl Renderer {
         let width = rd_i16(ld, 0);
         let vh = self.view.viewheight;
         let mut frac = vis.startfrac;
-        let mut x = vis.x1;
-        while x <= vis.x2 {
+        for x in vis.x1..=vis.x2 {
             let texturecolumn = frac >> 16;
             if texturecolumn < 0 || texturecolumn >= width {
                 return Err(String::from("R_DrawSpriteRange: bad texturecolumn"));
@@ -360,7 +354,6 @@ impl Renderer {
                 translation,
             )?;
             frac = frac.wrapping_add(vis.xiscale);
-            x = x.wrapping_add(1);
         }
         Ok(())
     }

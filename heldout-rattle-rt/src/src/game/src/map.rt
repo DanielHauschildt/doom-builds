@@ -8,7 +8,11 @@ use info::things::{MT_BARON, MT_BLOOD, MT_CYBERDEMON, MT_HELL_KNIGHT, MT_PLAYER,
 // Position check (spec 05 §3).
 
 /// Touching another object (spec 05 §3.2).
-fn pit_check_thing(w: &mut World, thing: u32) -> bool {
+pub fn pit_check_thing(w: &mut World, thing: u32, depth: u32) -> bool {
+    if depth == 0 {
+        return true;
+    }
+    let depth = depth - 1;
     let (tflags, tx, ty, tr, tz, th, tkind) = {
         let m = w.mo(thing);
         (m.flags, m.x, m.y, m.radius, m.z, m.height, m.kind)
@@ -30,8 +34,8 @@ fn pit_check_thing(w: &mut World, thing: u32) -> bool {
     }
     if mflags & MF_SKULLFLY != 0 {
         let r = w.p_random();
-        let dmg = (r.wrapping_rem(8) + 1).wrapping_mul(w.mobjinfo(mkind).damage);
-        crate::inter::p_damage_mobj(w, thing, me, me, dmg);
+        let dmg = crate::inter::missile_damage_of(r, w.mobjinfo(mkind).damage);
+        crate::inter::p_damage_mobj(w, thing, me, me, dmg, depth);
         // The checked object may have changed (spec 05 §0.2).
         let cur = w.tmthing;
         let spawn = w.mobjinfo(w.mo(cur).kind).spawnstate as usize;
@@ -42,7 +46,7 @@ fn pit_check_thing(w: &mut World, thing: u32) -> bool {
             m.momy = 0;
             m.momz = 0;
         }
-        crate::mobj::p_set_mobj_state(w, cur, spawn);
+        crate::mobj::p_set_mobj_state(w, cur, spawn, depth);
         return false;
     }
     if mflags & MF_MISSILE != 0 {
@@ -67,8 +71,8 @@ fn pit_check_thing(w: &mut World, thing: u32) -> bool {
             return tflags & MF_SOLID == 0;
         }
         let r = w.p_random();
-        let dmg = (r.wrapping_rem(8) + 1).wrapping_mul(w.mobjinfo(mkind).damage);
-        crate::inter::p_damage_mobj(w, thing, me, mtarget, dmg);
+        let dmg = crate::inter::missile_damage_of(r, w.mobjinfo(mkind).damage);
+        crate::inter::p_damage_mobj(w, thing, me, mtarget, dmg, depth);
         return false;
     }
     if tflags & MF_SPECIAL != 0 {
@@ -111,7 +115,7 @@ fn add_spechit(w: &mut World, ld: u32) {
 }
 
 /// Touching a line (spec 05 §3.3).
-fn pit_check_line(w: &mut World, ld: u32) -> bool {
+pub fn pit_check_line(w: &mut World, ld: u32) -> bool {
     let (lb, back, flags, special) = {
         let l = w.line(ld);
         (l.bbox, l.backsector, l.flags, l.special)
@@ -193,45 +197,29 @@ fn block_range(w: &World, extra: i32) -> (i32, i32, i32, i32) {
 }
 
 /// Position check (spec 05 §3). True if the place is free.
-pub fn p_check_position(w: &mut World, mo: u32, x: i32, y: i32) -> bool {
+pub fn p_check_position(w: &mut World, mo: u32, x: i32, y: i32, depth: u32) -> bool {
+    if depth == 0 {
+        return false;
+    }
+    let depth = depth - 1;
     check_setup(w, mo, x, y);
     if w.tmflags & MF_NOCLIP != 0 {
         return true;
     }
     let (xl, xh, yl, yh) = block_range(w, MAXRADIUS);
-    let mut bx = xl;
-    while bx <= xh {
-        let mut by = yl;
-        while by <= yh {
-            if !p_block_things_iterator(w, bx, by, pit_check_thing) {
+    for bx in xl..=xh {
+        for by in yl..=yh {
+            if !p_block_things_iterator(w, bx, by, ThingFn::CheckThing, depth) {
                 return false;
             }
-            by = by.wrapping_add(1);
-            if by == i32::MIN {
-                break;
-            }
-        }
-        bx = bx.wrapping_add(1);
-        if bx == i32::MIN {
-            break;
         }
     }
     let (xl, xh, yl, yh) = block_range(w, 0);
-    let mut bx = xl;
-    while bx <= xh {
-        let mut by = yl;
-        while by <= yh {
-            if !p_block_lines_iterator(w, bx, by, pit_check_line) {
+    for bx in xl..=xh {
+        for by in yl..=yh {
+            if !p_block_lines_iterator(w, bx, by, LineFn::CheckLine) {
                 return false;
             }
-            by = by.wrapping_add(1);
-            if by == i32::MIN {
-                break;
-            }
-        }
-        bx = bx.wrapping_add(1);
-        if bx == i32::MIN {
-            break;
         }
     }
     true
@@ -241,9 +229,13 @@ pub fn p_check_position(w: &mut World, mo: u32, x: i32, y: i32) -> bool {
 // Moving (spec 05 §4).
 
 /// Attempts to move an object (spec 05 §4). True if it moved.
-pub fn p_try_move(w: &mut World, mo: u32, x: i32, y: i32) -> bool {
+pub fn p_try_move(w: &mut World, mo: u32, x: i32, y: i32, depth: u32) -> bool {
+    if depth == 0 {
+        return false;
+    }
+    let depth = depth - 1;
     w.floatok = false;
-    if !p_check_position(w, mo, x, y) {
+    if !p_check_position(w, mo, x, y, depth) {
         return false;
     }
     let (flags, height, z) = {
@@ -281,7 +273,10 @@ pub fn p_try_move(w: &mut World, mo: u32, x: i32, y: i32) -> bool {
     p_set_thing_position(w, mo);
     let flags = w.mo(mo).flags;
     if flags & (MF_TELEPORT | MF_NOCLIP) == 0 {
-        while w.numspechit > 0 {
+        for _step in 0..usize::MAX {
+            if w.numspechit <= 0 {
+                break;
+            }
             w.numspechit -= 1;
             let ld = match w.spechit.get(w.numspechit as usize) {
                 Some(l) => *l,
@@ -295,7 +290,7 @@ pub fn p_try_move(w: &mut World, mo: u32, x: i32, y: i32) -> bool {
             let oldside = p_point_on_line_side(w, oldx, oldy, ld);
             if side != oldside {
                 if w.line(ld).special != 0 {
-                    crate::spec::p_cross_special_line(w, ld, oldside, mo);
+                    crate::spec::p_cross_special_line(w, ld, oldside, mo, depth);
                 }
             }
         }
@@ -307,7 +302,11 @@ pub fn p_try_move(w: &mut World, mo: u32, x: i32, y: i32) -> bool {
 // ---------------------------------------------------------------------------------------------
 // Teleport placement (spec 05 §5).
 
-fn pit_stomp_thing(w: &mut World, thing: u32) -> bool {
+pub fn pit_stomp_thing(w: &mut World, thing: u32, depth: u32) -> bool {
+    if depth == 0 {
+        return true;
+    }
+    let depth = depth - 1;
     let (flags, x, y, r) = {
         let m = w.mo(thing);
         (m.flags, m.x, m.y, m.radius)
@@ -330,29 +329,23 @@ fn pit_stomp_thing(w: &mut World, thing: u32) -> bool {
     if mplayer < 0 && w.gamemap != 30 {
         return false;
     }
-    crate::inter::p_damage_mobj(w, thing, me, me, 10000);
+    crate::inter::p_damage_mobj(w, thing, me, me, 10000, depth);
     true
 }
 
 /// Teleport placement (spec 05 §5). True if the object was placed.
-pub fn p_teleport_move(w: &mut World, mo: u32, x: i32, y: i32) -> bool {
+pub fn p_teleport_move(w: &mut World, mo: u32, x: i32, y: i32, depth: u32) -> bool {
+    if depth == 0 {
+        return false;
+    }
+    let depth = depth - 1;
     check_setup(w, mo, x, y);
     let (xl, xh, yl, yh) = block_range(w, MAXRADIUS);
-    let mut bx = xl;
-    while bx <= xh {
-        let mut by = yl;
-        while by <= yh {
-            if !p_block_things_iterator(w, bx, by, pit_stomp_thing) {
+    for bx in xl..=xh {
+        for by in yl..=yh {
+            if !p_block_things_iterator(w, bx, by, ThingFn::StompThing, depth) {
                 return false;
             }
-            by = by.wrapping_add(1);
-            if by == i32::MIN {
-                break;
-            }
-        }
-        bx = bx.wrapping_add(1);
-        if bx == i32::MIN {
-            break;
         }
     }
     p_unset_thing_position(w, mo);
@@ -375,10 +368,7 @@ pub fn p_teleport_move(w: &mut World, mo: u32, x: i32, y: i32) -> bool {
 fn slide_trace(w: &mut World, x1: i32, y1: i32, x2: i32, y2: i32) {
     let list = p_path_traverse(w, x1, y1, x2, y2, false);
     let mo = w.slidemo;
-    let mut i: usize = 0;
-    while i < list.len() {
-        let ic = list[i];
-        i += 1;
+    for &ic in &list {
         if !ic.isaline {
             continue;
         }
@@ -455,21 +445,16 @@ fn stairstep(w: &mut World, mo: u32) {
         let m = w.mo(mo);
         (m.x, m.y, m.momx, m.momy)
     };
-    if !p_try_move(w, mo, x, y.wrapping_add(my)) {
-        p_try_move(w, mo, x.wrapping_add(mx), y);
+    if !p_try_move(w, mo, x, y.wrapping_add(my), MAXDEPTH) {
+        p_try_move(w, mo, x.wrapping_add(mx), y, MAXDEPTH);
     }
 }
 
 /// A player slides along a wall (spec 05 §6).
 pub fn p_slide_move(w: &mut World, mo: u32) {
     w.slidemo = mo;
-    let mut hitcount: i32 = 0;
-    loop {
-        hitcount = hitcount.wrapping_add(1);
-        if hitcount == 3 {
-            stairstep(w, mo);
-            return;
-        }
+    // Two tries; the third ends in a stairstep (spec 05 §6).
+    for _hitcount in 0..2u8 {
         let (x, y, r, mx, my) = {
             let m = w.mo(mo);
             (m.x, m.y, m.radius, m.momx, m.momy)
@@ -492,7 +477,7 @@ pub fn p_slide_move(w: &mut World, mo: u32) {
             };
             let newx = fixed_mul(mx, w.bestslidefrac);
             let newy = fixed_mul(my, w.bestslidefrac);
-            if !p_try_move(w, mo, x.wrapping_add(newx), y.wrapping_add(newy)) {
+            if !p_try_move(w, mo, x.wrapping_add(newx), y.wrapping_add(newy), MAXDEPTH) {
                 stairstep(w, mo);
                 return;
             }
@@ -523,10 +508,11 @@ pub fn p_slide_move(w: &mut World, mo: u32) {
             let m = w.mo(mo);
             (m.x, m.y)
         };
-        if p_try_move(w, mo, x.wrapping_add(tx), y.wrapping_add(ty)) {
+        if p_try_move(w, mo, x.wrapping_add(tx), y.wrapping_add(ty), MAXDEPTH) {
             return;
         }
     }
+    stairstep(w, mo);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -577,10 +563,7 @@ pub fn p_aim_line_attack(w: &mut World, t1: u32, angle: u32, distance: i32) -> i
     w.attackrange = distance;
     w.linetarget = NONE;
     let list = p_path_traverse(w, x, y, x2, y2, true);
-    let mut i: usize = 0;
-    while i < list.len() {
-        let ic = list[i];
-        i += 1;
+    for &ic in &list {
         if ic.isaline {
             let li = ic.d;
             if w.line(li).flags & ML_TWOSIDED == 0 {
@@ -650,7 +633,11 @@ fn hit_point(w: &World, frac: i32, back: i32) -> (i32, i32, i32) {
 }
 
 /// A shot (spec 05 §9).
-pub fn p_line_attack(w: &mut World, t1: u32, angle: u32, distance: i32, slope: i32, damage: i32) {
+pub fn p_line_attack(w: &mut World, t1: u32, angle: u32, distance: i32, slope: i32, damage: i32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     let (x, y, z, h) = shooter_pos(w, t1);
     let (x2, y2) = trace_end(x, y, angle, distance);
     w.shootthing = t1;
@@ -659,10 +646,7 @@ pub fn p_line_attack(w: &mut World, t1: u32, angle: u32, distance: i32, slope: i
     w.attackrange = distance;
     w.aimslope = slope;
     let list = p_path_traverse(w, x, y, x2, y2, true);
-    let mut i: usize = 0;
-    while i < list.len() {
-        let ic = list[i];
-        i += 1;
+    for &ic in &list {
         if ic.isaline {
             let li = ic.d;
             if w.line(li).special != 0 {
@@ -710,7 +694,7 @@ pub fn p_line_attack(w: &mut World, t1: u32, angle: u32, distance: i32, slope: i
                     return;
                 }
             }
-            crate::mobj::p_spawn_puff(w, hx, hy, hz);
+            crate::mobj::p_spawn_puff(w, hx, hy, hz, depth);
             return;
         }
         let th = ic.d;
@@ -730,14 +714,14 @@ pub fn p_line_attack(w: &mut World, t1: u32, angle: u32, distance: i32, slope: i
         }
         let (hx, hy, hz) = hit_point(w, ic.frac, 10 * FRACUNIT);
         if w.mo(th).flags & MF_NOBLOOD != 0 {
-            crate::mobj::p_spawn_puff(w, hx, hy, hz);
+            crate::mobj::p_spawn_puff(w, hx, hy, hz, depth);
         } else {
             let d = w.la_damage;
-            crate::mobj::p_spawn_blood(w, hx, hy, hz, d);
+            crate::mobj::p_spawn_blood(w, hx, hy, hz, d, depth);
         }
         if w.la_damage != 0 {
             let (st, d) = (w.shootthing, w.la_damage);
-            crate::inter::p_damage_mobj(w, th, st, st, d);
+            crate::inter::p_damage_mobj(w, th, st, st, d, depth);
         }
         return;
     }
@@ -759,10 +743,7 @@ pub fn p_use_lines(w: &mut World, player: usize) {
     };
     let (x2, y2) = trace_end(x, y, angle, USERANGE);
     let list = p_path_traverse(w, x, y, x2, y2, false);
-    let mut i: usize = 0;
-    while i < list.len() {
-        let ic = list[i];
-        i += 1;
+    for &ic in &list {
         if !ic.isaline {
             continue;
         }
@@ -790,7 +771,11 @@ pub fn p_use_lines(w: &mut World, player: usize) {
 // ---------------------------------------------------------------------------------------------
 // Blasts (spec 05 §11).
 
-fn pit_radius_attack(w: &mut World, thing: u32) -> bool {
+pub fn pit_radius_attack(w: &mut World, thing: u32, depth: u32) -> bool {
+    if depth == 0 {
+        return true;
+    }
+    let depth = depth - 1;
     let (flags, kind, x, y, r) = {
         let m = w.mo(thing);
         (m.flags, m.kind, m.x, m.y, m.radius)
@@ -818,13 +803,17 @@ fn pit_radius_attack(w: &mut World, thing: u32) -> bool {
     }
     if crate::sight::p_check_sight(w, thing, spot) {
         let (src, dmg) = (w.bombsource, w.bombdamage.wrapping_sub(dist));
-        crate::inter::p_damage_mobj(w, thing, spot, src, dmg);
+        crate::inter::p_damage_mobj(w, thing, spot, src, dmg, depth);
     }
     true
 }
 
 /// A blast (spec 05 §11).
-pub fn p_radius_attack(w: &mut World, spot: u32, source: u32, damage: i32) {
+pub fn p_radius_attack(w: &mut World, spot: u32, source: u32, damage: i32, depth: u32) {
+    if depth == 0 {
+        return;
+    }
+    let depth = depth - 1;
     let dist = damage.wrapping_shl(16);
     let (x, y) = {
         let m = w.mo(spot);
@@ -837,19 +826,9 @@ pub fn p_radius_attack(w: &mut World, spot: u32, source: u32, damage: i32) {
     w.bombspot = spot;
     w.bombsource = source;
     w.bombdamage = damage;
-    let mut by = yl;
-    while by <= yh {
-        let mut bx = xl;
-        while bx <= xh {
-            p_block_things_iterator(w, bx, by, pit_radius_attack);
-            bx = bx.wrapping_add(1);
-            if bx == i32::MIN {
-                break;
-            }
-        }
-        by = by.wrapping_add(1);
-        if by == i32::MIN {
-            break;
+    for by in yl..=yh {
+        for bx in xl..=xh {
+            p_block_things_iterator(w, bx, by, ThingFn::RadiusAttack, depth);
         }
     }
 }
@@ -858,13 +837,17 @@ pub fn p_radius_attack(w: &mut World, spot: u32, source: u32, damage: i32) {
 // Floors and ceilings that move (spec 05 §12).
 
 /// Adjusts an object's heights; true if it fits.
-fn p_thing_height_clip(w: &mut World, thing: u32) -> bool {
+fn p_thing_height_clip(w: &mut World, thing: u32, depth: u32) -> bool {
+    if depth == 0 {
+        return true;
+    }
+    let depth = depth - 1;
     let (x, y, z, fz) = {
         let m = w.mo(thing);
         (m.x, m.y, m.z, m.floorz)
     };
     let onfloor = z == fz;
-    p_check_position(w, thing, x, y);
+    p_check_position(w, thing, x, y, depth);
     let (tf, tc) = (w.tmfloorz, w.tmceilingz);
     let m = w.mo_mut(thing);
     m.floorz = tf;
@@ -877,8 +860,12 @@ fn p_thing_height_clip(w: &mut World, thing: u32) -> bool {
     m.ceilingz.wrapping_sub(m.floorz) >= m.height
 }
 
-fn pit_change_sector(w: &mut World, thing: u32) -> bool {
-    if p_thing_height_clip(w, thing) {
+pub fn pit_change_sector(w: &mut World, thing: u32, depth: u32) -> bool {
+    if depth == 0 {
+        return true;
+    }
+    let depth = depth - 1;
+    if p_thing_height_clip(w, thing, depth) {
         return true;
     }
     let (health, flags) = {
@@ -886,7 +873,7 @@ fn pit_change_sector(w: &mut World, thing: u32) -> bool {
         (m.health, m.flags)
     };
     if health <= 0 {
-        crate::mobj::p_set_mobj_state(w, thing, info::states::S_CRUSHED_REMAINS);
+        crate::mobj::p_set_mobj_state(w, thing, info::states::S_CRUSHED_REMAINS, depth);
         let v12 = w.gameversion == GameVersion::V1_2;
         let m = w.mo_mut(thing);
         if !v12 {
@@ -905,7 +892,7 @@ fn pit_change_sector(w: &mut World, thing: u32) -> bool {
     }
     w.nofit = true;
     if w.crushchange && (w.leveltime & 3) == 0 {
-        crate::inter::p_damage_mobj(w, thing, NONE, NONE, 10);
+        crate::inter::p_damage_mobj(w, thing, NONE, NONE, 10, depth);
         let (x, y, z, h) = {
             let m = w.mo(thing);
             (m.x, m.y, m.z, m.height)
@@ -924,19 +911,9 @@ pub fn p_change_sector(w: &mut World, sector: u32, crunch: bool) -> bool {
     w.nofit = false;
     w.crushchange = crunch;
     let bb = w.sector(sector).blockbox;
-    let mut x = bb[BOXLEFT];
-    while x <= bb[BOXRIGHT] {
-        let mut y = bb[BOXBOTTOM];
-        while y <= bb[BOXTOP] {
-            p_block_things_iterator(w, x, y, pit_change_sector);
-            y = y.wrapping_add(1);
-            if y == i32::MIN {
-                break;
-            }
-        }
-        x = x.wrapping_add(1);
-        if x == i32::MIN {
-            break;
+    for x in bb[BOXLEFT]..=bb[BOXRIGHT] {
+        for y in bb[BOXBOTTOM]..=bb[BOXTOP] {
+            p_block_things_iterator(w, x, y, ThingFn::ChangeSector, MAXDEPTH);
         }
     }
     w.nofit

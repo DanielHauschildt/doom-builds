@@ -96,19 +96,15 @@ pub fn draw_column(v: &View, colormaps: &[u8], screen: &mut [u8], src: ColSrc, p
     let d: i32 = if v.detailshift != 0 { 2 } else { 1 };
     let fracstep = p.iscale;
     let mut frac = p.texturemid.wrapping_add(p.yl.wrapping_sub(v.centery).wrapping_mul(fracstep));
-    let mut y = p.yl;
-    while y <= p.yh {
+    for y in p.yl..=p.yh {
         let i: i64 = if p.translation == 0 { ((frac >> 16) & 127) as i64 } else { (frac >> 16) as i64 };
         let mut c = byte_at(src.data, src.base.wrapping_add(i));
         c = translate(p.translation, c);
         c = cmap(colormaps, p.colormap, c);
-        let mut k: i32 = 0;
-        while k < d {
+        for k in 0..d {
             put(screen, screen_index(v, p.x, y, k), c);
-            k += 1;
         }
         frac = frac.wrapping_add(fracstep);
-        y += 1;
     }
     Ok(())
 }
@@ -131,19 +127,15 @@ pub fn draw_fuzz_column(v: &View, colormaps: &[u8], screen: &mut [u8], fuzzpos: 
         return Err(format!("R_DrawFuzzColumn: {} to {} at {}", yl, yh, x));
     }
     let d: i32 = if v.detailshift != 0 { 2 } else { 1 };
-    let mut y = yl;
-    while y <= yh {
+    for y in yl..=yh {
         let below = if *fuzzpos < 50 { FUZZTABLE[*fuzzpos] } else { true };
         let off: i64 = if below { SCREENWIDTH as i64 } else { -(SCREENWIDTH as i64) };
-        let mut k: i32 = 0;
-        while k < d {
+        for k in 0..d {
             let idx = screen_index(v, x, y, k);
             let c = get(screen, idx.wrapping_add(off));
             put(screen, idx, cmap(colormaps, 6, c));
-            k += 1;
         }
         *fuzzpos = if *fuzzpos >= 49 { 0 } else { *fuzzpos + 1 };
-        y += 1;
     }
     Ok(())
 }
@@ -156,8 +148,7 @@ pub fn draw_span(v: &View, colormaps: &[u8], screen: &mut [u8], flat: &[u8], col
     let mut position: u32 = ((xfrac.wrapping_shl(10).cast_unsigned()) & 0xffff_0000) | ((yfrac >> 6).cast_unsigned() & 0xffff);
     let step: u32 = ((xstep.wrapping_shl(10).cast_unsigned()) & 0xffff_0000) | ((ystep >> 6).cast_unsigned() & 0xffff);
     let d: i32 = if v.detailshift != 0 { 2 } else { 1 };
-    let mut x = x1;
-    while x <= x2 {
+    for x in x1..=x2 {
         let ytemp = (position >> 4) & 0x0fc0;
         let xtemp = position >> 26;
         let spot = (xtemp | ytemp) as usize;
@@ -166,13 +157,10 @@ pub fn draw_span(v: &View, colormaps: &[u8], screen: &mut [u8], flat: &[u8], col
             None => 0,
         };
         let c2 = cmap(colormaps, colormap, c);
-        let mut k: i32 = 0;
-        while k < d {
+        for k in 0..d {
             put(screen, screen_index(v, x, y, k), c2);
-            k += 1;
         }
         position = position.wrapping_add(step);
-        x += 1;
     }
     Ok(())
 }
@@ -198,9 +186,7 @@ pub fn draw_masked_column(
     translation: i32,
 ) -> Result<(), String> {
     let mut pos = colstart;
-    let mut guard: i32 = 0;
-    while guard < 4096 {
-        guard += 1;
+    for _guard in 0..4096 {
         if pos < 0 || pos >= limit {
             break;
         }

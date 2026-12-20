@@ -1,0 +1,81 @@
+from RattleGenerated.Prelude use ThisTarget
+mod GeometrySides ⦃this_target : ThisTarget⦄ where
+
+-- Answers to the goals of the side tests of spec 05 §1.2 and §1.3 (src/maputl.rt): step 1's
+-- count of negatives is the sign of a `^`.
+
+from Rattle.game.crate.needs use
+    maputl-p_point_on_divline_side-returns-then-ldy-lt0-goal,
+    maputl-p_point_on_divline_side-returns-then-ldy-lt0-2-goal,
+    maputl-p_point_on_divline_side-returns-goal,
+    maputl-r_point_on_side-returns-then-dy-lt0-goal,
+    maputl-r_point_on_side-returns-then-dy-lt0-2-goal,
+    maputl-r_point_on_side-returns-goal,
+    maputl-p_point_on_line_side-returns-in-None-goal,
+    maputl-p_point_on_line_side-returns-in-None-2-goal
+from Rattle.game.crate.proofs.Geometry use odd_is_xor, sign_is_xor
+from std.Logic use inl, inr
+from native.List use get_elem?, get_elem?-eq-none, length
+from Prim.Native.Nat use ◌≤◌
+from std.Path use ◌≡◌
+
+pub maputl-p_point_on_divline_side-returns-then-ldy-lt0 {𝓁} : maputl-p_point_on_divline_side-returns-then-ldy-lt0-goal {𝓁}
+maputl-p_point_on_divline_side-returns-then-ldy-lt0 known =
+    let r = known.ranges in
+    grind (odd_is_xor known.wrapping_sub-dx.result known.wrapping_sub-dy.result known.args.ldx known.args.ldy
+        known.wrapping_sub-dx.range known.wrapping_sub-dy.range r.ldx r.ldy,
+      sign_is_xor known.wrapping_sub-dx.result known.args.ldy known.wrapping_sub-dx.range r.ldy)
+
+pub maputl-p_point_on_divline_side-returns-then-ldy-lt0-2 {𝓁} : maputl-p_point_on_divline_side-returns-then-ldy-lt0-2-goal {𝓁}
+maputl-p_point_on_divline_side-returns-then-ldy-lt0-2 known =
+    let r = known.ranges in
+    grind (odd_is_xor known.wrapping_sub-dx.result known.wrapping_sub-dy.result known.args.ldx known.args.ldy
+        known.wrapping_sub-dx.range known.wrapping_sub-dy.range r.ldx r.ldy,
+      sign_is_xor known.wrapping_sub-dx.result known.args.ldy known.wrapping_sub-dx.range r.ldy)
+
+pub maputl-p_point_on_divline_side-returns {𝓁} : maputl-p_point_on_divline_side-returns-goal {𝓁}
+maputl-p_point_on_divline_side-returns known =
+    let r = known.ranges in
+    let odd = odd_is_xor known.wrapping_sub-dx.result known.wrapping_sub-dy.result known.args.ldx known.args.ldy
+        known.wrapping_sub-dx.range known.wrapping_sub-dy.range r.ldx r.ldy in
+    elim known.if-right-left.branch [
+        inl way ↦ grind (odd)
+      | inr way ↦ grind (odd) ]
+
+pub maputl-r_point_on_side-returns-then-dy-lt0 {𝓁} : maputl-r_point_on_side-returns-then-dy-lt0-goal {𝓁}
+maputl-r_point_on_side-returns-then-dy-lt0 known =
+    let r = known.ranges in
+    grind (odd_is_xor known.wrapping_sub-dx.result known.wrapping_sub-dy.result known.args.node.now.dx
+        known.args.node.now.dy known.wrapping_sub-dx.range known.wrapping_sub-dy.range r.node-dx r.node-dy,
+      sign_is_xor known.wrapping_sub-dx.result known.args.node.now.dy known.wrapping_sub-dx.range r.node-dy)
+
+pub maputl-r_point_on_side-returns-then-dy-lt0-2 {𝓁} : maputl-r_point_on_side-returns-then-dy-lt0-2-goal {𝓁}
+maputl-r_point_on_side-returns-then-dy-lt0-2 known =
+    let r = known.ranges in
+    grind (odd_is_xor known.wrapping_sub-dx.result known.wrapping_sub-dy.result known.args.node.now.dx
+        known.args.node.now.dy known.wrapping_sub-dx.range known.wrapping_sub-dy.range r.node-dx r.node-dy,
+      sign_is_xor known.wrapping_sub-dx.result known.args.node.now.dy known.wrapping_sub-dx.range r.node-dy)
+
+pub maputl-r_point_on_side-returns {𝓁} : maputl-r_point_on_side-returns-goal {𝓁}
+maputl-r_point_on_side-returns known =
+    let r = known.ranges in
+    let odd = odd_is_xor known.wrapping_sub-dx.result known.wrapping_sub-dy.result known.args.node.now.dx
+        known.args.node.now.dy known.wrapping_sub-dx.range known.wrapping_sub-dy.range r.node-dx r.node-dy in
+    elim known.if-right-left.branch [
+        inl way ↦ grind (odd)
+      | inr way ↦ grind (odd) ]
+
+-- A bad line or vertex number: there is no line or point for the contract to speak of.
+pub maputl-p_point_on_line_side-returns-in-None {𝓁} : maputl-p_point_on_line_side-returns-in-None-goal {𝓁}
+maputl-p_point_on_line_side-returns-in-None known l v hl hv =
+    let g = rw known.in-None.is at known.get.ensures.value in
+    let past : length known.deref.result.now ≤ known.args.line = omega (g) in
+    absurd (grind only (known.deref.ensures.value, get_elem?-eq-none known.deref.result.now past, hl))
+
+pub maputl-p_point_on_line_side-returns-in-None-2 {𝓁} : maputl-p_point_on_line_side-returns-in-None-2-goal {𝓁}
+maputl-p_point_on_line_side-returns-in-None-2 known l v hl hv =
+    let same_line : known.in-Some.field-0.now ≡ l =
+      grind only (known.deref.ensures.value, known.get.ensures.value, known.in-Some.is, hl) in
+    let g = rw known.in-None-get.is at known.get-2.ensures.value in
+    let past : length known.deref-2.result.now ≤ known.in-Some.field-0.now.v1 = omega (g) in
+    absurd (grind only (known.deref-2.ensures.value, get_elem?-eq-none known.deref-2.result.now past, hv, same_line))

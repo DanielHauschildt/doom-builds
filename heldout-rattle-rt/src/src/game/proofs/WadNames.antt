@@ -1,0 +1,206 @@
+-- Names of lumps (spec 03 §1.3): proofs for name8 and the lookups.
+from RattleGenerated.Prelude use ThisTarget
+mod WadNames ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌≥◌, ◌⊎◌
+from native.List use
+    drop-eq-get_or-cons, elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, length-map,
+    length-take_of_le, lengths, replicate, set, take-add, take-suc, take_of_length-le
+from std.List use append-nil, append_assoc, map, map-append
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.core.specs.Text.Char use to_ascii_uppercase
+from Rattle.game.specs.Wad use name_key, until_zero
+from Rattle.game.types use wad-Lump
+from Rattle.core.crate.impls.Scalars use cmp-scalars-impl-PartialEq-for-u8-eq
+from Rattle.core.specs.Traits.Cmp use list_eq
+from Rattle.core.specs.Lemmas.Traits.CmpLists use list_eq_itself, same_if_list_eq
+from Rattle.game.crate.needs use
+    wad-name8-loop-i-preserved-goal, wad-name8-returns-goal, wad-impl-Wad-find8-loop-i-preserved-goal,
+    wad-impl-Wad-find8-returns-clause-hit-goal, wad-impl-Wad-find8-returns-clause-miss-goal
+
+-- ---- Lists
+
+pub until_zero-append : (xs ys : List ℕ) → until_zero xs ≡ xs → until_zero (xs ++ ys) ≡ xs ++ until_zero ys
+until_zero-append [] ys _ = refl
+until_zero-append (zero ∷ xs) ys h = absurd (grind only (h))
+until_zero-append (suc c ∷ xs) ys h =
+    let rest : until_zero xs ≡ xs = grind only (h) in
+    ap (λ r. suc c ∷ r) (until_zero-append xs ys rest)
+
+pub set-at-end : (xs ys : List ℕ) (y v : ℕ) → set (xs ++ (y ∷ ys)) (length xs) v ≡ xs ++ (v ∷ ys)
+set-at-end [] ys y v = refl
+set-at-end (x ∷ xs) ys y v = ap (λ r. x ∷ r) (set-at-end xs ys y v)
+
+-- The first `i` letters of a name, in capitals, then zero bytes up to 8.
+abbrev pub filled : List ℕ → ℕ → List ℕ
+filled name i = map to_ascii_uppercase (take i name) ++ replicate (8 - i) 0
+
+-- If the name's letters before the first zero byte (at most 8) are its first `i`, its key is `filled name i`.
+pub key_is_filled : (name : List ℕ) (i : ℕ) → i ≤ length name
+    → until_zero (take 8 name) ≡ take i name → name_key name ≡ filled name i
+key_is_filled name i short h =
+    let first : name_key name ≡ map to_ascii_uppercase (take i name)
+        ++ replicate (8 - length (map to_ascii_uppercase (take i name))) 0 =
+      ap (λ t. map to_ascii_uppercase t ++ replicate (8 - length (map to_ascii_uppercase t)) 0) h in
+    let len : length (map to_ascii_uppercase (take i name)) ≡ i =
+      length-map (take i name) to_ascii_uppercase ∙ length-take_of_le i name short in
+    first ∙ ap (λ k. map to_ascii_uppercase (take i name) ++ replicate (8 - k) 0) len
+
+pub until_zero_one : (c : ℕ) → (c ≡ 0 → ⊥) → until_zero [ c ] ≡ [ c ]
+until_zero_one zero nz = absurd (nz refl)
+until_zero_one (suc c) _ = refl
+
+-- The three ways the loop of name8 ends: a zero byte at `i`, 8 letters, or the end of the name.
+pub zero_end : (name : List ℕ) (i : ℕ) → i < 8 → i < length name → get_or name i 0 ≡ 0
+    → until_zero (take i name) ≡ take i name → until_zero (take 8 name) ≡ take i name
+zero_end name i lt8 inside zero_here h =
+    let k = 7 - i in
+    let split : take 8 name ≡ take i name ++ take (suc k) (drop i name) =
+      let e : 8 ≡ i + suc k = omega in ap (λ n. take n name) e ∙ take-add i (suc k) name in
+    let at : drop i name ≡ 0 ∷ drop (suc i) name =
+      drop-eq-get_or-cons name i 0 inside ∙ ap (λ x. x ∷ drop (suc i) name) zero_here in
+    let rest : take (suc k) (drop i name) ≡ 0 ∷ take k (drop (suc i) name) = ap (λ r. take (suc k) r) at in
+    ap until_zero (split ∙ ap (λ r. take i name ++ r) rest)
+      ∙ until_zero-append (take i name) (0 ∷ take k (drop (suc i) name)) h
+      ∙ append-nil (take i name)
+
+pub eight_end : (name : List ℕ) (i : ℕ) → i ≡ 8
+    → until_zero (take i name) ≡ take i name → until_zero (take 8 name) ≡ take i name
+eight_end name i is h = ap (λ n. until_zero (take n name)) (sym is) ∙ h
+
+pub short_end : (name : List ℕ) (i : ℕ) → length name ≤ i → length name ≤ 8
+    → until_zero (take i name) ≡ take i name → until_zero (take 8 name) ≡ take i name
+short_end name i past fits h =
+    ap until_zero (take_of_length-le name fits ∙ sym (take_of_length-le name past)) ∙ h
+
+pub wad-name8-loop-i-preserved {𝓁} : wad-name8-loop-i-preserved-goal {𝓁}
+unfolding replicate
+wad-name8-loop-i-preserved known =
+    let name = known.args.name.now in
+    let inv = known.loop-i.invariant in
+    let i = known.loop-i.i in
+    let c = known.element-name.value in
+    let u = known.to_ascii_uppercase-out.result in
+    let inside : i < length name = grind (known.if-i-len.is, known.len.ensures.value) in
+    let lt8 : i < 8 = known.if-i-lt8.is in
+    let gc : get_or name i 0 ≡ c = grind (get_elem?-eq-get_or name 0 inside, known.element-name.is) in
+    let next : known.i.result ≡ suc i = omega (known.i.is) in
+    let tk : take known.i.result name ≡ take i name ++ [ c ] =
+      ap (λ n. take n name) next ∙ take-suc name i 0 inside ∙ ap (λ x. take i name ++ [ x ]) gc in
+    let uz : until_zero (take known.i.result name) ≡ take known.i.result name =
+      ap until_zero tk ∙ until_zero-append (take i name) [ c ] inv.2
+        ∙ ap (λ r. take i name ++ r) (until_zero_one c known.if-c-eq0.is) ∙ sym tk in
+    let M = map to_ascii_uppercase (take i name) in
+    let k = 7 - i in
+    let lenM : length M ≡ i = length-map (take i name) to_ascii_uppercase ∙ length-take_of_le i name (omega (inside)) in
+    let e1 : known.loop-i.out ≡ M ++ (0 ∷ replicate k 0) =
+      let e : 8 - i ≡ suc k = omega in inv.3 ∙ ap (λ n. M ++ replicate n 0) e in
+    let e2 : set known.loop-i.out i u ≡ M ++ (u ∷ replicate k 0) =
+      ap (λ o. set o i u) e1 ∙ ap (λ j. set (M ++ (0 ∷ replicate k 0)) j u) (sym lenM)
+        ∙ set-at-end M (replicate k 0) 0 u in
+    let uv : u ≡ to_ascii_uppercase c = known.to_ascii_uppercase-out.ensures.value in
+    let e3 : filled name known.i.result ≡ M ++ (u ∷ replicate k 0) =
+      let e : 8 - known.i.result ≡ k = omega (known.i.is) in
+      ap (λ t. map to_ascii_uppercase t ++ replicate (8 - known.i.result) 0) tk
+        ∙ ap (λ t. t ++ replicate (8 - known.i.result) 0) (map-append to_ascii_uppercase (take i name) [ c ])
+        ∙ append_assoc M [ to_ascii_uppercase c ] (replicate (8 - known.i.result) 0)
+        ∙ ap (λ n. M ++ (to_ascii_uppercase c ∷ replicate n 0)) e
+        ∙ ap (λ x. M ++ (x ∷ replicate k 0)) (sym uv) in
+    (omega (known.i.is), omega (known.i.is, inside), uz, e2 ∙ sym e3)
+
+pub wad-name8-returns {𝓁} : wad-name8-returns-goal {𝓁}
+wad-name8-returns known =
+    let name = known.args.name.now in
+    let inv = known.loop-i.invariant in
+    let i = known.loop-i.i in
+    let ends : until_zero (take 8 name) ≡ take i name = elim known.after-loop-i.branch [
+        inl way ↦
+          let inside : i < length name = grind (way.if-i-len.is, way.len.ensures.value) in
+          let gc : get_or name i 0 ≡ 0 =
+            grind (get_elem?-eq-get_or name 0 inside, way.element-name.is, way.if-c-eq0.is) in
+          zero_end name i way.if-i-lt8.is inside gc inv.2
+      | inr way ↦ elim way.not-then-i-lt8.branch [
+            inl w ↦ eight_end name i (omega (inv.0, w.if-i-lt8.is)) inv.2
+          | inr w ↦
+              let past : length name ≤ i = grind (w.if-i-len.is, w.len.ensures.value) in
+              short_end name i past (omega (past, w.if-i-lt8.is)) inv.2 ] ] in
+    inv.3 ∙ sym (key_is_filled name i inv.1 ends)
+
+-- ---- `==` on two 8-byte names
+
+pub names_eq {𝓁} : (xs ys : List ℕ) → list_eq (cmp-scalars-impl-PartialEq-for-u8-eq {𝓁}) xs ys ≡ true → xs ≡ ys
+names_eq xs ys e = same_if_list_eq (cmp-scalars-impl-PartialEq-for-u8-eq {𝓁}) xs ys e (λ x y h. grind (h))
+
+pub names_ne {𝓁} : (xs ys : List ℕ) → list_eq (cmp-scalars-impl-PartialEq-for-u8-eq {𝓁}) xs ys ≡ false → xs ≢ ys
+names_ne xs ys e same =
+    let it = list_eq_itself (cmp-scalars-impl-PartialEq-for-u8-eq {𝓁}) xs (λ x. grind) in
+    absurd (grind (it, same, e))
+
+-- ---- find8: the last lump with the name
+
+pub some_inj : {A : Type 0} {x y : A} → Some x ≡ Some y → x ≡ y
+some_inj e = grind only (e)
+
+pub wad-impl-Wad-find8-loop-i-preserved {𝓁} : wad-impl-Wad-find8-loop-i-preserved-goal {𝓁}
+wad-impl-Wad-find8-loop-i-preserved known =
+    let lumps = known.args.self.now.lumps in
+    let key = known.args.key.now in
+    let inv = known.loop-i.invariant in
+    let i = known.loop-i.i in
+    let lv = known.element-value.value in
+    let here : get_elem? lumps i ≡ Some lv = grind (known.element-value.is, known.deref.ensures.value) in
+    let nk : known.name8.result ≡ name_key lv.name = known.name8.ensures.value in
+    let eqv = known.eq.ensures.value in
+    let inside : i < length lumps = grind (known.loop-i-test.is, known.len.ensures.value) in
+    let next : known.i.result ≡ i + 1 = known.i.is in
+    let below : (j : ℕ) → j < known.i.result → (j < i) ⊎ (j ≡ i) = λ j lt. omega (next, lt) in
+    elim known.if-eq.branch [
+      inl way ↦
+        let same : name_key lv.name ≡ key = sym nk ∙ names_eq {𝓁} known.name8.result key (sym eqv ∙ way.if-eq.is) in
+        (omega (next, inside),
+          λ none. absurd (grind only (way.found-is, none)),
+          λ k some.
+            let ki : k ≡ i = sym (some_inj (sym way.found-is ∙ some)) in
+            (omega (ki, next), (lv, grind (here, ki), same), λ j lo hi m _. absurd (omega (ki, lo, hi, next))))
+    | inr way ↦
+        let differs : (m : wad-Lump) → get_elem? lumps i ≡ Some m → name_key m.name ≢ key =
+          λ m at same.
+            let ml : m ≡ lv = some_inj (sym at ∙ here) in
+            names_ne {𝓁} known.name8.result key (sym eqv ∙ way.if-eq.is) (nk ∙ ap (λ l. name_key l.name) (sym ml) ∙ same) in
+        let upto : (j : ℕ) → j < known.i.result → (m : wad-Lump) → get_elem? lumps j ≡ Some m
+            → (j < i → name_key m.name ≢ key) → name_key m.name ≢ key =
+          λ j lt m at before. elim (below j lt) [
+              inl jl ↦ before jl
+            | inr je ↦ differs m (ap (λ n. get_elem? lumps n) (sym je) ∙ at) ] in
+        (omega (next, inside),
+          λ none j lt m at. upto j lt m at (λ jl. inv.1 (sym way.found-is ∙ none) j jl m at),
+          λ k some.
+            let old = inv.2 k (sym way.found-is ∙ some) in
+            (omega (old.0, next), old.1,
+              λ j lo hi m at. upto j hi m at (λ jl. old.2 j lo jl m at))) ]
+
+-- An index with an element is below the length.
+pub inside_of_elem : {A : Type 0} (xs : List A) (j : ℕ) (x : A) → get_elem? xs j ≡ Some x → j < length xs
+inside_of_elem xs j x at =
+    let cases : (j < length xs) ⊎ (length xs ≤ j) = omega in
+    elim cases [ inl lt ↦ lt | inr ge ↦ absurd (grind (get_elem?-eq-none xs ge, at)) ]
+
+pub wad-impl-Wad-find8-returns-clause-hit {𝓁} : wad-impl-Wad-find8-returns-clause-hit-goal {𝓁}
+wad-impl-Wad-find8-returns-clause-hit known = λ k some.
+    let lumps = known.args.self.now.lumps in
+    let inv = known.loop-i.invariant in
+    let all : length lumps ≤ known.loop-i.i = grind (known.loop-i-test.is, known.len.ensures.value) in
+    let old = inv.2 k some in
+    (old.1.0, old.1.1, old.1.2,
+      λ j lo m at. old.2 j lo (omega (all, inside_of_elem lumps j m at)) m at)
+
+pub wad-impl-Wad-find8-returns-clause-miss {𝓁} : wad-impl-Wad-find8-returns-clause-miss-goal {𝓁}
+wad-impl-Wad-find8-returns-clause-miss known = λ none j m at.
+    let lumps = known.args.self.now.lumps in
+    let inv = known.loop-i.invariant in
+    let all : length lumps ≤ known.loop-i.i = grind (known.loop-i-test.is, known.len.ensures.value) in
+    inv.1 none j (omega (all, inside_of_elem lumps j m at)) m at

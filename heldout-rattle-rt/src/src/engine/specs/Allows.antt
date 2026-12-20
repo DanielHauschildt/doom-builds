@@ -1,0 +1,26 @@
+-- What the engine's functions may do (spec 01 §3: the tic does no input or output and reads no clock).
+-- Everything may allocate memory, and nothing else: no system call, so no file, no terminal, no clock.
+-- The exceptions are the start-up (reading the game files, the settings and the response files) and
+-- the file work between tics (module io), which run outside the tic.
+
+from Prim.Native.String use String
+from RattleDescriptions.Mode use Allowance, allocations, unrestricted
+from std.List use List, [], ◌∷◌
+
+abbrev pub allowances {𝓁} : List (String × Allowance {𝓁})
+allowances = [
+  ("", allocations),
+  ("io", unrestricted),
+  ("startup", unrestricted),
+  ("config", unrestricted),
+  ("args::impl-Args::new", unrestricted),
+  ("run::impl-Engine::start", unrestricted),
+  ("hooks::startup_systems", unrestricted),
+  ("startup::version_rank", allocations),
+  ("io::IoQueue::impl-Drop", allocations),
+  ("io::IoWrite::impl-Drop", allocations),
+  ("io::impl-IoQueue::new", allocations),
+  ("io::slot_description", allocations),
+  ("config::Settings::impl-Drop", allocations),
+  ("config::Setting::impl-Drop", allocations),
+]

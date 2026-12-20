@@ -218,8 +218,10 @@ fn draw_num(gfx: &Gfx, bg: &[u8], scr: &mut [u8], x: i32, y: i32, digits: i32, v
     if num == 0 {
         gfx.draw(scr, cx.wrapping_sub(w), y, pics[0])?;
     }
-    let mut left = digits;
-    while num > 0 && left > 0 {
+    for _left in 0..digits {
+        if num <= 0 {
+            break;
+        }
         cx = cx.wrapping_sub(w);
         let d = num % 10;
         let pic = match pics.get(uidx(d)) {
@@ -228,7 +230,6 @@ fn draw_num(gfx: &Gfx, bg: &[u8], scr: &mut [u8], x: i32, y: i32, digits: i32, v
         };
         gfx.draw(scr, cx, y, pic)?;
         num = num / 10;
-        left -= 1;
     }
     if neg && gfx.exists(minus) {
         gfx.draw(scr, cx.wrapping_sub(8), y, minus)?;
@@ -474,7 +475,9 @@ impl Ui {
             music = (info::sounds::MUS_E1M1 as i32).wrapping_add(n);
         }
         if music < 1 || music >= info::sounds::NUMMUSIC as i32 {
-            panic!("Bad music number");
+            // A fatal error (the original stops at once); the engine ends with it after the tic.
+            w.fatal = Some(String::from("Bad music number"));
+            return;
         }
         game::snd::change_music(w, uidx(music), true);
     }

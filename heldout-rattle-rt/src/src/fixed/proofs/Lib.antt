@@ -11,6 +11,9 @@ from RattleGenerated.Prelude use bit_and
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
 pub mod Examples
+pub mod Tables
+pub mod Angles
+pub mod AngleExamples
 
 -- Reducing modulo 2⁶⁴ and then modulo 2³² is reducing modulo 2³².
 pub modulo_64_32 : (a : ℤ) → modulo a 18446744073709551616 % 4294967296 ≡ modulo a 4294967296

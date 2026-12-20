@@ -1,0 +1,95 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+use Rattle.sound.crate.given as given
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use ℕ, ⊤, ◌-◌, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌
+from native.List use length
+
+abbrev pub impl-SoundState-new {𝓁} : given.impl-SoundState-new-given {𝓁, _}
+impl-SoundState-new = record {
+  loop-i = λ _. ⊤;
+  loop-i-measure = λ now. 8 - now.i;
+  loop-k = λ _. ⊤;
+  loop-k-measure = λ now. 109 - now.k;
+  loop-m = λ _. ⊤;
+  loop-m-measure = λ now. 68 - now.m;
+}
+
+abbrev pub impl-SoundState-set_channels {𝓁} : given.impl-SoundState-set_channels-given {𝓁, _}
+impl-SoundState-set_channels = record {
+  loop-i = λ _. ⊤;
+  loop-i-measure = λ now. now.n - now.i;
+}
+
+abbrev pub channels-impl-SoundState-advance_time {𝓁} : given.channels-impl-SoundState-advance_time-given {𝓁, _}
+channels-impl-SoundState-advance_time = record {
+  loop-i = λ _. ⊤;
+  loop-i-measure = λ now. length now.self.channels - now.i;
+}
+
+abbrev pub channels-impl-SoundState-get_channel {𝓁} : given.channels-impl-SoundState-get_channel-given {𝓁, _}
+channels-impl-SoundState-get_channel = record {
+  loop-i = λ _. ⊤;
+  loop-i-measure = λ now. length now.self.channels - now.i;
+  loop-j = λ _. ⊤;
+  loop-j-measure = λ now. length now.self.channels - now.j;
+}
+
+abbrev pub channels-impl-SoundState-stop_origin {𝓁} : given.channels-impl-SoundState-stop_origin-given {𝓁, _}
+channels-impl-SoundState-stop_origin = record {
+  loop-i = λ _. ⊤;
+  loop-i-measure = λ now. length now.self.channels - now.i;
+}
+
+abbrev pub channels-impl-SoundState-stop_all {𝓁} : given.channels-impl-SoundState-stop_all-given {𝓁, _}
+channels-impl-SoundState-stop_all = record {
+  loop-i = λ _. ⊤;
+  loop-i-measure = λ now. length now.self.channels - now.i;
+}
+
+abbrev pub channels-impl-SoundState-update {𝓁} : given.channels-impl-SoundState-update-given {𝓁, _}
+channels-impl-SoundState-update = record {
+  loop-i = λ _. ⊤;
+  loop-i-measure = λ now. length now.self.channels - now.i;
+}
+
+abbrev pub mix-impl-SoundState-mix {𝓁} : given.mix-impl-SoundState-mix-given {𝓁, _}
+mix-impl-SoundState-mix = record {
+  loop-z = λ _. ⊤;
+  loop-z-measure = λ now. length now.out - now.z;
+  loop-cn = λ _. ⊤;
+  loop-cn-measure = λ now. length now.self.channels - now.cn;
+  loop-f = λ _. ⊤;
+  loop-f-measure = λ now. now.frames - now.f;
+  loop-i = λ _. ⊤;
+  loop-i-measure = λ now. length now.out - now.i;
+}
+
+abbrev pub music-impl-MusicState-silence {𝓁} : given.music-impl-MusicState-silence-given {𝓁, _}
+music-impl-MusicState-silence = record {
+  loop-c = λ _. ⊤;
+  loop-c-measure = λ now. 16 - now.c;
+}
+
+abbrev pub mus-parse_mus {𝓁} : given.mus-parse_mus-given {𝓁, _}
+mus-parse_mus = record {
+  loop-n = λ _. ⊤;
+  loop-n-measure = λ now. now.k - now.n;
+  loop-_event = λ _. ⊤;
+  loop-_part = λ _. ⊤;
+}
+
+abbrev pub mus-push_varlen {𝓁} : given.mus-push_varlen-given {𝓁, _}
+mus-push_varlen = record {
+  loop-n = λ _. ⊤;
+  loop-n-measure = λ now. 5 - now.n;
+  loop-n-2 = λ _. ⊤;
+  loop-n-2-measure = λ now. now.n;
+}
+
+abbrev pub lump-impl-SfxData-parse {𝓁} : given.lump-impl-SfxData-parse-given {𝓁, _}
+lump-impl-SfxData-parse = record {
+  loop-i = λ _. ⊤;
+  loop-i-measure = λ now. length now.d - now.i;
+}

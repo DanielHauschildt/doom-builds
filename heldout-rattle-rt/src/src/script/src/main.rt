@@ -4,6 +4,7 @@
 //!            KEY is a number, a single character, or one of esc enter up down left right
 //!            ctrl alt shift space tab f1..f12 pause bs
 //!   -shot/-shotdir/-maxtics/-trace as the headless program.
+//!   -sndtrace  prints the sound channels (sfx:volume:sep:pitch) after every tic.
 //!   -roundtrip FILE  loads the saved game FILE and writes it again; reports whether the bytes match.
 
 use engine::Engine;
@@ -149,7 +150,7 @@ fn main() -> u8 {
         for (t, k, down) in keys.iter() {
             if *t == n {
                 let ev = if *down { ui::Event::KeyDown(*k) } else { ui::Event::KeyUp(*k) };
-                engine::requests::process_event(&mut e, &ev);
+                e.handle_event(&ev);
             }
         }
         if exits.contains(&n) {
@@ -183,6 +184,13 @@ fn main() -> u8 {
             return if status == 0 { 0 } else { 1 };
         }
         e.after_tics(game::snd::TIC_US);
+        if e.args.has("-sndtrace") {
+            print!("s {} r {} |", n, e.w.display_rng.index);
+            for c in e.w.snd.channels.iter() {
+                print!(" {}:{}:{}:{}", c.sfx, c.volume, c.sep, c.pitch);
+            }
+            println!();
+        }
         if !e.nodrawers {
             if let Err(msg) = e.display(false) {
                 eprintln!("{}", msg);
