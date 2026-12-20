@@ -2,7 +2,7 @@
 
 | Input | Value |
 |---|---|
-| Spec | doom-spec `a16760773ee52f6bf2fafb43ec6dc86c9da266f9` |
+| Spec | doom-spec `7698625d6d610aa90791f044b2a98a88c6a3c77a` |
 | Variant | `variants/speedrun.md` |
 | Model | `claude-opus-5-5` |
 | Agent | Claude Code 2.1.347, sandbox of doom-spec `tools/sandbox` |

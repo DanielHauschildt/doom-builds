@@ -2,7 +2,7 @@
 
 | Input | Value |
 |---|---|
-| Spec | doom-spec `4bc3dff8ab1aa239cc8da0a261343ee9c12c9a53` |
+| Spec | doom-spec `c8753c2cdc8830ff00b94a87498bb6294b6043fb` |
 | Variant | `variants/roguelike.md` |
 | Model | `claude-opus-5-5` |
 | Agent | Claude Code 2.1.347, sandbox of doom-spec `tools/sandbox` |

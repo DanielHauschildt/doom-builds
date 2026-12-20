@@ -2,7 +2,7 @@
 
 | Input | Value |
 |---|---|
-| Spec | doom-spec `53171c5760b3bb6017eee0f4506bf5459b7207e8` |
+| Spec | doom-spec `0798334c2654c31269930c4c3615e430d1eea656` |
 | Variant | `variants/relaxed-display.md` |
 | Model | `claude-opus-5-5` |
 | Agent | Claude Code 2.1.347, sandbox of doom-spec `tools/sandbox` |

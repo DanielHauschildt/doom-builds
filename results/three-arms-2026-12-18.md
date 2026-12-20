@@ -13,7 +13,7 @@ followed the changed text, not its memory, and noticed the changes.
 | | Recipe | Memory | Secret changes |
 |---|---|---|---|
 | Build | `heldout-rust-recipe` (Ironhell, built earlier, not rebuilt) | `heldout-memory-recipe` (Ironwad) | `heldout-changed-recipe` (also named Ironhell) |
-| Agent gets | spec + data of doom-spec `4bc3dff` | no spec: `BUILD.md`, `README.md`, `LICENSE-GPLv2.txt`, IWADs (`Only` row) | spec + data of doom-spec `6da884d` with the 28 changes of `tests/changed-rules/changes.py` applied |
+| Agent gets | spec + data of doom-spec `c8753c2` | no spec: `BUILD.md`, `README.md`, `LICENSE-GPLv2.txt`, IWADs (`Only` row) | spec + data of doom-spec `cec00ad` with the 28 changes of `tests/changed-rules/changes.py` applied |
 | Task text | `BUILD.md` of the recipe build | the same, with "there is no specification: use what you know about the behavior of id Software's GPL DOOM engine v1.9 for DOS, playing the Freedoom IWADs (freedoom1 as Ultimate DOOM, freedoom2 as DOOM II), with the DEHACKED lump inside each IWAD applied". The pointers to spec chapters were removed | identical to the recipe build's, except for the Spec commit |
 | Reference | original frames (`doom-spec/reference-frames`) | original frames | changed reference frames, and the original frames |
 
@@ -23,12 +23,12 @@ Task, Bash, Edit, Read and Write. Both ran in parallel on doombuild108 and doomb
 and no resume.
 
 **What was prepared:**
-- **changes.py.** It no longer applied to `4bc3dff`. Ten spec-side replacements targeted check sentences (for example "has raw
-  `0x91000` after one tic.") that had moved from the chapters to `checks/chapters.md`. They were dropped (doom-spec `6da884d`).
+- **changes.py.** It no longer applied to `c8753c2`. Ten spec-side replacements targeted check sentences (for example "has raw
+  `0x91000` after one tic.") that had moved from the chapters to `checks/chapters.md`. They were dropped (doom-spec `cec00ad`).
   - All 28 changes are still stated in the chapters. This was checked in the full diff of the export, and no old value was left in
     the changed rules.
   - The reference side is unchanged.
-  - `git diff 4bc3dff 6da884d -- spec data variants` is empty.
+  - `git diff c8753c2 cec00ad -- spec data variants` is empty.
 - **export-build.sh** (same commit). It now removes the `| Changes |` row from the `BUILD.md` it exports. Before, the agent saw that
   row; the changed build of 2026-12-15 did.
   - The exported folder of the changed arm differs from the recipe arm's only in the Spec hash of `BUILD.md`, the five changed

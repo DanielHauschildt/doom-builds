@@ -2,7 +2,7 @@
 
 | Input | Value |
 |---|---|
-| Spec | doom-spec `b8a3e1c075168c74cb0a4cb70d8075a09d73695a` |
+| Spec | doom-spec `218d4b3e140646161ebcb6b44eaaf52cbad3c754` |
 | Variant | `variants/turnbased.md` |
 | Test interface | `checks/state-check.md` |
 | Model | `claude-opus-5-5` |

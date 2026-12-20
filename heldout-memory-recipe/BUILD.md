@@ -2,7 +2,7 @@
 
 | Input | Value |
 |---|---|
-| Spec | none; the license file comes from doom-spec `4bc3dff8ab1aa239cc8da0a261343ee9c12c9a53` |
+| Spec | none; the license file comes from doom-spec `c8753c2cdc8830ff00b94a87498bb6294b6043fb` |
 | Variant | none |
 | Only | `LICENSE-GPLv2.txt` |
 | Model | `claude-opus-5-5` |

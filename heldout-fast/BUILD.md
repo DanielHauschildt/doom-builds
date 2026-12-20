@@ -2,7 +2,7 @@
 
 | Input | Value |
 |---|---|
-| Spec | doom-spec `3bf3c3bf6ee1af038dff964dd6fa0b95ad8bfad8` |
+| Spec | doom-spec `2212be36ee981a3ba8656636ba671085cec80e24` |
 | Variant | none, the game as specified |
 | Model | `claude-opus-5-5` |
 | Agent | Claude Code 2.1.347, sandbox of doom-spec `tools/sandbox` |

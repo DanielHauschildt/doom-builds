@@ -2,7 +2,7 @@
 
 | Input | Value |
 |---|---|
-| Spec | doom-spec `6a1f1b7d9f4758456591ef8ee2e40a8963d39d09` |
+| Spec | doom-spec `056956e27fcdd452536af3961cd455a694514da9` |
 | Variant | `variants/kart.md` |
 | Test interface | `checks/state-check.md` |
 | Model | `claude-opus-5-5` |
