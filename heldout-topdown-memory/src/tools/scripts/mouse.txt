@@ -1,0 +1,9 @@
+# mouse aiming (VARIANT 3.4) at scale 1/2: small distance stays, object picture gives the object's center, aim key stops
+50 down right
+52 up right
+55 mouse 0 -61 0
+60 mouse 0 1 0
+65 down up
+66 up up
+70 shot /tmp/rt/mouse70.ppm
+100 quit

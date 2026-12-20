@@ -1,0 +1,12 @@
+# MAP29: open the door north of the start, walk over the exit line, through the intermission (use skips) into MAP30
+50 down w
+120 down space
+122 up space
+250 up w
+300 down space
+302 up space
+400 down space
+402 up space
+500 down space
+502 up space
+700 quit

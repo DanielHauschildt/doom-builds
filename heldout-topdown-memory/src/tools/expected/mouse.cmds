@@ -1,0 +1,4 @@
+1 c0,0,0,0 wf=0 ma=false
+14 c0,0,0,0 wf=0 ma=true
+19 c0,0,16383,0 wf=16383 ma=true
+24 c0,0,16384,0 wf=16384 ma=false

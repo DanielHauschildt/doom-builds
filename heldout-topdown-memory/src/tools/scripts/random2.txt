@@ -1,0 +1,376 @@
+# random play (seed 2): moving, aiming, firing, using, switching weapons, mouse
+51 mouse 6 23 0
+63 down space
+68 down 7
+69 down down
+76 down 4
+82 down 2
+91 down a
+92 down shift
+99 up 4
+102 down right
+106 mouse 1 -19 0
+115 down 4
+126 up 2
+133 down comma
+143 down 2
+146 down period
+158 down 1
+167 down ctrl
+175 up comma
+186 up 2
+192 down 5
+204 up right
+210 up down
+220 down 3
+225 up 4
+234 up 1
+244 up space
+256 down 4
+262 up 7
+264 up shift
+276 mouse -16 17 0
+277 up a
+282 down d
+291 mouse -6 -15 0
+292 down a
+293 down down
+297 down s
+299 down w
+300 up w
+306 up down
+318 down w
+325 down right
+328 up w
+334 down 1
+346 down space
+352 up space
+360 down 7
+372 mouse -7 18 0
+382 up 3
+386 mouse 0 23 0
+387 down up
+396 up period
+404 up up
+410 up 7
+417 up 5
+420 up ctrl
+421 mouse -19 -24 0
+432 up a
+436 down 2
+438 down 6
+442 down 7
+454 down alt
+459 down w
+462 mouse 12 -20 0
+471 up right
+473 mouse -17 18 0
+475 up 4
+486 down space
+495 down left
+506 up left
+518 up alt
+527 mouse 35 -27 0
+536 up d
+547 down comma
+548 down d
+558 up comma
+563 mouse 12 -24 0
+568 up w
+576 mouse 22 -1 0
+586 down w
+591 mouse -1 29 1
+593 down 3
+597 mouse 7 -5 1
+605 mouse 4 -5 0
+610 mouse -30 9 0
+621 down left
+633 mouse 39 12 0
+634 up 3
+639 up 2
+642 down ctrl
+650 down 3
+662 down alt
+670 up space
+677 up 3
+687 up alt
+699 up s
+709 up 6
+711 mouse -18 4 0
+718 down s
+729 up 1
+730 mouse -3 -6 0
+742 down shift
+750 down space
+752 down alt
+754 down right
+766 down down
+769 up right
+776 down comma
+786 down 2
+794 up 7
+801 up down
+808 down 3
+813 up alt
+825 up comma
+834 up s
+846 down 7
+850 down period
+861 up shift
+869 up 2
+880 up d
+881 up left
+893 up period
+897 down d
+904 down left
+909 down 6
+919 up 7
+922 mouse 15 0 0
+931 down 2
+943 down s
+949 mouse 22 4 1
+960 mouse 35 1 1
+966 down 4
+974 mouse -30 9 0
+977 down period
+982 down up
+983 up period
+991 up up
+992 up 2
+993 down 5
+1000 up left
+1011 down 1
+1014 up 5
+1026 up s
+1031 up space
+1037 down space
+1048 up 4
+1050 down left
+1057 down up
+1066 up space
+1067 down 2
+1076 up ctrl
+1077 up d
+1088 down period
+1094 down comma
+1096 up comma
+1099 down space
+1107 up 2
+1118 down ctrl
+1124 down right
+1132 down comma
+1135 up up
+1139 down 5
+1150 down shift
+1155 down 7
+1164 up shift
+1176 up 1
+1188 up 7
+1199 up comma
+1204 down down
+1209 down comma
+1217 up down
+1223 down up
+1224 mouse -19 -8 0
+1236 down alt
+1237 up right
+1247 up space
+1255 up up
+1261 up 3
+1263 up left
+1269 up alt
+1275 down shift
+1279 down right
+1291 up shift
+1297 down 7
+1298 down down
+1300 up ctrl
+1303 up 6
+1305 up 7
+1312 down a
+1319 down 3
+1329 up 5
+1339 down 6
+1348 up 3
+1355 down 2
+1358 down 4
+1366 mouse -27 -2 1
+1369 mouse 24 28 0
+1371 up 2
+1383 mouse -27 12 0
+1387 down up
+1394 down s
+1400 down 1
+1408 mouse 20 -15 0
+1416 mouse -37 -22 1
+1425 up a
+1429 up w
+1438 up 4
+1442 mouse 22 -30 0
+1451 mouse -27 -1 0
+1452 up 1
+1459 down 1
+1466 down 4
+1475 up down
+1484 mouse -21 10 0
+1487 down space
+1493 down alt
+1496 up space
+1498 down 3
+1503 up 3
+1508 up up
+1520 down d
+1521 down left
+1525 up 6
+1526 up 1
+1527 down 3
+1536 mouse -12 23 0
+1546 up left
+1548 mouse 29 28 0
+1550 down 2
+1561 down left
+1564 down ctrl
+1573 up alt
+1580 down a
+1588 up d
+1599 up ctrl
+1600 down shift
+1605 up period
+1615 up left
+1622 down down
+1630 up comma
+1637 down ctrl
+1647 up 3
+1655 down 3
+1665 up s
+1668 down 1
+1676 down 7
+1687 down up
+1698 down left
+1707 down space
+1709 mouse -37 -18 0
+1710 up ctrl
+1722 up 2
+1724 down w
+1729 up up
+1733 up 7
+1740 up 1
+1750 down ctrl
+1761 mouse 21 21 0
+1764 up right
+1768 up shift
+1778 down period
+1787 down 1
+1791 up ctrl
+1802 down 7
+1814 down alt
+1816 up period
+1823 down period
+1828 down right
+1829 down s
+1839 up w
+1840 up alt
+1847 down ctrl
+1849 down comma
+1858 up 3
+1868 mouse 18 17 1
+1872 down w
+1880 mouse -22 -17 0
+1884 up 7
+1887 down d
+1898 up s
+1909 down alt
+1921 mouse -1 2 1
+1926 down 5
+1932 up d
+1942 down 7
+1948 up 1
+1953 up space
+1962 down up
+1963 mouse 15 23 1
+1964 up 5
+1976 mouse -31 14 1
+1985 up alt
+1992 up down
+1995 up w
+2005 up comma
+2016 down w
+2017 down 6
+2021 down comma
+2023 down s
+2027 up left
+2029 mouse 11 -25 1
+2034 up right
+2035 up 4
+2042 up up
+2045 down 2
+2057 up 6
+2060 up 2
+2067 down 1
+2075 up 7
+2078 down up
+2079 down down
+2082 down 6
+2093 down 2
+2101 down alt
+2108 down right
+2114 up a
+2121 up w
+2128 down w
+2137 up ctrl
+2148 up 2
+2160 down 4
+2170 up right
+2179 up down
+2187 up comma
+2194 mouse -9 17 1
+2205 down d
+2212 down 7
+2221 up period
+2229 down comma
+2238 up up
+2242 up 1
+2245 down 3
+2257 down down
+2264 down shift
+2274 down space
+2285 down ctrl
+2296 up w
+2303 down left
+2311 mouse -39 30 0
+2317 down period
+2320 up shift
+2322 up 3
+2329 down right
+2337 up 7
+2338 up space
+2346 mouse -34 -30 0
+2353 down 7
+2354 down 1
+2364 up 7
+2370 down space
+2377 down 3
+2385 up s
+2394 up comma
+2398 down comma
+2401 down 5
+2412 up right
+2416 down right
+2423 up 6
+2427 up down
+2428 up 3
+2440 down down
+2451 down 7
+2454 up 7
+2455 down up
+2459 up left
+2460 down 2
+2471 up down
+2476 down w
+2477 up d
+2482 mouse 6 0 0
+2484 mouse 19 -19 0
+2492 up 1
+2494 down 3
+2503 mouse 27 15 0
+2513 quit

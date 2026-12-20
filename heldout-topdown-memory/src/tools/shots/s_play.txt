@@ -1,0 +1,35 @@
+90 shot /tmp/q/p01.ppm
+91 down minus
+92 up minus
+93 shot /tmp/q/p02.ppm
+94 down equals
+95 up equals
+96 down equals
+97 up equals
+98 shot /tmp/q/p03.ppm
+99 down minus
+100 up minus
+101 down d
+160 up d
+161 down w
+200 up w
+201 shot /tmp/q/p04.ppm
+205 mouse 200 -50 0
+206 shot /tmp/q/p05.ppm
+210 down ctrl
+230 shot /tmp/q/p06.ppm
+240 up ctrl
+241 down tab
+245 shot /tmp/q/p07.ppm
+246 up tab
+247 down tab
+248 up tab
+250 down esc
+251 up esc
+260 shot /tmp/q/p08.ppm
+261 down esc
+262 up esc
+263 down pause
+264 up pause
+270 shot /tmp/q/p09.ppm
+280 quit

@@ -1,0 +1,19 @@
+80 down i
+81 up i
+82 down d
+83 up d
+84 down d
+85 up d
+86 down q
+87 up q
+88 down d
+89 up d
+90 down ctrl
+95 up ctrl
+200 shot /tmp/q/m200.ppm
+300 shot /tmp/q/m300.ppm
+400 shot /tmp/q/m400.ppm
+500 shot /tmp/q/m500.ppm
+600 shot /tmp/q/m600.ppm
+700 shot /tmp/q/m700.ppm
+701 quit

@@ -1,0 +1,16 @@
+100 exit
+300 down space
+301 up space
+330 down space
+331 up space
+400 shot /tmp/q/f400.ppm
+600 shot /tmp/q/f600.ppm
+900 shot /tmp/q/f900.ppm
+1000 down space
+1001 up space
+1010 down space
+1011 up space
+1100 shot /tmp/q/f1100.ppm
+1300 shot /tmp/q/f1300.ppm
+1500 shot /tmp/q/f1500.ppm
+1501 quit

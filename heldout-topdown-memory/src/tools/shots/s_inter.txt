@@ -1,0 +1,14 @@
+100 exit
+110 shot /tmp/q/i110.ppm
+140 shot /tmp/q/i140.ppm
+200 shot /tmp/q/i200.ppm
+300 shot /tmp/q/i300.ppm
+400 shot /tmp/q/i400.ppm
+500 shot /tmp/q/i500.ppm
+520 down space
+521 up space
+560 down space
+561 up space
+600 shot /tmp/q/i600.ppm
+700 shot /tmp/q/i700.ppm
+720 quit

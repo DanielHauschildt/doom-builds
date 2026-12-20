@@ -1,0 +1,16 @@
+80 down i
+81 up i
+82 down d
+83 up d
+84 down q
+85 up q
+86 down d
+87 up d
+100 down shift
+101 down w
+120 up w
+121 down d
+140 up d
+141 up shift
+150 shot /tmp/q/OUT.ppm
+151 quit

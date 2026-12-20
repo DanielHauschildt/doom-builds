@@ -1,0 +1,17 @@
+80 shot /tmp/q/a1.ppm
+81 down i
+82 up i
+83 down d
+84 up d
+85 down d
+86 up d
+87 down t
+88 up t
+89 down tab
+90 up tab
+91 down equals
+92 up equals
+93 down equals
+94 up equals
+95 shot /tmp/q/a2.ppm
+96 quit

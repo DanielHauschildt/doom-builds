@@ -1,0 +1,46 @@
+# movement and facing by keys (VARIANT 3.2, 3.3)
+100 down w
+110 down d
+120 down shift
+130 up w
+140 up shift
+141 down s
+150 up d
+160 down a
+170 up s
+180 down w
+190 up w
+191 up a
+200 down alt
+201 down d
+210 up d
+211 up alt
+212 down comma
+220 up comma
+221 down period
+230 up period
+240 down up
+245 down d
+250 down right
+255 up up
+256 up right
+257 up d
+260 down left
+265 down down
+270 up left
+271 up down
+280 down w
+281 down s
+290 up w
+291 up s
+300 mouse 50 0 0
+302 mouse 0 0 0
+310 down up
+315 up up
+320 down d
+325 up d
+330 mouse 0 0 1
+335 mouse 0 0 0
+340 down a
+345 up a
+360 quit

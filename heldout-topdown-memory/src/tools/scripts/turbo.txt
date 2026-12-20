@@ -1,0 +1,8 @@
+# turbo 150: walk 37, run 75, diagonal 27 / 52; warning message "... is turbo!"
+50 down w
+60 down d
+70 down shift
+80 up d
+200 up w
+201 up shift
+220 quit

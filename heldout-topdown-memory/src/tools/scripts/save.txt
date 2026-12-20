@@ -1,0 +1,16 @@
+# play a little, then save into slot 0 with the menu (F2, enter, "t", enter) and keep running idle
+50 down w
+60 down d
+90 up w
+91 up d
+95 down right
+96 up right
+150 down f2
+151 up f2
+155 down enter
+156 up enter
+160 down t
+161 up t
+165 down enter
+166 up enter
+400 quit

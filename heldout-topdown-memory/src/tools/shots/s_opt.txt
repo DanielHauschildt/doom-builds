@@ -1,0 +1,22 @@
+90 down esc
+91 up esc
+93 down down
+94 up down
+95 down enter
+96 up enter
+97 down down
+98 up down
+99 down down
+100 up down
+101 down down
+102 up down
+103 down right
+104 up right
+105 down right
+106 up right
+107 shot /tmp/q/o1.ppm
+108 down esc
+109 up esc
+115 shot /tmp/q/o2.ppm
+116 down left
+117 quit

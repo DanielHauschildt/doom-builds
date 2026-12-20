@@ -1,0 +1,17 @@
+80 down d
+140 up d
+141 down w
+180 up w
+185 down ctrl
+190 up ctrl
+200 shot /tmp/q/d200.ppm
+300 shot /tmp/q/d300.ppm
+400 shot /tmp/q/d400.ppm
+500 shot /tmp/q/d500.ppm
+600 shot /tmp/q/d600.ppm
+700 shot /tmp/q/d700.ppm
+800 shot /tmp/q/d800.ppm
+900 shot /tmp/q/d900.ppm
+1000 shot /tmp/q/d1000.ppm
+1100 shot /tmp/q/d1100.ppm
+1101 quit
