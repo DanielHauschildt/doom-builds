@@ -1,0 +1,3 @@
+read_verilog -sv -DSYNTHESIS -Irtl -Igen rtl/render.v rtl/sdiv.v
+synth -top render
+tee -o build/synth_render.txt stat

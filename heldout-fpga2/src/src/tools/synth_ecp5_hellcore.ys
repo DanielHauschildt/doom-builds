@@ -1,0 +1,3 @@
+read_verilog -sv -Irtl -Igen build/engine_syn.v rtl/hellcore.v rtl/render.v rtl/patchdraw.v rtl/fbuf.v rtl/video.v rtl/xm_arb.v rtl/sdiv.v rtl/sound.v
+synth_ecp5 -top hellcore
+tee -o build/ecp5_hellcore.txt stat

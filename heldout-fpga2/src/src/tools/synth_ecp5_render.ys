@@ -1,0 +1,3 @@
+read_verilog -sv -DSYNTHESIS -Irtl -Igen rtl/render.v rtl/sdiv.v
+synth_ecp5 -top render
+tee -o build/ecp5_render.txt stat

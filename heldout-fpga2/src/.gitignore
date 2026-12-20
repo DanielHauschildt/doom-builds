@@ -1,0 +1,9 @@
+src/model/refmodel
+*.o
+obj_dir/
+build/
+*.ppm
+*.png
+src/sim/out/
+src/model/layout_c.h
+src/model/defs_c.h
