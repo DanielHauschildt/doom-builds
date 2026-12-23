@@ -1,0 +1,29 @@
+# open the menu from the title, start a new game on episode 1, skill 3
+5 shot out/t_title.png
+10 press enter
+12 shot out/t_menu.png
+15 press enter
+17 shot out/t_episode.png
+20 press enter
+22 shot out/t_skill.png
+25 press enter
+60 shot out/t_countdown.png
+140 down up
+200 shot out/t_race1.png
+300 down left
+320 up left
+400 shot out/t_race2.png
+410 press tab
+412 shot out/t_automap.png
+420 press tab
+450 press escape
+452 shot out/t_ingame_menu.png
+454 press down
+456 press down
+458 press down
+460 press enter
+462 shot out/t_save.png
+464 press enter
+470 shot out/t_saved.png
+500 log
+600 log

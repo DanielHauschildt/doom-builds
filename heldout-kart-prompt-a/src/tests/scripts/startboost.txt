@@ -1,0 +1,3 @@
+# throttle inside the last half second of the countdown: rocket start
+92 down up
+400 quit

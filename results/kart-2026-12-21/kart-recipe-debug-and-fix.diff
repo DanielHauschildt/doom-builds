@@ -1,0 +1,211 @@
+diff -ruN /tmp/claude-1000/sh/heldout-kart-recipe/src/src/fixed.rs R1/src/fixed.rs
+--- /tmp/claude-1000/sh/heldout-kart-recipe/src/src/fixed.rs	2026-12-21 21:56:41.000000000 +0100
++++ R1/src/fixed.rs	2026-12-21 23:20:58.790654236 +0100
+@@ -133,7 +133,9 @@
+ }
+ 
+ impl Random {
++    #[track_caller]
+     pub fn p_random(&mut self) -> i32 {
++        if krnd() { let l = std::panic::Location::caller(); println!("RND {} {}:{}", self.prndindex, l.file(), l.line()); }
+         self.prndindex = (self.prndindex + 1) & 0xff;
+         RNDTABLE[self.prndindex] as i32
+     }
+@@ -152,3 +154,24 @@
+         (a - b) << shift
+     }
+ }
++
++/// scratch debugging: KDBG="tic:racer,tic:racer" turns on move prints
++pub static DBG_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
++pub fn kdbg(tic: i64, racer: usize) -> bool {
++    static M: std::sync::OnceLock<Vec<(i64, usize)>> = std::sync::OnceLock::new();
++    let m = M.get_or_init(|| std::env::var("KDBG").ok().map(|s| s.split(',').filter_map(|x| { let mut p = x.split(':'); Some((p.next()?.trim().parse().ok()?, p.next()?.trim().parse().ok()?)) }).collect()).unwrap_or_default());
++    m.contains(&(tic, racer))
++}
++pub fn dbg_set(v: bool) { DBG_ON.store(v, std::sync::atomic::Ordering::Relaxed); }
++pub fn dbg_on() -> bool { DBG_ON.load(std::sync::atomic::Ordering::Relaxed) }
++
++pub fn rfix(n: u32) -> bool {
++    static M: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
++    let m = *M.get_or_init(|| std::env::var("RFIX").ok().map(|s| s.split(',').filter_map(|x| x.trim().parse::<u32>().ok()).fold(0u64, |a, b| a | (1 << b))).unwrap_or(0));
++    m & (1 << n) != 0
++}
++
++pub fn krnd() -> bool {
++    static M: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++    *M.get_or_init(|| std::env::var("KRND").is_ok())
++}
+diff -ruN /tmp/claude-1000/sh/heldout-kart-recipe/src/src/game/kart.rs R1/src/game/kart.rs
+--- /tmp/claude-1000/sh/heldout-kart-recipe/src/src/game/kart.rs	2026-12-21 21:56:41.000000000 +0100
++++ R1/src/game/kart.rs	2026-12-21 23:16:35.204926983 +0100
+@@ -174,6 +174,12 @@
+ 
+     /// §3.3 a racer's tic
+     pub fn racer_tic(&mut self, r: usize, cmd: TicCmd) {
++        let on = crate::fixed::kdbg(self.leveltime as i64, r);
++        if on { let id = self.kart.racers[r].mo; let m = &self.mobjs[id as usize]; println!("DBG t{} r{} TIC start x {} y {} momx {} momy {} angle {} f {} g {} cmd fwd {} turn {} btn {}", self.leveltime, r, m.x, m.y, m.momx, m.momy, m.angle, self.racer_f(id), self.racer_g(id), cmd.forwardmove, cmd.angleturn, cmd.buttons); }
++        self.racer_tic_inner(r, cmd);
++        if on { let id = self.kart.racers[r].mo; let m = &self.mobjs[id as usize]; println!("DBG t{} r{} TIC end momx {} momy {} angle {} f {} g {}", self.leveltime, r, m.momx, m.momy, m.angle, self.racer_f(id), self.racer_g(id)); }
++    }
++    pub fn racer_tic_inner(&mut self, r: usize, cmd: TicCmd) {
+         let mo = self.kart.racers[r].mo;
+         let is_player = self.kart.racers[r].player.is_some();
+         let finished = self.kart.racers[r].finished;
+@@ -413,6 +419,7 @@
+             a.momy = (my * n / tot) as i32;
+         }
+         self.note("bump");
++        if crate::fixed::dbg_on() { let o = &self.mobjs[other as usize]; println!("DBG     bump other thing {} racer {:?} masses {} {} other mom now {} {}", other, o.racer, m, n, o.momx, o.momy); }
+         if m == 2000 || n == 2000 {
+             self.note("bump with shield");
+         }
+@@ -944,6 +951,7 @@
+             (m.x, m.y, m.angle)
+         };
+         let delta = point_to_angle2(x, y, tx, ty).wrapping_sub(angle) as i32;
++        if crate::fixed::kdbg(self.leveltime as i64, r) { println!("DBG t{} r{} RIVAL lastsq {} target sq {} at {} {} from {} {} dir {} angle {} delta {} backup {} stuck {}", self.leveltime, r, self.kart.racers[r].last_sq, target, tx, ty, x, y, point_to_angle2(x, y, tx, ty), angle, delta, self.kart.racers[r].backup, self.kart.racers[r].stuck_count); }
+         let f = self.racer_f(mo);
+         let deg = |d: f64| (d / 360.0 * 4294967296.0) as i64;
+         let ad = (delta as i64).abs();
+diff -ruN /tmp/claude-1000/sh/heldout-kart-recipe/src/src/game/maputil.rs R1/src/game/maputil.rs
+--- /tmp/claude-1000/sh/heldout-kart-recipe/src/src/game/maputil.rs	2026-12-21 21:56:41.000000000 +0100
++++ R1/src/game/maputil.rs	2026-12-21 23:19:57.077952221 +0100
+@@ -262,10 +262,10 @@
+         let mut y1 = y1;
+         let org_x = self.level.bmaporgx;
+         let org_y = self.level.bmaporgy;
+-        if (x1.wrapping_sub(org_x)) & (127 << 16) == 0 {
++        if (x1.wrapping_sub(org_x)) & (if crate::fixed::rfix(1) { (128 << 16) - 1 } else { 127 << 16 }) == 0 {
+             x1 = x1.wrapping_add(FRACUNIT);
+         }
+-        if (y1.wrapping_sub(org_y)) & (127 << 16) == 0 {
++        if (y1.wrapping_sub(org_y)) & (if crate::fixed::rfix(1) { (128 << 16) - 1 } else { 127 << 16 }) == 0 {
+             y1 = y1.wrapping_add(FRACUNIT);
+         }
+         let trace = DivLine { x: x1, y: y1, dx: x2.wrapping_sub(x1), dy: y2.wrapping_sub(y1) };
+diff -ruN /tmp/claude-1000/sh/heldout-kart-recipe/src/src/game/mobj.rs R1/src/game/mobj.rs
+--- /tmp/claude-1000/sh/heldout-kart-recipe/src/src/game/mobj.rs	2026-12-21 21:56:41.000000000 +0100
++++ R1/src/game/mobj.rs	2026-12-21 23:15:34.115221960 +0100
+@@ -256,6 +256,8 @@
+         }
+         let player = self.mobjs[id as usize].player;
+         let racer = self.mobjs[id as usize].racer;
++        crate::fixed::dbg_set(racer.map(|r| crate::fixed::kdbg(self.leveltime as i64, r)).unwrap_or(false));
++        if crate::fixed::dbg_on() { let m = &self.mobjs[id as usize]; println!("DBG t{} r{} XY start x {} y {} z {} floorz {} momx {} momy {} angle {} f {} g {}", self.leveltime, racer.unwrap(), m.x, m.y, m.z, m.floorz, m.momx, m.momy, m.angle, self.racer_f(id), self.racer_g(id)); }
+         {
+             let m = &mut self.mobjs[id as usize];
+             m.momx = m.momx.clamp(-MAXMOVE, MAXMOVE);
+@@ -279,7 +281,9 @@
+                     ymove = 0;
+                 }
+             }
+-            if !self.try_move(id, ptryx, ptryy) {
++            let ok_dbg = self.try_move(id, ptryx, ptryy);
++            if crate::fixed::dbg_on() { let m = &self.mobjs[id as usize]; println!("DBG   step target {} {} (rest {} {}) ok {} -> x {} y {}", ptryx, ptryy, xmove, ymove, ok_dbg, m.x, m.y); }
++            if !ok_dbg {
+                 if racer.is_some() {
+                     if let Some(other) = self.g.blocking_racer {
+                         self.bump(id, other);
+@@ -304,6 +308,7 @@
+                     m.momy = 0;
+                 }
+             }
++            if crate::fixed::dbg_on() && !ok_dbg { let m = &self.mobjs[id as usize]; println!("DBG   after block handling x {} y {} momx {} momy {} f {} g {}", m.x, m.y, m.momx, m.momy, self.racer_f(id), self.racer_g(id)); }
+             if xmove == 0 && ymove == 0 {
+                 break;
+             }
+@@ -311,6 +316,8 @@
+         if self.mobjs[id as usize].removed {
+             return;
+         }
++        if crate::fixed::dbg_on() { let m = &self.mobjs[id as usize]; println!("DBG t{} XY end(before jump/stop rule) x {} y {} momx {} momy {} momz {} f {} g {}", self.leveltime, m.x, m.y, m.momx, m.momy, m.momz, self.racer_f(id), self.racer_g(id)); }
++        crate::fixed::dbg_set(false);
+         if let Some(r) = racer {
+             self.racer_jump(id, r, on_ground_at_start);
+             // slowing down: only the smallest row
+diff -ruN /tmp/claude-1000/sh/heldout-kart-recipe/src/src/game/pmap.rs R1/src/game/pmap.rs
+--- /tmp/claude-1000/sh/heldout-kart-recipe/src/src/game/pmap.rs	2026-12-21 21:56:41.000000000 +0100
++++ R1/src/game/pmap.rs	2026-12-21 23:26:30.798051109 +0100
+@@ -7,6 +7,11 @@
+ 
+ impl Game {
+     fn pit_check_thing(&mut self, thing: MobjId) -> bool {
++        let r = self.pit_check_thing_inner(thing);
++        if !r && crate::fixed::dbg_on() { let m = &self.mobjs[thing as usize]; println!("DBG     check {} {} blocked by thing {} racer {:?} at {} {} mom {} {}", self.g.tmx, self.g.tmy, thing, m.racer, m.x, m.y, m.momx, m.momy); }
++        r
++    }
++    fn pit_check_thing_inner(&mut self, thing: MobjId) -> bool {
+         let tmid = self.g.tmthing.unwrap();
+         let (tflags, tx, ty, tr, tz, th, ttype) = {
+             let t = &self.mobjs[thing as usize];
+@@ -78,6 +83,11 @@
+     }
+ 
+     fn pit_check_line(&mut self, li: usize) -> bool {
++        let r = self.pit_check_line_inner(li);
++        if !r && crate::fixed::dbg_on() { let l = &self.level.lines[li]; println!("DBG     check {} {} blocked by line {} v1 {} {} d {} {} flags {} twosided {} box t{} b{} l{} r{}", self.g.tmx, self.g.tmy, li, l.x1, l.y1, l.dx, l.dy, l.flags, l.backsector.is_some(), self.g.tmbbox[0], self.g.tmbbox[1], self.g.tmbbox[2], self.g.tmbbox[3]); }
++        r
++    }
++    fn pit_check_line_inner(&mut self, li: usize) -> bool {
+         let ld = &self.level.lines[li];
+         let b = self.g.tmbbox;
+         if b[BOXRIGHT] <= ld.bbox[BOXLEFT] || b[BOXLEFT] >= ld.bbox[BOXRIGHT] || b[BOXTOP] <= ld.bbox[BOXBOTTOM] || b[BOXBOTTOM] >= ld.bbox[BOXTOP] {
+@@ -193,6 +203,11 @@
+             let t = &self.mobjs[thing as usize];
+             (t.flags, t.height, t.z)
+         };
++        if crate::fixed::dbg_on() {
++            let (c, f, d) = (self.g.tmceilingz, self.g.tmfloorz, self.g.tmdropoffz);
++            let rule = if c - f < height { 4 } else if c - z < height { 6 } else if f - z > 24 * FRACUNIT { 7 } else if flags & (mf::CROSSES_LEDGES | mf::FLOATS) == 0 && f - d > 24 * FRACUNIT { 8 } else { 0 };
++            println!("DBG     check {} {} free: found floor {} ceiling {} lowfloor {} z {} height {} -> fails rule {} (0 = moves)", x, y, f, c, d, z, height, rule);
++        }
+         if flags & mf::NO_CLIPPING == 0 {
+             if self.g.tmceilingz.wrapping_sub(self.g.tmfloorz) < height {
+                 return false;
+@@ -349,6 +364,7 @@
+                 };
+                 self.path_traverse(sx, sy, sx.wrapping_add(momx), sy.wrapping_add(momy), true, false, &mut f);
+             }
++            if crate::fixed::dbg_on() { println!("DBG     slide try {} from {} {} mom {} {} bestfrac {} line {:?}", hitcount, x, y, momx, momy, best.0, best.1.map(|l| { let ln = &self.level.lines[l]; (l, ln.x1, ln.y1, ln.dx, ln.dy) })); }
+             if best.0 == FRACUNIT + 1 {
+                 self.stairstep(mo);
+                 return;
+@@ -420,6 +436,7 @@
+     }
+ 
+     fn stairstep(&mut self, mo: MobjId) {
++        if crate::fixed::dbg_on() { println!("DBG     stairstep"); }
+         let (x, y, momx, momy) = {
+             let m = &self.mobjs[mo as usize];
+             (m.x, m.y, m.momx, m.momy)
+diff -ruN /tmp/claude-1000/sh/heldout-kart-recipe/src/src/main.rs R1/src/main.rs
+--- /tmp/claude-1000/sh/heldout-kart-recipe/src/src/main.rs	2026-12-21 21:56:41.000000000 +0100
++++ R1/src/main.rs	2026-12-21 23:17:24.289689973 +0100
+@@ -379,7 +379,7 @@
+     let mut auto = args.has("-autodrive");
+     let autostart: i32 = args.value("-autostart").and_then(|v| v.parse().ok()).unwrap_or(20);
+     let dump: i32 = args.value("-dumprace").and_then(|v| v.parse().ok()).unwrap_or(0);
+-    let maxtics: i32 = args.value("-tics").and_then(|v| v.parse().ok()).unwrap_or(i32::MAX);
++    let maxtics: i32 = args.value("-maxtics").and_then(|v| v.parse().ok()).unwrap_or(i32::MAX);
+     let shots: Vec<i32> = args.value("-shots").map(|v| v.split(',').filter_map(|x| x.parse().ok()).collect()).unwrap_or_default();
+     let shotdir = args.value("-shotdir").unwrap_or_else(|| "shots".into());
+     let script = args.value("-script").map(|p| load_script(&p)).unwrap_or_default();
+@@ -550,6 +550,17 @@
+                 if dump > 0 && game.gametic % dump == 0 {
+                     dump_race(game);
+                 }
++                if game.leveltime == 1 && game.gamestate == GameState::Level { if let Ok(p) = std::env::var("KCOURSE") {
++                    let c = &game.course; let mut s = format!("col0 {} row0 {} cols {} rows {} start {} d {}\n", c.col0, c.row0, c.cols, c.rows, c.start, c.d);
++                    for i in 0..c.open.len() { s += &format!("{} open {} goal {} dist {} next {}\n", i, c.open[i] as i32, c.goal[i] as i32, c.dist[i], c.next[i]); }
++                    let _ = std::fs::write(p, s);
++                } }
++                if std::env::var("KRAW").is_ok() && game.gamestate == GameState::Level {
++                    for (i, rc) in game.kart.racers.iter().enumerate() {
++                        let m = &game.mobjs[rc.mo as usize];
++                        println!("RAW {} {} {} {} {} {} {} {} {} {} {}", game.leveltime - 1, i, m.x, m.y, m.z, m.momx, m.momy, m.momz, m.angle, m.floorz, game.rng.prndindex);
++                    }
++                }
+                 if let Some(f) = &mut hash_out {
+                     use std::io::Write;
+                     let _ = writeln!(f, "{} {:016x}", game.gametic, game.state_hash());

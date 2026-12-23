@@ -1,0 +1,21 @@
+# drive E1M1 with keys: accelerate, steer, drift and fire
+125 down up
+300 down right
+330 up right
+360 down left
+380 down shift
+420 up shift
+421 up left
+500 press ctrl
+600 down left
+640 up left
+700 press ctrl
+900 down right
+950 up right
+1200 log
+3000 log
+6000 log
+130 shot out/d_130.png
+200 shot out/d_200.png
+260 shot out/d_260.png
+400 shot out/d_400.png

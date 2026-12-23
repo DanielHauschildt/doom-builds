@@ -1,0 +1,18 @@
+# E1M1: an early throttle floods the engine; the computer drives; at tic 600
+# the player turns round and drives back down the course (wrong way), later
+# presses the rescue key while reversing into a wall
+20 down up
+141 up up
+141 auto on
+600 auto off
+600 down up
+600 down left
+628 up left
+750 up up
+750 auto on
+900 auto off
+900 down down
+960 up down
+960 down r
+1040 up r
+1040 auto on

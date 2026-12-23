@@ -1,0 +1,22 @@
+# scripted driving on E1M1 mixing the computer driver ("auto") with manual
+# input: early throttle floods the engine, long drift, wrong way, rescue button
+20 down up
+200 auto on
+420 auto off
+420 down up
+421 down shift
+422 down left
+540 up left
+541 up shift
+600 down left
+700 up left
+700 down down
+701 up up
+760 up down
+760 down up
+900 log
+900 down r
+960 up r
+961 up up
+1000 auto on
+1600 log

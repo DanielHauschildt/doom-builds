@@ -1,0 +1,27 @@
+# E1M1 by hand: early throttle (no start boost), drifts, braking/reverse,
+# wrong way, getting stuck (player rescue)
+20 down up            # far too early: no rocket start
+180 down shift
+180 down left
+200 up left
+200 up shift          # short drift: no mini-turbo
+260 down right
+262 down shift
+330 up shift          # longer drift
+330 up right
+400 up up
+400 down down         # brake, then reverse
+470 up down
+470 down left
+520 up left
+520 down up           # back the way we came: WRONG WAY
+640 up up
+640 down right
+700 up right
+700 down up
+760 up up             # sit still: stuck -> rescue after 630 tics
+1500 down up
+1500 down ctrl
+1501 up ctrl
+1700 up up
+1700 quit

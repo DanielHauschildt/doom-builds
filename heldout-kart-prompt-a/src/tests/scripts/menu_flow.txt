@@ -1,0 +1,46 @@
+# title -> menu -> new game -> episode 1 -> skill 3 -> race, save, load
+5 shot title
+10 tap enter          # any key opens the menu
+12 shot menu_main
+15 tap enter          # NEW GAME
+17 shot menu_episode
+20 tap enter          # episode 1
+22 shot menu_skill
+25 tap enter          # default skill (HURT ME PLENTY)
+30 shot countdown
+140 down up
+200 shot racing
+230 down left
+240 up left
+250 down shift
+251 down left
+280 shot drift
+300 up shift
+300 up left
+320 tap tab
+322 shot automap
+330 tap tab
+340 down ctrl
+342 up ctrl
+400 shot after_fire
+410 up up
+420 tap f2
+422 shot save_menu
+425 tap enter
+426 type race one
+428 shot save_typing
+430 tap enter
+432 shot saved
+500 shot before_load
+510 tap f3
+512 shot load_menu
+515 tap enter
+518 shot loaded
+540 tap escape
+542 shot esc_menu
+545 tap escape
+600 tap escape
+602 tap up
+604 tap enter
+606 shot quit_prompt
+610 tap y

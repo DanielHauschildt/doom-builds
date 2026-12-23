@@ -1,0 +1,61 @@
+diff --git a/heldout-kart-recipe/src/src/game/kart.rs b/heldout-kart-recipe/src/src/game/kart.rs
+index 7675fb6..f0330c7 100644
+--- a/heldout-kart-recipe/src/src/game/kart.rs
++++ b/heldout-kart-recipe/src/src/game/kart.rs
+@@ -280,7 +280,7 @@ impl Game {
+             }
+             // 5. steering
+             // the size of f in 1/8192 units: raw / 8
+-            let mut q = (f.wrapping_abs() / 8).min(64);
++            let mut q = (f.wrapping_abs() / 8192).min(64);
+             if !on_ground {
+                 q /= 2;
+             }
+@@ -972,7 +972,9 @@ impl Game {
+                     if rc.stuck_count >= 35 {
+                         *self.stats.entry("rival backs up").or_insert(0) += 1;
+                         rc.stuck_count = 0;
+-                        rc.backup = 24;
++                        rc.backup = 23;
++                        cmd.forwardmove = -50;
++                        cmd.angleturn = if delta > 0 { -640 } else { 640 };
+                     }
+                 } else {
+                     rc.stuck_count = 0;
+diff --git a/heldout-kart-recipe/src/src/game/maputil.rs b/heldout-kart-recipe/src/src/game/maputil.rs
+index 8dafc68..2c6d6c2 100644
+--- a/heldout-kart-recipe/src/src/game/maputil.rs
++++ b/heldout-kart-recipe/src/src/game/maputil.rs
+@@ -262,10 +262,10 @@ impl Game {
+         let mut y1 = y1;
+         let org_x = self.level.bmaporgx;
+         let org_y = self.level.bmaporgy;
+-        if (x1.wrapping_sub(org_x)) & (127 << 16) == 0 {
++        if (x1.wrapping_sub(org_x)) & ((128 << 16) - 1) == 0 {
+             x1 = x1.wrapping_add(FRACUNIT);
+         }
+-        if (y1.wrapping_sub(org_y)) & (127 << 16) == 0 {
++        if (y1.wrapping_sub(org_y)) & ((128 << 16) - 1) == 0 {
+             y1 = y1.wrapping_add(FRACUNIT);
+         }
+         let trace = DivLine { x: x1, y: y1, dx: x2.wrapping_sub(x1), dy: y2.wrapping_sub(y1) };
+diff --git a/heldout-kart-recipe/src/src/game/pmap.rs b/heldout-kart-recipe/src/src/game/pmap.rs
+index ffccad8..12aa2f5 100644
+--- a/heldout-kart-recipe/src/src/game/pmap.rs
++++ b/heldout-kart-recipe/src/src/game/pmap.rs
+@@ -339,6 +339,7 @@ impl Game {
+                         g.line_opening(li);
+                         g.g.openrange < mh || g.g.opentop.wrapping_sub(mz) < mh || g.g.openbottom.wrapping_sub(mz) > 24 * FRACUNIT
+                     };
++                    if g.leveltime == 1131 && g.mobjs[mo as usize].racer == Some(7) { eprintln!("  IC start {},{} line {} frac {} blocking {}", sx, sy, li, ic.frac, blocking); }
+                     if !blocking {
+                         return true;
+                     }
+@@ -349,6 +350,7 @@ impl Game {
+                 };
+                 self.path_traverse(sx, sy, sx.wrapping_add(momx), sy.wrapping_add(momy), true, false, &mut f);
+             }
++            if self.leveltime >= 1130 && self.leveltime <= 1134 && self.mobjs[mo as usize].racer == Some(7) { eprintln!("SL lt{} hit{} x{} y{} mom {},{} best {} line {:?}", self.leveltime, hitcount, x, y, momx, momy, best.0, best.1.map(|l| { let ln=&self.level.lines[l]; (l, ln.x1>>16, ln.y1>>16, ln.dx>>16, ln.dy>>16, ln.flags) })); }
+             if best.0 == FRACUNIT + 1 {
+                 self.stairstep(mo);
+                 return;
