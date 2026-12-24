@@ -1,0 +1,212 @@
+namespace ichor
+
+// Patches inside game files (chapter 15).
+
+pub const CHEAT_NAMES: [str; 17] = ["change music", "chainsaw", "god mode", "ammo & keys", "ammo", "no clipping 1", "no clipping 2",
+    "invincibility", "berserk", "invisibility", "radiation suit", "auto-map", "lite-amp goggles", "behold menu", "level warp",
+    "player position", "map cheat"]
+pub const CHEAT_CODES: [str; 17] = ["idmus", "idchoppers", "iddqd", "idkfa", "idfa", "idspispopd", "idclip", "idbeholdv", "idbeholds",
+    "idbeholdi", "idbeholdr", "idbeholda", "idbeholdl", "idbehold", "idclev", "idmypos", "iddt"]
+
+pub fn is_ws(c: u8) -> bool { c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == 11 || c == 12 }
+
+pub fn trim_bytes(b: [u8]) -> str {
+    let s: u64 = 0
+    let e = b.len()
+    while s < e && is_ws(b[s]) { s += 1 }
+    while e > s && is_ws(b[e - 1]) { e -= 1 }
+    std.text.from_utf8_lossy(b[s..e])
+}
+
+/// Splits the patch into lines: line feed ends a line, a carriage return before it and zero bytes are dropped.
+pub fn deh_lines(txt: [u8]) -> Vec<Vec<u8>> {
+    let lines: Vec<Vec<u8>> = []
+    let cur: Vec<u8> = []
+    for i in 0..txt.len() {
+        let c = txt[i]
+        if c == 0 { continue }
+        if c == '\n' {
+            if cur.len() > 0 && cur[cur.len() - 1] == '\r' { let _ = cur.pop() ?? 0 }
+            lines.push(move cur)
+            cur = []
+        } else {
+            cur.push(c)
+        }
+    }
+    if cur.len() > 0 {
+        if cur[cur.len() - 1] == '\r' { let _ = cur.pop() ?? 0 }
+        lines.push(move cur)
+    }
+    lines
+}
+
+pub fn bytes_str(b: [u8]) -> str { std.text.from_utf8_lossy(b) }
+
+/// Applies the backslash rules of §4 to a value.
+pub fn deh_unescape(b: [u8]) -> Vec<u8> {
+    let out: Vec<u8> = []
+    let i: u64 = 0
+    while i < b.len() {
+        let c = b[i]
+        if c == '\\' && i + 1 < b.len() {
+            let n = b[i + 1]
+            if n == 'n' { out.push('\n') } else { out.push(n) }
+            i += 2
+            continue
+        }
+        if c == '\\' { i += 1; continue }
+        out.push(c)
+        i += 1
+    }
+    out
+}
+
+pub fn count_markers(s: str) -> i32 {
+    let b: [u8] = s
+    let n: i32 = 0
+    for i in 0..b.len() {
+        if b[i] == '%' { n += 1 }
+    }
+    n
+}
+
+pub fn has_ps(s: str) -> i32 {
+    let b: [u8] = s
+    let n: i32 = 0
+    if b.len() < 2 { return 0 }
+    for i in 0..b.len() - 1 {
+        if b[i] == '%' && b[i + 1] == 's' { n += 1 }
+    }
+    n
+}
+
+@overflow(wrap)
+pub fn deh_set_text(mut g: Game, name: str, value: str) {
+    if name == "EMPTYSTRING" || name == "D_CDROM" { return }
+    if name.starts_with("HUSTR_CHATMACRO") { return }
+    if name.starts_with("BGFLAT") || name == "BGCASTCALL" {
+        g.deh_bg.insert(name.clone(), value.clone())
+        return
+    }
+    let idx: i64 = -1
+    for i in 0..TEXT_PATCH_NAMES.len() {
+        if TEXT_PATCH_NAMES[i] == name { idx = i.to_i64(); break }
+    }
+    if idx < 0 { return }
+    let k = idx.to_u64()
+    if k == TX_ASK_QUICKSAVE || k == TX_ASK_QUICKLOAD {
+        if has_ps(value) > 1 || count_markers(value) != has_ps(value) { return }
+    }
+    let orig = TEXTS_INIT[k].clone()
+    for j in 0..TEXTS_INIT.len() {
+        if TEXTS_INIT[j] == orig { g.texts[j] = value.clone() }
+    }
+}
+
+@overflow(wrap)
+pub fn apply_dehacked(mut g: Game, txt: [u8]) {
+    let lines = deh_lines(txt)
+    if lines.len() == 0 { return }
+    let first = bytes_str(lines[0])
+    if first != "Patch File for DeHackEd v3.0" && first != "Patch File for DeHackEd v2.3" { return }
+    // 0 none, 1 frame, 2 strings, 3 cheat, 4 skip
+    let block: i32 = 0
+    let frame: i32 = -1
+    let allow_ext = false
+    let i: u64 = 1
+    while i < lines.len() {
+        let line = lines[i].clone()
+        i += 1
+        if block == 2 {
+            while line.len() > 0 && line[line.len() - 1] == '\\' && i < lines.len() {
+                let _ = line.pop() ?? 0
+                let nx = lines[i].clone()
+                i += 1
+                let s: u64 = 0
+                while s < nx.len() && is_ws(nx[s]) { s += 1 }
+                for k in s..nx.len() { line.push(nx[k]) }
+            }
+        }
+        let s: u64 = 0
+        while s < line.len() && is_ws(line[s]) { s += 1 }
+        let rest: Vec<u8> = []
+        for k in s..line.len() { rest.push(line[k]) }
+        if rest.len() > 0 && rest[0] == '#' {
+            if std.text.contains(bytes_str(rest), "*allow-extended-strings*") { allow_ext = true }
+            continue
+        }
+        if rest.len() == 0 {
+            block = 0
+            continue
+        }
+        if block == 0 {
+            let we: u64 = 0
+            while we < rest.len() && !is_ws(rest[we]) { we += 1 }
+            let word = bytes_str(rest[0..we])
+            let lw = std.text.lower(word)
+            if lw == "frame" {
+                block = 1
+                frame = -1
+                if word == "Frame" {
+                    let numtxt = trim_bytes(rest[we..])
+                    let nb: [u8] = numtxt
+                    let ok = nb.len() > 0
+                    for k in 0..nb.len() { if nb[k] < '0' || nb[k] > '9' { ok = false } }
+                    if ok {
+                        let n = atoi(numtxt)
+                        if n >= 0 && n <= 966 { frame = n }
+                    }
+                }
+            } else if lw == "[strings]" {
+                if allow_ext { block = 2 }
+            } else if lw == "cheat" {
+                block = 3
+            } else if lw == "thing" || lw == "weapon" || lw == "ammo" || lw == "misc" || lw == "sound" || lw == "text" || lw == "pointer" {
+                block = 4
+            }
+            continue
+        }
+        // a line inside a block: name = value
+        let eq: i64 = -1
+        for k in 0..rest.len() { if rest[k] == '=' { eq = k.to_i64(); break } }
+        if eq < 0 { continue }
+        let e = eq.to_u64()
+        let name = trim_bytes(rest[0..e])
+        if block == 1 {
+            if frame < 0 { continue }
+            let v = atoi(trim_bytes(rest[e + 1..]))
+            let ln = std.text.lower(name)
+            let f = u(frame)
+            if frame == 966 {
+                if ln == "duration" { g.weaponinfo[0].ammo = v }
+                else if ln == "codep frame" { g.weaponinfo[0].upstate = v }
+                else if ln == "next frame" { g.weaponinfo[0].downstate = v }
+                else if ln == "unknown 1" { g.weaponinfo[0].readystate = v }
+                else if ln == "unknown 2" { g.weaponinfo[0].atkstate = v }
+                else { return }
+                continue
+            }
+            if ln == "sprite number" { g.states[f].sprite = v }
+            else if ln == "sprite subnumber" { g.states[f].frame = v }
+            else if ln == "duration" { g.states[f].tics = v }
+            else if ln == "next frame" { g.states[f].nextstate = v }
+            else if ln == "unknown 1" { g.states[f].misc1 = v }
+            else if ln == "unknown 2" { g.states[f].misc2 = v }
+        } else if block == 2 {
+            let val = deh_unescape(rest[e + 1..])
+            deh_set_text(mut g, name, trim_bytes(val))
+        } else if block == 3 {
+            let ln = std.text.lower(name)
+            let val = trim_bytes(rest[e + 1..])
+            for k in 0..CHEAT_NAMES.len() {
+                if CHEAT_NAMES[k] == ln {
+                    let vb: [u8] = val
+                    let ob: [u8] = CHEAT_CODES[k]
+                    let n: u64 = 0
+                    while n < vb.len() && n < ob.len() && vb[n] != 255 { n += 1 }
+                    if !g.nocheats { g.cheat_codes[k] = bytes_str(vb[0..n]) }
+                }
+            }
+        }
+    }
+}

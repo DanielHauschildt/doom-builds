@@ -1,0 +1,747 @@
+namespace ichor
+
+// Game flow: tics, pending changes, levels, recordings, title loop (chapter 01, chapter 12).
+
+pub const GS_LEVEL: i32 = 0
+pub const GS_INTERMISSION: i32 = 1
+pub const GS_FINALE: i32 = 2
+pub const GS_DEMOSCREEN: i32 = 3
+
+pub const GA_NOTHING: i32 = 0
+pub const GA_LOADLEVEL: i32 = 1
+pub const GA_NEWGAME: i32 = 2
+pub const GA_LOADGAME: i32 = 3
+pub const GA_SAVEGAME: i32 = 4
+pub const GA_PLAYDEMO: i32 = 5
+pub const GA_COMPLETED: i32 = 6
+pub const GA_VICTORY: i32 = 7
+pub const GA_WORLDDONE: i32 = 8
+pub const GA_SCREENSHOT: i32 = 9
+
+pub const PARS: [i32; 30] = [30, 75, 120, 90, 165, 180, 180, 30, 165, 90, 90, 90, 120, 90, 360, 240, 30, 170, 90, 45, 90, 150, 90, 90, 165, 30, 135, 0, 0, 0]
+pub const CPARS: [i32; 32] = [30, 90, 120, 120, 90, 150, 120, 120, 270, 90, 210, 150, 150, 150, 210, 150, 420, 150, 210, 150, 240, 150, 180, 150, 150, 300, 330, 420, 300, 180, 120, 30]
+
+@derive(Copy)
+pub struct WbPlayer { ingame: bool, skills: i32, sitems: i32, ssecret: i32, stime: i32, frags: [i32; 4] }
+
+@derive(Copy)
+pub struct WbInfo {
+    epsd: i32
+    didsecret: bool
+    last: i32
+    next: i32
+    maxkills: i32
+    maxitems: i32
+    maxsecret: i32
+    maxfrags: i32
+    partime: i32
+    pnum: i32
+    plyr: [WbPlayer; 4]
+}
+
+pub fn WbInfo.empty() -> WbInfo {
+    let wp = WbPlayer { ingame: false, skills: 0, sitems: 0, ssecret: 0, stime: 0, frags: [0, 0, 0, 0] }
+    WbInfo { epsd: 0, didsecret: false, last: 0, next: 0, maxkills: 0, maxitems: 0, maxsecret: 0, maxfrags: 0, partime: 0, pnum: 0,
+        plyr: [wp, wp, wp, wp] }
+}
+
+pub fn map_lump_name(g: Game, ep: i32, map: i32) -> str {
+    if g.commercial {
+        if map < 10 { "MAP0${map}" } else { "MAP${map}" }
+    } else {
+        "E${ep}M${map}"
+    }
+}
+
+// ---- starting ----
+
+@overflow(wrap)
+pub fn apply_fast_monsters(mut g: Game, skill: i32) {
+    if g.fastparm || (skill == 4 && g.gameskill != 4) {
+        for i in 477..490 { g.states[i].tics = g.states[i].tics >> 1 }
+        g.mobjinfo[u(MT_BARON_SHOT)].speed = 20 * FRACUNIT
+        g.mobjinfo[u(MT_CACODEMON_SHOT)].speed = 20 * FRACUNIT
+        g.mobjinfo[u(MT_IMP_SHOT)].speed = 20 * FRACUNIT
+    } else if skill != 4 && g.gameskill == 4 {
+        for i in 477..490 { g.states[i].tics = g.states[i].tics << 1 }
+        g.mobjinfo[u(MT_BARON_SHOT)].speed = 15 * FRACUNIT
+        g.mobjinfo[u(MT_CACODEMON_SHOT)].speed = 10 * FRACUNIT
+        g.mobjinfo[u(MT_IMP_SHOT)].speed = 10 * FRACUNIT
+    }
+}
+
+@overflow(wrap)
+pub fn init_new(mut g: Game, skill0: i32, episode0: i32, map0: i32) {
+    let skill = skill0
+    let episode = episode0
+    let map = map0
+    if g.paused { g.paused = false; g.mus_paused = false }
+    if skill > 4 { skill = 4 }
+    if g.ultimate {
+        if episode == 0 { episode = 4 }
+    } else {
+        if episode < 1 { episode = 1 }
+        if episode > 3 { episode = 3 }
+    }
+    if g.shareware && episode > 1 { episode = 1 }
+    if map < 1 { map = 1 }
+    if map > 9 && !g.commercial { map = 9 }
+    g.rng.clear()
+    g.respawnmonsters = skill == 4 || g.respawnparm
+    apply_fast_monsters(mut g, skill)
+    for i in 0..4 { g.players[i].playerstate = PST_REBORN }
+    g.usergame = true
+    g.paused = false
+    g.demoplayback = false
+    g.automapactive = false
+    g.viewactive = true
+    g.gameepisode = episode
+    g.gamemap = map
+    g.gameskill = skill
+    let skyname = if g.commercial {
+        if map < 12 { "SKY1" } else if map < 21 { "SKY2" } else { "SKY3" }
+    } else {
+        if episode >= 1 && episode <= 4 { "SKY${episode}" } else { "SKY1" }
+    }
+    g.skytexture = g.gr.check_texture(skyname)
+    if g.skytexture < 0 { fatal(mut g, "R_TextureNumForName: ${skyname} not found"); return }
+    do_load_level(mut g)
+}
+
+@overflow(wrap)
+pub fn do_load_level(mut g: Game) {
+    g.wipe_pending = true
+    g.gamestate = GS_LEVEL
+    for i in 0..4 {
+        if g.playeringame[i] && g.players[i].playerstate == PST_DEAD { g.players[i].playerstate = PST_REBORN }
+        g.players[i].frags = [0, 0, 0, 0]
+    }
+    setup_level(mut g)
+    g.displayplayer = g.consoleplayer
+    g.gameaction = GA_NOTHING
+    g.sendpause = false
+    g.sendsave = false
+    g.paused = false
+    clear_input(mut g)
+}
+
+@overflow(wrap)
+pub fn setup_level(mut g: Game) {
+    g.totalkills = 0
+    g.totalitems = 0
+    g.totalsecret = 0
+    g.wminfo.maxfrags = 0
+    g.wminfo.partime = 180
+    for i in 0..4 {
+        g.players[i].killcount = 0
+        g.players[i].secretcount = 0
+        g.players[i].itemcount = 0
+        g.players[i].mo = -1
+        g.players[i].attacker = -1
+        g.players[i].turbo_mark = false
+    }
+    g.players[u(g.consoleplayer)].viewz = 1
+    level_start_sound(mut g)
+    g.mobjs = []
+    g.thinkers = []
+    g.movers = []
+    g.leveltime = 0
+    let name = map_lump_name(g, g.gameepisode, g.gamemap)
+    let lump = g.wad.check(name)
+    if lump < 0 { fatal(mut g, "W_GetNumForName: ${name} not found!"); return }
+    try {
+        load_map_data(mut g, lump)?
+    } catch {
+        Fatal { msg } => { fatal(mut g, msg); return }
+    }
+    g.bodyqueslot = 0
+    g.deathmatchstarts = []
+    g.playerstart_seen = [false, false, false, false]
+    let n = g.lv.things.len()
+    for i in 0..n {
+        let mt = g.lv.things[i]
+        if !g.commercial {
+            let k = mt.kind
+            if k == 68 || k == 64 || k == 88 || k == 89 || k == 69 || k == 67 || k == 71 || k == 65 || k == 66 || k == 84 { break }
+        }
+        if !spawn_map_thing(mut g, mt) { return }
+        if g.fatal { return }
+    }
+    if g.deathmatch == 0 {
+        for i in 0..4 {
+            if g.playeringame[i] && !g.playerstart_seen[i] { fatal(mut g, "P_LoadThings: Player ${i + 1} start missing"); return }
+        }
+    }
+    if g.deathmatch != 0 {
+        for i in 0..4 {
+            if g.playeringame[i] {
+                g.players[i].mo = -1
+                deathmatch_spawn_player(mut g, i.to_i32(), true)
+                if g.fatal { return }
+            }
+        }
+    }
+    g.iquehead = 0
+    g.iquetail = 0
+    spawn_specials(mut g)
+}
+
+// ---- reborn ----
+
+pub const TFOG_SHIFT_X: [i32; 8] = [1310700, 926460, -500, -927160, 500, 1311720, 500, 927160]
+pub const TFOG_SHIFT_Y: [i32; 8] = [500, 927160, 1310700, 926460, 876761216, -1309700, 500, 1311720]
+
+@overflow(wrap)
+pub fn check_spot(mut g: Game, p: i32, mt: MapThing, loading: bool) -> bool {
+    if loading || g.players[u(p)].mo < 0 {
+        for i in 0..u(p) {
+            if g.playeringame[i] {
+                let mo = g.players[i].mo
+                if mo >= 0 && g.mobjs[u(mo)].x == mt.x << FRACBITS && g.mobjs[u(mo)].y == mt.y << FRACBITS { return false }
+            }
+        }
+        return true
+    }
+    let x = mt.x << FRACBITS
+    let y = mt.y << FRACBITS
+    let old = g.players[u(p)].mo
+    if !check_position(mut g, old, x, y) { return false }
+    if g.bodyqueslot >= 32 { remove_mobj(mut g, g.bodyque[u(g.bodyqueslot % 32)]) }
+    g.bodyque[u(g.bodyqueslot % 32)] = old
+    g.bodyqueslot += 1
+    let sec = sector_at(g, x, y)
+    let d = ((mt.angle / 45) % 8 + 8) % 8
+    let fog = spawn_mobj(mut g, x + TFOG_SHIFT_X[u(d)], y + TFOG_SHIFT_Y[u(d)], g.lv.sectors[u(sec)].floorheight, MT_TELEPORT_FOG)
+    if g.players[u(g.consoleplayer)].viewz != 1 { start_sound(mut g, fog, SFX_TELEPT) }
+    true
+}
+
+@overflow(wrap)
+pub fn deathmatch_spawn_player(mut g: Game, p: i32, loading: bool) {
+    let sel = g.deathmatchstarts.len().to_i32()
+    if sel < 4 { fatal(mut g, "Only ${sel} deathmatch spots, 4 required"); return }
+    for j in 0..20 {
+        let i = g.rng.p() % sel
+        let mt = g.deathmatchstarts[u(i)]
+        if check_spot(mut g, p, mt, loading) {
+            mt.kind = p + 1
+            g.deathmatchstarts[u(i)].kind = p + 1
+            spawn_player(mut g, mt)
+            return
+        }
+    }
+    if !g.playerstart_ever[u(p)] {
+        if loading { fatal(mut g, "No player start for player ${p + 1}") }
+        return
+    }
+    spawn_player(mut g, g.playerstarts[u(p)])
+}
+
+@overflow(wrap)
+pub fn do_reborn(mut g: Game, p: i32) {
+    if !g.netgame {
+        g.gameaction = GA_LOADLEVEL
+        return
+    }
+    let old = g.players[u(p)].mo
+    if old >= 0 { g.mobjs[u(old)].player = -1 }
+    if g.deathmatch != 0 {
+        deathmatch_spawn_player(mut g, p, false)
+        return
+    }
+    if check_spot(mut g, p, g.playerstarts[u(p)], false) {
+        spawn_player(mut g, g.playerstarts[u(p)])
+        return
+    }
+    for i in 0..4 {
+        if check_spot(mut g, p, g.playerstarts[i], false) {
+            let mt = g.playerstarts[i]
+            mt.kind = p + 1
+            spawn_player(mut g, mt)
+            return
+        }
+    }
+    spawn_player(mut g, g.playerstarts[u(p)])
+}
+
+// ---- exits ----
+
+pub fn exit_level(mut g: Game) {
+    g.secretexit = false
+    g.gameaction = GA_COMPLETED
+}
+
+pub fn secret_exit_level(mut g: Game) {
+    g.secretexit = !(g.commercial && g.wad.check("MAP31") < 0)
+    g.gameaction = GA_COMPLETED
+}
+
+@overflow(wrap)
+pub fn player_finish_level(mut g: Game, p: i32) {
+    g.players[u(p)].powers = [0, 0, 0, 0, 0, 0]
+    g.players[u(p)].cards = [false, false, false, false, false, false]
+    let mo = g.players[u(p)].mo
+    if mo >= 0 { g.mobjs[u(mo)].flags = g.mobjs[u(mo)].flags & ~MF_SHADOWED }
+    g.players[u(p)].extralight = 0
+    g.players[u(p)].fixedcolormap = 0
+    g.players[u(p)].damagecount = 0
+    g.players[u(p)].bonuscount = 0
+}
+
+@overflow(wrap)
+pub fn do_completed(mut g: Game) {
+    g.gameaction = GA_NOTHING
+    for i in 0..4 {
+        if g.playeringame[i] { player_finish_level(mut g, i.to_i32()) }
+    }
+    if g.automapactive { am_stop(mut g) }
+    if !g.commercial {
+        if g.gamemap == 8 || (g.version == V_CHEX && g.gamemap == 5) {
+            g.gameaction = GA_VICTORY
+            return
+        }
+        if g.gamemap == 9 {
+            for i in 0..4 { g.players[i].didsecret = true }
+        }
+    }
+    g.wminfo.didsecret = g.players[u(g.consoleplayer)].didsecret
+    g.wminfo.epsd = g.gameepisode - 1
+    g.wminfo.last = g.gamemap - 1
+    if g.commercial {
+        if g.secretexit {
+            if g.gamemap == 15 { g.wminfo.next = 30 } else if g.gamemap == 31 { g.wminfo.next = 31 }
+        } else {
+            if g.gamemap == 31 || g.gamemap == 32 { g.wminfo.next = 15 } else { g.wminfo.next = g.gamemap }
+        }
+    } else {
+        if g.secretexit {
+            g.wminfo.next = 8
+        } else if g.gamemap == 9 {
+            let e = g.gameepisode
+            if e == 1 { g.wminfo.next = 3 } else if e == 2 { g.wminfo.next = 5 } else if e == 3 { g.wminfo.next = 6 } else if e == 4 { g.wminfo.next = 2 }
+        } else {
+            g.wminfo.next = g.gamemap
+        }
+    }
+    g.wminfo.maxkills = g.totalkills
+    g.wminfo.maxitems = g.totalitems
+    g.wminfo.maxsecret = g.totalsecret
+    g.wminfo.maxfrags = 0
+    if g.commercial {
+        if g.gamemap >= 1 && g.gamemap <= 32 { g.wminfo.partime = 35 * CPARS[u(g.gamemap - 1)] }
+        else if g.gamemap == 33 { g.wminfo.partime = -168538955 }
+        else { g.wminfo.partime = 0 }
+    } else if g.gameepisode == 4 {
+        if g.gamemap >= 1 && g.gamemap <= 9 { g.wminfo.partime = 35 * CPARS[u(g.gamemap)] }
+    } else if g.gameepisode >= 1 && g.gameepisode <= 3 && g.gamemap >= 1 && g.gamemap <= 9 {
+        g.wminfo.partime = 35 * PARS[u((g.gameepisode - 1) * 9 + g.gamemap - 1)]
+    }
+    g.wminfo.pnum = g.consoleplayer
+    for i in 0..4 {
+        g.wminfo.plyr[i] = WbPlayer { ingame: g.playeringame[i], skills: g.players[i].killcount, sitems: g.players[i].itemcount,
+            ssecret: g.players[i].secretcount, stime: g.leveltime, frags: g.players[i].frags }
+    }
+    g.gamestate = GS_INTERMISSION
+    g.viewactive = false
+    g.automapactive = false
+    wi_start(mut g)
+}
+
+@overflow(wrap)
+pub fn world_done(mut g: Game) {
+    g.gameaction = GA_WORLDDONE
+    if g.secretexit { g.players[u(g.consoleplayer)].didsecret = true }
+    if g.commercial {
+        let m = g.gamemap
+        if ((m == 15 || m == 31) && g.secretexit) || m == 6 || m == 11 || m == 20 || m == 30 {
+            f_start_finale(mut g)
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn do_world_done(mut g: Game) {
+    g.gamestate = GS_LEVEL
+    g.viewactive = true
+    g.gamemap = g.wminfo.next + 1
+    do_load_level(mut g)
+    g.gameaction = GA_NOTHING
+}
+
+// ---- recordings ----
+
+pub fn defer_play_demo(mut g: Game, name: str) {
+    g.defdemoname = name.clone()
+    g.gameaction = GA_PLAYDEMO
+}
+
+@overflow(wrap)
+pub fn do_play_demo(mut g: Game) {
+    g.gameaction = GA_NOTHING
+    let l = g.wad.check(g.defdemoname)
+    if l < 0 { fatal(mut g, "W_GetNumForName: ${g.defdemoname} not found!"); return }
+    g.demobuf = g.wad.read(l)
+    if g.demobuf.len() < 7 { fatal(mut g, "Demo is from a different game version!"); return }
+    let b = g.demobuf.clone()
+    let ver = b[0].to_i32()
+    let want = version_number(g)
+    let skill: i32 = 0
+    let episode: i32 = 0
+    let map: i32 = 0
+    if ver <= 4 {
+        // short header of version 1.2 (chapter 16 §16.5.18)
+        if g.version != V_12 {
+            fatal(mut g, "Demo is from a different game version!\n(read ${ver}, should be ${want})")
+            return
+        }
+        skill = ver
+        episode = b[1].to_i32()
+        map = b[2].to_i32()
+        g.deathmatch = 0
+        g.respawnparm = false
+        g.fastparm = false
+        g.nomonsters = false
+        g.consoleplayer = 0
+        for i in 0..4 { g.playeringame[i] = b[3 + i] != 0 }
+        g.demo_p = 7
+    } else {
+        if ver != want || b.len() < 13 {
+            fatal(mut g, "Demo is from a different game version!\n(read ${ver}, should be ${want})")
+            return
+        }
+        skill = b[1].to_i32()
+        episode = b[2].to_i32()
+        map = b[3].to_i32()
+        g.deathmatch = b[4].to_i32()
+        g.respawnparm = b[5] != 0
+        g.fastparm = b[6] != 0
+        g.nomonsters = b[7] != 0
+        g.consoleplayer = b[8].to_i32()
+        for i in 0..4 { g.playeringame[i] = b[9 + i] != 0 }
+        g.demo_p = 13
+    }
+    if g.playeringame[1] || g.solonet {
+        g.netgame = true
+        g.netdemo = true
+    }
+    init_new(mut g, skill, episode, map)
+    g.usergame = false
+    g.demoplayback = true
+    g.demostarttic = g.gametic
+}
+
+@overflow(wrap)
+pub fn read_demo_cmd(mut g: Game, p: u64) {
+    if g.demo_p >= g.demobuf.len() || g.demobuf[g.demo_p] == 0x80u8 {
+        check_demo_status(mut g)
+        return
+    }
+    let d = g.demo_p
+    if d + 4 > g.demobuf.len() {
+        check_demo_status(mut g)
+        return
+    }
+    g.players[p].cmd.forwardmove = sbyte(g.demobuf[d])
+    g.players[p].cmd.sidemove = sbyte(g.demobuf[d + 1])
+    g.players[p].cmd.angleturn = sbyte(g.demobuf[d + 2]) << 8
+    g.players[p].cmd.buttons = g.demobuf[d + 3].to_i32()
+    g.demo_p = d + 4
+}
+
+@overflow(wrap)
+pub fn write_demo_cmd(mut g: Game, p: u64) {
+    let c = g.players[p].cmd
+    if g.demorec_end { return }
+    if g.quit_record_key || c.forwardmove == -128 || g.demorec.len() + 16 > g.maxdemo {
+        g.demorec_end = true
+        return
+    }
+    g.demorec.push(c.forwardmove.to_u8())
+    g.demorec.push(c.sidemove.to_u8())
+    g.demorec.push(((c.angleturn + 128) >> 8).to_u8())
+    g.demorec.push(c.buttons.to_u8())
+    // the player acts on what a playback would read
+    let t = ((c.angleturn + 128) >> 8) & 255
+    g.players[p].cmd.angleturn = (if t >= 128 { t - 256 } else { t }) << 8
+    g.players[p].cmd.buttons = c.buttons & 255
+}
+
+@overflow(wrap)
+pub fn check_demo_status(mut g: Game) {
+    if g.timingdemo {
+        g.demo_ended = true
+        g.quit_requested = true
+        return
+    }
+    if g.demoplayback {
+        g.demoplayback = false
+        g.netdemo = false
+        g.netgame = false
+        g.deathmatch = 0
+        g.playeringame[1] = false
+        g.playeringame[2] = false
+        g.playeringame[3] = false
+        g.respawnparm = false
+        g.fastparm = false
+        g.nomonsters = false
+        g.consoleplayer = 0
+        g.demo_ended = true
+        if g.singledemo {
+            g.quit_requested = true
+            return
+        }
+        advance_demo(mut g)
+    }
+}
+
+// ---- title loop (§7) ----
+
+pub fn advance_demo(mut g: Game) { g.advancedemo = true }
+
+@overflow(wrap)
+pub fn do_advance_demo(mut g: Game) {
+    g.players[u(g.consoleplayer)].playerstate = PST_LIVE
+    g.advancedemo = false
+    g.usergame = false
+    g.paused = false
+    g.gameaction = GA_NOTHING
+    if g.version == V_ULTIMATE || g.version == V_FINAL {
+        g.demosequence = (g.demosequence + 1) % 7
+    } else {
+        g.demosequence = (g.demosequence + 1) % 6
+    }
+    let s = g.demosequence
+    if s == 0 {
+        g.pagetic = if g.commercial { 35 * 11 } else { 170 }
+        g.gamestate = GS_DEMOSCREEN
+        g.pagename = "TITLEPIC"
+        change_music(mut g, if g.commercial { MUS_DM2TTL } else { MUS_INTRO }, false)
+    } else if s == 1 {
+        defer_play_demo(mut g, "DEMO1")
+    } else if s == 2 {
+        g.pagetic = 200
+        g.gamestate = GS_DEMOSCREEN
+        g.pagename = "CREDIT"
+    } else if s == 3 {
+        defer_play_demo(mut g, "DEMO2")
+    } else if s == 4 {
+        g.gamestate = GS_DEMOSCREEN
+        if g.commercial {
+            g.pagetic = 35 * 11
+            g.pagename = "TITLEPIC"
+            change_music(mut g, MUS_DM2TTL, false)
+        } else {
+            g.pagetic = 200
+            g.pagename = if g.version >= V_ULTIMATE { "CREDIT" } else { "HELP2" }
+        }
+    } else if s == 5 {
+        defer_play_demo(mut g, "DEMO3")
+    } else if s == 6 {
+        defer_play_demo(mut g, "DEMO4")
+    }
+}
+
+pub fn start_title(mut g: Game) {
+    g.gameaction = GA_NOTHING
+    g.demosequence = -1
+    advance_demo(mut g)
+}
+
+// ---- one tic ----
+
+@overflow(wrap)
+pub fn compact_thinkers(mut g: Game) {
+    let live: Vec<Thinker> = []
+    for i in 0..g.thinkers.len() {
+        let th = g.thinkers[i]
+        if th.kind == TK_FREE { continue }
+        let ni = live.len().to_i32()
+        if th.kind == TK_MOBJ { g.mobjs[u(th.idx)].thinker = ni } else { g.movers[u(th.idx)].thinker = ni }
+        live.push(th)
+    }
+    g.thinkers = live
+}
+
+@overflow(wrap)
+pub fn run_thinkers(mut g: Game) {
+    if g.thinkers.len() > 4096 {
+        let free: u64 = 0
+        for i in 0..g.thinkers.len() { if g.thinkers[i].kind == TK_FREE { free += 1 } }
+        if free * 2 > g.thinkers.len() { compact_thinkers(mut g) }
+    }
+    let i: u64 = 0
+    while i < g.thinkers.len() {
+        let th = g.thinkers[i]
+        match th.kind {
+            TK_MOBJ => mobj_thinker(mut g, th.idx),
+            TK_DOOR => t_vertical_door(mut g, th.idx),
+            TK_FLOOR => t_move_floor(mut g, th.idx),
+            TK_CEILING => t_move_ceiling(mut g, th.idx),
+            TK_PLAT => t_plat_raise(mut g, th.idx),
+            TK_FLICKER => t_light(mut g, th.idx),
+            TK_FLASH => t_light(mut g, th.idx),
+            TK_STROBE => t_light(mut g, th.idx),
+            TK_GLOW => t_light(mut g, th.idx),
+            _ => {},
+        }
+        if g.fatal { return }
+        i += 1
+    }
+}
+
+@overflow(wrap)
+pub fn p_ticker(mut g: Game) {
+    if g.paused { return }
+    if !g.netgame && g.menuactive && !g.demoplayback && g.players[u(g.consoleplayer)].viewz != 1 { return }
+    for i in 0..4 {
+        if g.playeringame[i] {
+            player_think(mut g, i.to_i32())
+            if g.fatal { return }
+        }
+    }
+    run_thinkers(mut g)
+    if g.fatal { return }
+    update_specials(mut g)
+    respawn_specials(mut g)
+    g.leveltime += 1
+}
+
+/// G_Ticker. `cmds` are the locally made commands for each player.
+@overflow(wrap)
+pub fn g_ticker(mut g: Game, cmds: [TicCmd; 4]) needs { Files } {
+    for i in 0..4 {
+        if g.playeringame[i] && g.players[i].playerstate == PST_REBORN { do_reborn(mut g, i.to_i32()) }
+        if g.fatal { return }
+    }
+    while g.gameaction != GA_NOTHING {
+        let a = g.gameaction
+        if a == GA_LOADLEVEL { do_load_level(mut g) }
+        else if a == GA_NEWGAME { do_new_game(mut g) }
+        else if a == GA_LOADGAME { do_load_game(mut g) }
+        else if a == GA_SAVEGAME { do_save_game(mut g) }
+        else if a == GA_PLAYDEMO { do_play_demo(mut g) }
+        else if a == GA_COMPLETED { do_completed(mut g) }
+        else if a == GA_VICTORY { f_start_finale(mut g) }
+        else if a == GA_WORLDDONE { do_world_done(mut g) }
+        else if a == GA_SCREENSHOT { g.screenshot_requested = true; g.gameaction = GA_NOTHING }
+        if g.fatal { return }
+    }
+    for i in 0..4 {
+        if g.playeringame[i] {
+            g.players[i].cmd = cmds[i]
+            if g.demoplayback { read_demo_cmd(mut g, i) }
+            if g.demorecording { write_demo_cmd(mut g, i) }
+            if g.players[i].cmd.forwardmove > 50 { g.players[i].turbo_mark = true }
+            if (g.gametic & 31) == 0 && ((g.gametic >> 5) & 3) == i.to_i32() && g.players[i].turbo_mark {
+                g.players[i].turbo_mark = false
+                turbo_message(mut g, i.to_i32())
+            }
+        }
+    }
+    for i in 0..4 {
+        if g.playeringame[i] && (g.players[i].cmd.buttons & BT_SPECIAL) != 0 {
+            let b = g.players[i].cmd.buttons & 3
+            if b == BTS_PAUSE {
+                g.paused = !g.paused
+                g.mus_paused = g.paused
+            } else if b == BTS_SAVEGAME {
+                g.savegameslot = (g.players[i].cmd.buttons & BTS_SAVEMASK) >> BTS_SAVESHIFT
+                g.gameaction = GA_SAVEGAME
+            }
+        }
+    }
+    let gs = g.gamestate
+    if gs == GS_LEVEL {
+        p_ticker(mut g)
+        if g.fatal { return }
+        st_ticker(mut g)
+        am_ticker(mut g)
+        hu_ticker(mut g)
+    } else if gs == GS_INTERMISSION {
+        wi_ticker(mut g)
+    } else if gs == GS_FINALE {
+        f_ticker(mut g)
+    } else if gs == GS_DEMOSCREEN {
+        g.pagetic -= 1
+        if g.pagetic < 0 { advance_demo(mut g) }
+    }
+}
+
+/// One whole tic of the program (title step, menu, G_Ticker, game clock).
+@overflow(wrap)
+pub fn run_tic(mut g: Game, cmds: [TicCmd; 4]) needs { Files } {
+    if g.advancedemo { do_advance_demo(mut g) }
+    m_ticker(mut g)
+    g_ticker(mut g, cmds)
+    g.gametic += 1
+}
+
+@overflow(wrap)
+pub fn do_new_game(mut g: Game) {
+    g.demoplayback = false
+    g.netdemo = false
+    g.netgame = false
+    g.deathmatch = 0
+    g.playeringame[1] = false
+    g.playeringame[2] = false
+    g.playeringame[3] = false
+    g.respawnparm = false
+    g.fastparm = false
+    g.nomonsters = false
+    g.consoleplayer = 0
+    init_new(mut g, g.d_skill, g.d_episode, g.d_map)
+    g.gameaction = GA_NOTHING
+}
+
+pub fn defer_init_new(mut g: Game, skill: i32, episode: i32, map: i32) {
+    g.d_skill = skill
+    g.d_episode = episode
+    g.d_map = map
+    g.gameaction = GA_NEWGAME
+}
+
+pub fn clear_input(mut g: Game) {
+    g.input_reset = true
+}
+
+pub fn sbyte(b: u8) -> i32 {
+    let v = b.to_i32()
+    if v >= 128 { v - 256 } else { v }
+}
+
+/// G_BeginRecording: the 13-byte header (chapter 12 §1.1).
+pub fn begin_recording(mut g: Game) {
+    g.demorec = []
+    if g.version == V_12 {
+        // short header (chapter 16 §16.5.18)
+        g.demorec.push((g.gameskill & 255).to_u8())
+        g.demorec.push((g.gameepisode & 255).to_u8())
+        g.demorec.push((g.gamemap & 255).to_u8())
+        for i in 0..4u64 { g.demorec.push(if g.playeringame[i] { 1 } else { 0 }) }
+        g.demorecording = true
+        return
+    }
+    g.demorec.push(version_number(g).to_u8())
+    g.demorec.push((g.gameskill & 255).to_u8())
+    g.demorec.push((g.gameepisode & 255).to_u8())
+    g.demorec.push((g.gamemap & 255).to_u8())
+    g.demorec.push((g.deathmatch & 255).to_u8())
+    g.demorec.push(if g.respawnparm { 1 } else { 0 })
+    g.demorec.push(if g.fastparm { 1 } else { 0 })
+    g.demorec.push(if g.nomonsters { 1 } else { 0 })
+    g.demorec.push((g.consoleplayer & 255).to_u8())
+    for i in 0..4u64 { g.demorec.push(if g.playeringame[i] { 1 } else { 0 }) }
+    g.demorecording = true
+}
+
+/// Ends a recording: marker and file (chapter 12 §2).
+pub fn finish_recording(mut g: Game, path: str) -> bool needs { Files } {
+    g.demorec.push(0x80)
+    g.demorecording = false
+    Files.write(path, g.demorec.clone())
+}
+
+/// Version number in recordings and saved games (chapter 16 §16.1).
+pub fn version_number(g: Game) -> i32 {
+    if g.version == V_1666 { 106 } else if g.version == V_17 { 107 } else if g.version == V_18 { 108 } else { 109 }
+}

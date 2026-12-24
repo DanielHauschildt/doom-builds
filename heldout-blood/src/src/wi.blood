@@ -1,0 +1,552 @@
+namespace ichor
+
+// Intermission (chapter 10 §5).
+
+pub const WI_STATCOUNT: i32 = 0
+pub const WI_SHOWNEXTLOC: i32 = 1
+pub const WI_NOSTATE: i32 = -1
+
+@derive(Copy)
+pub struct WiState {
+    state: i32
+    bcnt: i32
+    cnt: i32
+    accel: bool
+    me: i32
+    sp_state: i32
+    ng_state: i32
+    dm_state: i32
+    cnt_kills: [i32; 4]
+    cnt_items: [i32; 4]
+    cnt_secret: [i32; 4]
+    cnt_frags: [i32; 4]
+    cnt_time: i32
+    cnt_par: i32
+    cnt_pause: i32
+    dofrags: i32
+    dm_frags: [i32; 16]
+    dm_totals: [i32; 4]
+    pointeron: bool
+    anim_ctr: [i32; 10]
+    anim_next: [i32; 10]
+}
+
+pub fn WiState.new() -> WiState {
+    WiState { state: WI_NOSTATE, bcnt: 0, cnt: 0, accel: false, me: 0, sp_state: 0, ng_state: 0, dm_state: 0, cnt_kills: [0; 4],
+        cnt_items: [0; 4], cnt_secret: [0; 4], cnt_frags: [0; 4], cnt_time: 0, cnt_par: 0, cnt_pause: 0, dofrags: 0, dm_frags: [0; 16],
+        dm_totals: [0; 4], pointeron: false, anim_ctr: [-1; 10], anim_next: [0; 10] }
+}
+
+pub const WI_LNODES: [i32; 54] = [185, 164, 148, 143, 69, 122, 209, 102, 116, 89, 166, 55, 71, 56, 135, 29, 71, 24,
+    254, 25, 97, 50, 188, 64, 128, 78, 214, 92, 133, 130, 208, 136, 148, 140, 235, 158,
+    156, 168, 48, 154, 174, 95, 265, 75, 130, 48, 279, 23, 198, 48, 140, 25, 281, 136]
+
+pub const WI_ANIM1_POS: [i32; 20] = [224, 104, 184, 160, 112, 136, 72, 112, 88, 96, 64, 48, 192, 40, 136, 16, 80, 16, 64, 24]
+pub const WI_ANIM3_POS: [i32; 12] = [104, 168, 40, 136, 160, 96, 104, 80, 120, 32, 40, 0]
+
+/// Number of animations, pictures, period, position of animation i of episode e (0..2).
+pub fn wi_num_anims(e: i32) -> i32 { if e == 0 { 10 } else if e == 1 { 9 } else { 6 } }
+pub fn wi_anim_frames(e: i32, i: i32) -> i32 { if e == 1 { if i == 7 { 3 } else { 1 } } else { 3 } }
+pub fn wi_anim_period(e: i32, i: i32) -> i32 { if e == 2 && i == 5 { 8 } else { 11 } }
+pub fn wi_anim_x(e: i32, i: i32) -> i32 {
+    if e == 0 { WI_ANIM1_POS[u(i * 2)] } else if e == 1 { if i == 7 { 192 } else { 128 } } else { WI_ANIM3_POS[u(i * 2)] }
+}
+pub fn wi_anim_y(e: i32, i: i32) -> i32 {
+    if e == 0 { WI_ANIM1_POS[u(i * 2 + 1)] } else if e == 1 { if i == 7 { 144 } else { 136 } } else { WI_ANIM3_POS[u(i * 2 + 1)] }
+}
+/// Map index (0-based next map) that shows a level animation of episode 2.
+pub fn wi_anim_level(i: i32) -> i32 { if i <= 6 { i + 1 } else { 8 } }
+pub fn wi_anim_pic(e: i32, i: i32, f: i32) -> str {
+    if e == 1 && i == 8 { return "WIA10400" }
+    let ii = if i < 10 { "0${i}" } else { "${i}" }
+    "WIA${e}${ii}0${f}"
+}
+
+@overflow(wrap)
+fn wi_init_anims(mut g: Game) {
+    let e = g.wminfo.epsd
+    if g.commercial || e > 2 { return }
+    for i in 0..wi_num_anims(e) {
+        g.wi.anim_ctr[u(i)] = -1
+        if e == 1 { g.wi.anim_next[u(i)] = g.wi.bcnt + 1 }
+        else { g.wi.anim_next[u(i)] = g.wi.bcnt + 1 + (g.rng.m() % wi_anim_period(e, i)) }
+    }
+}
+
+@overflow(wrap)
+fn wi_update_anims(mut g: Game) {
+    let e = g.wminfo.epsd
+    if g.commercial || e > 2 { return }
+    for i in 0..wi_num_anims(e) {
+        if g.wi.bcnt == g.wi.anim_next[u(i)] {
+            if e != 1 {
+                g.wi.anim_ctr[u(i)] = g.wi.anim_ctr[u(i)] + 1
+                if g.wi.anim_ctr[u(i)] >= wi_anim_frames(e, i) { g.wi.anim_ctr[u(i)] = 0 }
+                g.wi.anim_next[u(i)] = g.wi.bcnt + wi_anim_period(e, i)
+            } else if !(g.wi.state == WI_STATCOUNT && i == 7) && g.wminfo.next == wi_anim_level(i) {
+                g.wi.anim_ctr[u(i)] = g.wi.anim_ctr[u(i)] + 1
+                if g.wi.anim_ctr[u(i)] == wi_anim_frames(e, i) { g.wi.anim_ctr[u(i)] = g.wi.anim_ctr[u(i)] - 1 }
+                g.wi.anim_next[u(i)] = g.wi.bcnt + wi_anim_period(e, i)
+            }
+        }
+    }
+}
+
+pub fn wi_start(mut g: Game) {
+    g.wi.accel = false
+    g.wi.cnt = 0
+    g.wi.bcnt = 0
+    g.wi.me = g.wminfo.pnum
+    if g.wminfo.maxkills == 0 { g.wminfo.maxkills = 1 }
+    if g.wminfo.maxitems == 0 { g.wminfo.maxitems = 1 }
+    if g.wminfo.maxsecret == 0 { g.wminfo.maxsecret = 1 }
+    if !g.retail && g.wminfo.epsd > 2 { g.wminfo.epsd = g.wminfo.epsd - 3 }
+    g.st.palreset_count = g.st.palreset_count + 1
+    if g.deathmatch != 0 {
+        g.wi.state = WI_STATCOUNT
+        g.wi.dm_state = 1
+        g.wi.cnt_pause = 35
+        g.wi.dm_frags = [0; 16]
+        g.wi.dm_totals = [0; 4]
+        wi_init_anims(mut g)
+    } else if g.netgame {
+        g.wi.state = WI_STATCOUNT
+        g.wi.ng_state = 1
+        g.wi.cnt_pause = 35
+        for i in 0..4u64 {
+            if !g.playeringame[i] { continue }
+            g.wi.cnt_kills[i] = 0
+            g.wi.cnt_items[i] = 0
+            g.wi.cnt_secret[i] = 0
+            g.wi.cnt_frags[i] = 0
+            g.wi.dofrags = g.wi.dofrags + wi_frag_sum(g, i.to_i32())
+        }
+        g.wi.dofrags = if g.wi.dofrags != 0 { 1 } else { 0 }
+        wi_init_anims(mut g)
+    } else {
+        g.wi.state = WI_STATCOUNT
+        g.wi.sp_state = 1
+        g.wi.cnt_kills[0] = -1
+        g.wi.cnt_items[0] = -1
+        g.wi.cnt_secret[0] = -1
+        g.wi.cnt_time = -1
+        g.wi.cnt_par = -1
+        g.wi.cnt_pause = 35
+        wi_init_anims(mut g)
+    }
+}
+
+pub fn wi_frag_sum(g: Game, i: i32) -> i32 {
+    let f = 0
+    for j in 0..4u64 {
+        if g.playeringame[j] && i.to_u64() != j { f = f + g.wminfo.plyr[u(i)].frags[j] }
+    }
+    f - g.wminfo.plyr[u(i)].frags[u(i)]
+}
+
+fn wi_init_shownextloc(mut g: Game) {
+    g.wi.state = WI_SHOWNEXTLOC
+    g.wi.accel = false
+    g.wi.cnt = 140
+    wi_init_anims(mut g)
+}
+
+fn wi_init_nostate(mut g: Game) {
+    g.wi.state = WI_NOSTATE
+    g.wi.accel = false
+    g.wi.cnt = 10
+}
+
+fn wi_after_stats(mut g: Game, sfx: i32) {
+    start_sound(mut g, -1, sfx)
+    if g.commercial { wi_init_nostate(mut g) } else { wi_init_shownextloc(mut g) }
+}
+
+fn pct(a: i32, b: i32) -> i32 { (a * 100) / b }
+
+@overflow(wrap)
+fn wi_update_stats(mut g: Game) {
+    wi_update_anims(mut g)
+    let me = u(g.wi.me)
+    let pl = g.wminfo.plyr[me]
+    let gk = pct(pl.skills, g.wminfo.maxkills)
+    let gi = pct(pl.sitems, g.wminfo.maxitems)
+    let gs = pct(pl.ssecret, g.wminfo.maxsecret)
+    let gt = pl.stime / 35
+    let gp = g.wminfo.partime / 35
+    if g.wi.accel && g.wi.sp_state != 10 {
+        g.wi.accel = false
+        g.wi.cnt_kills[0] = gk
+        g.wi.cnt_items[0] = gi
+        g.wi.cnt_secret[0] = gs
+        g.wi.cnt_time = gt
+        g.wi.cnt_par = gp
+        start_sound(mut g, -1, SFX_BAREXP)
+        g.wi.sp_state = 10
+    }
+    let s = g.wi.sp_state
+    if s == 2 || s == 4 || s == 6 {
+        let v = if s == 2 { g.wi.cnt_kills[0] } else if s == 4 { g.wi.cnt_items[0] } else { g.wi.cnt_secret[0] }
+        let goal = if s == 2 { gk } else if s == 4 { gi } else { gs }
+        v = v + 2
+        if (g.wi.bcnt & 3) == 0 { start_sound(mut g, -1, SFX_PISTOL) }
+        if v >= goal { v = goal; start_sound(mut g, -1, SFX_BAREXP); g.wi.sp_state = s + 1 }
+        if s == 2 { g.wi.cnt_kills[0] = v } else if s == 4 { g.wi.cnt_items[0] = v } else { g.wi.cnt_secret[0] = v }
+    } else if s == 8 {
+        if (g.wi.bcnt & 3) == 0 { start_sound(mut g, -1, SFX_PISTOL) }
+        g.wi.cnt_time = g.wi.cnt_time + 3
+        if g.wi.cnt_time >= gt { g.wi.cnt_time = gt }
+        g.wi.cnt_par = g.wi.cnt_par + 3
+        if g.wi.cnt_par >= gp {
+            g.wi.cnt_par = gp
+            if g.wi.cnt_time >= gt { start_sound(mut g, -1, SFX_BAREXP); g.wi.sp_state = s + 1 }
+        }
+    } else if s == 10 {
+        if g.wi.accel { wi_after_stats(mut g, SFX_SGCOCK) }
+    } else if (s & 1) != 0 {
+        g.wi.cnt_pause = g.wi.cnt_pause - 1
+        if g.wi.cnt_pause == 0 { g.wi.sp_state = s + 1; g.wi.cnt_pause = 35 }
+    }
+}
+
+@overflow(wrap)
+fn wi_update_netgame(mut g: Game) {
+    wi_update_anims(mut g)
+    if g.wi.accel && g.wi.ng_state != 10 {
+        g.wi.accel = false
+        for i in 0..4u64 {
+            if !g.playeringame[i] { continue }
+            let pl = g.wminfo.plyr[i]
+            g.wi.cnt_kills[i] = pct(pl.skills, g.wminfo.maxkills)
+            g.wi.cnt_items[i] = pct(pl.sitems, g.wminfo.maxitems)
+            g.wi.cnt_secret[i] = pct(pl.ssecret, g.wminfo.maxsecret)
+            if g.wi.dofrags != 0 { g.wi.cnt_frags[i] = wi_frag_sum(g, i.to_i32()) }
+        }
+        start_sound(mut g, -1, SFX_BAREXP)
+        g.wi.ng_state = 10
+    }
+    let s = g.wi.ng_state
+    if s == 2 || s == 4 || s == 6 {
+        if (g.wi.bcnt & 3) == 0 { start_sound(mut g, -1, SFX_PISTOL) }
+        let still = false
+        for i in 0..4u64 {
+            if !g.playeringame[i] { continue }
+            let pl = g.wminfo.plyr[i]
+            if s == 2 {
+                g.wi.cnt_kills[i] = g.wi.cnt_kills[i] + 2
+                let goal = pct(pl.skills, g.wminfo.maxkills)
+                if g.wi.cnt_kills[i] >= goal { g.wi.cnt_kills[i] = goal } else { still = true }
+            } else if s == 4 {
+                g.wi.cnt_items[i] = g.wi.cnt_items[i] + 2
+                let goal = pct(pl.sitems, g.wminfo.maxitems)
+                if g.wi.cnt_items[i] >= goal { g.wi.cnt_items[i] = goal } else { still = true }
+            } else {
+                g.wi.cnt_secret[i] = g.wi.cnt_secret[i] + 2
+                let goal = pct(pl.ssecret, g.wminfo.maxsecret)
+                if g.wi.cnt_secret[i] >= goal { g.wi.cnt_secret[i] = goal } else { still = true }
+            }
+        }
+        if !still {
+            start_sound(mut g, -1, SFX_BAREXP)
+            g.wi.ng_state = if s == 6 { s + 1 + 2 * (1 - g.wi.dofrags) } else { s + 1 }
+        }
+    } else if s == 8 {
+        if (g.wi.bcnt & 3) == 0 { start_sound(mut g, -1, SFX_PISTOL) }
+        let still = false
+        for i in 0..4u64 {
+            if !g.playeringame[i] { continue }
+            g.wi.cnt_frags[i] = g.wi.cnt_frags[i] + 1
+            let fs = wi_frag_sum(g, i.to_i32())
+            if g.wi.cnt_frags[i] >= fs { g.wi.cnt_frags[i] = fs } else { still = true }
+        }
+        if !still { start_sound(mut g, -1, SFX_PLDETH); g.wi.ng_state = s + 1 }
+    } else if s == 10 {
+        if g.wi.accel { wi_after_stats(mut g, SFX_SGCOCK) }
+    } else if (s & 1) != 0 {
+        g.wi.cnt_pause = g.wi.cnt_pause - 1
+        if g.wi.cnt_pause == 0 { g.wi.ng_state = s + 1; g.wi.cnt_pause = 35 }
+    }
+}
+
+@overflow(wrap)
+fn wi_update_dm(mut g: Game) {
+    wi_update_anims(mut g)
+    if g.wi.accel && g.wi.dm_state != 4 {
+        g.wi.accel = false
+        for i in 0..4u64 {
+            if !g.playeringame[i] { continue }
+            for j in 0..4u64 { if g.playeringame[j] { g.wi.dm_frags[i * 4 + j] = g.wminfo.plyr[i].frags[j] } }
+            g.wi.dm_totals[i] = wi_frag_sum(g, i.to_i32())
+        }
+        start_sound(mut g, -1, SFX_BAREXP)
+        g.wi.dm_state = 4
+    }
+    let s = g.wi.dm_state
+    if s == 2 {
+        if (g.wi.bcnt & 3) == 0 { start_sound(mut g, -1, SFX_PISTOL) }
+        let still = false
+        for i in 0..4u64 {
+            if !g.playeringame[i] { continue }
+            for j in 0..4u64 {
+                if !g.playeringame[j] { continue }
+                let goal = g.wminfo.plyr[i].frags[j]
+                let k = i * 4 + j
+                if g.wi.dm_frags[k] != goal {
+                    if goal < 0 { g.wi.dm_frags[k] = g.wi.dm_frags[k] - 1 } else { g.wi.dm_frags[k] = g.wi.dm_frags[k] + 1 }
+                    if g.wi.dm_frags[k] > 99 { g.wi.dm_frags[k] = 99 }
+                    if g.wi.dm_frags[k] < -99 { g.wi.dm_frags[k] = -99 }
+                    still = true
+                }
+            }
+            let t = wi_frag_sum(g, i.to_i32())
+            g.wi.dm_totals[i] = std.num.min(std.num.max(t, -99), 99)
+        }
+        if !still { start_sound(mut g, -1, SFX_BAREXP); g.wi.dm_state = s + 1 }
+    } else if s == 4 {
+        if g.wi.accel { wi_after_stats(mut g, SFX_SLOP) }
+    } else if (s & 1) != 0 {
+        g.wi.cnt_pause = g.wi.cnt_pause - 1
+        if g.wi.cnt_pause == 0 { g.wi.dm_state = s + 1; g.wi.cnt_pause = 35 }
+    }
+}
+
+@overflow(wrap)
+pub fn wi_ticker(mut g: Game) {
+    g.wi.bcnt = g.wi.bcnt + 1
+    if g.wi.bcnt == 1 { change_music(mut g, if g.commercial { MUS_DM2INT } else { MUS_INTER }, true) }
+    for i in 0..4u64 {
+        if !g.playeringame[i] { continue }
+        let b = g.players[i].cmd.buttons
+        if (b & BT_ATTACK) != 0 { if !g.players[i].attackdown { g.wi.accel = true }; g.players[i].attackdown = true } else { g.players[i].attackdown = false }
+        if (b & BT_USE) != 0 { if !g.players[i].usedown { g.wi.accel = true }; g.players[i].usedown = true } else { g.players[i].usedown = false }
+    }
+    let st = g.wi.state
+    if st == WI_STATCOUNT {
+        if g.deathmatch != 0 { wi_update_dm(mut g) } else if g.netgame { wi_update_netgame(mut g) } else { wi_update_stats(mut g) }
+    } else if st == WI_SHOWNEXTLOC {
+        wi_update_anims(mut g)
+        g.wi.cnt = g.wi.cnt - 1
+        if g.wi.cnt == 0 || g.wi.accel { wi_init_nostate(mut g) } else { g.wi.pointeron = (g.wi.cnt & 31) < 20 }
+    } else {
+        wi_update_anims(mut g)
+        g.wi.cnt = g.wi.cnt - 1
+        if g.wi.cnt == 0 { world_done(mut g) }
+    }
+}
+
+// ---------------------------------------------------------------- drawing
+
+fn lname(g: Game, m: i32) -> str {
+    if g.commercial { if m < 10 { "CWILV0${m}" } else { "CWILV${m}" } } else { "WILV${g.wminfo.epsd}${m}" }
+}
+
+@overflow(wrap)
+fn wi_num(mut g: Game, mut r: Rend, x0: i32, y: i32, n0: i32, digits0: i32) -> i32 {
+    let fw = pic_w(g, "WINUM0")
+    let digits = digits0
+    let n = n0
+    if digits < 0 {
+        if n == 0 { digits = 1 } else {
+            digits = 0
+            let t = n
+            while t != 0 { t = t / 10; digits = digits + 1 }
+        }
+    }
+    let neg = n < 0
+    if neg { n = -n }
+    if n == 1994 { return 0 }
+    let x = x0
+    while digits > 0 {
+        digits = digits - 1
+        x = x - fw
+        dpic(mut g, mut r.screen, "WINUM${n % 10}", x, y)
+        n = n / 10
+    }
+    if neg && g.wad.check("WIMINUS") >= 0 { x = x - 8; dpic(mut g, mut r.screen, "WIMINUS", x, y) }
+    x
+}
+
+fn wi_percent(mut g: Game, mut r: Rend, x: i32, y: i32, p: i32) {
+    if p < 0 { return }
+    dpic(mut g, mut r.screen, "WIPCNT", x, y)
+    let _ = wi_num(mut g, mut r, x, y, p, -1)
+}
+
+@overflow(wrap)
+fn wi_time(mut g: Game, mut r: Rend, x0: i32, y: i32, t: i32) {
+    if t < 0 { return }
+    if t <= 61 * 59 {
+        let x = x0
+        let div = 1
+        let cw = pic_w(g, "WICOLON")
+        loop {
+            let n = (t / div) % 60
+            x = wi_num(mut g, mut r, x, y, n, 2) - cw
+            div = div * 60
+            if div == 60 || t / div != 0 { dpic(mut g, mut r.screen, "WICOLON", x, y) }
+            if t / div == 0 { break }
+        }
+    } else {
+        dpic(mut g, mut r.screen, "WISUCKS", x0 - pic_w(g, "WISUCKS"), y)
+    }
+}
+
+fn wi_background(mut g: Game, mut r: Rend) {
+    let bg = if g.commercial { "INTERPIC" } else if g.wminfo.epsd < 3 { "WIMAP${g.wminfo.epsd}" } else { "INTERPIC" }
+    dpic(mut g, mut r.screen, bg, 0, 0)
+    let e = g.wminfo.epsd
+    if g.commercial || e > 2 { return }
+    for i in 0..wi_num_anims(e) {
+        let c = g.wi.anim_ctr[u(i)]
+        if c >= 0 { dpic(mut g, mut r.screen, wi_anim_pic(e, i, c), wi_anim_x(e, i), wi_anim_y(e, i)) }
+    }
+}
+
+fn wi_draw_lf(mut g: Game, mut r: Rend) {
+    let last = g.wminfo.last
+    if !g.commercial || last < 32 {
+        let n = lname(g, last)
+        dpic(mut g, mut r.screen, n, (320 - pic_w(g, n)) / 2, 2)
+        let y = 2 + (5 * pic_h(g, n)) / 4
+        dpic(mut g, mut r.screen, "WIF", (320 - pic_w(g, "WIF")) / 2, y)
+    } else if last == 32 {
+        dpic(mut g, mut r.screen, "WIF", (320 - pic_w(g, "WIF")) / 2, 2)
+    } else {
+        fatal(mut g, "WI_drawLF: invalid map")
+    }
+}
+
+fn wi_draw_el(mut g: Game, mut r: Rend) {
+    dpic(mut g, mut r.screen, "WIENTER", (320 - pic_w(g, "WIENTER")) / 2, 2)
+    let n = lname(g, g.wminfo.next)
+    let y = 2 + (5 * pic_h(g, n)) / 4
+    dpic(mut g, mut r.screen, n, (320 - pic_w(g, n)) / 2, y)
+}
+
+fn wi_on_lnode(mut g: Game, mut r: Rend, n: i32, names: Vec<str>) {
+    let e = u(g.wminfo.epsd)
+    let x = WI_LNODES[e * 18 + u(n) * 2]
+    let y = WI_LNODES[e * 18 + u(n) * 2 + 1]
+    for i in 0..names.len() {
+        let l = g.wad.check(names[i])
+        if l < 0 { continue }
+        let d = g.wad.lump_data(l)
+        let left = x - pic_left(d)
+        let top = y - pic_top(d)
+        if left >= 0 && left + pic_width(d) < 320 && top >= 0 && top + pic_height(d) < 200 {
+            dpic(mut g, mut r.screen, names[i].clone(), x, y)
+            return
+        }
+    }
+}
+
+fn wi_draw_shownextloc(mut g: Game, mut r: Rend) {
+    wi_background(mut g, mut r)
+    if !g.commercial {
+        if g.wminfo.epsd > 2 { wi_draw_el(mut g, mut r); return }
+        let last = if g.wminfo.last == 8 { g.wminfo.next - 1 } else { g.wminfo.last }
+        for i in 0..(last + 1) { wi_on_lnode(mut g, mut r, i, ["WISPLAT"]) }
+        if g.wminfo.didsecret { wi_on_lnode(mut g, mut r, 8, ["WISPLAT"]) }
+        if g.wi.pointeron { wi_on_lnode(mut g, mut r, g.wminfo.next, ["WIURH0", "WIURH1"]) }
+    }
+    if !g.commercial || g.wminfo.next != 30 { wi_draw_el(mut g, mut r) }
+}
+
+@overflow(wrap)
+fn wi_draw_stats(mut g: Game, mut r: Rend) {
+    let lh = (3 * pic_h(g, "WINUM0")) / 2
+    wi_background(mut g, mut r)
+    wi_draw_lf(mut g, mut r)
+    dpic(mut g, mut r.screen, "WIOSTK", 50, 50)
+    wi_percent(mut g, mut r, 270, 50, g.wi.cnt_kills[0])
+    dpic(mut g, mut r.screen, "WIOSTI", 50, 50 + lh)
+    wi_percent(mut g, mut r, 270, 50 + lh, g.wi.cnt_items[0])
+    dpic(mut g, mut r.screen, "WISCRT2", 50, 50 + 2 * lh)
+    wi_percent(mut g, mut r, 270, 50 + 2 * lh, g.wi.cnt_secret[0])
+    dpic(mut g, mut r.screen, "WITIME", 16, 168)
+    wi_time(mut g, mut r, 144, 168, g.wi.cnt_time)
+    if g.wminfo.epsd < 3 {
+        dpic(mut g, mut r.screen, "WIPAR", 176, 168)
+        wi_time(mut g, mut r, 304, 168, g.wi.cnt_par)
+    }
+}
+
+@overflow(wrap)
+fn wi_draw_netgame(mut g: Game, mut r: Rend) {
+    let pw = pic_w(g, "WIPCNT")
+    wi_background(mut g, mut r)
+    wi_draw_lf(mut g, mut r)
+    let sx = 32 + pic_w(g, "STFST01") / 2 + (if g.wi.dofrags == 0 { 32 } else { 0 })
+    let items = if g.wad.check("WIOBJ") >= 0 { "WIOBJ" } else { "WIOSTI" }
+    dpic(mut g, mut r.screen, "WIOSTK", sx + 64 - pic_w(g, "WIOSTK"), 50)
+    dpic(mut g, mut r.screen, items, sx + 128 - pic_w(g, items), 50)
+    dpic(mut g, mut r.screen, "WIOSTS", sx + 192 - pic_w(g, "WIOSTS"), 50)
+    if g.wi.dofrags != 0 { dpic(mut g, mut r.screen, "WIFRGS", sx + 256 - pic_w(g, "WIFRGS"), 50) }
+    let y = 50 + pic_h(g, "WIOSTK")
+    for i in 0..4i32 {
+        if !g.playeringame[u(i)] { continue }
+        let x = sx
+        let pn = "STPB${i}"
+        dpic(mut g, mut r.screen, pn, x - pic_w(g, pn), y)
+        if i == g.wi.me { dpic(mut g, mut r.screen, "STFST01", x - pic_w(g, pn), y) }
+        x = x + 64
+        wi_percent(mut g, mut r, x - pw, y + 10, g.wi.cnt_kills[u(i)])
+        x = x + 64
+        wi_percent(mut g, mut r, x - pw, y + 10, g.wi.cnt_items[u(i)])
+        x = x + 64
+        wi_percent(mut g, mut r, x - pw, y + 10, g.wi.cnt_secret[u(i)])
+        x = x + 64
+        if g.wi.dofrags != 0 { let _ = wi_num(mut g, mut r, x, y + 10, g.wi.cnt_frags[u(i)], -1) }
+        y = y + 33
+    }
+}
+
+@overflow(wrap)
+fn wi_draw_dm(mut g: Game, mut r: Rend) {
+    wi_background(mut g, mut r)
+    wi_draw_lf(mut g, mut r)
+    dpic(mut g, mut r.screen, "WIMSTT", 269 - pic_w(g, "WIMSTT") / 2, 45)
+    dpic(mut g, mut r.screen, "WIKILRS", 10, 100)
+    dpic(mut g, mut r.screen, "WIVCTMS", 5, 50)
+    let x = 82
+    let y = 68
+    for i in 0..4i32 {
+        if g.playeringame[u(i)] {
+            let pn = "STPB${i}"
+            let w = pic_w(g, pn)
+            dpic(mut g, mut r.screen, pn, x - w / 2, 35)
+            dpic(mut g, mut r.screen, pn, 42 - w / 2, y)
+            if i == g.wi.me {
+                dpic(mut g, mut r.screen, "STFDEAD0", x - w / 2, 35)
+                dpic(mut g, mut r.screen, "STFST01", 42 - w / 2, y)
+            }
+        }
+        x = x + 40
+        y = y + 33
+    }
+    y = 78
+    let w = pic_w(g, "WINUM0")
+    for i in 0..4u64 {
+        let xx = 82
+        if g.playeringame[i] {
+            for j in 0..4u64 {
+                if g.playeringame[j] { let _ = wi_num(mut g, mut r, xx + w, y, g.wi.dm_frags[i * 4 + j], 2) }
+                xx = xx + 40
+            }
+            let _ = wi_num(mut g, mut r, 269 + w, y, g.wi.dm_totals[i], 2)
+        }
+        y = y + 33
+    }
+}
+
+pub fn wi_drawer(mut g: Game, mut r: Rend) {
+    let st = g.wi.state
+    if st == WI_STATCOUNT {
+        if g.deathmatch != 0 { wi_draw_dm(mut g, mut r) } else if g.netgame { wi_draw_netgame(mut g, mut r) } else { wi_draw_stats(mut g, mut r) }
+    } else if st == WI_SHOWNEXTLOC {
+        wi_draw_shownextloc(mut g, mut r)
+    } else {
+        g.wi.pointeron = true
+        wi_draw_shownextloc(mut g, mut r)
+    }
+}

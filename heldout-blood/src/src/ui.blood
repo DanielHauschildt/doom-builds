@@ -1,0 +1,730 @@
+namespace ichor
+
+// Status bar, messages, view border, title pages, melt and the order of a picture (chapter 10 §0 to §2, §7).
+
+@derive(Copy)
+pub struct StState {
+    faceindex: i32
+    facecount: i32
+    priority: i32
+    lastattackdown: i32
+    oldhealth: i32
+    oldweapons: [bool; 9]
+    keyboxes: [i32; 3]
+    fragscount: i32
+    randomnumber: i32
+    start_count: i32
+    palreset_count: i32
+}
+
+pub fn StState.new() -> StState {
+    StState { faceindex: 0, facecount: 0, priority: 0, lastattackdown: -1, oldhealth: -1, oldweapons: [false; 9], keyboxes: [-1, -1, -1],
+        fragscount: 0, randomnumber: 0, start_count: 0, palreset_count: 0 }
+}
+
+pub struct HuState {
+    message_on: bool
+    message_counter: i32
+    nottobe: bool
+    dontfuck: bool
+    msg: str
+    title: str
+    custom: str
+}
+
+pub fn HuState.new() -> HuState {
+    HuState { message_on: false, message_counter: 0, nottobe: false, dontfuck: false, msg: "", title: "", custom: "" }
+}
+
+// ---------------------------------------------------------------- status bar ticker (§1.4)
+
+@overflow(wrap)
+pub fn st_start(mut g: Game) {
+    let p = g.players[u(g.consoleplayer)]
+    g.st.faceindex = 0
+    g.st.oldhealth = -1
+    g.st.oldweapons = p.weaponowned
+    g.st.keyboxes = [-1, -1, -1]
+    g.st.start_count = g.st.start_count + 1
+}
+
+pub fn st_pain_offset(health0: i32) -> i32 {
+    let health = if health0 > 100 { 100 } else { health0 }
+    8 * (((100 - health) * 5) / 101)
+}
+
+@overflow(wrap)
+pub fn st_ticker(mut g: Game) {
+    g.st.randomnumber = g.rng.m()
+    let cp = u(g.consoleplayer)
+    let p = g.players[cp]
+    for i in 0..3u64 {
+        g.st.keyboxes[i] = if p.cards[i] { i.to_i32() } else { -1 }
+        if p.cards[i + 3] { g.st.keyboxes[i] = (i + 3).to_i32() }
+    }
+    // face
+    if g.st.priority < 10 && p.health == 0 { g.st.priority = 9; g.st.faceindex = 41; g.st.facecount = 1 }
+    if g.st.priority < 9 && p.bonuscount != 0 {
+        let grin = false
+        for i in 0..9u64 {
+            if g.st.oldweapons[i] != p.weaponowned[i] { grin = true; g.st.oldweapons[i] = p.weaponowned[i] }
+        }
+        if grin { g.st.priority = 8; g.st.facecount = 70; g.st.faceindex = st_pain_offset(p.health) + 6 }
+    }
+    if g.st.priority < 8 && p.damagecount != 0 && p.attacker >= 0 && p.attacker != p.mo {
+        g.st.priority = 7
+        if p.health - g.st.oldhealth > 20 {
+            g.st.facecount = 35
+            g.st.faceindex = st_pain_offset(p.health) + 5
+        } else {
+            let mo = g.mobjs[u(p.mo)]
+            let at = g.mobjs[u(p.attacker)]
+            let bad = point_to_angle2(mo.x, mo.y, at.x, at.y)
+            let diff: u32 = 0
+            let turn_a = false
+            if bad > mo.angle { diff = bad - mo.angle; turn_a = diff > ANG180 } else { diff = mo.angle - bad; turn_a = diff <= ANG180 }
+            g.st.facecount = 35
+            g.st.faceindex = st_pain_offset(p.health)
+            if diff < ANG45 { g.st.faceindex = g.st.faceindex + 7 }
+            else if turn_a { g.st.faceindex = g.st.faceindex + 3 }
+            else { g.st.faceindex = g.st.faceindex + 4 }
+        }
+    }
+    if g.st.priority < 7 && p.damagecount != 0 {
+        if p.health - g.st.oldhealth > 20 {
+            g.st.priority = 7
+            g.st.facecount = 35
+            g.st.faceindex = st_pain_offset(p.health) + 5
+        } else {
+            g.st.priority = 6
+            g.st.facecount = 35
+            g.st.faceindex = st_pain_offset(p.health) + 7
+        }
+    }
+    if g.st.priority < 6 {
+        if p.attackdown {
+            if g.st.lastattackdown == -1 { g.st.lastattackdown = 70 }
+            else {
+                g.st.lastattackdown = g.st.lastattackdown - 1
+                if g.st.lastattackdown == 0 {
+                    g.st.priority = 5
+                    g.st.faceindex = st_pain_offset(p.health) + 7
+                    g.st.facecount = 1
+                    g.st.lastattackdown = 1
+                }
+            }
+        } else {
+            g.st.lastattackdown = -1
+        }
+    }
+    if g.st.priority < 5 && ((p.cheats & CF_GODMODE) != 0 || p.powers[PW_INVULNERABILITY] != 0) {
+        g.st.priority = 4
+        g.st.faceindex = 40
+        g.st.facecount = 1
+    }
+    if g.st.facecount == 0 {
+        g.st.faceindex = st_pain_offset(p.health) + (g.st.randomnumber % 3)
+        g.st.facecount = 17
+        g.st.priority = 0
+    }
+    g.st.facecount = g.st.facecount - 1
+    // frags
+    let fc = 0
+    for i in 0..4u64 {
+        if i.to_i32() != g.consoleplayer { fc = fc + p.frags[i] } else { fc = fc - p.frags[i] }
+    }
+    g.st.fragscount = fc
+    g.st.oldhealth = p.health
+}
+
+// ---------------------------------------------------------------- messages (§2)
+
+pub fn title_text(g: Game) -> str {
+    let m = g.gamemap
+    if g.commercial {
+        if m < 1 || m > 32 { return "" }
+        let base = if g.gamekind == GAME_PLUTONIA { TX_TITLE_PLUTONIA_MAP01 } else if g.gamekind == GAME_TNT { TX_TITLE_TNT_MAP01 } else { TX_TITLE_MAP01 }
+        return g.texts[base + (m - 1).to_u64()].clone()
+    }
+    if g.gameepisode == 5 { return g.texts[TX_TITLE_EPISODE_5].clone() }
+    let e = g.gameepisode
+    if e < 1 || e > 4 || m < 1 || m > 9 { return "" }
+    g.texts[TX_TITLE_E1M1 + ((e - 1) * 9 + m - 1).to_u64()].clone()
+}
+
+pub fn hu_start(mut g: Game) {
+    g.hu.message_on = false
+    g.hu.dontfuck = false
+    g.hu.nottobe = false
+    g.hu.msg = ""
+    g.hu.title = title_text(g)
+    g.players[u(g.consoleplayer)].message = -1
+}
+
+/// A message whose text isn't one of the texts (turbo warning, chat).
+pub fn set_message_text(mut g: Game, p: i32, text: str) {
+    g.hu.custom = text.clone()
+    g.players[u(p)].message = -2
+}
+
+pub fn message_string(g: Game, m: i32) -> str {
+    if m == -2 { return g.hu.custom.clone() }
+    if m >= 0 && m.to_u64() < g.texts.len() { return g.texts[u(m)].clone() }
+    ""
+}
+
+@overflow(wrap)
+pub fn hu_ticker(mut g: Game) {
+    if g.hu.message_counter != 0 {
+        g.hu.message_counter = g.hu.message_counter - 1
+        if g.hu.message_counter == 0 { g.hu.message_on = false; g.hu.nottobe = false }
+    }
+    let cp = u(g.consoleplayer)
+    if g.show_messages || g.hu.dontfuck {
+        let m = g.players[cp].message
+        if m != -1 && (!g.hu.nottobe || g.hu.dontfuck) {
+            let s = message_string(g, m)
+            let b: [u8] = s
+            g.hu.msg = if b.len() > 80 { std.text.from_utf8_lossy(b[0..80]) } else { s }
+            g.players[cp].message = -1
+            g.hu.message_on = true
+            g.hu.message_counter = 140
+            g.hu.nottobe = g.hu.dontfuck
+            g.hu.dontfuck = false
+        }
+    }
+}
+
+pub fn turbo_message(mut g: Game, p: i32) {
+    let names = ["Green: ", "Indigo: ", "Brown: ", "Red: "]
+    set_message_text(mut g, g.consoleplayer, fmt_text(g.texts[TX_TURBO].clone(), [names[u(p)].clone()]))
+}
+
+// ---------------------------------------------------------------- drawing flat pictures (chapter 09 §1.2)
+
+/// Draws picture `d` into a buffer of width 320 and height `bh` with its anchor at (x, y). False if it doesn't fit.
+@overflow(wrap)
+pub fn draw_patch_buf(mut buf: Vec<u8>, bh: i32, d: [u8], x0: i32, y0: i32, flip: bool) -> bool {
+    if d.len() < 8 { return false }
+    let w = pic_width(d)
+    let h = pic_height(d)
+    let x = x0 - pic_left(d)
+    let y = y0 - pic_top(d)
+    if x < 0 || x + w > SCREENW || y < 0 || y + h > bh { return false }
+    for col in 0..w {
+        let c = if flip { w - 1 - col } else { col }
+        let p = pic_colofs(d, c)
+        let guard: i32 = 0
+        while guard < 256 {
+            guard = guard + 1
+            if p < 0 || p.to_u64() >= d.len() { break }
+            let top = d[u(p)].to_i32()
+            if top == 255 { break }
+            let len = byte_at(d, p + 1)
+            for k in 0..len {
+                let yy = y + top + k
+                if yy < bh {
+                    buf[u(yy * SCREENW + x + col)] = byte_at(d, p + 3 + k).to_u8()
+                }
+            }
+            p = p + len + 4
+        }
+    }
+    true
+}
+
+pub fn lump_num(g: Game, name: str) -> i32 { g.wad.check(name) }
+
+/// Draws the graphic `name` on the screen; missing or not fitting is a fatal error.
+pub fn dpic(mut g: Game, mut scr: Vec<u8>, name: str, x: i32, y: i32) {
+    dpic_buf(mut g, mut scr, 200, name, x, y, false)
+}
+
+pub fn dpic_buf(mut g: Game, mut buf: Vec<u8>, bh: i32, name: str, x: i32, y: i32, flip: bool) {
+    let l = g.wad.check(name)
+    if l < 0 { fatal(mut g, "W_GetNumForName: ${name} not found!"); return }
+    let ok = draw_patch_buf(mut buf, bh, g.wad.lump_data(l), x, y, flip)
+    if !ok { fatal(mut g, "Bad V_DrawPatch (${name} at ${x},${y})") }
+}
+
+pub fn dpic_num(mut g: Game, mut scr: Vec<u8>, l: i32, x: i32, y: i32) {
+    let ok = draw_patch_buf(mut scr, 200, g.wad.lump_data(l), x, y, false)
+    if !ok { fatal(mut g, "Bad V_DrawPatch") }
+}
+
+pub fn pic_w(g: Game, name: str) -> i32 {
+    let l = g.wad.check(name)
+    if l < 0 { 0 } else { pic_width(g.wad.lump_data(l)) }
+}
+
+pub fn pic_h(g: Game, name: str) -> i32 {
+    let l = g.wad.check(name)
+    if l < 0 { 0 } else { pic_height(g.wad.lump_data(l)) }
+}
+
+/// Fills the whole buffer rows 0..rows with a 64x64 flat.
+pub fn fill_flat(g: Game, mut buf: Vec<u8>, flatname: str, rows: i32) {
+    let l = g.wad.check(flatname)
+    if l < 0 { return }
+    let f = g.wad.lump_data(l)
+    for y in 0..rows {
+        for x in 0..SCREENW {
+            buf[u(y * SCREENW + x)] = byte_at(f, ((y & 63) << 6) + (x & 63)).to_u8()
+        }
+    }
+}
+
+/// Font (§0.3).
+pub fn font_lump(g: Game, c0: i32) -> i32 {
+    let c = if c0 >= 97 && c0 <= 122 { c0 - 32 } else { c0 }
+    if c < 33 || c > 95 { return -1 }
+    let n = if c < 100 { "0${c}" } else { "${c}" }
+    g.wad.check("STCFN${n}")
+}
+
+pub fn font_height(g: Game) -> i32 {
+    let l = font_lump(g, 33)
+    if l < 0 { 7 } else { pic_height(g.wad.lump_data(l)) }
+}
+
+/// HUlib_drawTextLine.
+@overflow(wrap)
+pub fn draw_text_line(mut g: Game, mut scr: Vec<u8>, text: str, x0: i32, y: i32, cursor: bool) {
+    let b: [u8] = text
+    let x = x0
+    for i in 0..std.num.min(b.len(), 80) {
+        let l = font_lump(g, b[i].to_i32())
+        if b[i] != 32 && l >= 0 {
+            let w = pic_width(g.wad.lump_data(l))
+            if x + w > SCREENW { break }
+            dpic_num(mut g, mut scr, l, x, y)
+            x = x + w
+        } else {
+            x = x + 4
+            if x >= SCREENW { break }
+        }
+    }
+    if cursor {
+        let l = font_lump(g, 95)
+        if l >= 0 && x + pic_width(g.wad.lump_data(l)) <= SCREENW { dpic_num(mut g, mut scr, l, x, y) }
+    }
+}
+
+pub fn text_width(g: Game, text: str) -> i32 {
+    let b: [u8] = text
+    let w = 0
+    for i in 0..b.len() {
+        let l = font_lump(g, b[i].to_i32())
+        if b[i] != 32 && l >= 0 { w = w + pic_width(g.wad.lump_data(l)) } else { w = w + 4 }
+    }
+    w
+}
+
+// ---------------------------------------------------------------- the display state
+
+pub struct Disp {
+    stbg: Vec<u8>
+    st_firsttime: bool
+    am_seen: i32
+    st_seen_start: i32
+    st_seen_palreset: i32
+    st_palette: i32
+    palette: i32
+    arms_old: [i32; 6]
+    face_old: i32
+    keys_old: [i32; 3]
+    armsbg_old: i32
+    fullscreen: bool
+    stfb: i32
+    inhelpscreensstate: bool
+    viewactivestate: bool
+    menuactivestate: bool
+    oldgamestate: i32
+    wipegamestate: i32
+    borderdrawcount: i32
+    backscreen: Vec<u8>
+    wiping: bool
+    wipe_old: Vec<u8>
+    wipe_new: Vec<u8>
+    wipe_y: Vec<i32>
+    gamma: i32
+    help_gone: i32
+    devparm: bool
+    frametics: i32
+}
+
+pub fn Disp.new() -> Disp {
+    let sb: Vec<u8> = []
+    for i in 0..10240u64 { sb.push(0) }
+    let bs: Vec<u8> = []
+    for i in 0..64000u64 { bs.push(0) }
+    Disp { stbg: sb, st_firsttime: true, am_seen: 0, st_seen_start: 0, st_seen_palreset: 0, st_palette: -1, palette: 0, arms_old: [-1; 6], face_old: -1,
+        keys_old: [-1, -1, -1], armsbg_old: -1, fullscreen: false, stfb: 0, inhelpscreensstate: false, viewactivestate: false,
+        menuactivestate: false, oldgamestate: -1, wipegamestate: GS_DEMOSCREEN, borderdrawcount: 0, backscreen: bs, wiping: false,
+        wipe_old: [], wipe_new: [], wipe_y: [], gamma: 0, help_gone: 0, devparm: false, frametics: 1 }
+}
+
+// ---------------------------------------------------------------- status bar drawing (§1.2, §1.3, §1.5)
+
+fn copy_bg_rect(mut r: Rend, d: Disp, x: i32, y: i32, w: i32, h: i32) {
+    for yy in y..(y + h) {
+        if yy < 168 || yy >= 200 { continue }
+        for xx in x..(x + w) {
+            if xx < 0 || xx >= 320 { continue }
+            r.screen[u(yy * 320 + xx)] = d.stbg[u((yy - 168) * 320 + xx)]
+        }
+    }
+}
+
+@overflow(wrap)
+fn st_num(mut g: Game, mut r: Rend, d: Disp, num0: i32, digits: i32, x0: i32, y: i32, font: str) {
+    let l0 = g.wad.check("${font}0")
+    if l0 < 0 { fatal(mut g, "W_GetNumForName: ${font}0 not found!"); return }
+    let w = pic_width(g.wad.lump_data(l0))
+    let h = pic_height(g.wad.lump_data(l0))
+    let num = num0
+    let neg = num < 0
+    if neg {
+        if digits == 2 && num < -9 { num = -9 } else if digits == 3 && num < -99 { num = -99 }
+        num = -num
+    }
+    copy_bg_rect(mut r, d, x0 - digits * w, y, w * digits, h)
+    if num == 1994 { return }
+    let x = x0
+    if num == 0 { dpic(mut g, mut r.screen, "${font}0", x - w, y) }
+    let nd = digits
+    while num != 0 && nd > 0 {
+        nd = nd - 1
+        x = x - w
+        dpic(mut g, mut r.screen, "${font}${num % 10}", x, y)
+        num = num / 10
+    }
+    if neg && g.wad.check("STTMINUS") >= 0 { dpic(mut g, mut r.screen, "STTMINUS", x - 8, y) }
+}
+
+fn face_name(i: i32) -> str {
+    if i == 40 { return "STFGOD0" }
+    if i == 41 { return "STFDEAD0" }
+    let p = i / 8
+    let k = i % 8
+    if k < 3 { "STFST${p}${k}" } else if k == 3 { "STFTR${p}0" } else if k == 4 { "STFTL${p}0" } else if k == 5 { "STFOUCH${p}" }
+    else if k == 6 { "STFEVL${p}" } else { "STFKILL${p}" }
+}
+
+/// STlib_updateMultIcon: restore the old graphic's field from the empty bar, draw the new one.
+fn st_icon(mut g: Game, mut r: Rend, d: Disp, oldname: str, newname: str, x: i32, y: i32) {
+    if oldname != "" {
+        let l = g.wad.check(oldname)
+        if l >= 0 {
+            let pd = g.wad.lump_data(l)
+            copy_bg_rect(mut r, d, x - pic_left(pd), y - pic_top(pd), pic_width(pd), pic_height(pd))
+        }
+    }
+    dpic(mut g, mut r.screen, newname, x, y)
+}
+
+fn arms_name(i: i32, owned: i32) -> str { if owned != 0 { "STYSNUM${i + 2}" } else { "STGNUM${i + 2}" } }
+fn key_name(k: i32) -> str { "STKEYS${k}" }
+
+@overflow(wrap)
+pub fn st_drawer(mut g: Game, mut r: Rend, mut d: Disp, fullscreen: bool, refresh: bool) {
+    let cp = u(g.consoleplayer)
+    let p = g.players[cp]
+    if g.st.start_count != d.st_seen_start {
+        d.st_seen_start = g.st.start_count
+        d.st_firsttime = true
+        d.st_palette = -1
+        d.arms_old = [-1; 6]
+        d.face_old = -1
+        d.keys_old = [-1, -1, -1]
+        d.armsbg_old = -1
+        d.palette = 0
+    }
+    if g.st.palreset_count != d.st_seen_palreset {
+        d.st_seen_palreset = g.st.palreset_count
+        d.st_palette = -1
+        d.palette = 0
+    }
+    if g.am.opened != d.am_seen { d.am_seen = g.am.opened; d.st_firsttime = true }
+    let on = !fullscreen || g.automapactive
+    d.st_firsttime = d.st_firsttime || refresh
+    // palette
+    let cnt = p.damagecount
+    if p.powers[PW_STRENGTH] != 0 {
+        let bzc = 12 - (p.powers[PW_STRENGTH] >> 6)
+        if bzc > cnt { cnt = bzc }
+    }
+    let pal = 0
+    if cnt != 0 { pal = std.num.min((cnt + 7) >> 3, 7) + 1 }
+    else if p.bonuscount != 0 { pal = std.num.min((p.bonuscount + 7) >> 3, 3) + 9 }
+    else if p.powers[PW_IRONFEET] > 4 * 32 || (p.powers[PW_IRONFEET] & 8) != 0 { pal = 13 }
+    if pal != d.st_palette { d.st_palette = pal; d.palette = pal }
+    let full = d.st_firsttime
+    if full { d.help_gone = d.help_gone + 1000 }
+    d.help_gone = d.help_gone + 1
+    if full {
+        d.st_firsttime = false
+        if on {
+            let bl = g.wad.check("STBAR")
+            if bl >= 0 { dpic_buf(mut g, mut d.stbg, 32, "STBAR", 0, 0, false) }
+            else {
+                dpic_buf(mut g, mut d.stbg, 32, "STMBARL", 0, 0, false)
+                dpic_buf(mut g, mut d.stbg, 32, "STMBARR", 104, 0, false)
+            }
+            if g.netgame { dpic_buf(mut g, mut d.stbg, 32, "STFB${d.stfb}", 143, 0, false) }
+            for i in 0..10240i32 { r.screen[u(168 * 320 + i)] = d.stbg[u(i)] }
+        }
+    }
+    if !on { return }
+    let wi = g.weaponinfo[u(p.readyweapon)]
+    let ready = if wi.ammo == AM_NOAMMO { 1994 } else { p.ammo[u(wi.ammo)] }
+    st_num(mut g, mut r, d, ready, 3, 44, 171, "STTNUM")
+    let ys: [i32; 4] = [173, 179, 191, 185]
+    for i in 0..4u64 {
+        st_num(mut g, mut r, d, p.ammo[i], 3, 288, ys[i], "STYSNUM")
+        st_num(mut g, mut r, d, p.maxammo[i], 3, 314, ys[i], "STYSNUM")
+    }
+    if full { dpic(mut g, mut r.screen, "STTPRCNT", 90, 171) }
+    st_num(mut g, mut r, d, p.health, 3, 90, 171, "STTNUM")
+    if full { dpic(mut g, mut r.screen, "STTPRCNT", 221, 171) }
+    st_num(mut g, mut r, d, p.armorpoints, 3, 221, 171, "STTNUM")
+    let notdm = if g.deathmatch == 0 { 1 } else { 0 }
+    if d.armsbg_old != notdm || full {
+        if notdm != 0 { dpic(mut g, mut r.screen, "STARMS", 104, 168) }
+        else {
+            let l = g.wad.check("STARMS")
+            if l >= 0 {
+                let pd = g.wad.lump_data(l)
+                copy_bg_rect(mut r, d, 104 - pic_left(pd), 168 - pic_top(pd), pic_width(pd), pic_height(pd))
+            }
+        }
+        d.armsbg_old = notdm
+    }
+    if g.deathmatch == 0 {
+        for i in 0..6i32 {
+            let owned = if p.weaponowned[u(i + 1)] { 1 } else { 0 }
+            if d.arms_old[u(i)] != owned || full {
+                let old = if d.arms_old[u(i)] >= 0 { arms_name(i, d.arms_old[u(i)]) } else { "" }
+                st_icon(mut g, mut r, d, old, arms_name(i, owned), 111 + (i % 3) * 12, 172 + (i / 3) * 10)
+                d.arms_old[u(i)] = owned
+            }
+        }
+    }
+    let fi = g.st.faceindex
+    if d.face_old != fi || full {
+        let old = if d.face_old >= 0 { face_name(d.face_old) } else { "" }
+        st_icon(mut g, mut r, d, old, face_name(fi), 143, 168)
+        d.face_old = fi
+    }
+    for i in 0..3u64 {
+        let k = g.st.keyboxes[i]
+        if (d.keys_old[i] != k || full) && k != -1 {
+            let old = if d.keys_old[i] >= 0 { key_name(d.keys_old[i]) } else { "" }
+            st_icon(mut g, mut r, d, old, key_name(k), 239, 171 + i.to_i32() * 10)
+            d.keys_old[i] = k
+        }
+    }
+    if g.deathmatch != 0 { st_num(mut g, mut r, d, g.st.fragscount, 2, 138, 171, "STTNUM") }
+}
+
+// ---------------------------------------------------------------- view border (chapter 09 §14.1, chapter 10 §0.5)
+
+pub fn fill_back_screen(mut g: Game, r: Rend, mut d: Disp) {
+    if r.vw == 320 { return }
+    fill_flat(g, mut d.backscreen, if g.commercial { "GRNROCK" } else { "FLOOR7_2" }, 168)
+    let l = r.wx
+    let t = r.wy
+    let rr = r.wx + r.vw
+    let b = r.wy + r.h
+    let x = l
+    while x < rr {
+        dpic_buf(mut g, mut d.backscreen, 200, "BRDR_T", x, t - 8, false)
+        dpic_buf(mut g, mut d.backscreen, 200, "BRDR_B", x, b, false)
+        x = x + 8
+    }
+    let y = t
+    while y < b {
+        dpic_buf(mut g, mut d.backscreen, 200, "BRDR_L", l - 8, y, false)
+        dpic_buf(mut g, mut d.backscreen, 200, "BRDR_R", rr, y, false)
+        y = y + 8
+    }
+    dpic_buf(mut g, mut d.backscreen, 200, "BRDR_TL", l - 8, t - 8, false)
+    dpic_buf(mut g, mut d.backscreen, 200, "BRDR_TR", rr, t - 8, false)
+    dpic_buf(mut g, mut d.backscreen, 200, "BRDR_BL", l - 8, b, false)
+    dpic_buf(mut g, mut d.backscreen, 200, "BRDR_BR", rr, b, false)
+}
+
+fn video_erase(mut r: Rend, d: Disp, ofs: i32, count: i32) {
+    for i in ofs..(ofs + count) {
+        if i >= 0 && i < 64000 { r.screen[u(i)] = d.backscreen[u(i)] }
+    }
+}
+
+pub fn draw_view_border(mut r: Rend, d: Disp) {
+    if r.vw == 320 { return }
+    for y in 0..168i32 {
+        if y < r.wy || y >= r.wy + r.h { video_erase(mut r, d, y * 320, 320) }
+        else {
+            video_erase(mut r, d, y * 320, r.wx)
+            video_erase(mut r, d, y * 320 + r.wx + r.vw, 320 - r.wx - r.vw)
+        }
+    }
+}
+
+/// HU_Erase: the rows of message and chat line get the border back (with the low-detail mistake).
+fn hu_erase(g: Game, mut r: Rend, d: Disp) {
+    if g.automapactive || r.wx == 0 { return }
+    let fh = font_height(g)
+    let lines: [i32; 2] = [0, fh + 1]
+    for k in 0..2u64 {
+        let ly = lines[k]
+        for y in ly..(ly + fh + 1) {
+            if y < r.wy || y >= r.wy + r.h { video_erase(mut r, d, y * 320, 320) }
+            else {
+                video_erase(mut r, d, y * 320, r.wx)
+                video_erase(mut r, d, y * 320 + r.wx + r.w, r.wx)
+            }
+        }
+    }
+}
+
+fn hu_drawer(mut g: Game, mut r: Rend) {
+    if g.hu.message_on { draw_text_line(mut g, mut r.screen, g.hu.msg.clone(), 0, 0, false) }
+    if g.automapactive { draw_text_line(mut g, mut r.screen, g.hu.title.clone(), 0, 167 - font_height(g), false) }
+}
+
+// ---------------------------------------------------------------- melt (§7)
+
+@overflow(wrap)
+pub fn wipe_start(mut g: Game, r: Rend, mut d: Disp) {
+    d.wipe_new = r.screen.clone()
+    d.wipe_y = []
+    let v = -(g.rng.m() % 16)
+    d.wipe_y.push(v)
+    for i in 1..320i32 {
+        let rr = (g.rng.m() % 3) - 1
+        v = v + rr
+        if v > 0 { v = 0 } else if v == -16 { v = -15 }
+        d.wipe_y.push(v)
+    }
+    d.wiping = true
+}
+
+/// Makes `tics` steps; true when the melt is over.
+@overflow(wrap)
+pub fn wipe_step(mut r: Rend, mut d: Disp, tics: i32) -> bool {
+    let done = true
+    for t in 0..tics {
+        for i in 0..160u64 {
+            let y = d.wipe_y[i]
+            if y < 0 { d.wipe_y[i] = y + 1; done = false }
+            else if y < 200 {
+                let dy = if y < 16 { y + 1 } else { 8 }
+                if y + dy >= 200 { dy = 200 - y }
+                d.wipe_y[i] = y + dy
+                done = false
+            }
+        }
+    }
+    for i in 0..160i32 {
+        let f = std.num.max(d.wipe_y[u(i)], 0)
+        for y in 0..200i32 {
+            for k in 0..2i32 {
+                let x = i * 2 + k
+                r.screen[u(y * 320 + x)] = if y < f { d.wipe_new[u(y * 320 + x)] } else { d.wipe_old[u((y - f) * 320 + x)] }
+            }
+        }
+    }
+    if done { d.wiping = false }
+    done
+}
+
+// ---------------------------------------------------------------- one picture (§0.4)
+
+@overflow(wrap)
+pub fn display(mut g: Game, gx: Gfx, mut r: Rend, mut d: Disp) {
+    if r.setsizeneeded {
+        execute_set_view_size(mut r)
+        d.oldgamestate = -1
+        d.borderdrawcount = 3
+    }
+    let wipe = false
+    if g.wipe_pending { d.wipegamestate = -1; g.wipe_pending = false }
+    if g.gamestate != d.wipegamestate {
+        wipe = true
+        d.wipe_old = r.screen.clone()
+    }
+    if g.gamestate == GS_LEVEL && g.gametic != 0 { hu_erase(g, mut r, d) }
+    let gs = g.gamestate
+    if gs == GS_LEVEL {
+        if g.gametic != 0 {
+            if g.automapactive { am_drawer(mut g, mut r) }
+            let redrawsbar = wipe || (r.h != 200 && d.fullscreen) || (d.inhelpscreensstate && !g.inhelpscreens)
+            st_drawer(mut g, mut r, mut d, r.h == 200, redrawsbar)
+            d.fullscreen = r.h == 200
+        }
+    } else if gs == GS_INTERMISSION {
+        wi_drawer(mut g, mut r)
+    } else if gs == GS_FINALE {
+        f_drawer(mut g, gx, mut r)
+    } else if gs == GS_DEMOSCREEN {
+        dpic(mut g, mut r.screen, g.pagename.clone(), 0, 0)
+    }
+    if g.fatal { return }
+    if gs == GS_LEVEL && !g.automapactive && g.gametic != 0 {
+        render_player_view(g, gx, mut r, g.displayplayer)
+        if r.fatal { fatal(mut g, r.fatal_msg.clone()); return }
+        for li in 0..r.seen.len() { g.lv.lines[u(r.seen[li])].flags = g.lv.lines[u(r.seen[li])].flags | ML_MAPPED }
+    }
+    if gs == GS_LEVEL && g.gametic != 0 { hu_drawer(mut g, mut r) }
+    if gs != d.oldgamestate && gs != GS_LEVEL { d.palette = 0 }
+    if gs == GS_LEVEL && d.oldgamestate != GS_LEVEL {
+        d.viewactivestate = false
+        fill_back_screen(mut g, r, mut d)
+    }
+    if gs == GS_LEVEL && !g.automapactive && r.vw != 320 {
+        if g.menuactive || d.menuactivestate || !d.viewactivestate { d.borderdrawcount = 3 }
+        if d.borderdrawcount != 0 {
+            draw_view_border(mut r, d)
+            d.borderdrawcount = d.borderdrawcount - 1
+        }
+    }
+    d.menuactivestate = g.menuactive
+    d.viewactivestate = g.viewactive
+    d.inhelpscreensstate = g.inhelpscreens
+    d.oldgamestate = gs
+    d.wipegamestate = gs
+    if g.paused {
+        let y = if g.automapactive { 4 } else { r.wy + 4 }
+        dpic(mut g, mut r.screen, "M_PAUSE", r.wx + (r.vw - 68) / 2, y)
+    }
+    m_drawer(mut g, mut r)
+    // -devparm: dots for the real-time tics since the last picture (chapter 09 §1.3)
+    if d.devparm {
+        let n = std.num.min(d.frametics, 20)
+        for i in 0..20i32 { r.screen[u(199 * 320 + i * 4)] = if i < n { 255 } else { 0 } }
+    }
+    if wipe { wipe_start(mut g, r, mut d) }
+}
+
+/// Puts the arguments in place of %s, %d and %x, in order.
+pub fn fmt_text(t: str, args: Vec<str>) -> str {
+    let b: [u8] = t
+    let out = std.bytes.Bytes.new()
+    let k: u64 = 0
+    let i: u64 = 0
+    while i < b.len() {
+        if b[i] == 37 && i + 1 < b.len() && (b[i + 1] == 115 || b[i + 1] == 100 || b[i + 1] == 120) {
+            if k < args.len() {
+                let ab: [u8] = args[k]
+                for j in 0..ab.len() { out.push_byte(ab[j]) }
+            }
+            k = k + 1
+            i = i + 2
+            continue
+        }
+        out.push_byte(b[i])
+        i = i + 1
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}

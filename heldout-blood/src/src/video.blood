@@ -1,0 +1,111 @@
+namespace ichor
+
+// Colors on the display (chapter 09 §1.3) and pictures written to files.
+
+/// RGB bytes of the screen through palette `pal` and gamma curve `gamma`.
+@overflow(wrap)
+pub fn screen_rgb(scr: [u8], gx: Gfx, pal: i32, gamma: i32) -> Vec<u8> {
+    let lut: Vec<u8> = []
+    let pb = (pal * 768).to_u64()
+    let gb = (gamma * 256).to_u64()
+    for i in 0..768u64 { lut.push(GAMMA[gb + gx.playpal[pb + i].to_u64()] & 0xFC) }
+    let out: Vec<u8> = []
+    for i in 0..scr.len() {
+        let c = scr[i].to_u64() * 3
+        out.push(lut[c]); out.push(lut[c + 1]); out.push(lut[c + 2])
+    }
+    out
+}
+
+@overflow(wrap)
+pub fn write_ppm(path: str, scr: [u8], gx: Gfx, pal: i32, gamma: i32) -> bool needs { Files } {
+    let rgb = screen_rgb(scr, gx, pal, gamma)
+    let b = std.bytes.Bytes.new()
+    let hdr: [u8] = "P6\n320 200\n255\n"
+    for i in 0..hdr.len() { b.push_byte(hdr[i]) }
+    for i in 0..rgb.len() { b.push_byte(rgb[i]) }
+    let v = b.view_of().to_vec()
+    Files.write(path, v)
+}
+
+/// 32-bit pixels (B, G, R, 0) for the window.
+@overflow(wrap)
+pub fn screen_xrgb(scr: [u8], gx: Gfx, pal: i32, gamma: i32) -> Vec<u8> {
+    let lut: Vec<u8> = []
+    let pb = (pal * 768).to_u64()
+    let gb = (gamma * 256).to_u64()
+    for i in 0..768u64 { lut.push(GAMMA[gb + gx.playpal[pb + i].to_u64()] & 0xFC) }
+    let out: Vec<u8> = []
+    for i in 0..scr.len() {
+        let c = scr[i].to_u64() * 3
+        out.push(lut[c + 2]); out.push(lut[c + 1]); out.push(lut[c]); out.push(0)
+    }
+    out
+}
+
+/// CRC-32 (PNG chunks).
+@overflow(wrap)
+fn crc32(b: [u8], start: u64, end: u64) -> u32 {
+    let c: u32 = 0xFFFFFFFF
+    for i in start..end {
+        c = c ^ b[i].to_u32()
+        for k in 0..8 {
+            if (c & 1) != 0 { c = (c >> 1) ^ 0xEDB88320 } else { c = c >> 1 }
+        }
+    }
+    c ^ 0xFFFFFFFF
+}
+
+fn push_be32(mut out: Vec<u8>, v: u32) {
+    out.push(((v >> 24) & 255).to_u8()); out.push(((v >> 16) & 255).to_u8()); out.push(((v >> 8) & 255).to_u8()); out.push((v & 255).to_u8())
+}
+
+fn png_chunk(mut out: Vec<u8>, kind: str, data: [u8]) {
+    push_be32(mut out, data.len().to_u32())
+    let start = out.len()
+    let kb: [u8] = kind
+    for i in 0..4u64 { out.push(kb[i]) }
+    for i in 0..data.len() { out.push(data[i]) }
+    let c = crc32(out, start, out.len())
+    push_be32(mut out, c)
+}
+
+/// The screen as a PNG file (2x scaled, deflate "stored" blocks, so no compressor is needed).
+@overflow(wrap)
+pub fn write_png(path: str, scr: [u8], gx: Gfx, pal: i32, gamma: i32) -> bool needs { Files } {
+    let rgb = screen_rgb(scr, gx, pal, gamma)
+    let w: u64 = 640
+    let h: u64 = 400
+    let raw: Vec<u8> = []
+    for y in 0..h {
+        raw.push(0)
+        let sy = y / 2
+        for x in 0..w {
+            let p = (sy * 320 + x / 2) * 3
+            raw.push(rgb[p]); raw.push(rgb[p + 1]); raw.push(rgb[p + 2])
+        }
+    }
+    // zlib stream
+    let z: Vec<u8> = [0x78, 0x01]
+    let pos: u64 = 0
+    while pos < raw.len() {
+        let n = std.num.min(65535u64, raw.len() - pos)
+        z.push(if pos + n == raw.len() { 1 } else { 0 })
+        z.push((n & 255).to_u8()); z.push(((n >> 8) & 255).to_u8())
+        z.push(((n ^ 0xFFFF) & 255).to_u8()); z.push((((n ^ 0xFFFF) >> 8) & 255).to_u8())
+        for i in pos..(pos + n) { z.push(raw[i]) }
+        pos = pos + n
+    }
+    let a: u32 = 1
+    let b: u32 = 0
+    for i in 0..raw.len() { a = (a + raw[i].to_u32()) % 65521; b = (b + a) % 65521 }
+    push_be32(mut z, (b << 16) | a)
+    let out: Vec<u8> = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
+    let ihdr: Vec<u8> = []
+    push_be32(mut ihdr, w.to_u32()); push_be32(mut ihdr, h.to_u32())
+    ihdr.push(8); ihdr.push(2); ihdr.push(0); ihdr.push(0); ihdr.push(0)
+    png_chunk(mut out, "IHDR", ihdr)
+    png_chunk(mut out, "IDAT", z)
+    png_chunk(mut out, "IEND", [])
+    Files.write(path, out)
+}

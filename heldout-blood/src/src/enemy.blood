@@ -1,0 +1,887 @@
+namespace ichor
+
+// Monster behavior (chapter 06).
+
+pub const DI_NODIR: i32 = 8
+pub const MELEERANGE: i32 = 64 * 65536
+pub const MISSILERANGE: i32 = 32 * 64 * 65536
+pub const XSPEED: [i32; 8] = [65536, 47000, 0, -47000, -65536, -47000, 0, 47000]
+pub const YSPEED: [i32; 8] = [0, 47000, 65536, 47000, 0, -47000, -65536, -47000]
+pub const OPPOSITE: [i32; 9] = [4, 5, 6, 7, 0, 1, 2, 3, 8]
+pub const DIAGS: [i32; 4] = [3, 1, 5, 7]
+
+// ---- §1 hearing ----
+
+@overflow(wrap)
+pub fn recursive_sound(mut g: Game, sec: i32, soundblocks: i32) {
+    if g.lv.sectors[u(sec)].validcount == g.validcount && g.lv.sectors[u(sec)].soundtraversed <= soundblocks + 1 { return }
+    g.lv.sectors[u(sec)].validcount = g.validcount
+    g.lv.sectors[u(sec)].soundtraversed = soundblocks + 1
+    g.lv.sectors[u(sec)].soundtarget = g.soundtarget
+    let n = g.lv.sectors[u(sec)].linecount
+    let first = g.lv.sectors[u(sec)].firstline
+    for i in 0..n {
+        let ln = g.lv.linebuffer[u(first + i)]
+        let l = g.lv.lines[u(ln)]
+        if (l.flags & ML_TWOSIDED) == 0 { continue }
+        // the spreading of noise doesn't set the last opening (chapter 05 §0.2)
+        let keep = [g.opentop, g.openbottom, g.openrange, g.lowfloor]
+        line_opening(mut g, ln)
+        let range = g.openrange
+        g.opentop = keep[0]
+        g.openbottom = keep[1]
+        g.openrange = keep[2]
+        g.lowfloor = keep[3]
+        if range <= 0 { continue }
+        let other = if g.lv.sides[u(l.side0)].sector == sec { g.lv.sides[u(l.side1)].sector } else { g.lv.sides[u(l.side0)].sector }
+        if (l.flags & ML_SOUNDBLOCK) != 0 {
+            if soundblocks == 0 { recursive_sound(mut g, other, 1) }
+        } else {
+            recursive_sound(mut g, other, soundblocks)
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn noise_alert(mut g: Game, target: i32, emitter: i32) {
+    g.soundtarget = target
+    g.validcount += 1
+    let sec = g.lv.subsectors[u(g.mobjs[u(emitter)].subsector)].sector
+    recursive_sound(mut g, sec, 0)
+}
+
+// ---- §3 ----
+
+@overflow(wrap)
+pub fn check_melee_range(mut g: Game, actor: i32) -> bool {
+    let tg = g.mobjs[u(actor)].target
+    if tg < 0 { return false }
+    let a = g.mobjs[u(actor)]
+    let pl = g.mobjs[u(tg)]
+    let dist = approx_distance(pl.x - a.x, pl.y - a.y)
+    // before 1.5 the reach is 64 units for every victim (chapter 16 §16.5.3)
+    let reach = if g.version == V_12 { MELEERANGE } else { MELEERANGE - 20 * FRACUNIT + g.mobjinfo[u(pl.kind)].radius }
+    if dist >= reach { return false }
+    check_sight(mut g, actor, tg)
+}
+
+@overflow(wrap)
+pub fn check_missile_range(mut g: Game, actor: i32) -> bool {
+    let tg = g.mobjs[u(actor)].target
+    if !check_sight(mut g, actor, tg) { return false }
+    if (g.mobjs[u(actor)].flags & MF_JUST_HURT) != 0 {
+        g.mobjs[u(actor)].flags = g.mobjs[u(actor)].flags & ~MF_JUST_HURT
+        return true
+    }
+    if g.mobjs[u(actor)].reactiontime != 0 { return false }
+    let a = g.mobjs[u(actor)]
+    let t = g.mobjs[u(tg)]
+    let dist = approx_distance(a.x - t.x, a.y - t.y) - 64 * FRACUNIT
+    if g.mobjinfo[u(a.kind)].meleestate == 0 { dist = dist - 128 * FRACUNIT }
+    dist = dist >> 16
+    if a.kind == MT_ARCH_VILE {
+        if dist > 14 * 64 { return false }
+    }
+    if a.kind == MT_REVENANT {
+        if dist < 196 { return false }
+        dist = dist >> 1
+    }
+    if a.kind == MT_CYBERDEMON || a.kind == MT_SPIDER_MASTERMIND || a.kind == MT_LOST_SOUL { dist = dist >> 1 }
+    if dist > 200 { dist = 200 }
+    if a.kind == MT_CYBERDEMON && dist > 160 { dist = 160 }
+    if g.rng.p() < dist { return false }
+    true
+}
+
+// ---- §4 walking ----
+
+@overflow(wrap)
+pub fn monster_move(mut g: Game, actor: i32) -> bool {
+    let dir = g.mobjs[u(actor)].movedir
+    if dir == DI_NODIR { return false }
+    if dir < 0 || dir > 8 { fatal(mut g, "Weird actor->movedir!"); return false }
+    let a = g.mobjs[u(actor)]
+    let speed = g.mobjinfo[u(a.kind)].speed
+    let tryx = a.x + speed * XSPEED[u(dir)]
+    let tryy = a.y + speed * YSPEED[u(dir)]
+    if !try_move(mut g, actor, tryx, tryy) {
+        if (g.mobjs[u(actor)].flags & MF_FLOATS) != 0 && g.floatok {
+            if g.mobjs[u(actor)].z < g.tmfloorz {
+                g.mobjs[u(actor)].z = g.mobjs[u(actor)].z + FLOATSPEED
+            } else {
+                g.mobjs[u(actor)].z = g.mobjs[u(actor)].z - FLOATSPEED
+            }
+            g.mobjs[u(actor)].flags = g.mobjs[u(actor)].flags | MF_ADJUSTING_HEIGHT
+            return true
+        }
+        if g.numspechit == 0 { return false }
+        g.mobjs[u(actor)].movedir = DI_NODIR
+        let good = false
+        loop {
+            let n = g.numspechit
+            g.numspechit = n - 1
+            if n == 0 { break }
+            let idx = n - 1
+            if idx < 0 || u(idx) >= g.spechit.len() { break }
+            let ld = g.spechit[u(idx)]
+            if use_special_line(mut g, actor, ld, 0) { good = true }
+        }
+        return good
+    }
+    g.mobjs[u(actor)].flags = g.mobjs[u(actor)].flags & ~MF_ADJUSTING_HEIGHT
+    if (g.mobjs[u(actor)].flags & MF_FLOATS) == 0 { g.mobjs[u(actor)].z = g.mobjs[u(actor)].floorz }
+    true
+}
+
+@overflow(wrap)
+pub fn try_walk(mut g: Game, actor: i32) -> bool {
+    if !monster_move(mut g, actor) { return false }
+    g.mobjs[u(actor)].movecount = g.rng.p() & 15
+    true
+}
+
+@overflow(wrap)
+pub fn new_chase_dir(mut g: Game, actor: i32) {
+    let tg = g.mobjs[u(actor)].target
+    if tg < 0 { fatal(mut g, "P_NewChaseDir: called with no target"); return }
+    let olddir = g.mobjs[u(actor)].movedir
+    let turnaround = OPPOSITE[u(olddir)]
+    let deltax = g.mobjs[u(tg)].x - g.mobjs[u(actor)].x
+    let deltay = g.mobjs[u(tg)].y - g.mobjs[u(actor)].y
+    let d1 = if deltax > 10 * FRACUNIT { 0 } else if deltax < -10 * FRACUNIT { 4 } else { DI_NODIR }
+    let d2 = if deltay < -10 * FRACUNIT { 6 } else if deltay > 10 * FRACUNIT { 2 } else { DI_NODIR }
+    if d1 != DI_NODIR && d2 != DI_NODIR {
+        let i = (if deltay < 0 { 2 } else { 0 }) + (if deltax > 0 { 1 } else { 0 })
+        g.mobjs[u(actor)].movedir = DIAGS[u(i)]
+        if g.mobjs[u(actor)].movedir != turnaround && try_walk(mut g, actor) { return }
+    }
+    if g.rng.p() > 200 || iabs(deltay) > iabs(deltax) {
+        let t = d1
+        d1 = d2
+        d2 = t
+    }
+    if d1 == turnaround { d1 = DI_NODIR }
+    if d2 == turnaround { d2 = DI_NODIR }
+    if d1 != DI_NODIR {
+        g.mobjs[u(actor)].movedir = d1
+        if try_walk(mut g, actor) { return }
+    }
+    if d2 != DI_NODIR {
+        g.mobjs[u(actor)].movedir = d2
+        if try_walk(mut g, actor) { return }
+    }
+    if olddir != DI_NODIR {
+        g.mobjs[u(actor)].movedir = olddir
+        if try_walk(mut g, actor) { return }
+    }
+    if (g.rng.p() & 1) != 0 {
+        for tdir in 0..8 {
+            let td = tdir.to_i32()
+            if td != turnaround {
+                g.mobjs[u(actor)].movedir = td
+                if try_walk(mut g, actor) { return }
+            }
+        }
+    } else {
+        let td: i32 = 7
+        while td >= 0 {
+            if td != turnaround {
+                g.mobjs[u(actor)].movedir = td
+                if try_walk(mut g, actor) { return }
+            }
+            td -= 1
+        }
+    }
+    if turnaround != DI_NODIR {
+        g.mobjs[u(actor)].movedir = turnaround
+        if try_walk(mut g, actor) { return }
+    }
+    g.mobjs[u(actor)].movedir = DI_NODIR
+}
+
+// ---- §2.1 ----
+
+@overflow(wrap)
+pub fn look_for_players(mut g: Game, actor: i32, allaround: bool) -> bool {
+    let c: i32 = 0
+    let stop = (g.mobjs[u(actor)].lastlook - 1) & 3
+    loop {
+        let ll = g.mobjs[u(actor)].lastlook
+        if g.playeringame[u(ll)] {
+            let cc = c
+            c += 1
+            if cc == 2 || ll == stop { return false }
+            let ok = true
+            if g.players[u(ll)].health <= 0 { ok = false }
+            let pmo = g.players[u(ll)].mo
+            if ok && !check_sight(mut g, actor, pmo) { ok = false }
+            if ok && !allaround {
+                let a = g.mobjs[u(actor)]
+                let p = g.mobjs[u(pmo)]
+                let an = point_to_angle2(a.x, a.y, p.x, p.y) - a.angle
+                if an > ANG90 && an < ANG270 {
+                    let dist = approx_distance(p.x - a.x, p.y - a.y)
+                    if dist > MELEERANGE { ok = false }
+                }
+            }
+            if ok {
+                g.mobjs[u(actor)].target = pmo
+                return true
+            }
+        }
+        g.mobjs[u(actor)].lastlook = (ll + 1) & 3
+    }
+    false
+}
+
+// ---- actions ----
+
+@overflow(wrap)
+pub fn see_or_death_sound(mut g: Game, actor: i32, snd0: i32) {
+    let snd = snd0
+    if snd == SFX_POSIT1 || snd == SFX_POSIT2 || snd == SFX_POSIT3 {
+        snd = SFX_POSIT1 + g.rng.p() % 3
+    } else if snd == SFX_BGSIT1 || snd == SFX_BGSIT2 {
+        snd = SFX_BGSIT1 + g.rng.p() % 2
+    } else if snd == SFX_PODTH1 || snd == SFX_PODTH2 || snd == SFX_PODTH3 {
+        snd = SFX_PODTH1 + g.rng.p() % 3
+    } else if snd == SFX_BGDTH1 || snd == SFX_BGDTH2 {
+        snd = SFX_BGDTH1 + g.rng.p() % 2
+    }
+    let k = g.mobjs[u(actor)].kind
+    if k == MT_SPIDER_MASTERMIND || k == MT_CYBERDEMON { start_sound(mut g, -1, snd) } else { start_sound(mut g, actor, snd) }
+}
+
+@overflow(wrap)
+pub fn a_look(mut g: Game, actor: i32) {
+    g.mobjs[u(actor)].threshold = 0
+    let sec = g.lv.subsectors[u(g.mobjs[u(actor)].subsector)].sector
+    let targ = g.lv.sectors[u(sec)].soundtarget
+    let seen = false
+    if targ >= 0 && (g.mobjs[u(targ)].flags & MF_SHOOTABLE) != 0 {
+        g.mobjs[u(actor)].target = targ
+        if (g.mobjs[u(actor)].flags & MF_AMBUSH) != 0 {
+            if check_sight(mut g, actor, targ) { seen = true }
+        } else {
+            seen = true
+        }
+    }
+    if !seen {
+        if !look_for_players(mut g, actor, false) { return }
+    }
+    let info = g.mobjinfo[u(g.mobjs[u(actor)].kind)]
+    if info.seesound != 0 { see_or_death_sound(mut g, actor, info.seesound) }
+    let _ = set_mobj_state(mut g, actor, info.seestate)
+}
+
+@overflow(wrap)
+pub fn a_chase(mut g: Game, actor: i32) {
+    if g.mobjs[u(actor)].reactiontime != 0 { g.mobjs[u(actor)].reactiontime = g.mobjs[u(actor)].reactiontime - 1 }
+    if g.mobjs[u(actor)].threshold != 0 {
+        let tg = g.mobjs[u(actor)].target
+        if (tg < 0 || g.mobjs[u(tg)].health <= 0) && g.version != V_12 {
+            g.mobjs[u(actor)].threshold = 0
+        } else {
+            g.mobjs[u(actor)].threshold = g.mobjs[u(actor)].threshold - 1
+        }
+    }
+    let md = g.mobjs[u(actor)].movedir
+    if md < 8 {
+        let ang = g.mobjs[u(actor)].angle & (7u32 << 29)
+        let delta = (ang - (md.to_u32() << 29)).to_i32()
+        if delta > 0 { ang = ang - ANG90 / 2 } else if delta < 0 { ang = ang + ANG90 / 2 }
+        g.mobjs[u(actor)].angle = ang
+    }
+    let info = g.mobjinfo[u(g.mobjs[u(actor)].kind)]
+    let tg = g.mobjs[u(actor)].target
+    if tg < 0 || (g.mobjs[u(tg)].flags & MF_SHOOTABLE) == 0 {
+        if look_for_players(mut g, actor, true) { return }
+        let _ = set_mobj_state(mut g, actor, info.spawnstate)
+        return
+    }
+    if (g.mobjs[u(actor)].flags & MF_JUST_ATTACKED) != 0 {
+        g.mobjs[u(actor)].flags = g.mobjs[u(actor)].flags & ~MF_JUST_ATTACKED
+        if g.gameskill != 4 && !g.fastparm { new_chase_dir(mut g, actor) }
+        return
+    }
+    if info.meleestate != 0 && check_melee_range(mut g, actor) {
+        if info.attacksound != 0 { start_sound(mut g, actor, info.attacksound) }
+        let _ = set_mobj_state(mut g, actor, info.meleestate)
+        return
+    }
+    if info.missilestate != 0 {
+        let skip = g.gameskill < 4 && !g.fastparm && g.mobjs[u(actor)].movecount != 0
+        if !skip && check_missile_range(mut g, actor) {
+            let _ = set_mobj_state(mut g, actor, info.missilestate)
+            g.mobjs[u(actor)].flags = g.mobjs[u(actor)].flags | MF_JUST_ATTACKED
+            return
+        }
+    }
+    if g.netgame && g.mobjs[u(actor)].threshold == 0 {
+        let tg2 = g.mobjs[u(actor)].target
+        if !check_sight(mut g, actor, tg2) {
+            if look_for_players(mut g, actor, true) { return }
+        }
+    }
+    g.mobjs[u(actor)].movecount = g.mobjs[u(actor)].movecount - 1
+    if g.mobjs[u(actor)].movecount < 0 || !monster_move(mut g, actor) { new_chase_dir(mut g, actor) }
+    if info.activesound != 0 && g.rng.p() < 3 { start_sound(mut g, actor, info.activesound) }
+}
+
+@overflow(wrap)
+pub fn a_face_target(mut g: Game, actor: i32) {
+    let tg = g.mobjs[u(actor)].target
+    if tg < 0 { return }
+    g.mobjs[u(actor)].flags = g.mobjs[u(actor)].flags & ~MF_AMBUSH
+    let a = g.mobjs[u(actor)]
+    let t = g.mobjs[u(tg)]
+    g.mobjs[u(actor)].angle = point_to_angle2(a.x, a.y, t.x, t.y)
+    if (t.flags & MF_SHADOWED) != 0 {
+        let r1 = g.rng.p()
+        let r2 = g.rng.p()
+        g.mobjs[u(actor)].angle = g.mobjs[u(actor)].angle + ((r1 - r2) << 21).to_u32()
+    }
+}
+
+@overflow(wrap)
+pub fn fire_bullet(mut g: Game, actor: i32, bangle: u32, slope: i32) {
+    let r1 = g.rng.p()
+    let r2 = g.rng.p()
+    let angle = bangle + ((r1 - r2) << 20).to_u32()
+    let damage = (g.rng.p() % 5 + 1) * 3
+    line_attack(mut g, actor, angle, MISSILERANGE, slope, damage)
+}
+
+@overflow(wrap)
+pub fn a_pos_attack(mut g: Game, actor: i32) {
+    if g.mobjs[u(actor)].target < 0 { return }
+    a_face_target(mut g, actor)
+    let angle = g.mobjs[u(actor)].angle
+    let slope = aim_line_attack(mut g, actor, angle, MISSILERANGE)
+    start_sound(mut g, actor, SFX_PISTOL)
+    fire_bullet(mut g, actor, angle, slope)
+}
+
+@overflow(wrap)
+pub fn a_spos_attack(mut g: Game, actor: i32, n: i32) {
+    if g.mobjs[u(actor)].target < 0 { return }
+    start_sound(mut g, actor, SFX_SHOTGN)
+    a_face_target(mut g, actor)
+    let bangle = g.mobjs[u(actor)].angle
+    let slope = aim_line_attack(mut g, actor, bangle, MISSILERANGE)
+    for i in 0..n { fire_bullet(mut g, actor, bangle, slope) }
+}
+
+@overflow(wrap)
+pub fn a_refire(mut g: Game, actor: i32, chance: i32) {
+    a_face_target(mut g, actor)
+    if g.rng.p() < chance { return }
+    let tg = g.mobjs[u(actor)].target
+    if tg < 0 || g.mobjs[u(tg)].health <= 0 || !check_sight(mut g, actor, tg) {
+        let ss = g.mobjinfo[u(g.mobjs[u(actor)].kind)].seestate
+        let _ = set_mobj_state(mut g, actor, ss)
+    }
+}
+
+@overflow(wrap)
+pub fn a_missile_or_melee(mut g: Game, actor: i32, face: bool, snd: i32, roll: i32, mul: i32, missile: i32) {
+    let tg = g.mobjs[u(actor)].target
+    if tg < 0 { return }
+    if face { a_face_target(mut g, actor) }
+    if roll > 0 && check_melee_range(mut g, actor) {
+        if snd != 0 { start_sound(mut g, actor, snd) }
+        let damage = (g.rng.p() % roll + 1) * mul
+        damage_mobj(mut g, tg, actor, actor, damage)
+        return
+    }
+    if missile >= 0 {
+        let _ = spawn_missile(mut g, actor, tg, missile)
+    }
+}
+
+@overflow(wrap)
+pub fn a_skel_missile(mut g: Game, actor: i32) {
+    let tg = g.mobjs[u(actor)].target
+    if tg < 0 { return }
+    a_face_target(mut g, actor)
+    g.mobjs[u(actor)].z = g.mobjs[u(actor)].z + 16 * FRACUNIT
+    let mo = spawn_missile(mut g, actor, tg, MT_REVENANT_MISSILE)
+    g.mobjs[u(actor)].z = g.mobjs[u(actor)].z - 16 * FRACUNIT
+    g.mobjs[u(mo)].x = g.mobjs[u(mo)].x + g.mobjs[u(mo)].momx
+    g.mobjs[u(mo)].y = g.mobjs[u(mo)].y + g.mobjs[u(mo)].momy
+    g.mobjs[u(mo)].tracer = g.mobjs[u(actor)].target
+}
+
+@overflow(wrap)
+pub fn a_tracer(mut g: Game, actor: i32) {
+    if (g.gametic & 3) != 0 { return }
+    let a = g.mobjs[u(actor)]
+    spawn_puff(mut g, a.x, a.y, a.z)
+    let th = spawn_mobj(mut g, a.x - a.momx, a.y - a.momy, a.z, MT_SMOKE)
+    g.mobjs[u(th)].momz = FRACUNIT
+    g.mobjs[u(th)].tics = g.mobjs[u(th)].tics - (g.rng.p() & 3)
+    if g.mobjs[u(th)].tics < 1 { g.mobjs[u(th)].tics = 1 }
+    let dest = g.mobjs[u(actor)].tracer
+    if dest < 0 || g.mobjs[u(dest)].health <= 0 { return }
+    let a2 = g.mobjs[u(actor)]
+    let d = g.mobjs[u(dest)]
+    let exact = point_to_angle2(a2.x, a2.y, d.x, d.y)
+    let ang = a2.angle
+    if exact != ang {
+        if exact - ang > 0x80000000u32 {
+            ang = ang - 0x0C000000u32
+            if exact - ang < 0x80000000u32 { ang = exact }
+        } else {
+            ang = ang + 0x0C000000u32
+            if exact - ang > 0x80000000u32 { ang = exact }
+        }
+    }
+    g.mobjs[u(actor)].angle = ang
+    let speed = g.mobjinfo[u(a2.kind)].speed
+    g.mobjs[u(actor)].momx = fmul(speed, cos_of(ang))
+    g.mobjs[u(actor)].momy = fmul(speed, sin_of(ang))
+    let dist = approx_distance(d.x - a2.x, d.y - a2.y)
+    dist = dist / speed
+    if dist < 1 { dist = 1 }
+    let slope = (d.z + 40 * FRACUNIT - a2.z) / dist
+    if slope < g.mobjs[u(actor)].momz {
+        g.mobjs[u(actor)].momz = g.mobjs[u(actor)].momz - FRACUNIT / 8
+    } else {
+        g.mobjs[u(actor)].momz = g.mobjs[u(actor)].momz + FRACUNIT / 8
+    }
+}
+
+@overflow(wrap)
+pub fn a_skel_whoosh(mut g: Game, actor: i32) {
+    if g.mobjs[u(actor)].target < 0 { return }
+    a_face_target(mut g, actor)
+    start_sound(mut g, actor, SFX_SKESWG)
+}
+
+@overflow(wrap)
+pub fn a_skel_fist(mut g: Game, actor: i32) {
+    let tg = g.mobjs[u(actor)].target
+    if tg < 0 { return }
+    a_face_target(mut g, actor)
+    if check_melee_range(mut g, actor) {
+        let damage = (g.rng.p() % 10 + 1) * 6
+        start_sound(mut g, actor, SFX_SKEPCH)
+        damage_mobj(mut g, tg, actor, actor, damage)
+    }
+}
+
+@overflow(wrap)
+pub fn pit_vile_check(mut g: Game, thing: i32) -> bool {
+    let t = g.mobjs[u(thing)]
+    if (t.flags & MF_CORPSE) == 0 { return true }
+    if t.tics != -1 { return true }
+    let info = g.mobjinfo[u(t.kind)]
+    if info.raisestate == 0 { return true }
+    let maxdist = info.radius + g.mobjinfo[u(MT_ARCH_VILE)].radius
+    if iabs(t.x - g.viletryx) > maxdist || iabs(t.y - g.viletryy) > maxdist { return true }
+    g.corpsehit = thing
+    g.mobjs[u(thing)].momx = 0
+    g.mobjs[u(thing)].momy = 0
+    g.mobjs[u(thing)].height = g.mobjs[u(thing)].height << 2
+    let check = check_position(mut g, thing, t.x, t.y)
+    g.mobjs[u(thing)].height = g.mobjs[u(thing)].height >> 2
+    !check
+}
+
+@overflow(wrap)
+pub fn a_vile_chase(mut g: Game, actor: i32) {
+    let md = g.mobjs[u(actor)].movedir
+    if md != DI_NODIR {
+        let a = g.mobjs[u(actor)]
+        let speed = g.mobjinfo[u(a.kind)].speed
+        g.viletryx = a.x + speed * XSPEED[u(md)]
+        g.viletryy = a.y + speed * YSPEED[u(md)]
+        let xl = (g.viletryx - g.lv.bmaporgx - MAXRADIUS * 2) >> MAPBLOCKSHIFT
+        let xh = (g.viletryx - g.lv.bmaporgx + MAXRADIUS * 2) >> MAPBLOCKSHIFT
+        let yl = (g.viletryy - g.lv.bmaporgy - MAXRADIUS * 2) >> MAPBLOCKSHIFT
+        let yh = (g.viletryy - g.lv.bmaporgy + MAXRADIUS * 2) >> MAPBLOCKSHIFT
+        g.vileobj = actor
+        let bx = xl
+        while bx <= xh {
+            let by = yl
+            while by <= yh {
+                if !block_things_iterator(mut g, bx, by, CB_VILECHECK) {
+                    let ch = g.corpsehit
+                    let temp = g.mobjs[u(actor)].target
+                    g.mobjs[u(actor)].target = ch
+                    a_face_target(mut g, actor)
+                    g.mobjs[u(actor)].target = temp
+                    let _ = set_mobj_state(mut g, actor, S_ARCH_VILE_HEAL_1)
+                    start_sound(mut g, ch, SFX_SLOP)
+                    let info = g.mobjinfo[u(g.mobjs[u(ch)].kind)]
+                    let _ = set_mobj_state(mut g, ch, info.raisestate)
+                    g.mobjs[u(ch)].height = g.mobjs[u(ch)].height << 2
+                    g.mobjs[u(ch)].flags = info.flags
+                    g.mobjs[u(ch)].health = info.spawnhealth
+                    g.mobjs[u(ch)].target = -1
+                    return
+                }
+                by += 1
+            }
+            bx += 1
+        }
+    }
+    a_chase(mut g, actor)
+}
+
+@overflow(wrap)
+pub fn a_fire(mut g: Game, actor: i32) {
+    let dest = g.mobjs[u(actor)].tracer
+    if dest < 0 { return }
+    let vile = g.mobjs[u(actor)].target
+    if !check_sight(mut g, vile, dest) { return }
+    let d = g.mobjs[u(dest)]
+    unset_thing_position(mut g, actor)
+    g.mobjs[u(actor)].x = d.x + fmul(24 * FRACUNIT, cos_of(d.angle))
+    g.mobjs[u(actor)].y = d.y + fmul(24 * FRACUNIT, sin_of(d.angle))
+    g.mobjs[u(actor)].z = d.z
+    set_thing_position(mut g, actor)
+}
+
+@overflow(wrap)
+pub fn a_vile_target(mut g: Game, actor: i32) {
+    let tg = g.mobjs[u(actor)].target
+    if tg < 0 { return }
+    a_face_target(mut g, actor)
+    let t = g.mobjs[u(tg)]
+    let fog = spawn_mobj(mut g, t.x, t.x, t.z, MT_ARCH_VILE_FIRE)
+    g.mobjs[u(actor)].tracer = fog
+    g.mobjs[u(fog)].target = actor
+    g.mobjs[u(fog)].tracer = tg
+    a_fire(mut g, fog)
+}
+
+@overflow(wrap)
+pub fn a_vile_attack(mut g: Game, actor: i32) {
+    let tg = g.mobjs[u(actor)].target
+    if tg < 0 { return }
+    a_face_target(mut g, actor)
+    if !check_sight(mut g, actor, tg) { return }
+    start_sound(mut g, actor, SFX_BAREXP)
+    damage_mobj(mut g, tg, actor, actor, 20)
+    g.mobjs[u(tg)].momz = 1000 * FRACUNIT / g.mobjinfo[u(g.mobjs[u(tg)].kind)].mass
+    let fire = g.mobjs[u(actor)].tracer
+    if fire < 0 { return }
+    let an = g.mobjs[u(actor)].angle
+    g.mobjs[u(fire)].x = g.mobjs[u(tg)].x - fmul(24 * FRACUNIT, cos_of(an))
+    g.mobjs[u(fire)].y = g.mobjs[u(tg)].y - fmul(24 * FRACUNIT, sin_of(an))
+    radius_attack(mut g, fire, actor, 70)
+}
+
+@overflow(wrap)
+pub fn a_skull_attack(mut g: Game, actor: i32) {
+    let tg = g.mobjs[u(actor)].target
+    if tg < 0 { return }
+    g.mobjs[u(actor)].flags = g.mobjs[u(actor)].flags | MF_CHARGING
+    let snd = g.mobjinfo[u(g.mobjs[u(actor)].kind)].attacksound
+    start_sound(mut g, actor, snd)
+    a_face_target(mut g, actor)
+    let a = g.mobjs[u(actor)]
+    let d = g.mobjs[u(tg)]
+    g.mobjs[u(actor)].momx = fmul(20 * FRACUNIT, cos_of(a.angle))
+    g.mobjs[u(actor)].momy = fmul(20 * FRACUNIT, sin_of(a.angle))
+    let dist = approx_distance(d.x - a.x, d.y - a.y)
+    dist = dist / (20 * FRACUNIT)
+    if dist < 1 { dist = 1 }
+    g.mobjs[u(actor)].momz = (d.z + (d.height >> 1) - a.z) / dist
+}
+
+@overflow(wrap)
+pub fn pain_shoot_skull(mut g: Game, actor: i32, angle: u32) {
+    let count: i32 = 0
+    for i in 0..g.thinkers.len() {
+        let th = g.thinkers[i]
+        if th.kind == TK_MOBJ && g.mobjs[u(th.idx)].kind == MT_LOST_SOUL { count += 1 }
+    }
+    if count > 20 { return }
+    let a = g.mobjs[u(actor)]
+    let prestep = 4 * FRACUNIT + 3 * (g.mobjinfo[u(a.kind)].radius + g.mobjinfo[u(MT_LOST_SOUL)].radius) / 2
+    let x = a.x + fmul(prestep, cos_of(angle))
+    let y = a.y + fmul(prestep, sin_of(angle))
+    let z = a.z + 8 * FRACUNIT
+    let nm = spawn_mobj(mut g, x, y, z, MT_LOST_SOUL)
+    let nx = g.mobjs[u(nm)].x
+    let ny = g.mobjs[u(nm)].y
+    if !try_move(mut g, nm, nx, ny) {
+        damage_mobj(mut g, nm, actor, actor, 10000)
+        return
+    }
+    g.mobjs[u(nm)].target = g.mobjs[u(actor)].target
+    a_skull_attack(mut g, nm)
+}
+
+@overflow(wrap)
+pub fn a_fall(mut g: Game, actor: i32) { g.mobjs[u(actor)].flags = g.mobjs[u(actor)].flags & ~MF_SOLID }
+
+@overflow(wrap)
+pub fn others_alive(g: Game, actor: i32) -> bool {
+    let k = g.mobjs[u(actor)].kind
+    for i in 0..g.thinkers.len() {
+        let th = g.thinkers[i]
+        if th.kind != TK_MOBJ || th.idx == actor { continue }
+        let m = g.mobjs[u(th.idx)]
+        if m.kind == k && m.health > 0 { return true }
+    }
+    false
+}
+
+@overflow(wrap)
+pub fn a_boss_death(mut g: Game, actor: i32) {
+    let k = g.mobjs[u(actor)].kind
+    let ep = g.gameepisode
+    let map = g.gamemap
+    if g.commercial {
+        if map != 7 { return }
+        if k != MT_MANCUBUS && k != MT_ARACHNOTRON { return }
+    } else if !g.ultimate {
+        // chapter 16 §16.5.2: before Ultimate Doom
+        if map != 8 { return }
+        if k == MT_BARON && ep != 1 { return }
+    } else {
+        if ep == 1 {
+            if map != 8 || k != MT_BARON { return }
+        } else if ep == 2 {
+            if map != 8 || k != MT_CYBERDEMON { return }
+        } else if ep == 3 {
+            if map != 8 || k != MT_SPIDER_MASTERMIND { return }
+        } else if ep == 4 {
+            if map == 6 { if k != MT_CYBERDEMON { return } }
+            else if map == 8 { if k != MT_SPIDER_MASTERMIND { return } }
+            else { return }
+        } else {
+            if map != 8 { return }
+        }
+    }
+    let any = false
+    for i in 0..4 {
+        if g.playeringame[i] && g.players[i].health > 0 { any = true; break }
+    }
+    if !any { return }
+    if others_alive(g, actor) { return }
+    if g.commercial {
+        if map == 7 {
+            if k == MT_MANCUBUS { let _ = ev_do_floor_tag(mut g, 666, FL_LOWER_FLOOR_TO_LOWEST); return }
+            if k == MT_ARACHNOTRON { let _ = ev_do_floor_tag(mut g, 667, FL_RAISE_TO_TEXTURE); return }
+        }
+    } else if g.ultimate {
+        if ep == 1 { let _ = ev_do_floor_tag(mut g, 666, FL_LOWER_FLOOR_TO_LOWEST); return }
+        if ep == 4 {
+            if map == 6 { let _ = ev_do_door_tag(mut g, 666, DR_BLAZE_OPEN); return }
+            if map == 8 { let _ = ev_do_floor_tag(mut g, 666, FL_LOWER_FLOOR_TO_LOWEST); return }
+        }
+    } else {
+        if ep == 1 { let _ = ev_do_floor_tag(mut g, 666, FL_LOWER_FLOOR_TO_LOWEST); return }
+        if ep == 4 && map == 8 { let _ = ev_do_floor_tag(mut g, 666, FL_LOWER_FLOOR_TO_LOWEST); return }
+    }
+    exit_level(mut g)
+}
+
+@overflow(wrap)
+pub fn a_keen_die(mut g: Game, actor: i32) {
+    a_fall(mut g, actor)
+    if others_alive(g, actor) { return }
+    let _ = ev_do_door_tag(mut g, 666, DR_OPEN)
+}
+
+@overflow(wrap)
+pub fn a_brain_awake(mut g: Game) {
+    g.braintargets = []
+    g.braintargeton = 0
+    for i in 0..g.thinkers.len() {
+        let th = g.thinkers[i]
+        if th.kind == TK_MOBJ && g.mobjs[u(th.idx)].kind == MT_CUBE_TARGET { g.braintargets.push(th.idx) }
+    }
+    start_sound(mut g, -1, SFX_BOSSIT)
+}
+
+@overflow(wrap)
+pub fn brain_explosion(mut g: Game, x: i32, y: i32) {
+    let z = 128 + g.rng.p() * 2 * FRACUNIT
+    let th = spawn_mobj(mut g, x, y, z, MT_ROCKET)
+    g.mobjs[u(th)].momz = g.rng.p() * 512
+    let _ = set_mobj_state(mut g, th, S_ICON_EXPLOSION_1)
+    g.mobjs[u(th)].tics = g.mobjs[u(th)].tics - (g.rng.p() & 7)
+    if g.mobjs[u(th)].tics < 1 { g.mobjs[u(th)].tics = 1 }
+}
+
+@overflow(wrap)
+pub fn a_brain_scream(mut g: Game, actor: i32) {
+    let mx = g.mobjs[u(actor)].x
+    let my = g.mobjs[u(actor)].y
+    let x = mx - 196 * FRACUNIT
+    while x < mx + 320 * FRACUNIT {
+        brain_explosion(mut g, x, my - 320 * FRACUNIT)
+        x += 8 * FRACUNIT
+    }
+    start_sound(mut g, -1, SFX_BOSDTH)
+}
+
+@overflow(wrap)
+pub fn a_brain_explode(mut g: Game, actor: i32) {
+    let r1 = g.rng.p()
+    let r2 = g.rng.p()
+    let x = g.mobjs[u(actor)].x + (r1 - r2) * 2048
+    brain_explosion(mut g, x, g.mobjs[u(actor)].y)
+}
+
+@overflow(wrap)
+pub fn a_brain_spit(mut g: Game, actor: i32) {
+    g.brain_easy = g.brain_easy ^ 1
+    if g.gameskill <= 1 && g.brain_easy == 0 { return }
+    if g.braintargets.len() == 0 { return }
+    let targ = g.braintargets[u(g.braintargeton)]
+    g.braintargeton = (g.braintargeton + 1) % g.braintargets.len().to_i32()
+    let nm = spawn_missile(mut g, actor, targ, MT_SPAWN_CUBE)
+    g.mobjs[u(nm)].target = targ
+    let my = g.mobjs[u(nm)].momy
+    let tics = g.states[u(g.mobjs[u(nm)].state)].tics
+    if my != 0 && tics != 0 {
+        g.mobjs[u(nm)].reactiontime = ((g.mobjs[u(targ)].y - g.mobjs[u(actor)].y) / my) / tics
+    }
+    start_sound(mut g, -1, SFX_BOSPIT)
+}
+
+@overflow(wrap)
+pub fn a_spawn_fly(mut g: Game, mo: i32) {
+    g.mobjs[u(mo)].reactiontime = g.mobjs[u(mo)].reactiontime - 1
+    if g.mobjs[u(mo)].reactiontime != 0 { return }
+    let targ = g.mobjs[u(mo)].target
+    let tx: i32 = 0
+    let ty: i32 = 0
+    let tz: i32 = 0
+    if targ >= 0 {
+        tx = g.mobjs[u(targ)].x
+        ty = g.mobjs[u(targ)].y
+        tz = g.mobjs[u(targ)].z
+    }
+    let fog = spawn_mobj(mut g, tx, ty, tz, MT_SPAWN_FIRE)
+    start_sound(mut g, fog, SFX_TELEPT)
+    let r = g.rng.p()
+    let kind = if r < 50 { MT_IMP } else if r < 90 { MT_DEMON } else if r < 120 { MT_SPECTRE } else if r < 130 { MT_PAIN_ELEMENTAL }
+        else if r < 160 { MT_CACODEMON } else if r < 162 { MT_ARCH_VILE } else if r < 172 { MT_REVENANT } else if r < 192 { MT_ARACHNOTRON }
+        else if r < 222 { MT_MANCUBUS } else if r < 246 { MT_HELL_KNIGHT } else { MT_BARON }
+    let nm = spawn_mobj(mut g, tx, ty, tz, kind)
+    if look_for_players(mut g, nm, true) {
+        let ss = g.mobjinfo[u(kind)].seestate
+        let _ = set_mobj_state(mut g, nm, ss)
+    }
+    let nx = g.mobjs[u(nm)].x
+    let ny = g.mobjs[u(nm)].y
+    let _ = teleport_move(mut g, nm, nx, ny)
+    remove_mobj(mut g, mo)
+}
+
+@overflow(wrap)
+pub fn a_mancubus(mut g: Game, actor: i32, own: i32, first: i32, second: i32) {
+    // angles in units of 1/2 swing (0x04000000)
+    a_face_target(mut g, actor)
+    g.mobjs[u(actor)].angle = g.mobjs[u(actor)].angle + (own * 0x04000000).to_u32()
+    let tg = g.mobjs[u(actor)].target
+    let mo1 = spawn_missile(mut g, actor, tg, MT_MANCUBUS_SHOT)
+    if first != 0 { turn_shot(mut g, mo1, first) }
+    let mo2 = spawn_missile(mut g, actor, tg, MT_MANCUBUS_SHOT)
+    if second != 0 { turn_shot(mut g, mo2, second) }
+}
+
+@overflow(wrap)
+pub fn turn_shot(mut g: Game, mo: i32, halfswings: i32) {
+    g.mobjs[u(mo)].angle = g.mobjs[u(mo)].angle + (halfswings * 0x04000000).to_u32()
+    let an = g.mobjs[u(mo)].angle
+    let speed = g.mobjinfo[u(g.mobjs[u(mo)].kind)].speed
+    g.mobjs[u(mo)].momx = fmul(speed, cos_of(an))
+    g.mobjs[u(mo)].momy = fmul(speed, sin_of(an))
+}
+
+/// Runs the action of a state that an object enters.
+@overflow(wrap)
+pub fn mobj_action(mut g: Game, t: i32, a: u8) {
+    match a {
+        A_LOOK_FOR_A_TARGET => a_look(mut g, t),
+        A_CHASE => a_chase(mut g, t),
+        A_FACE_TARGET => a_face_target(mut g, t),
+        A_ZOMBIEMAN_SHOT => a_pos_attack(mut g, t),
+        A_SHOTGUN_GUY_SHOT => a_spos_attack(mut g, t, 3),
+        A_CHAINGUNNER_SHOT => a_spos_attack(mut g, t, 1),
+        A_CHAINGUNNER_KEEPS_FIRING => a_refire(mut g, t, 40),
+        A_MASTERMIND_KEEPS_FIRING => a_refire(mut g, t, 10),
+        A_IMP_ATTACK => a_missile_or_melee(mut g, t, true, SFX_CLAW, 8, 3, MT_IMP_SHOT),
+        A_DEMON_BITE => if g.version == V_12 { a_demon_bite_12(mut g, t) } else { a_missile_or_melee(mut g, t, true, 0, 10, 4, -1) },
+        A_CACODEMON_ATTACK => a_missile_or_melee(mut g, t, true, 0, 6, 10, MT_CACODEMON_SHOT),
+        A_BARON_ATTACK => a_missile_or_melee(mut g, t, false, SFX_CLAW, 8, 10, MT_BARON_SHOT),
+        A_CYBERDEMON_ROCKET => a_missile_or_melee(mut g, t, true, 0, 0, 0, MT_ROCKET),
+        A_ARACHNOTRON_SHOT => a_missile_or_melee(mut g, t, true, 0, 0, 0, MT_ARACHNOTRON_SHOT),
+        A_REVENANT_SWING => a_skel_whoosh(mut g, t),
+        A_REVENANT_PUNCH => a_skel_fist(mut g, t),
+        A_REVENANT_LAUNCH => a_skel_missile(mut g, t),
+        A_HOMING => a_tracer(mut g, t),
+        A_MANCUBUS_READY => { a_face_target(mut g, t); start_sound(mut g, t, SFX_MANATK) },
+        A_MANCUBUS_VOLLEY_1 => a_mancubus(mut g, t, 2, 0, 2),
+        A_MANCUBUS_VOLLEY_2 => a_mancubus(mut g, t, -2, 0, -4),
+        A_MANCUBUS_VOLLEY_3 => a_mancubus(mut g, t, 0, -1, 1),
+        A_ARCH_VILE_CHASE => a_vile_chase(mut g, t),
+        A_ARCH_VILE_START => start_sound(mut g, t, SFX_VILATK),
+        A_ARCH_VILE_MARK => a_vile_target(mut g, t),
+        A_ARCH_VILE_BLAST => a_vile_attack(mut g, t),
+        A_FIRE_STARTS => { start_sound(mut g, t, SFX_FLAMST); a_fire(mut g, t) },
+        A_FIRE_FOLLOWS => a_fire(mut g, t),
+        A_FIRE_FOLLOWS_WITH_CRACKLE => { start_sound(mut g, t, SFX_FLAME); a_fire(mut g, t) },
+        A_LOST_SOUL_CHARGE => a_skull_attack(mut g, t),
+        A_PAIN_ELEMENTAL_ATTACK => {
+            if g.mobjs[u(t)].target >= 0 {
+                a_face_target(mut g, t)
+                pain_shoot_skull(mut g, t, g.mobjs[u(t)].angle)
+            }
+        },
+        A_PAIN_ELEMENTAL_DEATH => {
+            a_fall(mut g, t)
+            pain_shoot_skull(mut g, t, g.mobjs[u(t)].angle + ANG90)
+            pain_shoot_skull(mut g, t, g.mobjs[u(t)].angle + ANG180)
+            pain_shoot_skull(mut g, t, g.mobjs[u(t)].angle + ANG270)
+        },
+        A_PAIN_SOUND => {
+            let ps = g.mobjinfo[u(g.mobjs[u(t)].kind)].painsound
+            if ps != 0 { start_sound(mut g, t, ps) }
+        },
+        A_BECOME_PASSABLE => a_fall(mut g, t),
+        A_DEATH_CRY => {
+            let ds = g.mobjinfo[u(g.mobjs[u(t)].kind)].deathsound
+            if ds != 0 { see_or_death_sound(mut g, t, ds) }
+        },
+        A_GIB_SOUND => start_sound(mut g, t, SFX_SLOP),
+        A_PLAYER_DEATH_CRY => {
+            let s = if g.commercial && g.mobjs[u(t)].health < -50 { SFX_PDIEHI } else { SFX_PLDETH }
+            start_sound(mut g, t, s)
+        },
+        A_EXPLODE => radius_attack(mut g, t, g.mobjs[u(t)].target, 128),
+        A_LAST_BOSS => a_boss_death(mut g, t),
+        A_LAST_KEEN => a_keen_die(mut g, t),
+        A_CHASE_WITH_HOOF_STEP => { start_sound(mut g, t, SFX_HOOF); a_chase(mut g, t) },
+        A_CHASE_WITH_METAL_STEP => { start_sound(mut g, t, SFX_METAL); a_chase(mut g, t) },
+        A_CHASE_WITH_ARACHNOTRON_STEP => { start_sound(mut g, t, SFX_BSPWLK); a_chase(mut g, t) },
+        A_ICON_WAKES => a_brain_awake(mut g),
+        A_ICON_PAIN => start_sound(mut g, -1, SFX_BOSPN),
+        A_ICON_DEATH_EXPLOSIONS => a_brain_scream(mut g, t),
+        A_ICON_ENDS_LEVEL => exit_level(mut g),
+        A_ICON_EXPLOSION_AGAIN => a_brain_explode(mut g, t),
+        A_SPIT_CUBE => a_brain_spit(mut g, t),
+        A_BFG_RAYS => a_bfg_spray(mut g, t),
+        A_CUBE_FLIES => a_spawn_fly(mut g, t),
+        A_CUBE_FLIES_WITH_SOUND => { start_sound(mut g, t, SFX_BOSCUB); a_spawn_fly(mut g, t) },
+        _ => {},
+    }
+}
+
+/// Version 1.2 bite: no reach check, fired like a bullet along the demon's angle (chapter 16 §16.5.5).
+@overflow(wrap)
+pub fn a_demon_bite_12(mut g: Game, actor: i32) {
+    let tg = g.mobjs[u(actor)].target
+    if tg < 0 { return }
+    a_face_target(mut g, actor)
+    let damage = (g.rng.p() % 10 + 1) * 4
+    line_attack(mut g, actor, g.mobjs[u(actor)].angle, MELEERANGE, 0, damage)
+}

@@ -1,0 +1,109 @@
+namespace ichor
+
+// Sound output (chapter 11 §6): the game reports starts, stops and changes as `SoundEvent`s; this mixer turns them
+// into 16-bit stereo samples for the Platform's audio queue.
+
+pub const OUT_RATE: i32 = 22050
+
+pub struct Voice {
+    active: bool
+    handle: i32
+    lump: i32
+    pos: u64      // 16.16 position in the samples
+    end: u64
+    start: u64
+    step: u64
+    left: i32
+    right: i32
+}
+
+pub struct Mixer {
+    voices: Vec<Voice>
+    on: bool
+    out: Vec<u8>
+}
+
+pub fn Mixer.new() -> Mixer {
+    let vs: Vec<Voice> = []
+    for i in 0..16u64 { vs.push(Voice { active: false, handle: 0, lump: -1, pos: 0, end: 0, start: 0, step: 0, left: 0, right: 0 }) }
+    Mixer { voices: vs, on: false, out: [] }
+}
+
+fn set_vol(mut v: Voice, vol: i32, sep: i32) {
+    v.left = (254 - sep) * vol / 127
+    v.right = sep * vol / 127
+}
+
+/// Takes the game's sound events. A missing lump is a fatal error when sound is on (§6.1).
+@overflow(wrap)
+pub fn mixer_events(mut mx: Mixer, mut g: Game) {
+    if !mx.on { g.sound_events = []; return }
+    let evs = g.sound_events.clone()
+    g.sound_events = []
+    for i in 0..evs.len() {
+        let e = evs[i]
+        let c = u(e.channel)
+        if c >= mx.voices.len() { continue }
+        if e.start {
+            let name = "DS${upper_str(SOUND_NAMES[u(e.sfx)])}"
+            let l = g.wad.check(name)
+            if l < 0 { fatal(mut g, "W_GetNumForName: ${name} not found!"); return }
+            let d = g.wad.lump_data(l)
+            let v = mx.voices[c]
+            v.active = false
+            v.handle = e.handle
+            if d.len() >= 8 && rdu16(d, 0) == 3 {
+                let rate = rdu16(d, 2)
+                let count = rd32(d, 4)
+                if count > 48 && count.to_u64() <= d.len() - 8 && rate > 0 {
+                    v.active = true
+                    v.lump = l
+                    v.start = 8 + 16
+                    v.end = 8 + count.to_u64() - 16
+                    v.pos = v.start << 16
+                    v.step = (rate.to_u64() << 16) / OUT_RATE.to_u64()
+                    if e.pitch != 128 { v.step = v.step * 128 / (256 - e.pitch).to_u64() }
+                    set_vol(mut v, e.volume, e.sep)
+                }
+            }
+            mx.voices[c] = v
+        } else if mx.voices[c].handle == e.handle {
+            if e.sfx >= 0 { mx.voices[c].active = false }
+            else { set_vol(mut mx.voices[c], e.volume, e.sep) }
+        }
+    }
+}
+
+/// Mixes `frames` stereo frames into `mx.out` (little-endian 16-bit).
+@overflow(wrap)
+pub fn mixer_render(mut mx: Mixer, g: Game, frames: u64) {
+    mx.out = []
+    let acc_l: Vec<i32> = []
+    let acc_r: Vec<i32> = []
+    for i in 0..frames { acc_l.push(0); acc_r.push(0) }
+    for c in 0..mx.voices.len() {
+        if !mx.voices[c].active { continue }
+        let v = mx.voices[c]
+        let d = g.wad.lump_data(v.lump)
+        let pos = v.pos
+        for i in 0..frames {
+            let at = pos >> 16
+            if at >= v.end { v.active = false; break }
+            let s = d[at].to_i32() - 128
+            acc_l[i] = acc_l[i] + s * v.left
+            acc_r[i] = acc_r[i] + s * v.right
+            pos = pos + v.step
+        }
+        v.pos = pos
+        mx.voices[c] = v
+    }
+    for i in 0..frames {
+        // sample (±128) × side (0..254) ÷ 255 of full scale
+        let l = acc_l[i] * 256 / 255
+        let r = acc_r[i] * 256 / 255
+        if l > 32767 { l = 32767 } else if l < -32768 { l = -32768 }
+        if r > 32767 { r = 32767 } else if r < -32768 { r = -32768 }
+        mx.out.push((l & 255).to_u8()); mx.out.push(((l >> 8) & 255).to_u8())
+        mx.out.push((r & 255).to_u8()); mx.out.push(((r >> 8) & 255).to_u8())
+    }
+}

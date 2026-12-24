@@ -1,0 +1,1506 @@
+namespace ichor
+
+// Sectors and specials (chapter 08).
+
+pub const RES_OK: i32 = 0
+pub const RES_CRUSHED: i32 = 1
+pub const RES_PASTDEST: i32 = 2
+
+// door types
+pub const DR_NORMAL: i32 = 0
+pub const DR_CLOSE30_OPEN: i32 = 1
+pub const DR_CLOSE: i32 = 2
+pub const DR_OPEN: i32 = 3
+pub const DR_RAISE_IN_5MIN: i32 = 4
+pub const DR_BLAZE_RAISE: i32 = 5
+pub const DR_BLAZE_OPEN: i32 = 6
+pub const DR_BLAZE_CLOSE: i32 = 7
+// floor types
+pub const FL_LOWER_FLOOR: i32 = 0
+pub const FL_LOWER_FLOOR_TO_LOWEST: i32 = 1
+pub const FL_TURBO_LOWER: i32 = 2
+pub const FL_RAISE_FLOOR: i32 = 3
+pub const FL_RAISE_TO_NEAREST: i32 = 4
+pub const FL_RAISE_TO_TEXTURE: i32 = 5
+pub const FL_LOWER_AND_CHANGE: i32 = 6
+pub const FL_RAISE_24: i32 = 7
+pub const FL_RAISE_24_CHANGE: i32 = 8
+pub const FL_RAISE_CRUSH: i32 = 9
+pub const FL_RAISE_TURBO: i32 = 10
+pub const FL_DONUT_RAISE: i32 = 11
+pub const FL_RAISE_512: i32 = 12
+// ceiling types
+pub const CE_LOWER_TO_FLOOR: i32 = 0
+pub const CE_RAISE_TO_HIGHEST: i32 = 1
+pub const CE_LOWER_AND_CRUSH: i32 = 2
+pub const CE_CRUSH_AND_RAISE: i32 = 3
+pub const CE_FAST_CRUSH: i32 = 4
+pub const CE_SILENT_CRUSH: i32 = 5
+// plat types
+pub const PL_PERPETUAL: i32 = 0
+pub const PL_DOWN_WAIT_UP: i32 = 1
+pub const PL_RAISE_AND_CHANGE: i32 = 2
+pub const PL_RAISE_NEAREST_CHANGE: i32 = 3
+pub const PL_BLAZE_DWUS: i32 = 4
+pub const PS_UP: i32 = 0
+pub const PS_DOWN: i32 = 1
+pub const PS_WAITING: i32 = 2
+pub const PS_STASIS: i32 = 3
+
+@derive(Copy)
+pub struct Button { line: i32, where_: i32, texture: i32, timer: i32, sector: i32 }
+
+@derive(Copy)
+pub struct Anim { istexture: bool, basepic: i32, numpics: i32, speed: i32 }
+
+// ---- neighbors (§0.2) ----
+
+@overflow(wrap)
+pub fn sec_line(g: Game, sec: i32, i: i32) -> i32 { g.lv.linebuffer[u(g.lv.sectors[u(sec)].firstline + i)] }
+
+/// The sector across a line, or -1.
+@overflow(wrap)
+pub fn next_sector(g: Game, ln: i32, sec: i32) -> i32 {
+    let l = g.lv.lines[u(ln)]
+    if (l.flags & ML_TWOSIDED) == 0 { return -1 }
+    if l.frontsector == sec { return l.backsector }
+    l.frontsector
+}
+
+@overflow(wrap)
+pub fn find_lowest_floor_surrounding(g: Game, sec: i32) -> i32 {
+    let floor = g.lv.sectors[u(sec)].floorheight
+    for i in 0..g.lv.sectors[u(sec)].linecount {
+        let o = next_sector(g, sec_line(g, sec, i), sec)
+        if o < 0 { continue }
+        if g.lv.sectors[u(o)].floorheight < floor { floor = g.lv.sectors[u(o)].floorheight }
+    }
+    floor
+}
+
+@overflow(wrap)
+pub fn find_highest_floor_surrounding(g: Game, sec: i32) -> i32 {
+    let floor = -500 * FRACUNIT
+    for i in 0..g.lv.sectors[u(sec)].linecount {
+        let o = next_sector(g, sec_line(g, sec, i), sec)
+        if o < 0 { continue }
+        if g.lv.sectors[u(o)].floorheight > floor { floor = g.lv.sectors[u(o)].floorheight }
+    }
+    floor
+}
+
+@overflow(wrap)
+pub fn find_next_highest_floor(mut g: Game, sec: i32, current: i32) -> i32 {
+    let limit = current
+    let list: Vec<i32> = []
+    for i in 0..g.lv.sectors[u(sec)].linecount {
+        let o = next_sector(g, sec_line(g, sec, i), sec)
+        if o < 0 { continue }
+        let fh = g.lv.sectors[u(o)].floorheight
+        if fh > limit {
+            if list.len() >= 22 { fatal(mut g, "Sector with more than 22 adjoining sectors"); return current }
+            list.push(fh)
+            if list.len() == 22 { limit = fh }
+        }
+    }
+    // version 1.2: height 0 if there is none (chapter 16 §16.5.10)
+    if list.len() == 0 { return if g.version == V_12 { 0 } else { current } }
+    let m = list[0]
+    for k in 1..list.len() { if list[k] < m { m = list[k] } }
+    m
+}
+
+@overflow(wrap)
+pub fn find_lowest_ceiling_surrounding(g: Game, sec: i32) -> i32 {
+    let h = MAXINT
+    for i in 0..g.lv.sectors[u(sec)].linecount {
+        let o = next_sector(g, sec_line(g, sec, i), sec)
+        if o < 0 { continue }
+        if g.lv.sectors[u(o)].ceilingheight < h { h = g.lv.sectors[u(o)].ceilingheight }
+    }
+    h
+}
+
+@overflow(wrap)
+pub fn find_highest_ceiling_surrounding(g: Game, sec: i32) -> i32 {
+    let h: i32 = 0
+    for i in 0..g.lv.sectors[u(sec)].linecount {
+        let o = next_sector(g, sec_line(g, sec, i), sec)
+        if o < 0 { continue }
+        if g.lv.sectors[u(o)].ceilingheight > h { h = g.lv.sectors[u(o)].ceilingheight }
+    }
+    h
+}
+
+@overflow(wrap)
+pub fn find_min_surrounding_light(g: Game, sec: i32, max: i32) -> i32 {
+    let m = max
+    for i in 0..g.lv.sectors[u(sec)].linecount {
+        let o = next_sector(g, sec_line(g, sec, i), sec)
+        if o < 0 { continue }
+        if g.lv.sectors[u(o)].lightlevel < m { m = g.lv.sectors[u(o)].lightlevel }
+    }
+    m
+}
+
+@overflow(wrap)
+pub fn find_sector_from_tag(g: Game, tag: i32, start: i32) -> i32 {
+    let i = start + 1
+    while i < g.lv.numsectors {
+        if g.lv.sectors[u(i)].tag == tag { return i }
+        i += 1
+    }
+    -1
+}
+
+// ---- movers ----
+
+@overflow(wrap)
+pub fn new_mover(mut g: Game, kind: u8, sec: i32) -> i32 {
+    let m = Mover.new(kind, sec)
+    g.movers.push(m)
+    let idx = (g.movers.len() - 1).to_i32()
+    let th = add_thinker(mut g, kind, idx)
+    g.movers[u(idx)].thinker = th
+    idx
+}
+
+@overflow(wrap)
+pub fn remove_mover(mut g: Game, m: i32) {
+    g.movers[u(m)].removed = true
+    let th = g.movers[u(m)].thinker
+    if th >= 0 { g.thinkers[u(th)].kind = TK_FREE }
+}
+
+/// §5.1; plane 0 floor, 1 ceiling.
+@overflow(wrap)
+pub fn move_plane(mut g: Game, sec: i32, speed: i32, dest: i32, crush: i32, plane: i32, direction: i32) -> i32 {
+    let s = u(sec)
+    let cr = crush != 0
+    if plane == 0 {
+        if direction == -1 {
+            let last = g.lv.sectors[s].floorheight
+            if last - speed < dest {
+                g.lv.sectors[s].floorheight = dest
+                if change_sector(mut g, sec, cr) {
+                    g.lv.sectors[s].floorheight = last
+                    let _ = change_sector(mut g, sec, cr)
+                }
+                return RES_PASTDEST
+            }
+            g.lv.sectors[s].floorheight = last - speed
+            if change_sector(mut g, sec, cr) {
+                g.lv.sectors[s].floorheight = last
+                let _ = change_sector(mut g, sec, cr)
+                return RES_CRUSHED
+            }
+        } else if direction == 1 {
+            let last = g.lv.sectors[s].floorheight
+            if last + speed > dest {
+                g.lv.sectors[s].floorheight = dest
+                if change_sector(mut g, sec, cr) {
+                    g.lv.sectors[s].floorheight = last
+                    let _ = change_sector(mut g, sec, cr)
+                }
+                return RES_PASTDEST
+            }
+            g.lv.sectors[s].floorheight = last + speed
+            if change_sector(mut g, sec, cr) {
+                if crush == 1 { return RES_CRUSHED }
+                g.lv.sectors[s].floorheight = last
+                let _ = change_sector(mut g, sec, cr)
+                return RES_CRUSHED
+            }
+        }
+    } else {
+        if direction == -1 {
+            let last = g.lv.sectors[s].ceilingheight
+            if last - speed < dest {
+                g.lv.sectors[s].ceilingheight = dest
+                if change_sector(mut g, sec, cr) {
+                    g.lv.sectors[s].ceilingheight = last
+                    let _ = change_sector(mut g, sec, cr)
+                }
+                return RES_PASTDEST
+            }
+            g.lv.sectors[s].ceilingheight = last - speed
+            if change_sector(mut g, sec, cr) {
+                if crush == 1 { return RES_CRUSHED }
+                g.lv.sectors[s].ceilingheight = last
+                let _ = change_sector(mut g, sec, cr)
+                return RES_CRUSHED
+            }
+        } else if direction == 1 {
+            let last = g.lv.sectors[s].ceilingheight
+            if last + speed > dest {
+                g.lv.sectors[s].ceilingheight = dest
+                if change_sector(mut g, sec, cr) {
+                    g.lv.sectors[s].ceilingheight = last
+                    let _ = change_sector(mut g, sec, cr)
+                }
+                return RES_PASTDEST
+            }
+            g.lv.sectors[s].ceilingheight = last + speed
+            let _ = change_sector(mut g, sec, cr)
+        }
+    }
+    RES_OK
+}
+
+// ---- doors (§5) ----
+
+@overflow(wrap)
+pub fn end_mover(mut g: Game, m: i32) {
+    let sec = g.movers[u(m)].sector
+    g.lv.sectors[u(sec)].specialdata = -1
+    remove_mover(mut g, m)
+}
+
+@overflow(wrap)
+pub fn t_vertical_door(mut g: Game, m: i32) {
+    let d = g.movers[u(m)]
+    let sec = d.sector
+    if d.direction == 0 {
+        g.movers[u(m)].topcountdown = d.topcountdown - 1
+        if d.topcountdown - 1 == 0 {
+            if d.mtype == DR_BLAZE_RAISE {
+                g.movers[u(m)].direction = -1
+                start_sound_sector(mut g, sec, SFX_BDCLS)
+            } else if d.mtype == DR_NORMAL {
+                g.movers[u(m)].direction = -1
+                start_sound_sector(mut g, sec, SFX_DORCLS)
+            } else if d.mtype == DR_CLOSE30_OPEN {
+                g.movers[u(m)].direction = 1
+                start_sound_sector(mut g, sec, SFX_DOROPN)
+            }
+        }
+    } else if d.direction == 2 {
+        g.movers[u(m)].topcountdown = d.topcountdown - 1
+        if d.topcountdown - 1 == 0 {
+            if d.mtype == DR_RAISE_IN_5MIN {
+                g.movers[u(m)].direction = 1
+                g.movers[u(m)].mtype = DR_NORMAL
+                start_sound_sector(mut g, sec, SFX_DOROPN)
+            }
+        }
+    } else if d.direction == -1 {
+        let fh = g.lv.sectors[u(sec)].floorheight
+        let res = move_plane(mut g, sec, d.speed, fh, 0, 1, -1)
+        if res == RES_PASTDEST {
+            if d.mtype == DR_BLAZE_RAISE || d.mtype == DR_BLAZE_CLOSE {
+                end_mover(mut g, m)
+                start_sound_sector(mut g, sec, SFX_BDCLS)
+            } else if d.mtype == DR_NORMAL || d.mtype == DR_CLOSE {
+                end_mover(mut g, m)
+            } else if d.mtype == DR_CLOSE30_OPEN {
+                g.movers[u(m)].direction = 0
+                g.movers[u(m)].topcountdown = 35 * 30
+            }
+        } else if res == RES_CRUSHED {
+            if d.mtype != DR_BLAZE_CLOSE && d.mtype != DR_CLOSE {
+                g.movers[u(m)].direction = 1
+                start_sound_sector(mut g, sec, SFX_DOROPN)
+            }
+        }
+    } else if d.direction == 1 {
+        let res = move_plane(mut g, sec, d.speed, d.topheight, 0, 1, 1)
+        if res == RES_PASTDEST {
+            if d.mtype == DR_BLAZE_RAISE || d.mtype == DR_NORMAL {
+                g.movers[u(m)].direction = 0
+                g.movers[u(m)].topcountdown = d.topwait
+            } else if d.mtype == DR_CLOSE30_OPEN || d.mtype == DR_BLAZE_OPEN || d.mtype == DR_OPEN {
+                end_mover(mut g, m)
+            }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn has_key(g: Game, p: i32, card: u64, skull: u64) -> bool { g.players[u(p)].cards[card] || g.players[u(p)].cards[skull] }
+
+@overflow(wrap)
+pub fn ev_do_locked_door(mut g: Game, ln: i32, kind: i32, thing: i32) -> bool {
+    let p = g.mobjs[u(thing)].player
+    if p < 0 { return false }
+    let sp = g.lv.lines[u(ln)].special
+    if sp == 99 || sp == 133 {
+        if !has_key(g, p, 0, 3) { set_message(mut g, p, TX_NEED_BLUE_KEY_FOR_SWITCH); start_sound(mut g, -1, SFX_OOF); return false }
+    } else if sp == 134 || sp == 135 {
+        if !has_key(g, p, 2, 5) { set_message(mut g, p, TX_NEED_RED_KEY_FOR_SWITCH); start_sound(mut g, -1, SFX_OOF); return false }
+    } else if sp == 136 || sp == 137 {
+        if !has_key(g, p, 1, 4) { set_message(mut g, p, TX_NEED_YELLOW_KEY_FOR_SWITCH); start_sound(mut g, -1, SFX_OOF); return false }
+    }
+    ev_do_door(mut g, g.lv.lines[u(ln)].tag, kind)
+}
+
+pub fn ev_do_door_tag(mut g: Game, tag: i32, kind: i32) -> bool { ev_do_door(mut g, tag, kind) }
+
+@overflow(wrap)
+pub fn ev_do_door(mut g: Game, tag: i32, kind: i32) -> bool {
+    let secnum: i32 = -1
+    let rtn = false
+    loop {
+        secnum = find_sector_from_tag(g, tag, secnum)
+        if secnum < 0 { break }
+        if g.lv.sectors[u(secnum)].specialdata >= 0 { continue }
+        rtn = true
+        let d = new_mover(mut g, TK_DOOR, secnum)
+        g.lv.sectors[u(secnum)].specialdata = d
+        g.movers[u(d)].mtype = kind
+        g.movers[u(d)].topwait = 150
+        g.movers[u(d)].speed = 2 * FRACUNIT
+        let ceil = g.lv.sectors[u(secnum)].ceilingheight
+        if kind == DR_BLAZE_CLOSE {
+            g.movers[u(d)].topheight = find_lowest_ceiling_surrounding(g, secnum) - 4 * FRACUNIT
+            g.movers[u(d)].direction = -1
+            g.movers[u(d)].speed = 8 * FRACUNIT
+            start_sound_sector(mut g, secnum, SFX_BDCLS)
+        } else if kind == DR_CLOSE {
+            g.movers[u(d)].topheight = find_lowest_ceiling_surrounding(g, secnum) - 4 * FRACUNIT
+            g.movers[u(d)].direction = -1
+            start_sound_sector(mut g, secnum, SFX_DORCLS)
+        } else if kind == DR_CLOSE30_OPEN {
+            g.movers[u(d)].topheight = ceil
+            g.movers[u(d)].direction = -1
+            start_sound_sector(mut g, secnum, SFX_DORCLS)
+        } else if kind == DR_BLAZE_RAISE || kind == DR_BLAZE_OPEN {
+            g.movers[u(d)].direction = 1
+            g.movers[u(d)].topheight = find_lowest_ceiling_surrounding(g, secnum) - 4 * FRACUNIT
+            g.movers[u(d)].speed = 8 * FRACUNIT
+            if g.movers[u(d)].topheight != ceil { start_sound_sector(mut g, secnum, SFX_BDOPN) }
+        } else if kind == DR_NORMAL || kind == DR_OPEN {
+            g.movers[u(d)].direction = 1
+            g.movers[u(d)].topheight = find_lowest_ceiling_surrounding(g, secnum) - 4 * FRACUNIT
+            if g.movers[u(d)].topheight != ceil { start_sound_sector(mut g, secnum, SFX_DOROPN) }
+        }
+    }
+    rtn
+}
+
+/// The field of another mover that the door code takes for its direction (§5.4).
+@overflow(wrap)
+pub fn door_dir_get(g: Game, m: i32) -> i32 {
+    let k = g.movers[u(m)].kind
+    if k == TK_DOOR { g.movers[u(m)].direction }
+    else if k == TK_PLAT { g.movers[u(m)].wait }
+    else if k == TK_CEILING { g.movers[u(m)].speed }
+    else { g.movers[u(m)].newspecial }
+}
+
+@overflow(wrap)
+pub fn door_dir_set(mut g: Game, m: i32, v: i32) {
+    let k = g.movers[u(m)].kind
+    if k == TK_DOOR { g.movers[u(m)].direction = v }
+    else if k == TK_PLAT { g.movers[u(m)].wait = v }
+    else if k == TK_CEILING { g.movers[u(m)].speed = v }
+    else { g.movers[u(m)].newspecial = v }
+}
+
+@overflow(wrap)
+pub fn ev_vertical_door(mut g: Game, ln: i32, thing: i32) {
+    let p = g.mobjs[u(thing)].player
+    let sp = g.lv.lines[u(ln)].special
+    if sp == 26 || sp == 32 {
+        if p < 0 { return }
+        if !has_key(g, p, 0, 3) { set_message(mut g, p, TX_NEED_BLUE_KEY_FOR_DOOR); start_sound(mut g, -1, SFX_OOF); return }
+    } else if sp == 27 || sp == 34 {
+        if p < 0 { return }
+        if !has_key(g, p, 1, 4) { set_message(mut g, p, TX_NEED_YELLOW_KEY_FOR_DOOR); start_sound(mut g, -1, SFX_OOF); return }
+    } else if sp == 28 || sp == 33 {
+        if p < 0 { return }
+        if !has_key(g, p, 2, 5) { set_message(mut g, p, TX_NEED_RED_KEY_FOR_DOOR); start_sound(mut g, -1, SFX_OOF); return }
+    }
+    let s1 = g.lv.lines[u(ln)].side1
+    if s1 < 0 { fatal(mut g, "EV_VerticalDoor: DR special type on 1-sided linedef"); return }
+    let sec = g.lv.sides[u(s1)].sector
+    let sd = g.lv.sectors[u(sec)].specialdata
+    if sd >= 0 {
+        if sp == 1 || sp == 26 || sp == 27 || sp == 28 || sp == 117 {
+            if door_dir_get(g, sd) == -1 {
+                door_dir_set(mut g, sd, 1)
+            } else {
+                if p < 0 { return }
+                door_dir_set(mut g, sd, -1)
+            }
+            return
+        }
+    }
+    if sp == 117 || sp == 118 { start_sound_sector(mut g, sec, SFX_BDOPN) } else { start_sound_sector(mut g, sec, SFX_DOROPN) }
+    let d = new_mover(mut g, TK_DOOR, sec)
+    g.lv.sectors[u(sec)].specialdata = d
+    g.movers[u(d)].direction = 1
+    g.movers[u(d)].speed = 2 * FRACUNIT
+    g.movers[u(d)].topwait = 150
+    if sp == 1 || sp == 26 || sp == 27 || sp == 28 {
+        g.movers[u(d)].mtype = DR_NORMAL
+    } else if sp == 31 || sp == 32 || sp == 33 || sp == 34 {
+        g.movers[u(d)].mtype = DR_OPEN
+        g.lv.lines[u(ln)].special = 0
+    } else if sp == 117 {
+        g.movers[u(d)].mtype = DR_BLAZE_RAISE
+        g.movers[u(d)].speed = 8 * FRACUNIT
+    } else if sp == 118 {
+        g.movers[u(d)].mtype = DR_BLAZE_OPEN
+        g.lv.lines[u(ln)].special = 0
+        g.movers[u(d)].speed = 8 * FRACUNIT
+    }
+    g.movers[u(d)].topheight = find_lowest_ceiling_surrounding(g, sec) - 4 * FRACUNIT
+}
+
+@overflow(wrap)
+pub fn spawn_door_close_in_30(mut g: Game, sec: i32) {
+    let d = new_mover(mut g, TK_DOOR, sec)
+    g.lv.sectors[u(sec)].specialdata = d
+    g.lv.sectors[u(sec)].special = 0
+    g.movers[u(d)].direction = 0
+    g.movers[u(d)].mtype = DR_NORMAL
+    g.movers[u(d)].speed = 2 * FRACUNIT
+    g.movers[u(d)].topcountdown = 30 * 35
+}
+
+@overflow(wrap)
+pub fn spawn_door_raise_in_5_mins(mut g: Game, sec: i32) {
+    let d = new_mover(mut g, TK_DOOR, sec)
+    g.lv.sectors[u(sec)].specialdata = d
+    g.lv.sectors[u(sec)].special = 0
+    g.movers[u(d)].direction = 2
+    g.movers[u(d)].mtype = DR_RAISE_IN_5MIN
+    g.movers[u(d)].speed = 2 * FRACUNIT
+    g.movers[u(d)].topheight = find_lowest_ceiling_surrounding(g, sec) - 4 * FRACUNIT
+    g.movers[u(d)].topwait = 150
+    g.movers[u(d)].topcountdown = 5 * 60 * 35
+}
+
+// ---- floors (§6) ----
+
+@overflow(wrap)
+pub fn t_move_floor(mut g: Game, m: i32) {
+    let f = g.movers[u(m)]
+    let res = move_plane(mut g, f.sector, f.speed, f.floordestheight, f.crush, 0, f.direction)
+    if (g.leveltime & 7) == 0 { start_sound_sector(mut g, f.sector, SFX_STNMOV) }
+    if res == RES_PASTDEST {
+        let s = u(f.sector)
+        g.lv.sectors[s].specialdata = -1
+        let f2 = g.movers[u(m)]
+        if f2.direction == 1 {
+            if f2.mtype == FL_DONUT_RAISE {
+                g.lv.sectors[s].special = f2.newspecial
+                g.lv.sectors[s].floorpic = f2.texture
+            }
+        } else if f2.direction == -1 {
+            if f2.mtype == FL_LOWER_AND_CHANGE {
+                g.lv.sectors[s].special = f2.newspecial
+                g.lv.sectors[s].floorpic = f2.texture
+            }
+        }
+        remove_mover(mut g, m)
+        start_sound_sector(mut g, f.sector, SFX_PSTOP)
+    }
+}
+
+pub fn ev_do_floor_tag(mut g: Game, tag: i32, kind: i32) -> bool { ev_do_floor(mut g, -1, tag, kind) }
+
+@overflow(wrap)
+pub fn ev_do_floor(mut g: Game, ln: i32, tag: i32, kind: i32) -> bool {
+    let secnum: i32 = -1
+    let rtn = false
+    loop {
+        secnum = find_sector_from_tag(g, tag, secnum)
+        if secnum < 0 { break }
+        let s = u(secnum)
+        if g.lv.sectors[s].specialdata >= 0 { continue }
+        rtn = true
+        let f = new_mover(mut g, TK_FLOOR, secnum)
+        g.lv.sectors[s].specialdata = f
+        g.movers[u(f)].mtype = kind
+        g.movers[u(f)].crush = 0
+        let fh = g.lv.sectors[s].floorheight
+        let dir: i32 = 1
+        let speed = FRACUNIT
+        let dest: i32 = 0
+        if kind == FL_LOWER_FLOOR {
+            dir = -1
+            dest = find_highest_floor_surrounding(g, secnum)
+        } else if kind == FL_LOWER_FLOOR_TO_LOWEST {
+            dir = -1
+            dest = find_lowest_floor_surrounding(g, secnum)
+        } else if kind == FL_TURBO_LOWER {
+            dir = -1
+            speed = 4 * FRACUNIT
+            dest = find_highest_floor_surrounding(g, secnum)
+            if dest != fh || g.version == V_12 { dest = dest + 8 * FRACUNIT }
+        } else if kind == FL_RAISE_CRUSH || kind == FL_RAISE_FLOOR {
+            if kind == FL_RAISE_CRUSH { g.movers[u(f)].crush = 1 }
+            dest = find_lowest_ceiling_surrounding(g, secnum)
+            if dest > g.lv.sectors[s].ceilingheight { dest = g.lv.sectors[s].ceilingheight }
+            if kind == FL_RAISE_CRUSH { dest = dest - 8 * FRACUNIT }
+        } else if kind == FL_RAISE_TURBO {
+            speed = 4 * FRACUNIT
+            dest = find_next_highest_floor(mut g, secnum, fh)
+        } else if kind == FL_RAISE_TO_NEAREST {
+            dest = find_next_highest_floor(mut g, secnum, fh)
+        } else if kind == FL_RAISE_24 {
+            dest = fh + 24 * FRACUNIT
+        } else if kind == FL_RAISE_512 {
+            dest = fh + 512 * FRACUNIT
+        } else if kind == FL_RAISE_24_CHANGE {
+            dest = fh + 24 * FRACUNIT
+            let front = g.lv.lines[u(ln)].frontsector
+            g.lv.sectors[s].floorpic = g.lv.sectors[u(front)].floorpic
+            g.lv.sectors[s].special = g.lv.sectors[u(front)].special
+        } else if kind == FL_RAISE_TO_TEXTURE {
+            let minsize = MAXINT
+            for i in 0..g.lv.sectors[s].linecount {
+                let l = g.lv.lines[u(sec_line(g, secnum, i))]
+                if (l.flags & ML_TWOSIDED) != 0 {
+                    for k in 0..2 {
+                        let sd = if k == 0 { l.side0 } else { l.side1 }
+                        if sd < 0 { continue }
+                        let bt = g.lv.sides[u(sd)].bottomtexture
+                        if bt >= 0 && u(bt) < g.gr.textures.len() {
+                            let h = g.gr.textures[u(bt)].height * FRACUNIT
+                            if h < minsize { minsize = h }
+                        }
+                    }
+                }
+            }
+            dest = fh + minsize
+        } else if kind == FL_LOWER_AND_CHANGE {
+            dir = -1
+            dest = find_lowest_floor_surrounding(g, secnum)
+            g.movers[u(f)].texture = g.lv.sectors[s].floorpic
+            g.movers[u(f)].newspecial = 0
+            // the original reuses its sector variable as the loop bound (§6.2)
+            let cur = secnum
+            let first = g.lv.sectors[s].firstline
+            let i: i32 = 0
+            while i < g.lv.sectors[u(cur)].linecount {
+                let bi = first + i
+                if u(bi) >= g.lv.linebuffer.len() { break }
+                let l = g.lv.lines[u(g.lv.linebuffer[u(bi)])]
+                if (l.flags & ML_TWOSIDED) != 0 {
+                    let s0 = g.lv.sides[u(l.side0)].sector
+                    let other: i32 = -1
+                    if s0 == secnum {
+                        if l.side1 >= 0 { other = g.lv.sides[u(l.side1)].sector }
+                    } else {
+                        other = s0
+                    }
+                    if other >= 0 {
+                        cur = other
+                        if g.lv.sectors[u(other)].floorheight == dest || g.version == V_12 {
+                            g.movers[u(f)].texture = g.lv.sectors[u(other)].floorpic
+                            g.movers[u(f)].newspecial = g.lv.sectors[u(other)].special
+                            break
+                        }
+                    }
+                }
+                i += 1
+            }
+        }
+        g.movers[u(f)].direction = dir
+        g.movers[u(f)].speed = speed
+        g.movers[u(f)].floordestheight = dest
+    }
+    rtn
+}
+
+@overflow(wrap)
+pub fn ev_build_stairs(mut g: Game, tag: i32, turbo: bool) -> bool {
+    let secnum: i32 = -1
+    let rtn = false
+    let speed = if turbo { 4 * FRACUNIT } else { FRACUNIT / 4 }
+    let stairsize = if turbo { 16 * FRACUNIT } else { 8 * FRACUNIT }
+    loop {
+        secnum = find_sector_from_tag(g, tag, secnum)
+        if secnum < 0 { break }
+        if g.lv.sectors[u(secnum)].specialdata >= 0 { continue }
+        rtn = true
+        let f = new_mover(mut g, TK_FLOOR, secnum)
+        g.lv.sectors[u(secnum)].specialdata = f
+        g.movers[u(f)].direction = 1
+        g.movers[u(f)].speed = speed
+        g.movers[u(f)].crush = 10
+        let height = g.lv.sectors[u(secnum)].floorheight + stairsize
+        g.movers[u(f)].floordestheight = height
+        let texture = g.lv.sectors[u(secnum)].floorpic
+        let sec = secnum
+        loop {
+            let ok = false
+            for i in 0..g.lv.sectors[u(sec)].linecount {
+                let l = g.lv.lines[u(sec_line(g, sec, i))]
+                if (l.flags & ML_TWOSIDED) == 0 { continue }
+                if l.frontsector != sec { continue }
+                let tsec = l.backsector
+                if tsec < 0 { continue }
+                if g.lv.sectors[u(tsec)].floorpic != texture { continue }
+                height = height + stairsize
+                if g.lv.sectors[u(tsec)].specialdata >= 0 { continue }
+                sec = tsec
+                secnum = tsec
+                let f2 = new_mover(mut g, TK_FLOOR, sec)
+                g.lv.sectors[u(sec)].specialdata = f2
+                g.movers[u(f2)].direction = 1
+                g.movers[u(f2)].speed = speed
+                g.movers[u(f2)].crush = 10
+                g.movers[u(f2)].floordestheight = height
+                ok = true
+                break
+            }
+            if !ok { break }
+        }
+    }
+    rtn
+}
+
+@overflow(wrap)
+pub fn ev_do_donut(mut g: Game, tag: i32) -> bool {
+    let secnum: i32 = -1
+    let rtn = false
+    loop {
+        secnum = find_sector_from_tag(g, tag, secnum)
+        if secnum < 0 { break }
+        let s1 = secnum
+        if g.lv.sectors[u(s1)].specialdata >= 0 { continue }
+        rtn = true
+        if g.lv.sectors[u(s1)].linecount <= 0 { break }
+        let s2 = next_sector(g, sec_line(g, s1, 0), s1)
+        if s2 < 0 { break }
+        for i in 0..g.lv.sectors[u(s2)].linecount {
+            let l = g.lv.lines[u(sec_line(g, s2, i))]
+            let s3 = l.backsector
+            if s3 == s1 { continue }
+            let h: i32 = 0
+            let pic: i32 = 22
+            if s3 >= 0 {
+                h = g.lv.sectors[u(s3)].floorheight
+                pic = g.lv.sectors[u(s3)].floorpic
+            }
+            let f = new_mover(mut g, TK_FLOOR, s2)
+            g.lv.sectors[u(s2)].specialdata = f
+            g.movers[u(f)].mtype = FL_DONUT_RAISE
+            g.movers[u(f)].direction = 1
+            g.movers[u(f)].speed = FRACUNIT / 2
+            g.movers[u(f)].texture = pic
+            g.movers[u(f)].newspecial = 0
+            g.movers[u(f)].floordestheight = h
+            let f2 = new_mover(mut g, TK_FLOOR, s1)
+            g.lv.sectors[u(s1)].specialdata = f2
+            g.movers[u(f2)].mtype = FL_LOWER_FLOOR
+            g.movers[u(f2)].direction = -1
+            g.movers[u(f2)].speed = FRACUNIT / 2
+            g.movers[u(f2)].floordestheight = h
+            break
+        }
+    }
+    rtn
+}
+
+// ---- ceilings (§7) ----
+
+@overflow(wrap)
+pub fn remove_active_ceiling(mut g: Game, m: i32) {
+    for i in 0..30 {
+        if g.activeceilings[i] == m {
+            let sec = g.movers[u(m)].sector
+            g.lv.sectors[u(sec)].specialdata = -1
+            remove_mover(mut g, m)
+            g.activeceilings[i] = -1
+            break
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn t_move_ceiling(mut g: Game, m: i32) {
+    let c = g.movers[u(m)]
+    if c.direction == 1 {
+        let res = move_plane(mut g, c.sector, c.speed, c.topheight, 0, 1, 1)
+        if (g.leveltime & 7) == 0 && c.mtype != CE_SILENT_CRUSH { start_sound_sector(mut g, c.sector, SFX_STNMOV) }
+        if res == RES_PASTDEST {
+            if c.mtype == CE_RAISE_TO_HIGHEST {
+                remove_active_ceiling(mut g, m)
+            } else if c.mtype == CE_SILENT_CRUSH {
+                start_sound_sector(mut g, c.sector, SFX_PSTOP)
+                g.movers[u(m)].direction = -1
+            } else if c.mtype == CE_FAST_CRUSH || c.mtype == CE_CRUSH_AND_RAISE {
+                g.movers[u(m)].direction = -1
+            }
+        }
+    } else if c.direction == -1 {
+        let res = move_plane(mut g, c.sector, c.speed, c.bottomheight, c.crush, 1, -1)
+        if (g.leveltime & 7) == 0 && c.mtype != CE_SILENT_CRUSH { start_sound_sector(mut g, c.sector, SFX_STNMOV) }
+        if res == RES_PASTDEST {
+            if c.mtype == CE_SILENT_CRUSH {
+                start_sound_sector(mut g, c.sector, SFX_PSTOP)
+                g.movers[u(m)].speed = FRACUNIT
+                g.movers[u(m)].direction = 1
+            } else if c.mtype == CE_CRUSH_AND_RAISE {
+                g.movers[u(m)].speed = FRACUNIT
+                g.movers[u(m)].direction = 1
+            } else if c.mtype == CE_FAST_CRUSH {
+                g.movers[u(m)].direction = 1
+            } else if c.mtype == CE_LOWER_AND_CRUSH || c.mtype == CE_LOWER_TO_FLOOR {
+                remove_active_ceiling(mut g, m)
+            }
+        } else if res == RES_CRUSHED {
+            if c.mtype == CE_SILENT_CRUSH || c.mtype == CE_CRUSH_AND_RAISE || c.mtype == CE_LOWER_AND_CRUSH {
+                g.movers[u(m)].speed = FRACUNIT / 8
+            }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn activate_in_stasis_ceiling(mut g: Game, tag: i32) {
+    for i in 0..30 {
+        let c = g.activeceilings[i]
+        if c >= 0 && g.movers[u(c)].tag == tag && g.movers[u(c)].direction == 0 {
+            g.movers[u(c)].direction = g.movers[u(c)].olddirection
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn ev_ceiling_crush_stop(mut g: Game, tag: i32) -> bool {
+    let rtn = false
+    for i in 0..30 {
+        let c = g.activeceilings[i]
+        if c >= 0 && g.movers[u(c)].tag == tag && g.movers[u(c)].direction != 0 {
+            g.movers[u(c)].olddirection = g.movers[u(c)].direction
+            g.movers[u(c)].direction = 0
+            rtn = true
+        }
+    }
+    rtn
+}
+
+@overflow(wrap)
+pub fn ev_do_ceiling(mut g: Game, tag: i32, kind: i32) -> bool {
+    let secnum: i32 = -1
+    let rtn = false
+    if kind == CE_FAST_CRUSH || kind == CE_SILENT_CRUSH || kind == CE_CRUSH_AND_RAISE { activate_in_stasis_ceiling(mut g, tag) }
+    loop {
+        secnum = find_sector_from_tag(g, tag, secnum)
+        if secnum < 0 { break }
+        let s = u(secnum)
+        if g.lv.sectors[s].specialdata >= 0 { continue }
+        rtn = true
+        let c = new_mover(mut g, TK_CEILING, secnum)
+        g.lv.sectors[s].specialdata = c
+        g.movers[u(c)].crush = 0
+        let fh = g.lv.sectors[s].floorheight
+        let ch = g.lv.sectors[s].ceilingheight
+        if kind == CE_FAST_CRUSH {
+            g.movers[u(c)].crush = 1
+            g.movers[u(c)].topheight = ch
+            g.movers[u(c)].bottomheight = fh + 8 * FRACUNIT
+            g.movers[u(c)].direction = -1
+            g.movers[u(c)].speed = 2 * FRACUNIT
+        } else if kind == CE_CRUSH_AND_RAISE || kind == CE_SILENT_CRUSH || kind == CE_LOWER_AND_CRUSH || kind == CE_LOWER_TO_FLOOR {
+            if kind == CE_CRUSH_AND_RAISE || kind == CE_SILENT_CRUSH {
+                g.movers[u(c)].crush = 1
+                g.movers[u(c)].topheight = ch
+            }
+            g.movers[u(c)].bottomheight = fh
+            if kind != CE_LOWER_TO_FLOOR { g.movers[u(c)].bottomheight = fh + 8 * FRACUNIT }
+            g.movers[u(c)].direction = -1
+            g.movers[u(c)].speed = FRACUNIT
+        } else if kind == CE_RAISE_TO_HIGHEST {
+            g.movers[u(c)].topheight = find_highest_ceiling_surrounding(g, secnum)
+            g.movers[u(c)].direction = 1
+            g.movers[u(c)].speed = FRACUNIT
+        }
+        g.movers[u(c)].tag = g.lv.sectors[s].tag
+        g.movers[u(c)].mtype = kind
+        for i in 0..30 {
+            if g.activeceilings[i] == -1 { g.activeceilings[i] = c; break }
+        }
+    }
+    rtn
+}
+
+// ---- lifts (§8) ----
+
+@overflow(wrap)
+pub fn remove_active_plat(mut g: Game, m: i32) {
+    for i in 0..30 {
+        if g.activeplats[i] == m {
+            let sec = g.movers[u(m)].sector
+            g.lv.sectors[u(sec)].specialdata = -1
+            remove_mover(mut g, m)
+            g.activeplats[i] = -1
+            return
+        }
+    }
+    fatal(mut g, "P_RemoveActivePlat: can't find plat!")
+}
+
+@overflow(wrap)
+pub fn t_plat_raise(mut g: Game, m: i32) {
+    let p = g.movers[u(m)]
+    if p.status == PS_UP {
+        let res = move_plane(mut g, p.sector, p.speed, p.high, p.crush, 0, 1)
+        if p.mtype == PL_RAISE_AND_CHANGE || p.mtype == PL_RAISE_NEAREST_CHANGE {
+            if (g.leveltime & 7) == 0 { start_sound_sector(mut g, p.sector, SFX_STNMOV) }
+        }
+        if res == RES_CRUSHED && p.crush == 0 {
+            g.movers[u(m)].count = p.wait
+            g.movers[u(m)].status = PS_DOWN
+            start_sound_sector(mut g, p.sector, SFX_PSTART)
+        } else if res == RES_PASTDEST {
+            g.movers[u(m)].count = p.wait
+            g.movers[u(m)].status = PS_WAITING
+            start_sound_sector(mut g, p.sector, SFX_PSTOP)
+            let changes = p.mtype == PL_RAISE_AND_CHANGE || p.mtype == PL_RAISE_NEAREST_CHANGE
+            // version 1.2: the lifts that change their flat never end (chapter 16 §16.5.14)
+            if p.mtype == PL_BLAZE_DWUS || p.mtype == PL_DOWN_WAIT_UP || (changes && g.version != V_12) {
+                remove_active_plat(mut g, m)
+            }
+        }
+    } else if p.status == PS_DOWN {
+        let res = move_plane(mut g, p.sector, p.speed, p.low, 0, 0, -1)
+        if res == RES_PASTDEST {
+            g.movers[u(m)].count = p.wait
+            g.movers[u(m)].status = PS_WAITING
+            start_sound_sector(mut g, p.sector, SFX_PSTOP)
+        }
+    } else if p.status == PS_WAITING {
+        g.movers[u(m)].count = p.count - 1
+        if p.count - 1 == 0 {
+            if g.lv.sectors[u(p.sector)].floorheight == p.low { g.movers[u(m)].status = PS_UP } else { g.movers[u(m)].status = PS_DOWN }
+            start_sound_sector(mut g, p.sector, SFX_PSTART)
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn activate_in_stasis_plat(mut g: Game, tag: i32) {
+    for i in 0..30 {
+        let p = g.activeplats[i]
+        if p >= 0 && g.movers[u(p)].tag == tag && g.movers[u(p)].status == PS_STASIS {
+            g.movers[u(p)].status = g.movers[u(p)].oldstatus
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn ev_stop_plat(mut g: Game, tag: i32) {
+    for i in 0..30 {
+        let p = g.activeplats[i]
+        if p >= 0 && g.movers[u(p)].status != PS_STASIS && g.movers[u(p)].tag == tag {
+            g.movers[u(p)].oldstatus = g.movers[u(p)].status
+            g.movers[u(p)].status = PS_STASIS
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn ev_do_plat(mut g: Game, ln: i32, kind: i32, amount: i32) -> bool {
+    let tag = g.lv.lines[u(ln)].tag
+    let secnum: i32 = -1
+    let rtn = false
+    if kind == PL_PERPETUAL { activate_in_stasis_plat(mut g, tag) }
+    loop {
+        secnum = find_sector_from_tag(g, tag, secnum)
+        if secnum < 0 { break }
+        let s = u(secnum)
+        if g.lv.sectors[s].specialdata >= 0 { continue }
+        rtn = true
+        let p = new_mover(mut g, TK_PLAT, secnum)
+        g.movers[u(p)].mtype = kind
+        g.lv.sectors[s].specialdata = p
+        g.movers[u(p)].crush = 0
+        g.movers[u(p)].tag = tag
+        let fh = g.lv.sectors[s].floorheight
+        if kind == PL_RAISE_NEAREST_CHANGE || kind == PL_RAISE_AND_CHANGE {
+            g.movers[u(p)].speed = FRACUNIT / 2
+            let front = g.lv.sides[u(g.lv.lines[u(ln)].side0)].sector
+            g.lv.sectors[s].floorpic = g.lv.sectors[u(front)].floorpic
+            if kind == PL_RAISE_NEAREST_CHANGE {
+                g.movers[u(p)].high = find_next_highest_floor(mut g, secnum, fh)
+                g.lv.sectors[s].special = 0
+            } else {
+                g.movers[u(p)].high = fh + amount * FRACUNIT
+            }
+            g.movers[u(p)].wait = 0
+            g.movers[u(p)].status = PS_UP
+            start_sound_sector(mut g, secnum, SFX_STNMOV)
+        } else if kind == PL_DOWN_WAIT_UP || kind == PL_BLAZE_DWUS {
+            g.movers[u(p)].speed = if kind == PL_BLAZE_DWUS { 8 * FRACUNIT } else { 4 * FRACUNIT }
+            let low = find_lowest_floor_surrounding(g, secnum)
+            if low > fh { low = fh }
+            g.movers[u(p)].low = low
+            g.movers[u(p)].high = fh
+            g.movers[u(p)].wait = 35 * 3
+            g.movers[u(p)].status = PS_DOWN
+            start_sound_sector(mut g, secnum, SFX_PSTART)
+        } else if kind == PL_PERPETUAL {
+            g.movers[u(p)].speed = FRACUNIT
+            let low = find_lowest_floor_surrounding(g, secnum)
+            if low > fh { low = fh }
+            g.movers[u(p)].low = low
+            let high = find_highest_floor_surrounding(g, secnum)
+            if high < fh { high = fh }
+            g.movers[u(p)].high = high
+            g.movers[u(p)].wait = 35 * 3
+            g.movers[u(p)].status = g.rng.p() & 1
+            start_sound_sector(mut g, secnum, SFX_PSTART)
+        }
+        let placed = false
+        for i in 0..30 {
+            if g.activeplats[i] == -1 { g.activeplats[i] = p; placed = true; break }
+        }
+        if !placed { fatal(mut g, "P_AddActivePlat: no more plats!") }
+    }
+    rtn
+}
+
+// ---- lights (§4) ----
+
+@overflow(wrap)
+pub fn t_light(mut g: Game, m: i32) {
+    let l = g.movers[u(m)]
+    let s = u(l.sector)
+    if l.kind == TK_FLICKER {
+        g.movers[u(m)].count = l.count - 1
+        if l.count - 1 != 0 { return }
+        let amount = (g.rng.p() & 3) * 16
+        if g.lv.sectors[s].lightlevel - amount < l.minlight { g.lv.sectors[s].lightlevel = l.minlight }
+        else { g.lv.sectors[s].lightlevel = light16(l.maxlight - amount) }
+        g.movers[u(m)].count = 4
+    } else if l.kind == TK_FLASH {
+        g.movers[u(m)].count = l.count - 1
+        if l.count - 1 != 0 { return }
+        if g.lv.sectors[s].lightlevel == l.maxlight {
+            g.lv.sectors[s].lightlevel = l.minlight
+            g.movers[u(m)].count = (g.rng.p() & l.mintime) + 1
+        } else {
+            g.lv.sectors[s].lightlevel = l.maxlight
+            g.movers[u(m)].count = (g.rng.p() & l.maxtime) + 1
+        }
+    } else if l.kind == TK_STROBE {
+        g.movers[u(m)].count = l.count - 1
+        if l.count - 1 != 0 { return }
+        if g.lv.sectors[s].lightlevel == l.minlight {
+            g.lv.sectors[s].lightlevel = l.maxlight
+            g.movers[u(m)].count = l.brighttime
+        } else {
+            g.lv.sectors[s].lightlevel = l.minlight
+            g.movers[u(m)].count = l.darktime
+        }
+    } else if l.kind == TK_GLOW {
+        if l.direction == -1 {
+            g.lv.sectors[s].lightlevel = light16(g.lv.sectors[s].lightlevel - 8)
+            if g.lv.sectors[s].lightlevel <= l.minlight {
+                g.lv.sectors[s].lightlevel = light16(g.lv.sectors[s].lightlevel + 8)
+                g.movers[u(m)].direction = 1
+            }
+        } else if l.direction == 1 {
+            g.lv.sectors[s].lightlevel = light16(g.lv.sectors[s].lightlevel + 8)
+            if g.lv.sectors[s].lightlevel >= l.maxlight {
+                g.lv.sectors[s].lightlevel = light16(g.lv.sectors[s].lightlevel - 8)
+                g.movers[u(m)].direction = -1
+            }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn spawn_fire_flicker(mut g: Game, sec: i32) {
+    g.lv.sectors[u(sec)].special = 0
+    let m = new_mover(mut g, TK_FLICKER, sec)
+    let ll = g.lv.sectors[u(sec)].lightlevel
+    g.movers[u(m)].maxlight = ll
+    g.movers[u(m)].minlight = find_min_surrounding_light(g, sec, ll) + 16
+    g.movers[u(m)].count = 4
+}
+
+@overflow(wrap)
+pub fn spawn_light_flash(mut g: Game, sec: i32) {
+    g.lv.sectors[u(sec)].special = 0
+    let m = new_mover(mut g, TK_FLASH, sec)
+    let ll = g.lv.sectors[u(sec)].lightlevel
+    g.movers[u(m)].maxlight = ll
+    g.movers[u(m)].minlight = find_min_surrounding_light(g, sec, ll)
+    g.movers[u(m)].maxtime = 64
+    g.movers[u(m)].mintime = 7
+    g.movers[u(m)].count = (g.rng.p() & 64) + 1
+}
+
+@overflow(wrap)
+pub fn spawn_strobe_flash(mut g: Game, sec: i32, dark: i32, insync: bool) {
+    let m = new_mover(mut g, TK_STROBE, sec)
+    g.movers[u(m)].darktime = dark
+    g.movers[u(m)].brighttime = 5
+    let ll = g.lv.sectors[u(sec)].lightlevel
+    g.movers[u(m)].maxlight = ll
+    let mn = find_min_surrounding_light(g, sec, ll)
+    if mn == ll { mn = 0 }
+    g.movers[u(m)].minlight = mn
+    g.lv.sectors[u(sec)].special = 0
+    if !insync { g.movers[u(m)].count = (g.rng.p() & 7) + 1 } else { g.movers[u(m)].count = 1 }
+}
+
+@overflow(wrap)
+pub fn spawn_glowing_light(mut g: Game, sec: i32) {
+    let m = new_mover(mut g, TK_GLOW, sec)
+    let ll = g.lv.sectors[u(sec)].lightlevel
+    g.movers[u(m)].minlight = find_min_surrounding_light(g, sec, ll)
+    g.movers[u(m)].maxlight = ll
+    g.movers[u(m)].direction = -1
+    g.lv.sectors[u(sec)].special = 0
+}
+
+@overflow(wrap)
+pub fn ev_start_light_strobing(mut g: Game, tag: i32) {
+    let secnum: i32 = -1
+    loop {
+        secnum = find_sector_from_tag(g, tag, secnum)
+        if secnum < 0 { break }
+        if g.lv.sectors[u(secnum)].specialdata >= 0 { continue }
+        spawn_strobe_flash(mut g, secnum, 35, false)
+    }
+}
+
+@overflow(wrap)
+pub fn ev_turn_tag_lights_off(mut g: Game, tag: i32) {
+    for j in 0..g.lv.numsectors {
+        if g.lv.sectors[u(j)].tag == tag {
+            let mn = g.lv.sectors[u(j)].lightlevel
+            for i in 0..g.lv.sectors[u(j)].linecount {
+                let t = next_sector(g, sec_line(g, j, i), j)
+                if t < 0 { continue }
+                if g.lv.sectors[u(t)].lightlevel < mn { mn = g.lv.sectors[u(t)].lightlevel }
+            }
+            g.lv.sectors[u(j)].lightlevel = mn
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn ev_light_turn_on(mut g: Game, tag: i32, bright0: i32) {
+    let bright = bright0
+    for j in 0..g.lv.numsectors {
+        if g.lv.sectors[u(j)].tag == tag {
+            if bright == 0 {
+                for i in 0..g.lv.sectors[u(j)].linecount {
+                    let t = next_sector(g, sec_line(g, j, i), j)
+                    if t < 0 { continue }
+                    if g.lv.sectors[u(t)].lightlevel > bright { bright = g.lv.sectors[u(t)].lightlevel }
+                }
+            }
+            g.lv.sectors[u(j)].lightlevel = bright
+        }
+    }
+}
+
+// ---- switches (§10) ----
+
+@overflow(wrap)
+pub fn init_switch_list(mut g: Game) {
+    let episode = if g.commercial { 3 } else if g.shareware { 1 } else { 2 }
+    g.switchlist = []
+    for i in 0..SWITCH_OFF.len() {
+        if SWITCH_GAME[i] <= episode {
+            let a = g.gr.check_texture(SWITCH_OFF[i])
+            let b = g.gr.check_texture(SWITCH_ON[i])
+            if a < 0 || b < 0 { fatal(mut g, "R_TextureNumForName: switch texture not found"); return }
+            g.switchlist.push(a)
+            g.switchlist.push(b)
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn start_button(mut g: Game, ln: i32, w: i32, texture: i32, time: i32) {
+    for i in 0..16 {
+        if g.buttons[i].timer != 0 && g.buttons[i].line == ln { return }
+    }
+    for i in 0..16 {
+        if g.buttons[i].timer == 0 {
+            g.buttons[i] = Button { line: ln, where_: w, texture, timer: time, sector: g.lv.lines[u(ln)].frontsector }
+            return
+        }
+    }
+    fatal(mut g, "P_StartButton: no button slots left!")
+}
+
+@overflow(wrap)
+pub fn change_switch_texture(mut g: Game, ln: i32, use_again: bool) {
+    if !use_again { g.lv.lines[u(ln)].special = 0 }
+    let sd = u(g.lv.lines[u(ln)].side0)
+    let top = g.lv.sides[sd].toptexture
+    let mid = g.lv.sides[sd].midtexture
+    let bot = g.lv.sides[sd].bottomtexture
+    let src = if g.buttons[0].timer != 0 { source_of_sector(g.buttons[0].sector) } else { SRC_NOWHERE }
+    for i in 0..g.switchlist.len() {
+        let t = g.switchlist[i]
+        let w: i32 = if t == top { 0 } else if t == mid { 1 } else if t == bot { 2 } else { -1 }
+        if w < 0 { continue }
+        start_sound_src(mut g, src, SFX_SWTCHN)
+        let other = g.switchlist[i ^ 1]
+        if w == 0 { g.lv.sides[sd].toptexture = other } else if w == 1 { g.lv.sides[sd].midtexture = other } else { g.lv.sides[sd].bottomtexture = other }
+        if use_again { start_button(mut g, ln, w, t, 35) }
+        return
+    }
+}
+
+// ---- line specials (§1, §2) ----
+
+@overflow(wrap)
+pub fn use_special_line(mut g: Game, thing: i32, ln: i32, side: i32) -> bool {
+    let sp = g.lv.lines[u(ln)].special
+    if side != 0 {
+        if sp == 124 { return true }
+        return false
+    }
+    let isplayer = g.mobjs[u(thing)].player >= 0
+    if !isplayer {
+        if (g.lv.lines[u(ln)].flags & ML_SECRET) != 0 { return false }
+        if sp != 1 && sp != 32 && sp != 33 && sp != 34 { return false }
+    }
+    let tag = g.lv.lines[u(ln)].tag
+    match sp {
+        1 | 26 | 27 | 28 | 31 | 32 | 33 | 34 | 117 | 118 => ev_vertical_door(mut g, ln, thing),
+        7 => { if ev_build_stairs(mut g, tag, false) { change_switch_texture(mut g, ln, false) } },
+        9 => { if ev_do_donut(mut g, tag) { change_switch_texture(mut g, ln, false) } },
+        11 => { change_switch_texture(mut g, ln, false); exit_level(mut g) },
+        14 => { if ev_do_plat(mut g, ln, PL_RAISE_AND_CHANGE, 32) { change_switch_texture(mut g, ln, false) } },
+        15 => { if ev_do_plat(mut g, ln, PL_RAISE_AND_CHANGE, 24) { change_switch_texture(mut g, ln, false) } },
+        18 => { if ev_do_floor(mut g, ln, tag, FL_RAISE_TO_NEAREST) { change_switch_texture(mut g, ln, false) } },
+        20 => { if ev_do_plat(mut g, ln, PL_RAISE_NEAREST_CHANGE, 0) { change_switch_texture(mut g, ln, false) } },
+        21 => { if ev_do_plat(mut g, ln, PL_DOWN_WAIT_UP, 0) { change_switch_texture(mut g, ln, false) } },
+        23 => { if ev_do_floor(mut g, ln, tag, FL_LOWER_FLOOR_TO_LOWEST) { change_switch_texture(mut g, ln, false) } },
+        29 => { if ev_do_door(mut g, tag, DR_NORMAL) { change_switch_texture(mut g, ln, false) } },
+        41 => { if ev_do_ceiling(mut g, tag, CE_LOWER_TO_FLOOR) { change_switch_texture(mut g, ln, false) } },
+        71 => { if ev_do_floor(mut g, ln, tag, FL_TURBO_LOWER) { change_switch_texture(mut g, ln, false) } },
+        49 => { if ev_do_ceiling(mut g, tag, CE_CRUSH_AND_RAISE) { change_switch_texture(mut g, ln, false) } },
+        50 => { if ev_do_door(mut g, tag, DR_CLOSE) { change_switch_texture(mut g, ln, false) } },
+        51 => { change_switch_texture(mut g, ln, false); secret_exit_level(mut g) },
+        55 => { if ev_do_floor(mut g, ln, tag, FL_RAISE_CRUSH) { change_switch_texture(mut g, ln, false) } },
+        101 => { if ev_do_floor(mut g, ln, tag, FL_RAISE_FLOOR) { change_switch_texture(mut g, ln, false) } },
+        102 => { if ev_do_floor(mut g, ln, tag, FL_LOWER_FLOOR) { change_switch_texture(mut g, ln, false) } },
+        103 => { if ev_do_door(mut g, tag, DR_OPEN) { change_switch_texture(mut g, ln, false) } },
+        111 => { if ev_do_door(mut g, tag, DR_BLAZE_RAISE) { change_switch_texture(mut g, ln, false) } },
+        112 => { if ev_do_door(mut g, tag, DR_BLAZE_OPEN) { change_switch_texture(mut g, ln, false) } },
+        113 => { if ev_do_door(mut g, tag, DR_BLAZE_CLOSE) { change_switch_texture(mut g, ln, false) } },
+        122 => { if ev_do_plat(mut g, ln, PL_BLAZE_DWUS, 0) { change_switch_texture(mut g, ln, false) } },
+        127 => { if ev_build_stairs(mut g, tag, true) { change_switch_texture(mut g, ln, false) } },
+        131 => { if ev_do_floor(mut g, ln, tag, FL_RAISE_TURBO) { change_switch_texture(mut g, ln, false) } },
+        133 | 135 | 137 => { if ev_do_locked_door(mut g, ln, DR_BLAZE_OPEN, thing) { change_switch_texture(mut g, ln, false) } },
+        140 => { if ev_do_floor(mut g, ln, tag, FL_RAISE_512) { change_switch_texture(mut g, ln, false) } },
+        42 => { if ev_do_door(mut g, tag, DR_CLOSE) { change_switch_texture(mut g, ln, true) } },
+        43 => { if ev_do_ceiling(mut g, tag, CE_LOWER_TO_FLOOR) { change_switch_texture(mut g, ln, true) } },
+        45 => { if ev_do_floor(mut g, ln, tag, FL_LOWER_FLOOR) { change_switch_texture(mut g, ln, true) } },
+        60 => { if ev_do_floor(mut g, ln, tag, FL_LOWER_FLOOR_TO_LOWEST) { change_switch_texture(mut g, ln, true) } },
+        61 => { if ev_do_door(mut g, tag, DR_OPEN) { change_switch_texture(mut g, ln, true) } },
+        62 => { if ev_do_plat(mut g, ln, PL_DOWN_WAIT_UP, 1) { change_switch_texture(mut g, ln, true) } },
+        63 => { if ev_do_door(mut g, tag, DR_NORMAL) { change_switch_texture(mut g, ln, true) } },
+        64 => { if ev_do_floor(mut g, ln, tag, FL_RAISE_FLOOR) { change_switch_texture(mut g, ln, true) } },
+        66 => { if ev_do_plat(mut g, ln, PL_RAISE_AND_CHANGE, 24) { change_switch_texture(mut g, ln, true) } },
+        67 => { if ev_do_plat(mut g, ln, PL_RAISE_AND_CHANGE, 32) { change_switch_texture(mut g, ln, true) } },
+        65 => { if ev_do_floor(mut g, ln, tag, FL_RAISE_CRUSH) { change_switch_texture(mut g, ln, true) } },
+        68 => { if ev_do_plat(mut g, ln, PL_RAISE_NEAREST_CHANGE, 0) { change_switch_texture(mut g, ln, true) } },
+        69 => { if ev_do_floor(mut g, ln, tag, FL_RAISE_TO_NEAREST) { change_switch_texture(mut g, ln, true) } },
+        70 => { if ev_do_floor(mut g, ln, tag, FL_TURBO_LOWER) { change_switch_texture(mut g, ln, true) } },
+        114 => { if ev_do_door(mut g, tag, DR_BLAZE_RAISE) { change_switch_texture(mut g, ln, true) } },
+        115 => { if ev_do_door(mut g, tag, DR_BLAZE_OPEN) { change_switch_texture(mut g, ln, true) } },
+        116 => { if ev_do_door(mut g, tag, DR_BLAZE_CLOSE) { change_switch_texture(mut g, ln, true) } },
+        123 => { if ev_do_plat(mut g, ln, PL_BLAZE_DWUS, 0) { change_switch_texture(mut g, ln, true) } },
+        132 => { if ev_do_floor(mut g, ln, tag, FL_RAISE_TURBO) { change_switch_texture(mut g, ln, true) } },
+        99 | 134 | 136 => { if ev_do_locked_door(mut g, ln, DR_BLAZE_OPEN, thing) { change_switch_texture(mut g, ln, true) } },
+        138 => { ev_light_turn_on(mut g, tag, 255); change_switch_texture(mut g, ln, true) },
+        139 => { ev_light_turn_on(mut g, tag, 35); change_switch_texture(mut g, ln, true) },
+        _ => {},
+    }
+    true
+}
+
+@overflow(wrap)
+pub fn cross_special_line(mut g: Game, ln: i32, side: i32, thing: i32) {
+    let sp = g.lv.lines[u(ln)].special
+    let isplayer = g.mobjs[u(thing)].player >= 0
+    // version 1.2: specials above 98 do nothing when crossed, except 104; missiles count (chapter 16 §16.5.11)
+    if g.version == V_12 && sp > 98 && sp != 104 { return }
+    if !isplayer && g.version == V_12 {
+        if sp != 39 && sp != 97 && sp != 125 && sp != 126 && sp != 4 && sp != 10 && sp != 88 { return }
+    } else if !isplayer {
+        let k = g.mobjs[u(thing)].kind
+        if k == MT_ROCKET || k == MT_PLASMA_SHOT || k == MT_BFG_SHOT || k == MT_IMP_SHOT || k == MT_CACODEMON_SHOT || k == MT_BARON_SHOT { return }
+        if sp != 39 && sp != 97 && sp != 125 && sp != 126 && sp != 4 && sp != 10 && sp != 88 { return }
+    }
+    let tag = g.lv.lines[u(ln)].tag
+    let once = true
+    match sp {
+        2 => { let _ = ev_do_door(mut g, tag, DR_OPEN) },
+        3 => { let _ = ev_do_door(mut g, tag, DR_CLOSE) },
+        4 => { let _ = ev_do_door(mut g, tag, DR_NORMAL) },
+        5 => { let _ = ev_do_floor(mut g, ln, tag, FL_RAISE_FLOOR) },
+        6 => { let _ = ev_do_ceiling(mut g, tag, CE_FAST_CRUSH) },
+        8 => { let _ = ev_build_stairs(mut g, tag, false) },
+        10 => { let _ = ev_do_plat(mut g, ln, PL_DOWN_WAIT_UP, 0) },
+        12 => ev_light_turn_on(mut g, tag, 0),
+        13 => ev_light_turn_on(mut g, tag, 255),
+        16 => { let _ = ev_do_door(mut g, tag, DR_CLOSE30_OPEN) },
+        17 => ev_start_light_strobing(mut g, tag),
+        19 => { let _ = ev_do_floor(mut g, ln, tag, FL_LOWER_FLOOR) },
+        22 => { let _ = ev_do_plat(mut g, ln, PL_RAISE_NEAREST_CHANGE, 0) },
+        25 => { let _ = ev_do_ceiling(mut g, tag, CE_CRUSH_AND_RAISE) },
+        30 => { let _ = ev_do_floor(mut g, ln, tag, FL_RAISE_TO_TEXTURE) },
+        35 => ev_light_turn_on(mut g, tag, 35),
+        36 => { let _ = ev_do_floor(mut g, ln, tag, FL_TURBO_LOWER) },
+        37 => { let _ = ev_do_floor(mut g, ln, tag, FL_LOWER_AND_CHANGE) },
+        38 => { let _ = ev_do_floor(mut g, ln, tag, FL_LOWER_FLOOR_TO_LOWEST) },
+        39 => { let _ = ev_teleport(mut g, ln, side, thing) },
+        40 => { let _ = ev_do_ceiling(mut g, tag, CE_RAISE_TO_HIGHEST); let _ = ev_do_floor(mut g, ln, tag, FL_LOWER_FLOOR_TO_LOWEST) },
+        44 => { let _ = ev_do_ceiling(mut g, tag, CE_LOWER_AND_CRUSH) },
+        52 => { exit_level(mut g); once = false },
+        53 => { let _ = ev_do_plat(mut g, ln, PL_PERPETUAL, 0) },
+        54 => ev_stop_plat(mut g, tag),
+        56 => { let _ = ev_do_floor(mut g, ln, tag, FL_RAISE_CRUSH) },
+        57 => { let _ = ev_ceiling_crush_stop(mut g, tag) },
+        58 => { let _ = ev_do_floor(mut g, ln, tag, FL_RAISE_24) },
+        59 => { let _ = ev_do_floor(mut g, ln, tag, FL_RAISE_24_CHANGE) },
+        104 => ev_turn_tag_lights_off(mut g, tag),
+        108 => { let _ = ev_do_door(mut g, tag, DR_BLAZE_RAISE) },
+        109 => { let _ = ev_do_door(mut g, tag, DR_BLAZE_OPEN) },
+        100 => { let _ = ev_build_stairs(mut g, tag, true) },
+        110 => { let _ = ev_do_door(mut g, tag, DR_BLAZE_CLOSE) },
+        119 => { let _ = ev_do_floor(mut g, ln, tag, FL_RAISE_TO_NEAREST) },
+        121 => { let _ = ev_do_plat(mut g, ln, PL_BLAZE_DWUS, 0) },
+        124 => { secret_exit_level(mut g); once = false },
+        125 => {
+            if !isplayer { let _ = ev_teleport(mut g, ln, side, thing) } else { once = false }
+        },
+        130 => { let _ = ev_do_floor(mut g, ln, tag, FL_RAISE_TURBO) },
+        141 => { let _ = ev_do_ceiling(mut g, tag, CE_SILENT_CRUSH) },
+        _ => {
+            once = false
+            match sp {
+                72 => { let _ = ev_do_ceiling(mut g, tag, CE_LOWER_AND_CRUSH) },
+                73 => { let _ = ev_do_ceiling(mut g, tag, CE_CRUSH_AND_RAISE) },
+                74 => { let _ = ev_ceiling_crush_stop(mut g, tag) },
+                75 => { let _ = ev_do_door(mut g, tag, DR_CLOSE) },
+                76 => { let _ = ev_do_door(mut g, tag, DR_CLOSE30_OPEN) },
+                77 => { let _ = ev_do_ceiling(mut g, tag, CE_FAST_CRUSH) },
+                79 => ev_light_turn_on(mut g, tag, 35),
+                80 => ev_light_turn_on(mut g, tag, 0),
+                81 => ev_light_turn_on(mut g, tag, 255),
+                82 => { let _ = ev_do_floor(mut g, ln, tag, FL_LOWER_FLOOR_TO_LOWEST) },
+                83 => { let _ = ev_do_floor(mut g, ln, tag, FL_LOWER_FLOOR) },
+                84 => { let _ = ev_do_floor(mut g, ln, tag, FL_LOWER_AND_CHANGE) },
+                86 => { let _ = ev_do_door(mut g, tag, DR_OPEN) },
+                87 => { let _ = ev_do_plat(mut g, ln, PL_PERPETUAL, 0) },
+                88 => { let _ = ev_do_plat(mut g, ln, PL_DOWN_WAIT_UP, 0) },
+                89 => ev_stop_plat(mut g, tag),
+                90 => { let _ = ev_do_door(mut g, tag, DR_NORMAL) },
+                91 => { let _ = ev_do_floor(mut g, ln, tag, FL_RAISE_FLOOR) },
+                92 => { let _ = ev_do_floor(mut g, ln, tag, FL_RAISE_24) },
+                93 => { let _ = ev_do_floor(mut g, ln, tag, FL_RAISE_24_CHANGE) },
+                94 => { let _ = ev_do_floor(mut g, ln, tag, FL_RAISE_CRUSH) },
+                95 => { let _ = ev_do_plat(mut g, ln, PL_RAISE_NEAREST_CHANGE, 0) },
+                96 => { let _ = ev_do_floor(mut g, ln, tag, FL_RAISE_TO_TEXTURE) },
+                97 => { let _ = ev_teleport(mut g, ln, side, thing) },
+                98 => { let _ = ev_do_floor(mut g, ln, tag, FL_TURBO_LOWER) },
+                105 => { let _ = ev_do_door(mut g, tag, DR_BLAZE_RAISE) },
+                106 => { let _ = ev_do_door(mut g, tag, DR_BLAZE_OPEN) },
+                107 => { let _ = ev_do_door(mut g, tag, DR_BLAZE_CLOSE) },
+                120 => { let _ = ev_do_plat(mut g, ln, PL_BLAZE_DWUS, 0) },
+                126 => { if !isplayer { let _ = ev_teleport(mut g, ln, side, thing) } },
+                128 => { let _ = ev_do_floor(mut g, ln, tag, FL_RAISE_TO_NEAREST) },
+                129 => { let _ = ev_do_floor(mut g, ln, tag, FL_RAISE_TURBO) },
+                _ => {},
+            }
+        },
+    }
+    if once { g.lv.lines[u(ln)].special = 0 }
+}
+
+@overflow(wrap)
+pub fn shoot_special_line(mut g: Game, thing: i32, ln: i32) {
+    let sp = g.lv.lines[u(ln)].special
+    if g.mobjs[u(thing)].player < 0 && sp != 46 { return }
+    let tag = g.lv.lines[u(ln)].tag
+    if sp == 24 {
+        let _ = ev_do_floor(mut g, ln, tag, FL_RAISE_FLOOR)
+        change_switch_texture(mut g, ln, false)
+    } else if sp == 46 {
+        let _ = ev_do_door(mut g, tag, DR_OPEN)
+        change_switch_texture(mut g, ln, true)
+    } else if sp == 47 {
+        let _ = ev_do_plat(mut g, ln, PL_RAISE_NEAREST_CHANGE, 0)
+        change_switch_texture(mut g, ln, false)
+    }
+}
+
+// ---- teleport (§9) ----
+
+@overflow(wrap)
+pub fn ev_teleport(mut g: Game, ln: i32, side: i32, thing: i32) -> bool {
+    if (g.mobjs[u(thing)].flags & MF_MISSILE) != 0 { return false }
+    if side == 1 { return false }
+    let tag = g.lv.lines[u(ln)].tag
+    for i in 0..g.lv.numsectors {
+        if g.lv.sectors[u(i)].tag != tag { continue }
+        for k in 0..g.thinkers.len() {
+            let th = g.thinkers[k]
+            if th.kind != TK_MOBJ { continue }
+            let m = g.mobjs[u(th.idx)]
+            if m.kind != MT_TELEPORT_DESTINATION { continue }
+            if g.lv.subsectors[u(m.subsector)].sector != i { continue }
+            let oldx = g.mobjs[u(thing)].x
+            let oldy = g.mobjs[u(thing)].y
+            let oldz = g.mobjs[u(thing)].z
+            if !teleport_move(mut g, thing, m.x, m.y) { return false }
+            if g.version != V_FINAL { g.mobjs[u(thing)].z = g.mobjs[u(thing)].floorz }
+            let p = g.mobjs[u(thing)].player
+            if p >= 0 { g.players[u(p)].viewz = g.mobjs[u(thing)].z + g.players[u(p)].viewheight }
+            let fog = spawn_mobj(mut g, oldx, oldy, oldz, MT_TELEPORT_FOG)
+            start_sound(mut g, fog, SFX_TELEPT)
+            let an = fine_index(m.angle)
+            let fog2 = spawn_mobj(mut g, m.x + 20 * finecosine(an), m.y + 20 * finesine(an), g.mobjs[u(thing)].z, MT_TELEPORT_FOG)
+            start_sound(mut g, fog2, SFX_TELEPT)
+            if p >= 0 { g.mobjs[u(thing)].reactiontime = 18 }
+            g.mobjs[u(thing)].angle = m.angle
+            g.mobjs[u(thing)].momx = 0
+            g.mobjs[u(thing)].momy = 0
+            g.mobjs[u(thing)].momz = 0
+            return true
+        }
+    }
+    false
+}
+
+// ---- sector specials (§3) ----
+
+@overflow(wrap)
+pub fn player_in_special_sector(mut g: Game, p: i32) {
+    let mo = g.players[u(p)].mo
+    let sec = g.lv.subsectors[u(g.mobjs[u(mo)].subsector)].sector
+    if g.mobjs[u(mo)].z != g.lv.sectors[u(sec)].floorheight { return }
+    let sp = g.lv.sectors[u(sec)].special
+    let suit = g.players[u(p)].powers[PW_IRONFEET] != 0
+    if sp == 5 {
+        if !suit && (g.leveltime & 31) == 0 { damage_mobj(mut g, mo, -1, -1, 10) }
+    } else if sp == 7 {
+        if !suit && (g.leveltime & 31) == 0 { damage_mobj(mut g, mo, -1, -1, 5) }
+    } else if sp == 16 || sp == 4 {
+        if !suit || g.rng.p() < 5 {
+            if (g.leveltime & 31) == 0 { damage_mobj(mut g, mo, -1, -1, 20) }
+        }
+    } else if sp == 9 {
+        g.players[u(p)].secretcount += 1
+        g.lv.sectors[u(sec)].special = 0
+    } else if sp == 11 {
+        g.players[u(p)].cheats = g.players[u(p)].cheats & ~CF_GODMODE
+        if (g.leveltime & 31) == 0 { damage_mobj(mut g, mo, -1, -1, 20) }
+        if g.players[u(p)].health <= 10 { exit_level(mut g) }
+    } else {
+        fatal(mut g, "P_PlayerInSpecialSector: unknown special ${sp}")
+    }
+}
+
+// ---- each tic (§11) and level start (§12) ----
+
+@overflow(wrap)
+pub fn update_specials(mut g: Game) {
+    if g.leveltimer {
+        g.leveltimecount -= 1
+        if g.leveltimecount == 0 { exit_level(mut g) }
+    }
+    for k in 0..g.anims.len() {
+        let a = g.anims[k]
+        let i = a.basepic
+        while i < a.basepic + a.numpics {
+            let pic = a.basepic + ((g.leveltime / a.speed + i) % a.numpics)
+            if a.istexture { g.texturetranslation[u(i)] = pic } else { g.flattranslation[u(i)] = pic }
+            i += 1
+        }
+    }
+    for k in 0..g.linespecials.len() {
+        let ln = g.linespecials[k]
+        if g.lv.lines[u(ln)].special == 48 {
+            let sd = g.lv.lines[u(ln)].side0
+            g.lv.sides[u(sd)].textureoffset = g.lv.sides[u(sd)].textureoffset + FRACUNIT
+        }
+    }
+    for i in 0..16 {
+        if g.buttons[i].timer != 0 {
+            g.buttons[i].timer = g.buttons[i].timer - 1
+            if g.buttons[i].timer == 0 {
+                let b = g.buttons[i]
+                let sd = u(g.lv.lines[u(b.line)].side0)
+                if b.where_ == 0 { g.lv.sides[sd].toptexture = b.texture }
+                else if b.where_ == 1 { g.lv.sides[sd].midtexture = b.texture }
+                else { g.lv.sides[sd].bottomtexture = b.texture }
+                start_sound_src(mut g, source_of_button(i.to_i32()), SFX_SWTCHN)
+                g.buttons[i] = Button { line: 0, where_: 0, texture: 0, timer: 0, sector: 0 }
+            }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn spawn_specials(mut g: Game) {
+    g.leveltimer = false
+    if g.timelimit > 0 && g.deathmatch != 0 {
+        g.leveltimer = true
+        g.leveltimecount = 2100 * g.timelimit
+    }
+    for i in 0..g.lv.numsectors {
+        let sp = g.lv.sectors[u(i)].special
+        if sp == 0 { continue }
+        match sp {
+            1 => spawn_light_flash(mut g, i),
+            2 => spawn_strobe_flash(mut g, i, 15, false),
+            3 => spawn_strobe_flash(mut g, i, 35, false),
+            4 => { spawn_strobe_flash(mut g, i, 15, false); g.lv.sectors[u(i)].special = 4 },
+            8 => spawn_glowing_light(mut g, i),
+            9 => g.totalsecret += 1,
+            10 => spawn_door_close_in_30(mut g, i),
+            12 => spawn_strobe_flash(mut g, i, 35, true),
+            13 => spawn_strobe_flash(mut g, i, 15, true),
+            14 => spawn_door_raise_in_5_mins(mut g, i),
+            17 => { if g.version != V_12 { spawn_fire_flicker(mut g, i) } },
+            _ => {},
+        }
+    }
+    g.linespecials = []
+    for i in 0..g.lv.lines.len() {
+        if g.lv.lines[i].special == 48 {
+            if g.linespecials.len() >= 64 { fatal(mut g, "Too many scrolling wall linedefs"); return }
+            g.linespecials.push(i.to_i32())
+        }
+    }
+    g.activeceilings = [-1; 30]
+    g.activeplats = [-1; 30]
+    for i in 0..16 { g.buttons[i] = Button { line: 0, where_: 0, texture: 0, timer: 0, sector: 0 } }
+}
+
+@overflow(wrap)
+pub fn init_pic_anims(mut g: Game) {
+    g.anims = []
+    for i in 0..ANIM_FIRST.len() {
+        if ANIM_IS_TEXTURE[i] {
+            if g.gr.check_texture(ANIM_FIRST[i]) < 0 { continue }
+            let last = g.gr.check_texture(ANIM_LAST[i])
+            if last < 0 { fatal(mut g, "R_TextureNumForName: ${ANIM_LAST[i]} not found"); return }
+            let base = g.gr.check_texture(ANIM_FIRST[i])
+            if last - base + 1 < 2 { fatal(mut g, "P_InitPicAnims: bad cycle from ${ANIM_FIRST[i]} to ${ANIM_LAST[i]}"); return }
+            g.anims.push(Anim { istexture: true, basepic: base, numpics: last - base + 1, speed: ANIM_SPEED[i] })
+        } else {
+            if g.wad.check(ANIM_FIRST[i]) < 0 { continue }
+            let lf = g.wad.check(ANIM_LAST[i])
+            if lf < 0 { fatal(mut g, "R_FlatNumForName: ${ANIM_LAST[i]} not found"); return }
+            let base = g.wad.check(ANIM_FIRST[i]) - g.gr.firstflat
+            let last = lf - g.gr.firstflat
+            if last - base + 1 < 2 { fatal(mut g, "P_InitPicAnims: bad cycle from ${ANIM_FIRST[i]} to ${ANIM_LAST[i]}"); return }
+            g.anims.push(Anim { istexture: false, basepic: base, numpics: last - base + 1, speed: ANIM_SPEED[i] })
+        }
+    }
+}
+
+/// Sector light is a signed 16-bit number (chapter 08 §4).
+@overflow(wrap)
+pub fn light16(v: i32) -> i32 { ((v + 32768) & 65535) - 32768 }

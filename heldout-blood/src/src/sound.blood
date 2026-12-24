@@ -1,0 +1,189 @@
+namespace ichor
+
+// Sound effect logic (chapter 11 §1-§4). Pure game-side bookkeeping; output layers read g.sound_events.
+
+@derive(Copy)
+pub struct Pt { x: i32, y: i32 }
+
+pub fn source_of_sector(sec: i32) -> i32 { -2 - sec }
+pub fn source_of_button(b: i32) -> i32 { SRC_BUTTON_BASE - b }
+
+@overflow(wrap)
+pub fn source_pos(g: Game, src: i32) -> Pt {
+    if src >= 0 { return Pt { x: g.mobjs[u(src)].x, y: g.mobjs[u(src)].y } }
+    if src <= SRC_BUTTON_BASE {
+        let b = SRC_BUTTON_BASE - src
+        // chapter 08 §10: the original reads the next place's timer as x
+        let x = if b < 15 { g.buttons[u(b + 1)].timer } else { 0 }
+        return Pt { x, y: 0 }
+    }
+    let s = -2 - src
+    Pt { x: g.lv.sectors[u(s)].soundorg_x, y: g.lv.sectors[u(s)].soundorg_y }
+}
+
+@derive(Copy)
+pub struct VolSep { audible: bool, vol: i32, sep: i32 }
+
+/// §2.2 and §2.3
+@overflow(wrap)
+pub fn adjust_sound(g: Game, listener: i32, src: i32, v: i32) -> VolSep {
+    let l = g.mobjs[u(listener)]
+    let p = source_pos(g, src)
+    let adx = iabs(l.x - p.x)
+    let ady = iabs(l.y - p.y)
+    let dist = adx + ady - ((if adx < ady { adx } else { ady }) >> 1)
+    let map8 = g.gamemap == 8
+    if !map8 && dist > 1200 * FRACUNIT { return VolSep { audible: false, vol: 0, sep: 128 } }
+    let angle = point_to_angle2(l.x, l.y, p.x, p.y)
+    if angle > l.angle { angle = angle - l.angle } else { angle = angle + (0xffffffffu32 - l.angle) }
+    let sep = 128 - ((96 * FRACUNIT).to_i64() * sin_of(angle).to_i64() >> 32).to_i32()
+    let vol: i32 = 0
+    if dist < 200 * FRACUNIT {
+        vol = v
+    } else if map8 {
+        if dist > 1200 * FRACUNIT { dist = 1200 * FRACUNIT }
+        vol = 15 + ((v - 15) * ((1200 * FRACUNIT - dist) >> FRACBITS)) / 1000
+    } else {
+        vol = (v * ((1200 * FRACUNIT - dist) >> FRACBITS)) / 1000
+    }
+    VolSep { audible: vol > 0, vol, sep }
+}
+
+@overflow(wrap)
+pub fn listener_of(g: Game) -> i32 { g.players[u(g.consoleplayer)].mo }
+
+@overflow(wrap)
+pub fn stop_channel(mut g: Game, c: u64) {
+    if g.channels[c].sfx != 0 {
+        g.sound_events.push(SoundEvent { start: false, channel: c.to_i32(), sfx: g.channels[c].sfx, volume: 0, sep: 0, pitch: 0, handle: g.channels[c].handle })
+        g.channels[c].sfx = 0
+    }
+}
+
+/// Starts sound `sfx` from source `src` (an object index, SRC_NOWHERE, or a sector/button source).
+@overflow(wrap)
+pub fn start_sound_src(mut g: Game, src: i32, sfx0: i32) {
+    let sfx = sfx0
+    if sfx < 1 || sfx > 109 { fatal(mut g, "Bad sfx #: ${sfx}"); return }
+    if sfx == 109 { return }
+    let v = g.sfx_volume
+    let volume = v
+    let pitch: i32 = 128
+    let priority = SOUND_PRIORITY[u(sfx)]
+    if SOUND_LINK[u(sfx)] > 0 {
+        pitch = SOUND_PITCH[u(sfx)]
+        volume = volume + SOUND_VOLCHANGE[u(sfx)]
+        if volume < 1 { return }
+        if volume > v { volume = v }
+        sfx = SOUND_LINK[u(sfx)]
+    }
+    let listener = listener_of(g)
+    let sep: i32 = 128
+    if src != SRC_NOWHERE && src != listener && listener >= 0 {
+        let r = adjust_sound(g, listener, src, v)
+        volume = r.vol
+        sep = r.sep
+        let p = source_pos(g, src)
+        if p.x == g.mobjs[u(listener)].x && p.y == g.mobjs[u(listener)].y { sep = 128 }
+        if !r.audible { return }
+    }
+    if sfx0 >= SFX_SAWUP && sfx0 <= SFX_SAWHIT {
+        pitch = pitch + 8 - (g.rng.m() & 15)
+    } else if sfx0 != SFX_ITEMUP && sfx0 != SFX_TINK {
+        pitch = pitch + 16 - (g.rng.m() & 31)
+    }
+    if pitch < 0 { pitch = 0 }
+    if pitch > 255 { pitch = 255 }
+    if !g.pitchshift { pitch = 128 }
+    // §3 step 5: same source
+    let n = g.channels.len()
+    for c in 0..n {
+        if g.channels[c].sfx != 0 && g.channels[c].source == src { stop_channel(mut g, c); break }
+    }
+    let cn: u64 = n
+    for c in 0..n {
+        if g.channels[c].sfx == 0 { cn = c; break }
+    }
+    if cn == n {
+        for c in 0..n {
+            if g.channels[c].priority >= priority { cn = c; break }
+        }
+        if cn == n { return }
+        stop_channel(mut g, cn)
+    }
+    g.sound_handle += 1
+    let len: i32 = 1
+    if u(sfx) < g.sfx_lengths.len() { len = g.sfx_lengths[u(sfx)] }
+    // a shifted pitch lasts (2 - pitch/128) times as long (chapter 11 §3.1)
+    if g.pitchshift { len = len * (256 - pitch) / 128 }
+    g.channels[cn] = Channel { sfx, source: src, priority, volume, sep, remaining: len, handle: g.sound_handle }
+    g.sound_events.push(SoundEvent { start: true, channel: cn.to_i32(), sfx, volume, sep, pitch, handle: g.sound_handle })
+}
+
+/// Sound from an object, or from nowhere when `origin` is -1.
+pub fn start_sound(mut g: Game, origin: i32, sfx: i32) {
+    start_sound_src(mut g, if origin < 0 { SRC_NOWHERE } else { origin }, sfx)
+}
+
+pub fn start_sound_sector(mut g: Game, sec: i32, sfx: i32) { start_sound_src(mut g, source_of_sector(sec), sfx) }
+
+/// Stops what the source plays (removal of an object).
+@overflow(wrap)
+pub fn stop_sound_src(mut g: Game, src: i32) {
+    for c in 0..g.channels.len() {
+        if g.channels[c].sfx != 0 && g.channels[c].source == src { stop_channel(mut g, c); break }
+    }
+}
+
+pub fn stop_sound(mut g: Game, origin: i32) { stop_sound_src(mut g, origin) }
+
+pub fn stop_all_sounds(mut g: Game) {
+    for c in 0..g.channels.len() { stop_channel(mut g, c) }
+}
+
+/// §4: once per displayed picture; `elapsed` is the number of tics since the last update.
+@overflow(wrap)
+pub fn update_sounds(mut g: Game, elapsed: i32) {
+    let listener = listener_of(g)
+    for c in 0..g.channels.len() {
+        if g.channels[c].sfx == 0 { continue }
+        g.channels[c].remaining = g.channels[c].remaining - elapsed
+        if g.channels[c].remaining <= 0 {
+            stop_channel(mut g, c)
+            continue
+        }
+        let src = g.channels[c].source
+        if src == SRC_NOWHERE || src == listener || listener < 0 { continue }
+        let r = adjust_sound(g, listener, src, g.sfx_volume)
+        if !r.audible {
+            stop_channel(mut g, c)
+        } else if r.vol != g.channels[c].volume || r.sep != g.channels[c].sep {
+            g.channels[c].volume = r.vol
+            g.channels[c].sep = r.sep
+            g.sound_events.push(SoundEvent { start: false, channel: c.to_i32(), sfx: -1, volume: r.vol, sep: r.sep, pitch: 0, handle: g.channels[c].handle })
+        }
+    }
+}
+
+/// Fills the length table (in tics) from the sound lumps (§6.1).
+@overflow(wrap)
+pub fn init_sound_lengths(mut g: Game) {
+    g.sfx_lengths = []
+    for i in 0..SOUND_NAMES.len() {
+        let len: i32 = 1
+        if i > 0 {
+            let l = g.wad.check("DS${upper_str(SOUND_NAMES[i])}")
+            if l >= 0 {
+                let d = g.wad.read(l)
+                if d.len() >= 8 && rdu16(d, 0) == 3 {
+                    let rate = rdu16(d, 2)
+                    let count = rd32(d, 4)
+                    if count > 48 && count.to_u64() <= d.len() - 8 && rate > 0 {
+                        len = ((count - 32).to_i64() * 35 / rate.to_i64()).to_i32() + 1
+                    }
+                }
+            }
+        }
+        g.sfx_lengths.push(len)
+    }
+}

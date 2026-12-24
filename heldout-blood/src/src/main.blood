@@ -1,0 +1,637 @@
+namespace ichor
+
+// Program start: command line, files, the main loop (chapter 01 §1).
+
+pub struct Args { words: Vec<str> }
+
+pub fn Args.index(a: Args, name: str) -> i64 {
+    let ln = std.text.lower(name)
+    for i in 0..a.words.len() {
+        if std.text.lower(a.words[i]) == ln { return i.to_i64() }
+    }
+    -1
+}
+
+pub fn Args.has(a: Args, name: str) -> bool { a.index(name) >= 0 }
+
+/// The word after an option, or "" if missing.
+pub fn Args.value(a: Args, name: str) -> str {
+    let i = a.index(name)
+    if i < 0 || (i + 1).to_u64() >= a.words.len() { return "" }
+    a.words[(i + 1).to_u64()].clone()
+}
+
+/// C atoi: optional sign and leading digits.
+@overflow(wrap)
+pub fn atoi(s: str) -> i32 {
+    let b: [u8] = s
+    let i: u64 = 0
+    while i < b.len() && (b[i] == ' ' || b[i] == '\t') { i += 1 }
+    let neg = false
+    if i < b.len() && (b[i] == '-' || b[i] == '+') { neg = b[i] == '-'; i += 1 }
+    let v: i32 = 0
+    while i < b.len() && b[i] >= '0' && b[i] <= '9' {
+        v = v * 10 + (b[i] - '0').to_i32()
+        i += 1
+    }
+    if neg { -v } else { v }
+}
+
+pub fn first_digit(s: str) -> i32 {
+    let b: [u8] = s
+    if b.len() == 0 { return 0 }
+    b[0].to_i32() - 48
+}
+
+pub fn ends_with_ci(s: str, suffix: str) -> bool {
+    s.len() >= suffix.len() && std.text.lower(s[s.len() - suffix.len()..]) == std.text.lower(suffix)
+}
+
+pub fn find_iwad(a: Args) -> str needs { std.sys.Fs, std.sys.Env } {
+    let given = a.value("-iwad")
+    let dirs: Vec<str> = ["."]
+    let exe = if a.words.len() > 0 { a.words[0].clone() } else { "" }
+    let eb: [u8] = exe
+    let slash: i64 = -1
+    for i in 0..eb.len() { if eb[i] == '/' { slash = i.to_i64() } }
+    if slash > 0 { dirs.push(std.text.from_utf8_lossy(eb[0..slash.to_u64()])) }
+    let wd = std.os.env("DOOMWADDIR") ?? ""
+    if wd != "" { dirs.push(wd) }
+    let wp = std.os.env("DOOMWADPATH") ?? ""
+    let pb: [u8] = wp
+    let st: u64 = 0
+    for i in 0..(pb.len() + 1) {
+        if i == pb.len() || pb[i] == ':' {
+            if i > st { dirs.push(std.text.from_utf8_lossy(pb[st..i])) }
+            st = i + 1
+        }
+    }
+    dirs.push("/usr/share/games/doom")
+    dirs.push("/home/doombuild120/spec/iwads")
+    if given != "" {
+        if (std.sys.Fs.exists(given) ?? false) { return given }
+        for d in dirs { if (std.sys.Fs.exists("${d}/${given}") ?? false) { return "${d}/${given}" } }
+        return ""
+    }
+    let names = ["doom2.wad", "plutonia.wad", "tnt.wad", "doom.wad", "doom1.wad", "doom2f.wad", "chex.wad", "hacx.wad", "freedoom2.wad", "freedoom1.wad", "freedm.wad"]
+    for d in dirs {
+        for n in names { if (std.sys.Fs.exists("${d}/${n}") ?? false) { return "${d}/${n}" } }
+    }
+    ""
+}
+
+pub fn eprint(s: str) needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln(s)
+}
+
+/// Builds the game from the command line: files, version, patches.
+pub fn setup_game(a: Args) -> Game needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { Fatal } {
+    let iwad = find_iwad(a)
+    if a.has("-trace") { eprint("iwad: ${iwad}") }
+    if iwad == "" { fail Fatal { msg: "Game mode indeterminate.  No IWAD file was found." } }
+    let w = Wad.new()
+    let data = std.sys.Fs.read(iwad) ?? []
+    if data.len() == 0 { fail Fatal { msg: "W_InitFiles: no files found (${iwad})" } }
+    w.add_file(iwad, move data)?
+    w.index()
+    let g = Game.new(move w, Graphics.empty())
+    g.nocheats = a.has("-nocheats")
+    g.devparm = a.has("-devparm")
+    identify(mut g, iwad, a.value("-gameversion"), a.value("-pack"))
+    if g.fatal { fail Fatal { msg: g.fatal_msg.clone() } }
+    // patches that belong to a version (chapter 16 §16.2.4)
+    if !a.has("-nodeh") {
+        if g.wad.check("FREEDOOM") >= 0 || g.version == V_HACX {
+            let dl = g.wad.check("DEHACKED")
+            if dl >= 0 {
+                let txt = g.wad.read(dl)
+                apply_dehacked(mut g, txt)
+            } else if g.version == V_HACX {
+                fail Fatal { msg: "The DEHACKED lump of the game file is missing" }
+            }
+        }
+        if g.version == V_CHEX || g.version == V_12 {
+            let name = if g.version == V_CHEX { "chex.deh" } else { "doom12.deh" }
+            let ib: [u8] = iwad
+            let slash: i64 = -1
+            for i in 0..ib.len() { if ib[i] == '/' { slash = i.to_i64() } }
+            let dir = if slash >= 0 { std.text.from_utf8_lossy(ib[0..slash.to_u64()]) } else { "." }
+            let cands: Vec<str> = ["${dir}/${name}", name.clone()]
+            let wd = std.os.env("DOOMWADDIR") ?? ""
+            if wd != "" { cands.push("${wd}/${name}") }
+            let found = ""
+            for c in cands { if found == "" && (std.sys.Fs.exists(c) ?? false) { found = c.clone() } }
+            if found == "" { fail Fatal { msg: "${name} is needed for this game version and was not found" } }
+            let d = std.sys.Fs.read(found) ?? []
+            apply_dehacked(mut g, d)
+        }
+    }
+    // added files
+    let fi = a.index("-file")
+    if fi >= 0 {
+        let i = (fi + 1).to_u64()
+        while i < a.words.len() && !a.words[i].starts_with("-") {
+            let p = a.words[i].clone()
+            let d = std.sys.Fs.read(p) ?? []
+            if d.len() == 0 { fail Fatal { msg: "W_AddFile: couldn't open ${p}" } }
+            g.wad.add_file(p, move d)?
+            i += 1
+        }
+    }
+    let deh = a.index("-deh")
+    if deh >= 0 {
+        let i = (deh + 1).to_u64()
+        while i < a.words.len() && !a.words[i].starts_with("-") {
+            let d = std.sys.Fs.read(a.words[i]) ?? []
+            apply_dehacked(mut g, d)
+            i += 1
+        }
+    }
+    // the recording named on the command line
+    let dname = a.value("-playdemo")
+    if dname == "" { dname = a.value("-timedemo") }
+    if dname != "" {
+        let file = if ends_with_ci(dname, ".lmp") { dname.clone() } else { "${dname}.lmp" }
+        if (std.sys.Fs.exists(file) ?? false) {
+            let d = std.sys.Fs.read(file) ?? []
+            g.wad.add_file(file, move d)?
+        }
+    }
+    g.wad.index()
+    load_texture_defs(g.wad, mut g.gr)?
+    init_after_load(mut g)
+    if g.fatal { fail Fatal { msg: g.fatal_msg.clone() } }
+    g
+}
+
+/// Tables that need the loaded files.
+pub fn init_after_load(mut g: Game) {
+    g.texturetranslation = []
+    for i in 0..g.gr.textures.len() { g.texturetranslation.push(i.to_i32()) }
+    g.flattranslation = []
+    for i in 0..g.gr.numflats + 1 { g.flattranslation.push(i) }
+    g.skyflatnum = g.wad.check("F_SKY1") - g.gr.firstflat
+    init_pic_anims(mut g)
+    init_switch_list(mut g)
+    init_sound_lengths(mut g)
+}
+
+pub fn configure(mut g: Game, a: Args) {
+    if a.has("-nomonsters") { g.nomonsters = true }
+    if a.has("-respawn") { g.respawnparm = true }
+    if a.has("-fast") { g.fastparm = true }
+    if a.has("-deathmatch") { g.deathmatch = 1 }
+    if a.has("-altdeath") { g.deathmatch = 2 }
+    if a.has("-solo-net") { g.solonet = true; g.netgame = true }
+    if a.has("-timer") { g.timelimit = atoi(a.value("-timer")) }
+    if a.has("-avg") { g.timelimit = 20 }
+    let sk = a.value("-skill")
+    if sk != "" { g.d_skill = first_digit(sk) - 1 }
+    let ep = a.value("-episode")
+    if ep != "" { g.d_episode = first_digit(ep); g.d_map = 1 }
+    let wi = a.index("-warp")
+    if wi >= 0 && (wi + 1).to_u64() < a.words.len() {
+        if g.commercial {
+            g.d_map = atoi(a.words[(wi + 1).to_u64()])
+        } else {
+            g.d_episode = first_digit(a.words[(wi + 1).to_u64()])
+            g.d_map = 1
+            if (wi + 2).to_u64() < a.words.len() && !a.words[(wi + 2).to_u64()].starts_with("-") {
+                g.d_map = first_digit(a.words[(wi + 2).to_u64()])
+            }
+        }
+    }
+    if g.version == V_12 && g.deathmatch == 2 { g.deathmatch = 1 }
+    let md = a.value("-maxdemo")
+    if md != "" { g.maxdemo = (atoi(md) * 1024).to_u64() }
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.Env, Files } {
+    let a0 = std.os.args()
+    try {
+        let a = Args { words: expand_response(a0)? }
+        let g = setup_game(a)?
+        configure(mut g, a)
+        let gx = init_gfx(g, a.has("-file"))?
+        let r = Rend.new()
+        let d = Disp.new()
+        d.stfb = g.consoleplayer
+        d.devparm = a.has("-devparm")
+        if a.has("-left") { r.viewangleoffset = 0x40000000 }
+        if a.has("-right") { r.viewangleoffset = 0xC0000000 }
+        let inp = Input.new()
+        apply_turbo(mut inp, a.words)
+        inp.shorttics = a.has("-shorttics")
+        if a.value("-savedir") != "" { g.mn.savedir = a.value("-savedir") }
+        let cfg = if a.value("-config") != "" { a.value("-config") } else { "default.cfg" }
+        load_config(mut g, mut r, mut d, mut inp, cfg)
+        let headless = a.has("-nodraw") || a.has("-shots") || a.has("-headless") || a.has("-timedemo") || a.has("-script")
+        if headless {
+            run_headless(mut g, gx, mut r, mut d, mut inp, a)
+        } else {
+            provide { Sdl, Platform.Window } {
+                run_window(mut g, gx, mut r, mut d, mut inp, a, cfg)
+            }
+        }
+    } catch {
+        Fatal { msg } => { eprint("Error: ${msg}"); 1 }
+    }
+}
+
+/// Chapter 01 §1.1 step 5, and -record.
+pub fn begin(mut g: Game, mut inp: Input, a: Args) {
+    let pd = a.value("-playdemo")
+    let td = a.value("-timedemo")
+    let lg = a.value("-loadgame")
+    if pd != "" {
+        g.singledemo = true
+        defer_play_demo(mut g, demo_lump_name(pd))
+    } else if td != "" {
+        g.timingdemo = true
+        defer_play_demo(mut g, demo_lump_name(td))
+    } else if lg != "" {
+        g.loadgame_path = save_name(g, first_digit(lg))
+        g.gameaction = GA_LOADGAME
+    } else if a.value("-skill") != "" || a.value("-episode") != "" || a.value("-warp") != "" || a.value("-record") != "" || g.netgame {
+        init_new(mut g, g.d_skill, g.d_episode, g.d_map)
+    } else {
+        start_title(mut g)
+    }
+    if a.value("-record") != "" {
+        if lg != "" { g.gameskill = 0; g.gameepisode = 0; g.gamemap = 0 }
+        begin_recording(mut g)
+        inp.playdemo_cmdline = false
+    }
+}
+
+pub fn record_path(a: Args) -> str {
+    let n = a.value("-record")
+    if ends_with_ci(n, ".lmp") { n } else { "${n}.lmp" }
+}
+
+/// Handles the reports of one time step (chapter 01 §2.2) and passes a save request to the next command.
+pub fn handle_events(mut g: Game, mut r: Rend, mut d: Disp, mut inp: Input, evs: Vec<Event>) -> bool needs { Files } {
+    for i in 0..evs.len() {
+        let ev = evs[i]
+        if ev.kind == EV_QUIT { m_window_close(mut g); continue }
+        if !m_responder(mut g, mut r, mut d, ev) { let _ = g_responder(mut g, mut inp, ev) }
+    }
+    if g.sendsave {
+        inp.sendsave = true
+        inp.saveslot = g.savegameslot
+        g.sendsave = false
+    }
+    false
+}
+
+/// After a tic: ends of recordings, quitting, errors. Returns an exit code, or -1 to go on.
+pub fn after_tic(mut g: Game, a: Args) -> i32 needs { Files, std.sys.Stdio } {
+    if g.demorecording && (g.demorec_end || g.fatal || g.quit_requested) {
+        let path = record_path(a)
+        let _ = finish_recording(mut g, path)
+        if g.fatal { eprint("Error: ${g.fatal_msg}"); return 1 }
+        eprint("Demo ${path} recorded")
+        return 0
+    }
+    if g.fatal { eprint("Error: ${g.fatal_msg}"); return 1 }
+    if g.mn.quit_at > 0 { g.quit_requested = true }
+    -1
+}
+
+pub fn demo_lump_name(name: str) -> str {
+    let b = base_name(name)
+    let bb: [u8] = b
+    let endp = bb.len()
+    if ends_with_ci(b, ".lmp") { endp = bb.len() - 4 }
+    upper8(bb[0..endp])
+}
+
+pub fn parse_list(s: str) -> Vec<i32> {
+    let out: Vec<i32> = []
+    let b: [u8] = s
+    let start: u64 = 0
+    for i in 0..(b.len() + 1) {
+        if i == b.len() || b[i] == ',' {
+            if i > start { out.push(atoi(s[start..i])) }
+            start = i + 1
+        }
+    }
+    out
+}
+
+
+pub struct ScriptEv { tic: i32, ev: Event }
+
+/// Key names for -script files.
+pub fn key_by_name(n: str) -> i32 {
+    let l = std.text.lower(n)
+    if l == "up" { return KEY_UPARROW }
+    if l == "down" { return KEY_DOWNARROW }
+    if l == "left" { return KEY_LEFTARROW }
+    if l == "right" { return KEY_RIGHTARROW }
+    if l == "ctrl" { return KEY_RCTRL }
+    if l == "shift" { return KEY_RSHIFT }
+    if l == "alt" { return KEY_RALT }
+    if l == "esc" { return KEY_ESCAPE }
+    if l == "enter" { return KEY_ENTER }
+    if l == "tab" { return KEY_TAB }
+    if l == "space" { return 32 }
+    if l == "backspace" { return KEY_BACKSPACE }
+    if l == "pause" { return KEY_PAUSE }
+    if l == "minus" { return KEY_MINUS }
+    if l == "equals" { return KEY_EQUALS }
+    let b: [u8] = l
+    if b.len() >= 2 && b[0] == 'f' && b[1] >= '1' && b[1] <= '9' {
+        let k = atoi(l[1..])
+        if k >= 1 && k <= 10 { return KEY_F1 + k - 1 }
+        if k == 11 { return KEY_F11 }
+        if k == 12 { return KEY_F12 }
+    }
+    if b.len() == 1 { return b[0].to_i32() }
+    atoi(l)
+}
+
+/// A -script file: lines `tic d|u key` (key down or up before that tic's command is made); `#` starts a comment.
+pub fn parse_script(text: str) -> Vec<ScriptEv> {
+    let out: Vec<ScriptEv> = []
+    let b: [u8] = text
+    let start: u64 = 0
+    for i in 0..(b.len() + 1) {
+        if i == b.len() || b[i] == 10 {
+            let line = std.text.from_utf8_lossy(b[start..i])
+            start = i + 1
+            let words: Vec<str> = []
+            let lb: [u8] = line
+            let ws: u64 = 0
+            for j in 0..(lb.len() + 1) {
+                if j == lb.len() || lb[j] == ' ' || lb[j] == '\t' || lb[j] == 13 {
+                    if j > ws { words.push(std.text.from_utf8_lossy(lb[ws..j])) }
+                    ws = j + 1
+                }
+            }
+            if words.len() < 3 || words[0].starts_with("#") { continue }
+            let kind = if words[1] == "u" { EV_KEYUP } else { EV_KEYDOWN }
+            out.push(ScriptEv { tic: atoi(words[0]), ev: Event { kind, data1: key_by_name(words[2]), data2: 0, data3: 0 } })
+        }
+    }
+    out
+}
+
+/// Without a window: one time step per tic, input from -script, pictures from -shots (chapter 01 §3.6).
+pub fn run_headless(mut g: Game, gx: Gfx, mut r: Rend, mut d: Disp, mut inp: Input, a: Args) -> u8 needs { std.sys.Stdio, Files } {
+    let shots = parse_list(a.value("-shots"))
+    let shotdir = if a.value("-shotdir") != "" { a.value("-shotdir") } else { "." }
+    let maxtics = atoi(a.value("-maxtics"))
+    let script: Vec<ScriptEv> = []
+    if a.value("-script") != "" {
+        let t = try { Files.read(a.value("-script"))? } catch { Fatal { msg } => { eprint("Error: ${msg}"); return 1 } }
+        script = parse_script(std.text.from_utf8_lossy(t))
+    }
+    let sp: u64 = 0
+    let exits = parse_list(a.value("-exitat"))
+    begin(mut g, mut inp, a)
+    let t0 = std.perf.now_ns()
+    let cmds = [TicCmd.empty(), TicCmd.empty(), TicCmd.empty(), TicCmd.empty()]
+    let dead = [false, false, false, false]
+    let lastmap: i32 = -1
+    let draw = !a.has("-nodraw")
+    let first = true
+    let step: i32 = 0
+    loop {
+        let evs: Vec<Event> = []
+        while sp < script.len() && script[sp].tic <= step { evs.push(script[sp].ev); sp += 1 }
+        if handle_events(mut g, mut r, mut d, mut inp, evs) { break }
+        cmds[u(g.consoleplayer)] = build_ticcmd(g, mut inp)
+        // test aid: "level completed" at the given tics, as if an exit had been used
+        for ei in 0..exits.len() { if exits[ei] == g.gametic && g.gamestate == GS_LEVEL { g.gameaction = GA_COMPLETED } }
+        g.quit_record_key = inp.key_demo_quit > 0 && inp.key_demo_quit < 256 && inp.keydown[u(inp.key_demo_quit)]
+        step = step + 1
+        run_tic(mut g, cmds)
+        apply_input_reset(mut g, mut inp)
+        let code = after_tic(mut g, a)
+        if code >= 0 { return code.to_u8() }
+        if g.quit_requested { break }
+        if draw && !first {
+            update_sounds(mut g, 1)
+            g.sound_events = []
+            display(mut g, gx, mut r, mut d)
+            d.wiping = false
+            if g.fatal { eprint("Error: ${g.fatal_msg}"); return 1 }
+            take_screenshot(mut g, gx, r, d)
+            if a.has("-dbg") { eprint("tic ${g.gametic} gs ${g.gamestate} h ${r.h} pal ${d.palette}") }
+            for si in 0..shots.len() {
+                if shots[si] == g.gametic {
+                    if a.value("-shotfmt") == "ppm" { let _ = write_ppm("${shotdir}/shot_${g.gametic}.ppm", r.screen, gx, d.palette, d.gamma) }
+                    else { let _ = write_png("${shotdir}/shot_${g.gametic}.png", r.screen, gx, d.palette, d.gamma) }
+                }
+            }
+        }
+        first = false
+        if a.has("-trace") && g.gametic % 100 == 0 {
+            let mo = g.players[0].mo
+            if mo >= 0 { eprint("tic ${g.gametic} demo_p ${g.demo_p}/${g.demobuf.len()} x ${g.mobjs[u(mo)].x >> 16} y ${g.mobjs[u(mo)].y >> 16} hp ${g.players[0].health} mobjs ${g.mobjs.len()} th ${g.thinkers.len()} rnd ${g.rng.prnd}") }
+        }
+        if maxtics > 0 && g.gametic >= maxtics { break }
+        if a.has("-stats") {
+            for i in 0..4 {
+                if g.playeringame[i] && g.players[i].health <= 0 && !dead[i] { eprint("player ${i} died at tic ${g.gametic}, map ${g.gamemap}"); dead[i] = true }
+                if g.players[i].health > 0 { dead[i] = false }
+            }
+            if g.gamemap != lastmap { eprint("map ${g.gamemap} at tic ${g.gametic}"); lastmap = g.gamemap }
+        }
+    }
+    if g.demorecording {
+        let path = record_path(a)
+        let _ = finish_recording(mut g, path)
+        eprint("Demo ${path} recorded")
+    }
+    let t1 = std.perf.now_ns()
+    let realtics = ((t1 - t0) * 35 / 1000000000).to_i64()
+    if a.has("-stats") {
+        for i in 0..4 {
+            if g.players[i].mo >= 0 {
+                let m = g.mobjs[u(g.players[i].mo)]
+                eprint("player ${i}: hp ${g.players[i].health} armor ${g.players[i].armorpoints} kills ${g.players[i].killcount}/${g.totalkills} items ${g.players[i].itemcount}/${g.totalitems} secrets ${g.players[i].secretcount}/${g.totalsecret} pos ${m.x >> 16},${m.y >> 16} weapon ${g.players[i].readyweapon} state ${g.players[i].playerstate}")
+            }
+        }
+        eprint("rng ${g.rng.prnd} mobjs ${g.mobjs.len()}")
+    }
+    if g.timingdemo {
+        std.sys.Stdio.write_out("timed ${g.gametic - g.demostarttic} gametics in ${realtics} realtics\n") ?? ()
+    } else if g.singledemo {
+        std.sys.Stdio.write_out("demo ended at gametic ${g.gametic} (level clock ${g.leveltime}, map ${g.gameepisode}/${g.gamemap}, state ${g.gamestate})\n") ?? ()
+    }
+    0
+}
+
+/// With a window: real time (chapter 01 §3.5), keyboard, sound effects.
+pub fn run_window(mut g: Game, gx: Gfx, mut r: Rend, mut d: Disp, mut inp: Input, a: Args, cfg: str) -> u8 needs { std.sys.Stdio, Files, Platform } {
+    if !Platform.open(3) { eprint("Error: could not open a window (SDL2)"); return 1 }
+    let mx = Mixer.new()
+    mx.on = Platform.audio_open(OUT_RATE)
+    begin(mut g, mut inp, a)
+    let t0 = Platform.time_ms()
+    let steps: u64 = 0
+    let waiting: Vec<TicCmd> = []
+    let cmds = [TicCmd.empty(), TicCmd.empty(), TicCmd.empty(), TicCmd.empty()]
+    let first = true
+    let lastpic: u64 = 0
+    let quit = false
+    let code: i32 = 0
+    while !quit {
+        // new time steps: reports, then one command each (at most 3 waiting)
+        let now = (Platform.time_ms() - t0) * 35 / 1000
+        if now > steps {
+            let evs: Vec<Event> = []
+            Platform.poll(mut evs)
+            while steps < now {
+                if handle_events(mut g, mut r, mut d, mut inp, evs) { quit = true; break }
+                evs = []
+                if waiting.len() < 3 { waiting.push(build_ticcmd(g, mut inp)) }
+                steps += 1
+            }
+        }
+        if quit { break }
+        if waiting.len() == 0 { Platform.sleep_ms(2); continue }
+        let ran: i32 = 0
+        for i in 0..waiting.len() {
+            cmds[u(g.consoleplayer)] = waiting[i]
+            g.quit_record_key = inp.key_demo_quit > 0 && inp.key_demo_quit < 256 && inp.keydown[u(inp.key_demo_quit)]
+            run_tic(mut g, cmds)
+            apply_input_reset(mut g, mut inp)
+            ran = ran + 1
+            let c = after_tic(mut g, a)
+            if c >= 0 { code = c; quit = true; break }
+            if g.quit_requested { quit = true; break }
+        }
+        waiting = []
+        if quit { break }
+        update_sounds(mut g, ran)
+        mixer_events(mut mx, mut g)
+        if g.fatal { eprint("Error: ${g.fatal_msg}"); code = 1; break }
+        if first { first = false; lastpic = Platform.time_ms(); continue }
+        let nowms = Platform.time_ms()
+        d.frametics = ((nowms - t0) * 35 / 1000 - (lastpic - t0) * 35 / 1000).to_i32()
+        lastpic = nowms
+        display(mut g, gx, mut r, mut d)
+        if g.fatal { eprint("Error: ${g.fatal_msg}"); code = 1; break }
+        feed_audio(mut mx, g)
+        Platform.present(screen_xrgb(r.screen, gx, d.palette, d.gamma))
+        take_screenshot(mut g, gx, r, d)
+        if d.wiping {
+            let ws = (Platform.time_ms() - t0) * 35 / 1000
+            while d.wiping {
+                let nt = (Platform.time_ms() - t0) * 35 / 1000
+                if nt == ws { Platform.sleep_ms(2); continue }
+                let tics = (nt - ws).to_i32()
+                ws = nt
+                let _ = wipe_step(mut r, mut d, tics)
+                m_drawer(mut g, mut r)
+                feed_audio(mut mx, g)
+                Platform.present(screen_xrgb(r.screen, gx, d.palette, d.gamma))
+            }
+            // no tics run and no commands are made during the melt
+            steps = (Platform.time_ms() - t0) * 35 / 1000
+        }
+    }
+    // after a yes to quitting: the quit sound plays for 1.5 seconds, nothing else runs (chapter 10 §4.5)
+    if g.mn.quit_at > 0 {
+        mixer_events(mut mx, mut g)
+        let until = Platform.time_ms() + 1500
+        while Platform.time_ms() < until { feed_audio(mut mx, g); Platform.sleep_ms(10) }
+    }
+    if g.demorecording {
+        let path = record_path(a)
+        let _ = finish_recording(mut g, path)
+        eprint("Demo ${path} recorded")
+    }
+    save_config(g, r, d, inp, cfg)
+    Platform.close()
+    if code == 0 { print_endoom(g) }
+    code.to_u8()
+}
+
+/// Keeps about 1/10 s of sound waiting in the device.
+pub fn feed_audio(mut mx: Mixer, g: Game) needs { Platform } {
+    if !mx.on { return }
+    let queued = Platform.audio_queued().to_u64() / 4
+    let want: u64 = (OUT_RATE / 10).to_u64()
+    if queued >= want { return }
+    mixer_render(mut mx, g, want - queued)
+    Platform.audio_queue(mx.out)
+}
+
+/// The ENDOOM text screen (chapter 01 §7.1), printed to the terminal with the characters only.
+pub fn print_endoom(g: Game) needs { std.sys.Stdio } {
+    let l = g.wad.check("ENDOOM")
+    if l < 0 { return }
+    let d = g.wad.lump_data(l)
+    if d.len() < 4000 { return }
+    let out = std.bytes.Bytes.new()
+    for row in 0..25u64 {
+        let line = std.bytes.Bytes.new()
+        for col in 0..80u64 {
+            let c = d[(row * 80 + col) * 2]
+            if c >= 32 && c < 127 { line.push_byte(c) }
+            else if c == 176 || c == 177 || c == 178 || c == 219 || c == 220 || c == 223 { line.push_str("#") }
+            else if c == 196 || c == 205 { line.push_str("-") }
+            else if c == 179 || c == 186 { line.push_str("|") }
+            else { line.push_str(" ") }
+        }
+        let t = std.text.trim_end(line.to_str() ?? "")
+        out.push_str(t)
+        out.push_str("\n")
+    }
+    std.sys.Stdio.write_out(out.to_str() ?? "") ?? ()
+}
+
+/// A level start releases all keys and drops pause and save requests (chapter 01 §4.2).
+pub fn apply_input_reset(mut g: Game, mut inp: Input) {
+    if !g.input_reset { return }
+    g.input_reset = false
+    for i in 0..inp.keydown.len() { inp.keydown[i] = false }
+    inp.sendpause = false
+    inp.sendsave = false
+    g.sendsave = false
+}
+
+/// `@file` and `-response file`: words from a file replace the word (chapter 01 §1.2).
+pub fn expand_response(words: Vec<str>) -> Vec<str> needs { std.sys.Fs } fails { Fatal } {
+    let out: Vec<str> = []
+    let i: u64 = 0
+    while i < words.len() {
+        let w = words[i].clone()
+        let file = if w.starts_with("@") { w[1..].clone() } else if std.text.lower(w) == "-response" && i + 1 < words.len() { i += 1; words[i].clone() } else { "" }
+        if file == "" { out.push(w); i += 1; continue }
+        let data = try { std.sys.Fs.read(file)? } catch { std.sys.IoError { .. } => { fail Fatal { msg: "No such response file: ${file}" } } }
+        let b = data.view_of()
+        let j: u64 = 0
+        while j < b.len() {
+            while j < b.len() && (b[j] == ' ' || b[j] == '\t' || b[j] == 10 || b[j] == 13) { j += 1 }
+            if j >= b.len() { break }
+            if b[j] == '"' {
+                let s = j + 1
+                j = s
+                while j < b.len() && b[j] != '"' { j += 1 }
+                if j >= b.len() { fail Fatal { msg: "Unclosed quote in response file ${file}" } }
+                out.push(std.text.from_utf8_lossy(b[s..j]))
+                j += 1
+            } else {
+                let s = j
+                while j < b.len() && b[j] != ' ' && b[j] != '\t' && b[j] != 10 && b[j] != 13 { j += 1 }
+                out.push(std.text.from_utf8_lossy(b[s..j]))
+            }
+        }
+        i += 1
+    }
+    if out.len() >= 100 { fail Fatal { msg: "Too many command line arguments" } }
+    out
+}
+
+/// The pending change "picture of the screen" (chapter 01 §3.2): saved after the next picture.
+pub fn take_screenshot(mut g: Game, gx: Gfx, r: Rend, d: Disp) needs { Files } {
+    if !g.screenshot_requested { return }
+    g.screenshot_requested = false
+    let _ = write_png("ichor${g.gametic}.png", r.screen, gx, d.palette, d.gamma)
+    set_message(mut g, g.consoleplayer, TX_SCREENSHOT)
+}

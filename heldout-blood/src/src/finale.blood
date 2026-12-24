@@ -1,0 +1,274 @@
+namespace ichor
+
+// Finale: text screens, end pictures of Doom 1, the cast of Doom II (chapter 10 §6).
+
+pub struct FiState {
+    stage: i32
+    count: i32
+    text: str
+    flat: str
+    castnum: i32
+    caststate: i32
+    casttics: i32
+    castdeath: bool
+    castframes: i32
+    castonmelee: i32
+    castattacking: bool
+    laststage: i32
+}
+
+pub fn FiState.new() -> FiState {
+    FiState { stage: 0, count: 0, text: "", flat: "", castnum: 0, caststate: 0, casttics: 0, castdeath: false, castframes: 0,
+        castonmelee: 0, castattacking: false, laststage: 0 }
+}
+
+pub const CAST_TYPES: [i32; 17] = [MT_ZOMBIEMAN, MT_SHOTGUN_GUY, MT_CHAINGUNNER, MT_IMP, MT_DEMON, MT_LOST_SOUL, MT_CACODEMON,
+    MT_HELL_KNIGHT, MT_BARON, MT_ARACHNOTRON, MT_PAIN_ELEMENTAL, MT_REVENANT, MT_MANCUBUS, MT_ARCH_VILE, MT_SPIDER_MASTERMIND,
+    MT_CYBERDEMON, MT_PLAYER]
+
+fn bg_flat(g: Game, key: str, dflt: str) -> str {
+    g.deh_bg.lookup(key) ?? dflt.clone()
+}
+
+pub fn f_start_finale(mut g: Game) {
+    g.gameaction = GA_NOTHING
+    g.gamestate = GS_FINALE
+    g.viewactive = false
+    g.automapactive = false
+    let tx: u64 = 0
+    if !g.commercial {
+        change_music(mut g, MUS_VICTOR, true)
+        let e = g.gameepisode
+        if e == 1 { g.fi.flat = bg_flat(g, "BGFLATE1", "FLOOR4_8"); tx = TX_FINALE_E1 }
+        else if e == 2 { g.fi.flat = bg_flat(g, "BGFLATE2", "SFLR6_1"); tx = TX_FINALE_E2 }
+        else if e == 3 { g.fi.flat = bg_flat(g, "BGFLATE3", "MFLR8_4"); tx = TX_FINALE_E3 }
+        else if e == 4 { g.fi.flat = bg_flat(g, "BGFLATE4", "MFLR8_3"); tx = TX_FINALE_E4 }
+    } else {
+        change_music(mut g, MUS_READ_M, true)
+        let m = g.gamemap
+        let k: u64 = 0
+        if m == 6 { g.fi.flat = bg_flat(g, "BGFLAT06", "SLIME16"); k = 0 }
+        else if m == 11 { g.fi.flat = bg_flat(g, "BGFLAT11", "RROCK14"); k = 1 }
+        else if m == 20 { g.fi.flat = bg_flat(g, "BGFLAT20", "RROCK07"); k = 2 }
+        else if m == 30 { g.fi.flat = bg_flat(g, "BGFLAT30", "RROCK17"); k = 3 }
+        else if m == 15 { g.fi.flat = bg_flat(g, "BGFLAT15", "RROCK13"); k = 4 }
+        else if m == 31 { g.fi.flat = bg_flat(g, "BGFLAT31", "RROCK19"); k = 5 }
+        let base = if g.gamekind == GAME_PLUTONIA { TX_FINALE_PLUTONIA_MAP06 } else if g.gamekind == GAME_TNT { TX_FINALE_TNT_MAP06 } else { TX_FINALE_MAP06 }
+        tx = base + k
+    }
+    g.fi.text = if tx != 0 { g.texts[tx].clone() } else { "" }
+    g.fi.stage = 0
+    g.fi.count = 0
+}
+
+fn f_start_cast(mut g: Game) {
+    g.wipe_pending = true
+    g.fi.castnum = 0
+    g.fi.caststate = g.mobjinfo[u(CAST_TYPES[0])].seestate
+    g.fi.casttics = g.states[u(g.fi.caststate)].tics
+    g.fi.castdeath = false
+    g.fi.stage = 2
+    g.fi.castframes = 0
+    g.fi.castonmelee = 0
+    g.fi.castattacking = false
+    change_music(mut g, MUS_EVIL, true)
+}
+
+fn cast_sound(st: i32) -> i32 {
+    if st == 154 { SFX_DSHTGN } else if st == 185 { SFX_PISTOL } else if st == 218 { SFX_SHOTGN } else if st == 256 { SFX_VILATK }
+    else if st == 336 { SFX_SKESWG } else if st == 338 { SFX_SKEPCH } else if st == 340 { SFX_SKEATK }
+    else if st == 377 || st == 380 || st == 383 { SFX_FIRSHT } else if st == 417 || st == 418 || st == 419 { SFX_SHOTGN }
+    else if st == 454 { SFX_CLAW } else if st == 486 { SFX_SGTATK } else if st == 505 || st == 538 || st == 567 { SFX_FIRSHT }
+    else if st == 590 { SFX_SKLATK } else if st == 616 || st == 617 { SFX_SHOTGN } else if st == 648 { SFX_PLASMA }
+    else if st == 685 || st == 687 || st == 689 { SFX_RLAUNC } else if st == 710 { SFX_SKLATK } else { 0 }
+}
+
+@overflow(wrap)
+fn f_cast_ticker(mut g: Game) {
+    g.fi.casttics = g.fi.casttics - 1
+    if g.fi.casttics > 0 { return }
+    let stopattack = false
+    let cs = g.states[u(g.fi.caststate)]
+    if cs.tics == -1 || cs.nextstate == 0 {
+        g.fi.castnum = g.fi.castnum + 1
+        g.fi.castdeath = false
+        if g.fi.castnum >= 17 { g.fi.castnum = 0 }
+        let mi = g.mobjinfo[u(CAST_TYPES[u(g.fi.castnum)])]
+        if mi.seesound != 0 { start_sound(mut g, -1, mi.seesound) }
+        g.fi.caststate = mi.seestate
+        g.fi.castframes = 0
+    } else {
+        if g.fi.caststate == 154 {
+            stopattack = true
+        } else {
+            let st = cs.nextstate
+            g.fi.caststate = st
+            g.fi.castframes = g.fi.castframes + 1
+            let sfx = cast_sound(st)
+            if sfx != 0 { start_sound(mut g, -1, sfx) }
+        }
+    }
+    let mi = g.mobjinfo[u(CAST_TYPES[u(g.fi.castnum)])]
+    if !stopattack {
+        if g.fi.castframes == 12 {
+            g.fi.castattacking = true
+            g.fi.caststate = if g.fi.castonmelee != 0 { mi.meleestate } else { mi.missilestate }
+            g.fi.castonmelee = g.fi.castonmelee ^ 1
+            if g.fi.caststate == 0 {
+                g.fi.caststate = if g.fi.castonmelee != 0 { mi.meleestate } else { mi.missilestate }
+            }
+        }
+    }
+    if stopattack || (g.fi.castattacking && (g.fi.castframes == 24 || g.fi.caststate == mi.seestate)) {
+        g.fi.castattacking = false
+        g.fi.castframes = 0
+        g.fi.caststate = mi.seestate
+    }
+    g.fi.casttics = g.states[u(g.fi.caststate)].tics
+    if g.fi.casttics == -1 { g.fi.casttics = 15 }
+}
+
+/// A key went down during the cast.
+pub fn f_cast_key(mut g: Game) -> bool {
+    if g.gamestate != GS_FINALE || g.fi.stage != 2 { return false }
+    if g.fi.castdeath { return true }
+    let mi = g.mobjinfo[u(CAST_TYPES[u(g.fi.castnum)])]
+    g.fi.castdeath = true
+    g.fi.caststate = mi.deathstate
+    g.fi.casttics = g.states[u(g.fi.caststate)].tics
+    g.fi.castframes = 0
+    g.fi.castattacking = false
+    if mi.deathsound != 0 { start_sound(mut g, -1, mi.deathsound) }
+    true
+}
+
+@overflow(wrap)
+pub fn f_ticker(mut g: Game) {
+    if g.commercial && g.fi.count > 50 {
+        let any = false
+        for i in 0..4u64 { if g.players[i].cmd.buttons != 0 { any = true } }
+        if any {
+            if g.gamemap == 30 { f_start_cast(mut g) } else { g.gameaction = GA_WORLDDONE }
+        }
+    }
+    g.fi.count = g.fi.count + 1
+    if g.fi.stage == 2 { f_cast_ticker(mut g); return }
+    if g.commercial { return }
+    if g.fi.stage == 0 && g.fi.count > g.fi.text.len().to_i32() * 3 + 250 {
+        g.fi.count = 0
+        g.fi.stage = 1
+        g.wipe_pending = true
+        if g.gameepisode == 3 { change_music(mut g, MUS_BUNNY, false) }
+    }
+}
+
+// ---------------------------------------------------------------- drawing
+
+@overflow(wrap)
+fn f_text_write(mut g: Game, mut r: Rend) {
+    fill_flat(g, mut r.screen, g.fi.flat.clone(), 200)
+    let cx: i32 = 10
+    let cy: i32 = 10
+    let b: [u8] = g.fi.text.clone()
+    let count = (g.fi.count - 10) / 3
+    if count < 0 { count = 0 }
+    let i: u64 = 0
+    while count > 0 {
+        count = count - 1
+        if i >= b.len() { break }
+        let c = b[i].to_i32()
+        i = i + 1
+        if c == 10 { cx = 10; cy = cy + 11; continue }
+        let l = font_lump(g, c)
+        if l < 0 { cx = cx + 4; continue }
+        let w = pic_width(g.wad.lump_data(l))
+        if cx + w > 320 { break }
+        dpic_num(mut g, mut r.screen, l, cx, cy)
+        cx = cx + w
+    }
+}
+
+/// F_DrawPatchCol: column `col` of a picture at screen column x, from row 0, offsets ignored.
+@overflow(wrap)
+fn draw_patch_col(mut r: Rend, d: [u8], x: i32, col: i32) {
+    let p = pic_colofs(d, col)
+    let guard: i32 = 0
+    while guard < 256 {
+        guard = guard + 1
+        if p < 0 || p.to_u64() >= d.len() { break }
+        let top = d[u(p)].to_i32()
+        if top == 255 { break }
+        let len = byte_at(d, p + 1)
+        for k in 0..len {
+            let y = top + k
+            if y < 200 { r.screen[u(y * 320 + x)] = byte_at(d, p + 3 + k).to_u8() }
+        }
+        p = p + len + 4
+    }
+}
+
+@overflow(wrap)
+fn f_bunny_scroll(mut g: Game, mut r: Rend) {
+    let l1 = g.wad.check("PFUB2")
+    let l2 = g.wad.check("PFUB1")
+    if l1 < 0 || l2 < 0 { fatal(mut g, "W_GetNumForName: PFUB1 not found!"); return }
+    let scrolled = 320 - (g.fi.count - 230) / 2
+    if scrolled > 320 { scrolled = 320 }
+    if scrolled < 0 { scrolled = 0 }
+    for x in 0..320i32 {
+        if x + scrolled < 320 { draw_patch_col(mut r, g.wad.lump_data(l1), x, x + scrolled) }
+        else { draw_patch_col(mut r, g.wad.lump_data(l2), x, x + scrolled - 320) }
+    }
+    if g.fi.count < 1130 { return }
+    if g.fi.count < 1180 {
+        dpic(mut g, mut r.screen, "END0", 108, 68)
+        g.fi.laststage = 0
+        return
+    }
+    let stage = (g.fi.count - 1180) / 5
+    if stage > 6 { stage = 6 }
+    if stage > g.fi.laststage { start_sound(mut g, -1, SFX_PISTOL); g.fi.laststage = stage }
+    dpic(mut g, mut r.screen, "END${stage}", 108, 68)
+}
+
+fn f_cast_drawer(mut g: Game, gx: Gfx, mut r: Rend) {
+    let bb = bg_flat(g, "BGCASTCALL", "BOSSBACK")
+    dpic(mut g, mut r.screen, bb, 0, 0)
+    let name = g.texts[TX_CAST_ZOMBIEMAN + g.fi.castnum.to_u64()].clone()
+    let b: [u8] = name
+    let width: i32 = 0
+    for i in 0..b.len() {
+        let l = font_lump(g, b[i].to_i32())
+        if l < 0 { width = width + 4 } else { width = width + pic_width(g.wad.lump_data(l)) }
+    }
+    let cx = 160 - width / 2
+    for i in 0..b.len() {
+        let l = font_lump(g, b[i].to_i32())
+        if l < 0 { cx = cx + 4; continue }
+        let w = pic_width(g.wad.lump_data(l))
+        dpic_num(mut g, mut r.screen, l, cx, 180)
+        cx = cx + w
+    }
+    let st = g.states[u(g.fi.caststate)]
+    if st.sprite < 0 || st.sprite.to_u64() >= gx.sprites.len() { return }
+    let sd = gx.sprites[u(st.sprite)]
+    let f = st.frame & 0x7fff
+    if f.to_u64() >= sd.frames.len() { return }
+    let lump = sd.frames[u(f)].lump[0]
+    let flip = sd.frames[u(f)].flip[0]
+    let ok = draw_patch_buf(mut r.screen, 200, g.wad.lump_data(lump), 160, 170, flip)
+    if !ok { fatal(mut g, "Bad V_DrawPatch") }
+}
+
+pub fn f_drawer(mut g: Game, gx: Gfx, mut r: Rend) {
+    if g.fi.stage == 0 { f_text_write(mut g, mut r) }
+    else if g.fi.stage == 1 {
+        let e = g.gameepisode
+        if e == 1 { dpic(mut g, mut r.screen, if g.retail { "CREDIT" } else { "HELP2" }, 0, 0) }
+        else if e == 2 { dpic(mut g, mut r.screen, "VICTORY2", 0, 0) }
+        else if e == 3 { f_bunny_scroll(mut g, mut r) }
+        else if e == 4 { dpic(mut g, mut r.screen, "ENDPIC", 0, 0) }
+    } else {
+        f_cast_drawer(mut g, gx, mut r)
+    }
+}

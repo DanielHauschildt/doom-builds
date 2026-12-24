@@ -1,0 +1,177 @@
+namespace ichor
+
+// The edges of the program. Game logic and renderer are plain functions on `Game`, `Rend` and `Disp`; files, the window,
+// the keyboard, the clock and the audio device are reached only through these services, so tests and the headless runs
+// can provide other layers.
+
+// ---------------------------------------------------------------- files
+
+pub service Files default Files.Disk {
+    fn read(path: str) -> Vec<u8> fails { Fatal }
+    fn exists(path: str) -> bool
+    fn write(path: str, data: Vec<u8>) -> bool
+}
+
+pub layer Files.Disk: Files needs { std.sys.Fs } {
+    fn read(path: str) -> Vec<u8> fails { Fatal } {
+        try { std.sys.Fs.read(path)? } catch { std.sys.IoError { .. } => { fail Fatal { msg: "Couldn't read file ${path}" } } }
+    }
+    fn exists(path: str) -> bool { std.sys.Fs.exists(path) ?? false }
+    fn write(path: str, data: Vec<u8>) -> bool {
+        try { std.sys.Fs.write(path, data)?; true } catch { std.sys.IoError { .. } => false }
+    }
+}
+
+// ---------------------------------------------------------------- window, keyboard, clock, audio
+
+/// Input reports (chapter 01 §2.1). Keys use the codes below.
+@derive(Copy)
+pub struct Event { kind: i32, data1: i32, data2: i32, data3: i32 }
+
+pub const EV_KEYDOWN: i32 = 0
+pub const EV_KEYUP: i32 = 1
+pub const EV_QUIT: i32 = 3
+
+pub const KEY_RIGHTARROW: i32 = 0xae
+pub const KEY_LEFTARROW: i32 = 0xac
+pub const KEY_UPARROW: i32 = 0xad
+pub const KEY_DOWNARROW: i32 = 0xaf
+pub const KEY_ESCAPE: i32 = 27
+pub const KEY_ENTER: i32 = 13
+pub const KEY_TAB: i32 = 9
+pub const KEY_F1: i32 = 0xbb
+pub const KEY_F2: i32 = 0xbc
+pub const KEY_F3: i32 = 0xbd
+pub const KEY_F4: i32 = 0xbe
+pub const KEY_F5: i32 = 0xbf
+pub const KEY_F6: i32 = 0xc0
+pub const KEY_F7: i32 = 0xc1
+pub const KEY_F8: i32 = 0xc2
+pub const KEY_F9: i32 = 0xc3
+pub const KEY_F10: i32 = 0xc4
+pub const KEY_F11: i32 = 0xd7
+pub const KEY_F12: i32 = 0xd8
+pub const KEY_BACKSPACE: i32 = 127
+pub const KEY_PAUSE: i32 = 0xff
+pub const KEY_EQUALS: i32 = 0x3d
+pub const KEY_MINUS: i32 = 0x2d
+pub const KEY_RSHIFT: i32 = 0xb6
+pub const KEY_RCTRL: i32 = 0x9d
+pub const KEY_RALT: i32 = 0xb8
+
+pub service Platform default Platform.Headless {
+    fn open(scale: i32) -> bool
+    fn present(pixels: [u8])
+    fn poll(mut out: Vec<Event>)
+    fn time_ms() -> u64
+    fn sleep_ms(ms: u32)
+    fn audio_open(rate: i32) -> bool
+    fn audio_queue(data: [u8])
+    fn audio_queued() -> u32
+    fn close()
+}
+
+/// No window: nothing is shown, no input arrives, time comes from the system clock.
+pub layer Platform.Headless: Platform {
+    fn open(scale: i32) -> bool { false }
+    fn present(pixels: [u8]) { }
+    fn poll(mut out: Vec<Event>) { }
+    fn time_ms() -> u64 { std.perf.now_ns() / 1000000 }
+    fn sleep_ms(ms: u32) { }
+    fn audio_open(rate: i32) -> bool { false }
+    fn audio_queue(data: [u8]) { }
+    fn audio_queued() -> u32 { 0 }
+    fn close() { }
+}
+
+pub extern service Sdl {
+    fn init(flags: u32) -> i32 = "SDL_Init"
+    fn create_window(title: std.ffi.CStr, x: i32, y: i32, w: i32, h: i32, flags: u32) -> u64 = "SDL_CreateWindow"
+    fn get_window_from_id(id: u32) -> u64 = "SDL_GetWindowFromID"
+    fn get_window_surface(win: u64) -> u64 = "SDL_GetWindowSurface"
+    fn update_window_surface(win: u64) -> i32 = "SDL_UpdateWindowSurface"
+    fn create_rgb_surface_from(@ptr mut pixels: [u8], w: i32, h: i32, depth: i32, pitch: i32, rmask: u32, gmask: u32, bmask: u32, amask: u32) -> u64 = "SDL_CreateRGBSurfaceFrom"
+    fn upper_blit_scaled(src: u64, srcrect: u64, dst: u64, dstrect: u64) -> i32 = "SDL_UpperBlitScaled"
+    fn free_surface(s: u64) = "SDL_FreeSurface"
+    fn poll_event(@ptr mut ev: [u8]) -> i32 = "SDL_PollEvent"
+    fn get_ticks() -> u32 = "SDL_GetTicks"
+    fn delay(ms: u32) = "SDL_Delay"
+    fn open_audio(@ptr mut desired: [u8], obtained: u64) -> i32 = "SDL_OpenAudio"
+    fn pause_audio(on: i32) = "SDL_PauseAudio"
+    fn queue_audio(dev: u32, @ptr data: [u8], len: u32) -> i32 = "SDL_QueueAudio"
+    fn get_queued_audio_size(dev: u32) -> u32 = "SDL_GetQueuedAudioSize"
+    fn quit() = "SDL_Quit"
+}
+
+fn sdl_key(sym: i32) -> i32 {
+    if sym == 0x4000004F { return KEY_RIGHTARROW }
+    if sym == 0x40000050 { return KEY_LEFTARROW }
+    if sym == 0x40000051 { return KEY_DOWNARROW }
+    if sym == 0x40000052 { return KEY_UPARROW }
+    if sym >= 0x4000003A && sym <= 0x40000043 { return KEY_F1 + (sym - 0x4000003A) }
+    if sym == 0x40000044 { return KEY_F11 }
+    if sym == 0x40000045 { return KEY_F12 }
+    if sym == 0x400000E0 || sym == 0x400000E4 { return KEY_RCTRL }
+    if sym == 0x400000E1 || sym == 0x400000E5 { return KEY_RSHIFT }
+    if sym == 0x400000E2 || sym == 0x400000E6 { return KEY_RALT }
+    if sym == 0x40000048 { return KEY_PAUSE }
+    if sym == 8 || sym == 127 { return KEY_BACKSPACE }
+    if sym == 0x40000058 { return KEY_ENTER }
+    if sym == 0x40000056 { return KEY_MINUS }
+    if sym == 0x40000057 { return KEY_EQUALS }
+    if sym >= 0 && sym < 128 { return sym }
+    0
+}
+
+/// SDL2 window (scaled 320x200 picture), keyboard and queued audio.
+pub layer Platform.Window: Platform needs { Sdl } {
+    fn open(scale: i32) -> bool {
+        if Sdl.init(0x20 | 0x10) != 0 { return false }
+        let w = Sdl.create_window(c"Ichor", 0x2FFF0000, 0x2FFF0000, 320 * scale, 240 * scale, 0)
+        w != 0
+    }
+    fn present(pixels: [u8]) {
+        let win = Sdl.get_window_from_id(1)
+        if win == 0 { return }
+        let dst = Sdl.get_window_surface(win)
+        if dst == 0 { return }
+        let buf = pixels.to_vec()
+        let src = Sdl.create_rgb_surface_from(mut buf, 320, 200, 32, 1280, 0xFF0000, 0xFF00, 0xFF, 0)
+        if src == 0 { return }
+        let _ = Sdl.upper_blit_scaled(src, 0, dst, 0)
+        Sdl.free_surface(src)
+        let _ = Sdl.update_window_surface(win)
+    }
+    fn poll(mut out: Vec<Event>) {
+        let ev: Vec<u8> = []
+        for i in 0..64u64 { ev.push(0) }
+        while Sdl.poll_event(mut ev) != 0 {
+            let t = rd32(ev, 0)
+            if t == 0x100 { out.push(Event { kind: EV_QUIT, data1: 0, data2: 0, data3: 0 }) }
+            else if t == 0x300 || t == 0x301 {
+                let k = sdl_key(rd32(ev, 20))
+                if k != 0 { out.push(Event { kind: if t == 0x300 { EV_KEYDOWN } else { EV_KEYUP }, data1: k, data2: 0, data3: 0 }) }
+            }
+        }
+    }
+    fn time_ms() -> u64 { Sdl.get_ticks().to_u64() }
+    fn sleep_ms(ms: u32) { Sdl.delay(ms) }
+    fn audio_open(rate: i32) -> bool {
+        let spec: Vec<u8> = []
+        for i in 0..32u64 { spec.push(0) }
+        spec[0] = (rate & 255).to_u8()
+        spec[1] = ((rate >> 8) & 255).to_u8()
+        spec[2] = ((rate >> 16) & 255).to_u8()
+        spec[4] = 0x10
+        spec[5] = 0x80
+        spec[6] = 2
+        spec[8] = 0
+        spec[9] = 4
+        if Sdl.open_audio(mut spec, 0) != 0 { return false }
+        Sdl.pause_audio(0)
+        true
+    }
+    fn audio_queue(data: [u8]) { let _ = Sdl.queue_audio(1, data, data.len().to_u32()) }
+    fn audio_queued() -> u32 { Sdl.get_queued_audio_size(1) }
+    fn close() { Sdl.quit() }
+}

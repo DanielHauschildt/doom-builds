@@ -1,0 +1,508 @@
+namespace ichor
+
+// Side tests, openings, object links, block iterators and traces (chapter 05 §1, §2, §7).
+
+pub const MAPBLOCKSHIFT: i32 = 23
+pub const MAXRADIUS: i32 = 32 * 65536
+
+@overflow(wrap)
+pub fn point_on_line_side(x: i32, y: i32, l: Line) -> i32 {
+    if l.dx == 0 {
+        if x <= l.v1x { return if l.dy > 0 { 1 } else { 0 } }
+        return if l.dy < 0 { 1 } else { 0 }
+    }
+    if l.dy == 0 {
+        if y <= l.v1y { return if l.dx < 0 { 1 } else { 0 } }
+        return if l.dx > 0 { 1 } else { 0 }
+    }
+    let dx = x - l.v1x
+    let dy = y - l.v1y
+    let left = fmul(l.dy >> 16, dx)
+    let right = fmul(dy, l.dx >> 16)
+    if right < left { 0 } else { 1 }
+}
+
+/// Which side of a line a box is on: 0, 1, or -1 for both.
+@overflow(wrap)
+pub fn box_on_line_side(top: i32, bottom: i32, left: i32, right: i32, l: Line) -> i32 {
+    let p1: i32 = 0
+    let p2: i32 = 0
+    if l.slopetype == ST_HORIZONTAL {
+        p1 = if top > l.v1y { 1 } else { 0 }
+        p2 = if bottom > l.v1y { 1 } else { 0 }
+        if l.dx < 0 { p1 = p1 ^ 1; p2 = p2 ^ 1 }
+    } else if l.slopetype == ST_VERTICAL {
+        p1 = if right < l.v1x { 1 } else { 0 }
+        p2 = if left < l.v1x { 1 } else { 0 }
+        if l.dy < 0 { p1 = p1 ^ 1; p2 = p2 ^ 1 }
+    } else if l.slopetype == ST_POSITIVE {
+        p1 = point_on_line_side(left, top, l)
+        p2 = point_on_line_side(right, bottom, l)
+    } else {
+        p1 = point_on_line_side(right, top, l)
+        p2 = point_on_line_side(left, bottom, l)
+    }
+    if p1 == p2 { p1 } else { -1 }
+}
+
+@derive(Copy)
+pub struct Divline { x: i32, y: i32, dx: i32, dy: i32 }
+
+@overflow(wrap)
+pub fn point_on_divline_side(x: i32, y: i32, l: Divline) -> i32 {
+    if l.dx == 0 {
+        if x <= l.x { return if l.dy > 0 { 1 } else { 0 } }
+        return if l.dy < 0 { 1 } else { 0 }
+    }
+    if l.dy == 0 {
+        if y <= l.y { return if l.dx < 0 { 1 } else { 0 } }
+        return if l.dx > 0 { 1 } else { 0 }
+    }
+    let dx = x - l.x
+    let dy = y - l.y
+    if ((l.dy ^ l.dx ^ dx ^ dy) & MININT) != 0 {
+        if ((l.dy ^ dx) & MININT) != 0 { return 1 }
+        return 0
+    }
+    let left = fmul(l.dy >> 8, dx >> 8)
+    let right = fmul(dy >> 8, l.dx >> 8)
+    if right < left { 0 } else { 1 }
+}
+
+/// Side test for the BSP tree (chapter 05 §1.3).
+@overflow(wrap)
+pub fn point_on_node_side(x: i32, y: i32, n: Node) -> i32 {
+    if n.dx == 0 {
+        if x <= n.x { return if n.dy > 0 { 1 } else { 0 } }
+        return if n.dy < 0 { 1 } else { 0 }
+    }
+    if n.dy == 0 {
+        if y <= n.y { return if n.dx < 0 { 1 } else { 0 } }
+        return if n.dx > 0 { 1 } else { 0 }
+    }
+    let dx = x - n.x
+    let dy = y - n.y
+    if ((n.dy ^ n.dx ^ dx ^ dy) & MININT) != 0 {
+        if ((n.dy ^ dx) & MININT) != 0 { return 1 }
+        return 0
+    }
+    let left = fmul(n.dy >> 16, dx)
+    let right = fmul(dy, n.dx >> 16)
+    if right < left { 0 } else { 1 }
+}
+
+pub fn line_divline(l: Line) -> Divline { Divline { x: l.v1x, y: l.v1y, dx: l.dx, dy: l.dy } }
+
+@overflow(wrap)
+pub fn intercept_vector(v2: Divline, v1: Divline) -> i32 {
+    let den = fmul(v1.dy >> 8, v2.dx) - fmul(v1.dx >> 8, v2.dy)
+    if den == 0 { return 0 }
+    let num = fmul((v1.x - v2.x) >> 8, v1.dy) + fmul((v2.y - v1.y) >> 8, v1.dx)
+    fdiv(num, den)
+}
+
+/// Opening of a line (chapter 05 §1.5). Sets the last opening.
+@overflow(wrap)
+pub fn line_opening(mut g: Game, li: i32) {
+    let l = g.lv.lines[u(li)]
+    if l.side1 == -1 {
+        g.openrange = 0
+        return
+    }
+    let f = g.lv.sectors[u(l.frontsector)]
+    let b = g.lv.sectors[u(l.backsector)]
+    g.opentop = if f.ceilingheight < b.ceilingheight { f.ceilingheight } else { b.ceilingheight }
+    if f.floorheight > b.floorheight {
+        g.openbottom = f.floorheight
+        g.lowfloor = b.floorheight
+    } else {
+        g.openbottom = b.floorheight
+        g.lowfloor = f.floorheight
+    }
+    g.openrange = g.opentop - g.openbottom
+}
+
+pub fn point_in_subsector(g: Game, x: i32, y: i32) -> i32 {
+    if g.lv.nodes.len() == 0 { return 0 }
+    let nodenum = (g.lv.nodes.len() - 1).to_i32()
+    while (nodenum & 0x8000) == 0 {
+        let n = g.lv.nodes[u(nodenum)]
+        let side = point_on_node_side(x, y, n)
+        nodenum = if side == 0 { n.child0 } else { n.child1 }
+    }
+    nodenum & 0x7FFF
+}
+
+pub fn sector_at(g: Game, x: i32, y: i32) -> i32 {
+    g.lv.subsectors[u(point_in_subsector(g, x, y))].sector
+}
+
+@overflow(wrap)
+pub fn unset_thing_position(mut g: Game, t: i32) {
+    let m = g.mobjs[u(t)]
+    if (m.flags & MF_NOT_IN_SECTOR_LIST) == 0 {
+        if m.snext != -1 { g.mobjs[u(m.snext)].sprev = m.sprev }
+        if m.sprev != -1 {
+            g.mobjs[u(m.sprev)].snext = m.snext
+        } else {
+            let sec = g.lv.subsectors[u(m.subsector)].sector
+            g.lv.sectors[u(sec)].thinglist = m.snext
+        }
+    }
+    if (m.flags & MF_NOT_IN_BLOCKMAP) == 0 {
+        if m.bnext != -1 { g.mobjs[u(m.bnext)].bprev = m.bprev }
+        if m.bprev != -1 {
+            g.mobjs[u(m.bprev)].bnext = m.bnext
+        } else {
+            let bx = (m.x - g.lv.bmaporgx) >> MAPBLOCKSHIFT
+            let by = (m.y - g.lv.bmaporgy) >> MAPBLOCKSHIFT
+            if bx >= 0 && bx < g.lv.bmapwidth && by >= 0 && by < g.lv.bmapheight {
+                let c = by * g.lv.bmapwidth + bx
+                if c >= 0 && u(c) < g.lv.blocklinks.len() { g.lv.blocklinks[u(c)] = m.bnext }
+            }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn set_thing_position(mut g: Game, t: i32) {
+    let x = g.mobjs[u(t)].x
+    let y = g.mobjs[u(t)].y
+    let ss = point_in_subsector(g, x, y)
+    g.mobjs[u(t)].subsector = ss
+    let flags = g.mobjs[u(t)].flags
+    if (flags & MF_NOT_IN_SECTOR_LIST) == 0 {
+        let sec = g.lv.subsectors[u(ss)].sector
+        let head = g.lv.sectors[u(sec)].thinglist
+        g.mobjs[u(t)].sprev = -1
+        g.mobjs[u(t)].snext = head
+        if head != -1 { g.mobjs[u(head)].sprev = t }
+        g.lv.sectors[u(sec)].thinglist = t
+    }
+    if (flags & MF_NOT_IN_BLOCKMAP) == 0 {
+        let bx = (x - g.lv.bmaporgx) >> MAPBLOCKSHIFT
+        let by = (y - g.lv.bmaporgy) >> MAPBLOCKSHIFT
+        if bx >= 0 && by >= 0 && bx < g.lv.bmapwidth && by < g.lv.bmapheight {
+            let c = by * g.lv.bmapwidth + bx
+            if c >= 0 && u(c) < g.lv.blocklinks.len() {
+                let head = g.lv.blocklinks[u(c)]
+                g.mobjs[u(t)].bprev = -1
+                g.mobjs[u(t)].bnext = head
+                if head != -1 { g.mobjs[u(head)].bprev = t }
+                g.lv.blocklinks[u(c)] = t
+            } else {
+                g.mobjs[u(t)].bnext = -1
+                g.mobjs[u(t)].bprev = -1
+            }
+        } else {
+            g.mobjs[u(t)].bnext = -1
+            g.mobjs[u(t)].bprev = -1
+        }
+    }
+}
+
+// Callback codes for the iterators.
+pub const CB_CHECKLINE: u8 = 1
+pub const CB_CHECKTHING: u8 = 2
+pub const CB_STOMPTHING: u8 = 3
+pub const CB_RADIUSATTACK: u8 = 4
+pub const CB_CHANGESECTOR: u8 = 5
+pub const CB_VILECHECK: u8 = 6
+pub const CB_ADDLINE: u8 = 7
+pub const CB_ADDTHING: u8 = 8
+
+pub const PT_SLIDE: u8 = 1
+pub const PT_AIM: u8 = 2
+pub const PT_SHOOT: u8 = 3
+pub const PT_USE: u8 = 4
+pub const PT_SIGHT12: u8 = 5
+pub const CB_SIGHTLINE12: u8 = 30
+
+@overflow(wrap)
+pub fn block_lines_iterator(mut g: Game, x: i32, y: i32, cb: u8) -> bool {
+    if x < 0 || y < 0 || x >= g.lv.bmapwidth || y >= g.lv.bmapheight { return true }
+    let offset = y * g.lv.bmapwidth + x
+    let start = (g.lv.blockmap[u(4 + offset)] & 0xFFFF)
+    let p = start
+    loop {
+        if u(p) >= g.lv.blockmap.len() { break }
+        let ln = g.lv.blockmap[u(p)]
+        if ln == -1 { break }
+        p += 1
+        if ln < 0 || u(ln) >= g.lv.lines.len() { continue }
+        if g.lv.lines[u(ln)].validcount == g.validcount { continue }
+        g.lv.lines[u(ln)].validcount = g.validcount
+        let ok = match cb {
+            CB_CHECKLINE => pit_check_line(mut g, ln),
+            CB_ADDLINE => pit_add_line_intercept(mut g, ln),
+            CB_SIGHTLINE12 => pit_sight_line12(mut g, ln),
+            _ => true,
+        }
+        if !ok { return false }
+    }
+    true
+}
+
+@overflow(wrap)
+pub fn block_things_iterator(mut g: Game, x: i32, y: i32, cb: u8) -> bool {
+    if x < 0 || y < 0 || x >= g.lv.bmapwidth || y >= g.lv.bmapheight { return true }
+    let c = y * g.lv.bmapwidth + x
+    if u(c) >= g.lv.blocklinks.len() { return true }
+    let t = g.lv.blocklinks[u(c)]
+    while t != -1 {
+        let ok = match cb {
+            CB_CHECKTHING => pit_check_thing(mut g, t),
+            CB_STOMPTHING => pit_stomp_thing(mut g, t),
+            CB_RADIUSATTACK => pit_radius_attack(mut g, t),
+            CB_CHANGESECTOR => pit_change_sector(mut g, t),
+            CB_VILECHECK => pit_vile_check(mut g, t),
+            CB_ADDTHING => pit_add_thing_intercept(mut g, t),
+            _ => true,
+        }
+        if !ok { return false }
+        t = g.mobjs[u(t)].bnext
+    }
+    true
+}
+
+// ---- traces -------------------------------------------------------------
+
+@overflow(wrap)
+pub fn add_intercept(mut g: Game, frac: i32, isline: bool, idx: i32) {
+    g.intercepts.push(Intercept { frac, isline, idx })
+    let n = g.intercepts.len()
+    let kind: i32 = if isline { 1 } else { 0 }
+    if n > 130 {
+        // overflow effects (chapter 05 §14.2)
+        if n == 131 { g.openbottom = kind }
+        else if n == 143 { g.bulletslope = kind }
+        else if n == 145 {
+            let lo = (frac << 16) >> 16
+            let hi = frac >> 16
+            g.playerstarts[0].angle = lo
+            g.playerstarts[0].kind = hi
+            g.playerstarts[0].options = kind
+            g.playerstarts[1].x = 0
+        } else if n == 146 {
+            let lo = (frac << 16) >> 16
+            let hi = frac >> 16
+            g.playerstarts[1].kind = lo
+            g.playerstarts[1].options = hi
+            g.playerstarts[2].x = kind
+            g.playerstarts[2].y = 0
+        } else if n == 147 {
+            let lo = (frac << 16) >> 16
+            let hi = frac >> 16
+            g.playerstarts[2].options = lo
+            g.playerstarts[3].x = hi
+            g.playerstarts[3].y = kind
+            g.playerstarts[3].angle = 0
+        } else if n == 148 { g.lv.bmapwidth = kind }
+        else if n == 149 { g.lv.bmaporgx = frac; g.lv.bmaporgy = kind }
+        else if n == 150 { g.lv.bmapheight = frac }
+    }
+}
+
+@overflow(wrap)
+pub fn pit_add_line_intercept(mut g: Game, ln: i32) -> bool {
+    let l = g.lv.lines[u(ln)]
+    let tr = g.trace
+    let s1: i32 = 0
+    let s2: i32 = 0
+    if tr.dx > FRACUNIT * 16 || tr.dy > FRACUNIT * 16 || tr.dx < -FRACUNIT * 16 || tr.dy < -FRACUNIT * 16 {
+        s1 = point_on_divline_side(l.v1x, l.v1y, tr)
+        s2 = point_on_divline_side(l.v2x, l.v2y, tr)
+    } else {
+        s1 = point_on_line_side(tr.x, tr.y, l)
+        s2 = point_on_line_side(tr.x + tr.dx, tr.y + tr.dy, l)
+    }
+    if s1 == s2 { return true }
+    let dl = line_divline(l)
+    let frac = intercept_vector(tr, dl)
+    if frac < 0 { return true }
+    if !g.earlyout || frac >= FRACUNIT || l.side1 != -1 {
+        add_intercept(mut g, frac, true, ln)
+        return true
+    }
+    // early out is never used (no rule asks for it)
+    add_intercept(mut g, frac, true, ln)
+    true
+}
+
+@overflow(wrap)
+pub fn pit_add_thing_intercept(mut g: Game, t: i32) -> bool {
+    let m = g.mobjs[u(t)]
+    let tr = g.trace
+    let tracepositive = (tr.dx ^ tr.dy) > 0
+    let x1: i32 = 0
+    let y1: i32 = 0
+    let x2: i32 = 0
+    let y2: i32 = 0
+    if tracepositive {
+        x1 = m.x - m.radius
+        y1 = m.y + m.radius
+        x2 = m.x + m.radius
+        y2 = m.y - m.radius
+    } else {
+        x1 = m.x - m.radius
+        y1 = m.y - m.radius
+        x2 = m.x + m.radius
+        y2 = m.y + m.radius
+    }
+    let s1 = point_on_divline_side(x1, y1, tr)
+    let s2 = point_on_divline_side(x2, y2, tr)
+    if s1 == s2 { return true }
+    let dl = Divline { x: x1, y: y1, dx: x2 - x1, dy: y2 - y1 }
+    let frac = intercept_vector(tr, dl)
+    if frac < 0 { return true }
+    add_intercept(mut g, frac, false, t)
+    true
+}
+
+/// Hands the crossings to the rule that made the trace, nearest first.
+@overflow(wrap)
+pub fn traverse_intercepts(mut g: Game, cb: u8, maxfrac: i32) -> bool {
+    let count = g.intercepts.len()
+    let used: Vec<bool> = []
+    for _ in 0..count { used.push(false) }
+    let remaining = count
+    while remaining > 0 {
+        remaining -= 1
+        let dist = MAXINT
+        let best: u64 = count
+        for i in 0..count {
+            if !used[i] && g.intercepts[i].frac < dist {
+                dist = g.intercepts[i].frac
+                best = i
+            }
+        }
+        if dist > maxfrac { return true }
+        if best == count { return true }
+        used[best] = true
+        let ic = g.intercepts[best]
+        let ok = match cb {
+            PT_SLIDE => ptr_slide_traverse(mut g, ic),
+            PT_AIM => ptr_aim_traverse(mut g, ic),
+            PT_SHOOT => ptr_shoot_traverse(mut g, ic),
+            PT_USE => ptr_use_traverse(mut g, ic),
+            PT_SIGHT12 => ptr_sight12(mut g, ic),
+            _ => true,
+        }
+        if !ok { return false }
+    }
+    true
+}
+
+pub const PT_ADDLINES: i32 = 1
+pub const PT_ADDTHINGS: i32 = 2
+
+@overflow(wrap)
+pub fn path_traverse(mut g: Game, x1i: i32, y1i: i32, x2: i32, y2: i32, flags: i32, cb: u8) -> bool {
+    let x1 = x1i
+    let y1 = y1i
+    g.earlyout = false
+    g.validcount += 1
+    g.intercepts.clear()
+    if ((x1 - g.lv.bmaporgx) & (128 * FRACUNIT - 1)) == 0 { x1 += FRACUNIT }
+    if ((y1 - g.lv.bmaporgy) & (128 * FRACUNIT - 1)) == 0 { y1 += FRACUNIT }
+    g.trace = Divline { x: x1, y: y1, dx: x2 - x1, dy: y2 - y1 }
+    let ax1 = x1 - g.lv.bmaporgx
+    let ay1 = y1 - g.lv.bmaporgy
+    let ax2 = x2 - g.lv.bmaporgx
+    let ay2 = y2 - g.lv.bmaporgy
+    let xt1 = ax1 >> MAPBLOCKSHIFT
+    let yt1 = ay1 >> MAPBLOCKSHIFT
+    let xt2 = ax2 >> MAPBLOCKSHIFT
+    let yt2 = ay2 >> MAPBLOCKSHIFT
+    let mapxstep: i32 = 0
+    let mapystep: i32 = 0
+    let partial: i32 = 0
+    let ystep: i32 = 0
+    let xstep: i32 = 0
+    if xt2 > xt1 {
+        mapxstep = 1
+        partial = FRACUNIT - ((ax1 >> 7) & (FRACUNIT - 1))
+        ystep = fdiv(ay2 - ay1, iabs(ax2 - ax1))
+    } else if xt2 < xt1 {
+        mapxstep = -1
+        partial = (ax1 >> 7) & (FRACUNIT - 1)
+        ystep = fdiv(ay2 - ay1, iabs(ax2 - ax1))
+    } else {
+        mapxstep = 0
+        partial = FRACUNIT
+        ystep = 256 * FRACUNIT
+    }
+    let yintercept = (ay1 >> 7) + fmul(partial, ystep)
+    if yt2 > yt1 {
+        mapystep = 1
+        partial = FRACUNIT - ((ay1 >> 7) & (FRACUNIT - 1))
+        xstep = fdiv(ax2 - ax1, iabs(ay2 - ay1))
+    } else if yt2 < yt1 {
+        mapystep = -1
+        partial = (ay1 >> 7) & (FRACUNIT - 1)
+        xstep = fdiv(ax2 - ax1, iabs(ay2 - ay1))
+    } else {
+        mapystep = 0
+        partial = FRACUNIT
+        xstep = 256 * FRACUNIT
+    }
+    let xintercept = (ax1 >> 7) + fmul(partial, xstep)
+    let mapx = xt1
+    let mapy = yt1
+    for _ in 0..64 {
+        if (flags & PT_ADDLINES) != 0 {
+            if !block_lines_iterator(mut g, mapx, mapy, if cb == PT_SIGHT12 { CB_SIGHTLINE12 } else { CB_ADDLINE }) { return false }
+        }
+        if (flags & PT_ADDTHINGS) != 0 {
+            if !block_things_iterator(mut g, mapx, mapy, CB_ADDTHING) { return false }
+        }
+        if mapx == xt2 && mapy == yt2 { break }
+        if (yintercept >> FRACBITS) == mapy {
+            yintercept += ystep
+            mapx += mapxstep
+        } else if (xintercept >> FRACBITS) == mapx {
+            xintercept += xstep
+            mapy += mapystep
+        }
+    }
+    traverse_intercepts(mut g, cb, FRACUNIT)
+}
+
+// ---- sight of version 1.2 (chapter 16 §16.5.9) ----
+
+/// Collecting: crossed only if each line separates the other's ends; a one-sided line blocks at once.
+@overflow(wrap)
+pub fn pit_sight_line12(mut g: Game, ln: i32) -> bool {
+    let l = g.lv.lines[u(ln)]
+    let tr = g.trace
+    let s1 = point_on_divline_side(l.v1x, l.v1y, tr)
+    let s2 = point_on_divline_side(l.v2x, l.v2y, tr)
+    if s1 == s2 { return true }
+    let dl = line_divline(l)
+    let e1 = point_on_divline_side(tr.x, tr.y, dl)
+    let e2 = point_on_divline_side(tr.x + tr.dx, tr.y + tr.dy, dl)
+    if e1 == e2 { return true }
+    if l.side1 == -1 { return false }
+    add_intercept(mut g, intercept_vector(tr, dl), true, ln)
+    true
+}
+
+/// Checking one crossing; each opening becomes the last opening.
+@overflow(wrap)
+pub fn ptr_sight12(mut g: Game, ic: Intercept) -> bool {
+    let ln = ic.idx
+    line_opening(mut g, ln)
+    if g.openrange <= 0 { return false }
+    let l = g.lv.lines[u(ln)]
+    let f = g.lv.sectors[u(l.frontsector)]
+    let b = g.lv.sectors[u(l.backsector)]
+    if f.floorheight != b.floorheight {
+        let slope = fdiv(g.openbottom - g.sightzstart, ic.frac)
+        if slope > g.sbottomslope { g.sbottomslope = slope }
+    }
+    if f.ceilingheight != b.ceilingheight {
+        let slope = fdiv(g.opentop - g.sightzstart, ic.frac)
+        if slope < g.stopslope { g.stopslope = slope }
+    }
+    g.stopslope > g.sbottomslope
+}

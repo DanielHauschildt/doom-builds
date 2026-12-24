@@ -1,0 +1,79 @@
+namespace ichor
+
+// Object types and weapons; the game keeps a changeable copy (patches, fast monsters).
+
+@derive(Copy)
+pub struct MobjInfo {
+    doomednum: i32
+    spawnstate: i32
+    spawnhealth: i32
+    seestate: i32
+    seesound: i32
+    reactiontime: i32
+    attacksound: i32
+    painstate: i32
+    painchance: i32
+    painsound: i32
+    meleestate: i32
+    missilestate: i32
+    deathstate: i32
+    xdeathstate: i32
+    deathsound: i32
+    speed: i32
+    radius: i32
+    height: i32
+    mass: i32
+    damage: i32
+    activesound: i32
+    flags: i32
+    raisestate: i32
+}
+
+@derive(Copy)
+pub struct WeaponInfo {
+    ammo: i32
+    upstate: i32
+    downstate: i32
+    readystate: i32
+    atkstate: i32
+    flashstate: i32
+}
+
+@derive(Copy)
+pub struct State {
+    sprite: i32
+    frame: i32
+    tics: i32
+    action: u8
+    nextstate: i32
+    misc1: i32
+    misc2: i32
+}
+
+pub fn initial_states() -> Vec<State> {
+    let v: Vec<State> = Vec.with_capacity(NUM_STATES)
+    for i in 0..NUM_STATES {
+        v.push(State { sprite: ST_SPRITE[i], frame: ST_FRAME[i], tics: ST_DURATION[i], action: ST_ACTION[i], nextstate: ST_NEXT[i], misc1: ST_MISC1[i], misc2: ST_MISC2[i] })
+    }
+    v
+}
+
+pub fn initial_mobjinfo() -> Vec<MobjInfo> {
+    let v: Vec<MobjInfo> = []
+    for i in 0..137u64 { v.push(MOBJINFO_INIT[i]) }
+    v
+}
+
+pub fn initial_weaponinfo() -> Vec<WeaponInfo> {
+    let v: Vec<WeaponInfo> = []
+    for i in 0..9u64 { v.push(WEAPONINFO_INIT[i]) }
+    v
+}
+
+test "tables" {
+    let s = initial_states()
+    assert s.len() == 967
+    assert s[47].tics == 5
+    let m = initial_mobjinfo()
+    assert m[1].doomednum == 3004
+}

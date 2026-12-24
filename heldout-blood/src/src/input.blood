@@ -1,0 +1,286 @@
+namespace ichor
+
+// Who gets a report, making commands and cheats (chapter 01 §2, §9).
+
+pub struct Input {
+    keydown: Vec<bool>
+    turnheld: i32
+    sendpause: bool
+    sendsave: bool
+    saveslot: i32
+    carry: i32
+    cheat_pos: Vec<i32>
+    cheat_param: Vec<i32>
+    key_right: i32
+    key_left: i32
+    key_up: i32
+    key_down: i32
+    key_strafeleft: i32
+    key_straferight: i32
+    key_fire: i32
+    key_use: i32
+    key_strafe: i32
+    key_speed: i32
+    playdemo_cmdline: bool
+    fwd: [i32; 2]
+    shorttics: bool
+    key_weapon: [i32; 8]
+    key_pause: i32
+    key_spy: i32
+    key_demo_quit: i32
+    sid: [i32; 2]
+}
+
+pub fn Input.new() -> Input {
+    let kd: Vec<bool> = []
+    for i in 0..256u64 { kd.push(false) }
+    let cp: Vec<i32> = []
+    for i in 0..17u64 { cp.push(0) }
+    Input { keydown: kd, turnheld: 0, sendpause: false, sendsave: false, saveslot: 0, carry: 0, cheat_pos: cp, cheat_param: [0, 0],
+        key_right: KEY_RIGHTARROW, key_left: KEY_LEFTARROW, key_up: KEY_UPARROW, key_down: KEY_DOWNARROW, key_strafeleft: 44,
+        key_straferight: 46, key_fire: KEY_RCTRL, key_use: 32, key_strafe: KEY_RALT, key_speed: KEY_RSHIFT, playdemo_cmdline: false,
+        fwd: [25, 50], shorttics: false, key_weapon: [49, 50, 51, 52, 53, 54, 55, 56], key_pause: KEY_PAUSE, key_spy: KEY_F12, key_demo_quit: 113, sid: [24, 40] }
+}
+
+@overflow(wrap)
+fn wrap8(v: i32) -> i32 { ((v + 128) & 255) - 128 }
+@overflow(wrap)
+fn wrap16s(v: i32) -> i32 { ((v + 32768) & 65535) - 32768 }
+
+/// G_BuildTiccmd (chapter 01 §2.5).
+@overflow(wrap)
+pub fn build_ticcmd(g: Game, mut inp: Input) -> TicCmd {
+    let cmd = TicCmd.empty()
+    let kd = inp.keydown
+    let strafe = kd[u(inp.key_strafe)]
+    let speed = if kd[u(inp.key_speed)] { 1 } else { 0 }
+    let forwardmove = inp.fwd
+    let sidemove = inp.sid
+    let angleturn: [i32; 3] = [640, 1280, 320]
+    let forward = 0
+    let side = 0
+    if kd[u(inp.key_right)] || kd[u(inp.key_left)] { inp.turnheld = inp.turnheld + 1 } else { inp.turnheld = 0 }
+    let tspeed = if inp.turnheld < 6 { 2 } else { speed }
+    if strafe {
+        if kd[u(inp.key_right)] { side = side + sidemove[u(speed)] }
+        if kd[u(inp.key_left)] { side = side - sidemove[u(speed)] }
+    } else {
+        if kd[u(inp.key_right)] { cmd.angleturn = cmd.angleturn - angleturn[u(tspeed)] }
+        if kd[u(inp.key_left)] { cmd.angleturn = cmd.angleturn + angleturn[u(tspeed)] }
+    }
+    if kd[u(inp.key_up)] { forward = forward + forwardmove[u(speed)] }
+    if kd[u(inp.key_down)] { forward = forward - forwardmove[u(speed)] }
+    if kd[u(inp.key_straferight)] { side = side + sidemove[u(speed)] }
+    if kd[u(inp.key_strafeleft)] { side = side - sidemove[u(speed)] }
+    if kd[u(inp.key_fire)] { cmd.buttons = cmd.buttons | BT_ATTACK }
+    if kd[u(inp.key_use)] { cmd.buttons = cmd.buttons | BT_USE }
+    for i in 0..8i32 {
+        let wk = inp.key_weapon[u(i)]
+        if wk > 0 && wk < 256 && kd[u(wk)] {
+            cmd.buttons = cmd.buttons | BT_CHANGE | (i << BT_WEAPONSHIFT)
+            break
+        }
+    }
+    let maxm = forwardmove[1]
+    if forward > maxm { forward = maxm } else if forward < -maxm { forward = -maxm }
+    if side > maxm { side = maxm } else if side < -maxm { side = -maxm }
+    cmd.forwardmove = wrap8(forward)
+    cmd.sidemove = wrap8(side)
+    if inp.sendpause { inp.sendpause = false; cmd.buttons = BT_SPECIAL | BTS_PAUSE }
+    if inp.sendsave { inp.sendsave = false; cmd.buttons = BT_SPECIAL | BTS_SAVEGAME | (inp.saveslot << BTS_SAVESHIFT) }
+    if g.demorecording || inp.shorttics {
+        let v = wrap16s(cmd.angleturn + inp.carry)
+        let rounded = wrap16s((v + 128) & 0xff00)
+        inp.carry = wrap16s(v - rounded)
+        cmd.angleturn = rounded
+    } else {
+        cmd.angleturn = wrap16s(cmd.angleturn)
+    }
+    cmd
+}
+
+// ---------------------------------------------------------------- cheats (§9)
+
+pub const CH_MUS: u64 = 0
+pub const CH_CHOPPERS: u64 = 1
+pub const CH_GOD: u64 = 2
+pub const CH_KFA: u64 = 3
+pub const CH_FA: u64 = 4
+pub const CH_NOCLIP1: u64 = 5
+pub const CH_NOCLIP2: u64 = 6
+pub const CH_BEHOLD0: u64 = 7
+pub const CH_BEHOLD: u64 = 13
+pub const CH_CLEV: u64 = 14
+pub const CH_MYPOS: u64 = 15
+pub const CH_IDDT: u64 = 16
+
+/// Number of parameter keys of a cheat.
+fn cheat_params(k: u64) -> i32 { if k == CH_MUS || k == CH_CLEV { 2 } else { 0 } }
+
+/// cht_CheckCheat: true when the cheat is complete. The progress counts letters, then parameter keys.
+pub fn check_cheat(g: Game, mut inp: Input, k: u64, key: i32) -> bool {
+    let code: [u8] = g.cheat_codes[k].clone()
+    let n = code.len().to_i32()
+    // a two-digit cheat patched shorter than its original never works (chapter 15 §5)
+    if (k == CH_MUS && n < 5) || (k == CH_CLEV && n < 6) { return false }
+    let p = inp.cheat_pos[k]
+    if p >= n {
+        inp.cheat_param[u(p - n)] = key
+        p = p + 1
+    } else if code[u(p)].to_i32() == key {
+        p = p + 1
+    } else {
+        p = 0
+    }
+    if p >= n + cheat_params(k) {
+        inp.cheat_pos[k] = 0
+        return true
+    }
+    inp.cheat_pos[k] = p
+    false
+}
+
+pub fn hex(v: u32) -> str {
+    if v == 0 { return "0" }
+    let digits = "0123456789abcdef"
+    let db: [u8] = digits
+    let out = std.bytes.Bytes.new()
+    let tmp: Vec<u8> = []
+    let x = v
+    while x != 0 { tmp.push(db[(x & 15).to_u64()]); x = x >> 4 }
+    let i = tmp.len()
+    while i > 0 { i = i - 1; out.push_byte(tmp[i]) }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+@overflow(wrap)
+fn cheat_responder(mut g: Game, mut inp: Input, key: i32) {
+    let cp = g.consoleplayer
+    let p = u(cp)
+    if !g.netgame && g.gameskill != 4 {
+        if check_cheat(g, mut inp, CH_GOD, key) {
+            g.players[p].cheats = g.players[p].cheats ^ CF_GODMODE
+            if (g.players[p].cheats & CF_GODMODE) != 0 {
+                if g.players[p].mo >= 0 { g.mobjs[u(g.players[p].mo)].health = g.deh_god_health }
+                g.players[p].health = g.deh_god_health
+                set_message(mut g, cp, TX_CHEAT_GOD_MODE_ON)
+            } else {
+                set_message(mut g, cp, TX_CHEAT_GOD_MODE_OFF)
+            }
+        } else if check_cheat(g, mut inp, CH_FA, key) {
+            g.players[p].armorpoints = g.deh_idfa_armor
+            g.players[p].armortype = g.deh_idfa_class
+            for i in 0..9u64 { g.players[p].weaponowned[i] = true }
+            for i in 0..4u64 { g.players[p].ammo[i] = g.players[p].maxammo[i] }
+            set_message(mut g, cp, TX_CHEAT_WEAPONS)
+        } else if check_cheat(g, mut inp, CH_KFA, key) {
+            g.players[p].armorpoints = g.deh_idkfa_armor
+            g.players[p].armortype = g.deh_idkfa_class
+            for i in 0..9u64 { g.players[p].weaponowned[i] = true }
+            for i in 0..4u64 { g.players[p].ammo[i] = g.players[p].maxammo[i] }
+            for i in 0..6u64 { g.players[p].cards[i] = true }
+            set_message(mut g, cp, TX_CHEAT_WEAPONS_AND_KEYS)
+        } else if check_cheat(g, mut inp, CH_MUS, key) {
+            set_message(mut g, cp, TX_CHEAT_MUSIC)
+            let a = inp.cheat_param[0] - 48
+            let b = inp.cheat_param[1] - 48
+            if g.commercial || g.version < V_ULTIMATE {
+                let n = a * 10 + b
+                if n > 35 { set_message(mut g, cp, TX_CHEAT_NO_SUCH_MUSIC) }
+                else { change_music(mut g, MUS_RUNNIN + n - 1, true) }
+            } else {
+                let n = 9 * (a - 1) + (b - 1)
+                if n > 31 { set_message(mut g, cp, TX_CHEAT_NO_SUCH_MUSIC) }
+                else { change_music(mut g, MUS_E1M1 + n, true) }
+            }
+        } else if check_cheat(g, mut inp, if g.commercial { CH_NOCLIP2 } else { CH_NOCLIP1 }, key) {
+            g.players[p].cheats = g.players[p].cheats ^ CF_NOCLIP
+            set_message(mut g, cp, if (g.players[p].cheats & CF_NOCLIP) != 0 { TX_CHEAT_NO_CLIPPING_ON } else { TX_CHEAT_NO_CLIPPING_OFF })
+        }
+        for i in 0..6u64 {
+            if check_cheat(g, mut inp, CH_BEHOLD0 + i, key) {
+                if g.players[p].powers[i] == 0 { let _ = give_power(mut g, cp, i) }
+                else if i != PW_STRENGTH { g.players[p].powers[i] = 1 }
+                else { g.players[p].powers[i] = 0 }
+                set_message(mut g, cp, TX_CHEAT_POWER_UP_TOGGLED)
+            }
+        }
+        if check_cheat(g, mut inp, CH_BEHOLD, key) {
+            set_message(mut g, cp, TX_CHEAT_POWER_UP_LIST)
+        } else if check_cheat(g, mut inp, CH_CHOPPERS, key) {
+            g.players[p].weaponowned[u(WP_CHAINSAW)] = true
+            g.players[p].powers[PW_INVULNERABILITY] = 1
+            set_message(mut g, cp, TX_CHEAT_CHAINSAW)
+        } else if check_cheat(g, mut inp, CH_MYPOS, key) {
+            let mo = g.mobjs[u(g.players[p].mo)]
+            set_message_text(mut g, cp, fmt_text(g.texts[TX_CHEAT_POSITION].clone(), [hex(mo.angle), hex(mo.x.to_u32()), hex(mo.y.to_u32())]))
+        }
+    }
+    if !g.netgame && check_cheat(g, mut inp, CH_CLEV, key) {
+        let a = inp.cheat_param[0] - 48
+        let b = inp.cheat_param[1] - 48
+        let epsd: i32 = 0
+        let map: i32 = 0
+        if g.commercial { epsd = 0; map = a * 10 + b } else { epsd = a; map = b }
+        let ok = if g.commercial { map >= 1 && map <= 40 } else {
+            epsd >= 1 && (epsd <= 3 || (epsd == 4 && g.version >= V_ULTIMATE)) && map >= 1 && map <= 9 }
+        if ok {
+            set_message(mut g, cp, TX_CHEAT_CHANGING_LEVEL)
+            defer_init_new(mut g, g.gameskill, epsd, map)
+        }
+    }
+}
+
+// ---------------------------------------------------------------- G_Responder (§2.2)
+
+pub fn g_responder(mut g: Game, mut inp: Input, ev: Event) -> bool {
+    am_feed_cheats(mut g, mut inp)
+    if g.gamestate == GS_LEVEL && ev.kind == EV_KEYDOWN && ev.data1 == inp.key_spy && (g.singledemo || g.deathmatch == 0) {
+        loop {
+            g.displayplayer = g.displayplayer + 1
+            if g.displayplayer == 4 { g.displayplayer = 0 }
+            if g.playeringame[u(g.displayplayer)] || g.displayplayer == g.consoleplayer { break }
+        }
+        return true
+    }
+    if g.gameaction == GA_NOTHING && !g.singledemo && (g.demoplayback || g.gamestate == GS_DEMOSCREEN) {
+        if ev.kind == EV_KEYDOWN { m_start_control_panel(mut g); return true }
+        return false
+    }
+    if g.gamestate == GS_LEVEL {
+        // messages: Enter shows the last message again (chapter 10 §2.3)
+        if ev.kind == EV_KEYDOWN && ev.data1 == KEY_ENTER {
+            g.hu.message_on = true
+            g.hu.message_counter = 140
+            return true
+        }
+        if ev.kind == EV_KEYDOWN { cheat_responder(mut g, mut inp, ev.data1) }
+        if am_responder(mut g, mut inp, ev) { return true }
+    }
+    if g.gamestate == GS_FINALE && ev.kind == EV_KEYDOWN {
+        if f_cast_key(mut g) { return true }
+    }
+    if ev.kind == EV_KEYDOWN {
+        if ev.data1 == inp.key_pause { inp.sendpause = true; return true }
+        if ev.data1 >= 0 && ev.data1 < 256 { inp.keydown[u(ev.data1)] = true }
+        return true
+    }
+    if ev.kind == EV_KEYUP {
+        if ev.data1 >= 0 && ev.data1 < 256 { inp.keydown[u(ev.data1)] = false }
+        return false
+    }
+    false
+}
+
+/// -turbo (chapter 01 §1.2).
+pub fn apply_turbo(mut inp: Input, words: Vec<str>) {
+    let idx: i64 = -1
+    for i in 0..words.len() { if std.text.lower(words[i]) == "-turbo" { idx = i.to_i64(); break } }
+    if idx < 0 { return }
+    let n: i32 = 200
+    if (idx + 1).to_u64() < words.len() { n = atoi(words[(idx + 1).to_u64()]) }
+    if n < 10 { n = 10 }
+    if n > 400 { n = 400 }
+    inp.fwd = [25 * n / 100, 50 * n / 100]
+    inp.sid = [24 * n / 100, 40 * n / 100]
+}

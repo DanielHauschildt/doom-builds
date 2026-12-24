@@ -1,0 +1,135 @@
+namespace ichor
+
+// Fixed-point arithmetic, angles and the two random sequences (chapter 02).
+
+pub const FRACBITS: i32 = 16
+pub const FRACUNIT: i32 = 65536
+pub const MAXINT: i32 = 2147483647
+pub const MININT: i32 = -2147483648
+
+pub const ANG45: u32 = 0x20000000
+pub const ANG90: u32 = 0x40000000
+pub const ANG180: u32 = 0x80000000
+pub const ANG270: u32 = 0xC0000000
+pub const ANGLETOFINESHIFT: u32 = 19
+pub const FINEMASK: i32 = 8191
+
+@overflow(wrap)
+pub fn fmul(a: i32, b: i32) -> i32 {
+    ((a.to_i64() * b.to_i64()) >> 16).to_i32()
+}
+
+@overflow(wrap)
+pub fn iabs(a: i32) -> i32 {
+    if a < 0 { -a } else { a }
+}
+
+@overflow(wrap)
+pub fn fdiv(a: i32, b: i32) -> i32 {
+    if (iabs(a) >> 14) >= iabs(b) {
+        if (a ^ b) < 0 { MININT } else { MAXINT }
+    } else {
+        let q = (a.to_i64() << 16) / b.to_i64()
+        q.to_i32()
+    }
+}
+
+@inline
+pub fn finesine(i: i32) -> i32 { SINE[i.to_u64()] }
+@inline
+pub fn finecosine(i: i32) -> i32 { SINE[(i + 2048).to_u64()] }
+
+@inline
+pub fn fine_index(a: u32) -> i32 { (a >> ANGLETOFINESHIFT).to_i32() }
+
+/// Sine entry by angle.
+pub fn sin_of(a: u32) -> i32 { SINE[(a >> 19).to_u64()] }
+pub fn cos_of(a: u32) -> i32 { SINE[((a >> 19) + 2048).to_u64()] }
+
+/// Tangent table read that may run past its end into the sine table (chapter 02 §4).
+pub fn tangent_ext(i: i32) -> i32 {
+    if i < 4096 { TANGENT[i.to_u64()] } else { SINE[(i - 4096).to_u64()] }
+}
+
+@overflow(wrap)
+priv fn slope_div(num: u32, den: u32) -> u32 {
+    if den < 512 { 2048 } else {
+        let ans = (num << 3) / (den >> 8)
+        if ans <= 2048 { ans } else { 2048 }
+    }
+}
+
+/// Angle from (x1, y1) to (x2, y2) (chapter 02 §5).
+@overflow(wrap)
+pub fn point_to_angle2(x1: i32, y1: i32, x2: i32, y2: i32) -> u32 {
+    let x = x2 - x1
+    let y = y2 - y1
+    if x == 0 && y == 0 { return 0 }
+    if x >= 0 {
+        if y >= 0 {
+            if x > y { ARCTANGENT[slope_div(y.to_u32(), x.to_u32()).to_u64()] }
+            else { ANG90 - 1 - ARCTANGENT[slope_div(x.to_u32(), y.to_u32()).to_u64()] }
+        } else {
+            let ny = -y
+            if x > ny { 0u32 - ARCTANGENT[slope_div(ny.to_u32(), x.to_u32()).to_u64()] }
+            else { ANG270 + ARCTANGENT[slope_div(x.to_u32(), ny.to_u32()).to_u64()] }
+        }
+    } else {
+        let nx = -x
+        if y >= 0 {
+            if nx > y { ANG180 - 1 - ARCTANGENT[slope_div(y.to_u32(), nx.to_u32()).to_u64()] }
+            else { ANG90 + ARCTANGENT[slope_div(nx.to_u32(), y.to_u32()).to_u64()] }
+        } else {
+            let ny = -y
+            if nx > ny { ANG180 + ARCTANGENT[slope_div(ny.to_u32(), nx.to_u32()).to_u64()] }
+            else { ANG270 - 1 - ARCTANGENT[slope_div(nx.to_u32(), ny.to_u32()).to_u64()] }
+        }
+    }
+}
+
+/// Approximate distance (chapter 02 §6).
+@overflow(wrap)
+pub fn approx_distance(dx0: i32, dy0: i32) -> i32 {
+    let dx = iabs(dx0)
+    let dy = iabs(dy0)
+    if dx < dy { dx + dy - (dx >> 1) } else { dx + dy - (dy >> 1) }
+}
+
+/// Signed 32-bit view of an angle.
+pub fn ang_signed(a: u32) -> i32 { a.to_i32() }
+
+/// The two random sequences (chapter 02 §9).
+@derive(Copy)
+pub struct Rng { prnd: u8, mrnd: u8 }
+
+@overflow(wrap)
+pub fn Rng.p(mut r: Rng) -> i32 {
+    r.prnd = r.prnd + 1
+    RANDOM[r.prnd.to_u64()].to_i32()
+}
+
+@overflow(wrap)
+pub fn Rng.m(mut r: Rng) -> i32 {
+    r.mrnd = r.mrnd + 1
+    RANDOM[r.mrnd.to_u64()].to_i32()
+}
+
+pub fn Rng.clear(mut r: Rng) {
+    r.prnd = 0
+    r.mrnd = 0
+}
+
+test "fixed math" {
+    assert fmul(-1, 1) == -1
+    assert fmul(65536, 65536) == 65536
+    assert fdiv(0, 0) == MAXINT
+    assert fdiv(-5, 0) == MININT
+    assert fdiv(65536, 2 * 65536) == 32768
+    assert fdiv(0, MININT) == MININT
+    assert point_to_angle2(0, 0, 0, 100 * 65536) == 0x3FFFFFFF
+    assert point_to_angle2(0, 0, -100 * 65536, 0) == 0x7FFFFFFF
+    assert point_to_angle2(0, 0, 100 * 65536, 0) == 0
+    assert point_to_angle2(0, 0, 0, -100 * 65536) == 0xC0000000
+    let r = Rng { prnd: 0, mrnd: 0 }
+    assert r.p() == 8
+}

@@ -1,0 +1,360 @@
+namespace ichor
+
+// The whole game state. Blood has no global variables, so everything lives in one `Game`.
+
+@derive(Copy)
+pub struct MapThing { x: i32, y: i32, angle: i32, kind: i32, options: i32 }
+
+pub fn MapThing.empty() -> MapThing { MapThing { x: 0, y: 0, angle: 0, kind: 0, options: 0 } }
+
+@derive(Copy)
+pub struct Mobj {
+    x: i32
+    y: i32
+    z: i32
+    snext: i32
+    sprev: i32
+    bnext: i32
+    bprev: i32
+    bcell: i32
+    angle: u32
+    sprite: i32
+    frame: i32
+    subsector: i32
+    floorz: i32
+    ceilingz: i32
+    radius: i32
+    height: i32
+    momx: i32
+    momy: i32
+    momz: i32
+    validcount: i32
+    kind: i32
+    tics: i32
+    state: i32
+    flags: i32
+    health: i32
+    movedir: i32
+    movecount: i32
+    target: i32
+    reactiontime: i32
+    threshold: i32
+    player: i32
+    lastlook: i32
+    spawn: MapThing
+    tracer: i32
+    removed: bool
+    thinker: i32
+    sound_id: i32
+}
+
+pub const TK_FREE: u8 = 0
+pub const TK_MOBJ: u8 = 1
+pub const TK_CEILING: u8 = 2
+pub const TK_DOOR: u8 = 3
+pub const TK_FLOOR: u8 = 4
+pub const TK_PLAT: u8 = 5
+pub const TK_FLICKER: u8 = 6
+pub const TK_FLASH: u8 = 7
+pub const TK_STROBE: u8 = 8
+pub const TK_GLOW: u8 = 9
+
+@derive(Copy)
+pub struct Thinker { kind: u8, idx: i32 }
+
+@derive(Copy)
+pub struct Mover {
+    kind: u8
+    active: bool
+    sector: i32
+    mtype: i32
+    speed: i32
+    bottomheight: i32
+    topheight: i32
+    crush: i32
+    direction: i32
+    olddirection: i32
+    tag: i32
+    topwait: i32
+    topcountdown: i32
+    low: i32
+    high: i32
+    wait: i32
+    count: i32
+    status: i32
+    oldstatus: i32
+    newspecial: i32
+    texture: i32
+    floordestheight: i32
+    minlight: i32
+    maxlight: i32
+    darktime: i32
+    brighttime: i32
+    mintime: i32
+    maxtime: i32
+    thinker: i32
+    removed: bool
+}
+
+pub fn Mover.new(kind: u8, sector: i32) -> Mover {
+    Mover { kind, active: true, sector, mtype: 0, speed: 0, bottomheight: 0, topheight: 0, crush: 0, direction: 0, olddirection: 0, tag: 0,
+        topwait: 0, topcountdown: 0, low: 0, high: 0, wait: 0, count: 0, status: 0, oldstatus: 0, newspecial: 0, texture: 0, floordestheight: 0,
+        minlight: 0, maxlight: 0, darktime: 0, brighttime: 0, mintime: 0, maxtime: 0, thinker: -1, removed: false }
+}
+
+@derive(Copy)
+pub struct Vertex { x: i32, y: i32 }
+
+@derive(Copy)
+pub struct Sector {
+    floorheight: i32
+    ceilingheight: i32
+    floorpic: i32
+    ceilingpic: i32
+    lightlevel: i32
+    special: i32
+    tag: i32
+    soundtraversed: i32
+    soundtarget: i32
+    bbox0: i32
+    bbox1: i32
+    bbox2: i32
+    bbox3: i32
+    blk_top: i32
+    blk_bottom: i32
+    blk_left: i32
+    blk_right: i32
+    soundorg_x: i32
+    soundorg_y: i32
+    validcount: i32
+    thinglist: i32
+    specialdata: i32
+    linecount: i32
+    firstline: i32
+    sound_id: i32
+}
+
+@derive(Copy)
+pub struct Side {
+    textureoffset: i32
+    rowoffset: i32
+    toptexture: i32
+    bottomtexture: i32
+    midtexture: i32
+    sector: i32
+}
+
+pub const ST_HORIZONTAL: i32 = 0
+pub const ST_VERTICAL: i32 = 1
+pub const ST_POSITIVE: i32 = 2
+pub const ST_NEGATIVE: i32 = 3
+
+pub const BOXTOP: u64 = 0
+pub const BOXBOTTOM: u64 = 1
+pub const BOXLEFT: u64 = 2
+pub const BOXRIGHT: u64 = 3
+
+@derive(Copy)
+pub struct Line {
+    v1: i32
+    v2: i32
+    v1x: i32
+    v1y: i32
+    v2x: i32
+    v2y: i32
+    dx: i32
+    dy: i32
+    flags: i32
+    special: i32
+    tag: i32
+    side0: i32
+    side1: i32
+    bbtop: i32
+    bbbottom: i32
+    bbleft: i32
+    bbright: i32
+    slopetype: i32
+    frontsector: i32
+    backsector: i32
+    validcount: i32
+}
+
+@derive(Copy)
+pub struct Seg {
+    v1: i32
+    v2: i32
+    offset: i32
+    angle: u32
+    sidedef: i32
+    linedef: i32
+    frontsector: i32
+    backsector: i32
+}
+
+@derive(Copy)
+pub struct Subsector { numlines: i32, firstline: i32, sector: i32 }
+
+@derive(Copy)
+pub struct Node {
+    x: i32
+    y: i32
+    dx: i32
+    dy: i32
+    bbox: [i32; 8]
+    child0: i32
+    child1: i32
+}
+
+pub const ML_BLOCKING: i32 = 1
+pub const ML_BLOCKMONSTERS: i32 = 2
+pub const ML_TWOSIDED: i32 = 4
+pub const ML_DONTPEGTOP: i32 = 8
+pub const ML_DONTPEGBOTTOM: i32 = 16
+pub const ML_SECRET: i32 = 32
+pub const ML_SOUNDBLOCK: i32 = 64
+pub const ML_DONTDRAW: i32 = 128
+pub const ML_MAPPED: i32 = 256
+
+pub const NUMPOWERS: u64 = 6
+pub const PW_INVULNERABILITY: u64 = 0
+pub const PW_STRENGTH: u64 = 1
+pub const PW_INVISIBILITY: u64 = 2
+pub const PW_IRONFEET: u64 = 3
+pub const PW_ALLMAP: u64 = 4
+pub const PW_INFRARED: u64 = 5
+
+pub const INVULNTICS: i32 = 30 * 35
+pub const INVISTICS: i32 = 60 * 35
+pub const INFRATICS: i32 = 120 * 35
+pub const IRONTICS: i32 = 60 * 35
+
+pub const WP_FIST: i32 = 0
+pub const WP_PISTOL: i32 = 1
+pub const WP_SHOTGUN: i32 = 2
+pub const WP_CHAINGUN: i32 = 3
+pub const WP_MISSILE: i32 = 4
+pub const WP_PLASMA: i32 = 5
+pub const WP_BFG: i32 = 6
+pub const WP_CHAINSAW: i32 = 7
+pub const WP_SUPERSHOTGUN: i32 = 8
+pub const WP_NOCHANGE: i32 = 10
+
+pub const AM_CLIP: i32 = 0
+pub const AM_SHELL: i32 = 1
+pub const AM_CELL: i32 = 2
+pub const AM_MISL: i32 = 3
+pub const AM_NOAMMO: i32 = 5
+
+pub const PST_LIVE: i32 = 0
+pub const PST_DEAD: i32 = 1
+pub const PST_REBORN: i32 = 2
+
+pub const CF_NOCLIP: i32 = 1
+pub const CF_GODMODE: i32 = 2
+pub const CF_NOMOMENTUM: i32 = 4
+
+pub const BT_ATTACK: i32 = 1
+pub const BT_USE: i32 = 2
+pub const BT_CHANGE: i32 = 4
+pub const BT_WEAPONMASK: i32 = 56
+pub const BT_WEAPONSHIFT: i32 = 3
+pub const BT_SPECIAL: i32 = 128
+pub const BTS_PAUSE: i32 = 1
+pub const BTS_SAVEGAME: i32 = 2
+pub const BTS_SAVEMASK: i32 = 28
+pub const BTS_SAVESHIFT: i32 = 2
+
+@derive(Copy)
+pub struct TicCmd {
+    forwardmove: i32
+    sidemove: i32
+    angleturn: i32
+    consistancy: i32
+    chatchar: i32
+    buttons: i32
+}
+
+pub fn TicCmd.empty() -> TicCmd { TicCmd { forwardmove: 0, sidemove: 0, angleturn: 0, consistancy: 0, chatchar: 0, buttons: 0 } }
+
+@derive(Copy)
+pub struct PSprite { state: i32, tics: i32, sx: i32, sy: i32 }
+
+@derive(Copy)
+pub struct Player {
+    mo: i32
+    playerstate: i32
+    cmd: TicCmd
+    viewz: i32
+    viewheight: i32
+    deltaviewheight: i32
+    bob: i32
+    health: i32
+    armorpoints: i32
+    armortype: i32
+    powers: [i32; 6]
+    cards: [bool; 6]
+    backpack: bool
+    frags: [i32; 4]
+    readyweapon: i32
+    pendingweapon: i32
+    weaponowned: [bool; 9]
+    ammo: [i32; 4]
+    maxammo: [i32; 4]
+    attackdown: bool
+    usedown: bool
+    cheats: i32
+    refire: i32
+    killcount: i32
+    itemcount: i32
+    secretcount: i32
+    message: i32
+    message_text_set: bool
+    damagecount: i32
+    bonuscount: i32
+    attacker: i32
+    extralight: i32
+    fixedcolormap: i32
+    colormap: i32
+    psp0: PSprite
+    psp1: PSprite
+    didsecret: bool
+    turbo_mark: bool
+}
+
+pub fn Player.new() -> Player {
+    Player { mo: -1, playerstate: PST_LIVE, cmd: TicCmd.empty(), viewz: 0, viewheight: 0, deltaviewheight: 0, bob: 0, health: 0, armorpoints: 0,
+        armortype: 0, powers: [0, 0, 0, 0, 0, 0], cards: [false, false, false, false, false, false], backpack: false, frags: [0, 0, 0, 0],
+        readyweapon: 0, pendingweapon: 0, weaponowned: [false, false, false, false, false, false, false, false, false], ammo: [0, 0, 0, 0],
+        maxammo: [0, 0, 0, 0], attackdown: false, usedown: false, cheats: 0, refire: 0, killcount: 0, itemcount: 0, secretcount: 0,
+        message: -1, message_text_set: false, damagecount: 0, bonuscount: 0, attacker: -1, extralight: 0, fixedcolormap: 0, colormap: 0,
+        psp0: PSprite { state: 0, tics: 0, sx: 0, sy: 0 }, psp1: PSprite { state: 0, tics: 0, sx: 0, sy: 0 }, didsecret: false, turbo_mark: false }
+}
+
+@derive(Copy)
+pub struct Intercept { frac: i32, isline: bool, idx: i32 }
+
+/// Map data of the current level.
+pub struct Level {
+    vertexes: Vec<Vertex>
+    sectors: Vec<Sector>
+    numsectors: i32
+    sides: Vec<Side>
+    lines: Vec<Line>
+    segs: Vec<Seg>
+    subsectors: Vec<Subsector>
+    nodes: Vec<Node>
+    linebuffer: Vec<i32>
+    blockmap: Vec<i32>
+    bmaporgx: i32
+    bmaporgy: i32
+    bmapwidth: i32
+    bmapheight: i32
+    blocklinks: Vec<i32>
+    reject: Vec<u8>
+    things: Vec<MapThing>
+}
+
+pub fn Level.empty() -> Level {
+    Level { vertexes: [], sectors: [], numsectors: 0, sides: [], lines: [], segs: [], subsectors: [], nodes: [], linebuffer: [], blockmap: [],
+        bmaporgx: 0, bmaporgy: 0, bmapwidth: 0, bmapheight: 0, blocklinks: [], reject: [], things: [] }
+}

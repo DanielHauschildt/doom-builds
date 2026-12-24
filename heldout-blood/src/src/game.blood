@@ -1,0 +1,305 @@
+namespace ichor
+
+// The whole game state. Blood has no globals; every rule gets `mut g: Game`.
+
+pub struct Channel {
+    sfx: i32          // 0 = free
+    source: i32       // see SRC_*
+    priority: i32
+    volume: i32
+    sep: i32
+    remaining: i32    // samples left (for real output only)
+    handle: i32       // increases with every start, lets the output tell sounds apart
+}
+
+pub const SRC_NOWHERE: i32 = -1
+/// Sector s is source -2 - s, switch timer b is SRC_BUTTON_BASE - b.
+pub const SRC_BUTTON_BASE: i32 = -1000000
+
+/// A sound event for the output layer.
+@derive(Copy)
+pub struct SoundEvent { start: bool, channel: i32, sfx: i32, volume: i32, sep: i32, pitch: i32, handle: i32 }
+
+pub const V_12: i32 = 1
+pub const V_15: i32 = 2
+pub const V_1666: i32 = 3
+pub const V_17: i32 = 4
+pub const V_18: i32 = 5
+pub const V_19: i32 = 6
+pub const V_HACX: i32 = 7
+pub const V_ULTIMATE: i32 = 8
+pub const V_FINAL: i32 = 9
+pub const V_FINAL2: i32 = 10
+pub const V_CHEX: i32 = 11
+
+pub struct Game {
+    version: i32
+    automapactive: bool
+    gametic: i32
+    wad: Wad
+    gr: Graphics
+    lv: Level
+    states: Vec<State>
+    mobjinfo: Vec<MobjInfo>
+    weaponinfo: Vec<WeaponInfo>
+    texts: Vec<str>
+    sprite_names: Vec<str>
+    deh_initial_health: i32
+    deh_initial_bullets: i32
+    deh_max_health: i32
+    deh_max_armor: i32
+    deh_green_class: i32
+    deh_blue_class: i32
+    deh_max_soulsphere: i32
+    deh_soulsphere_health: i32
+    deh_megasphere_health: i32
+    deh_god_health: i32
+    deh_idfa_armor: i32
+    deh_idfa_class: i32
+    deh_idkfa_armor: i32
+    deh_idkfa_class: i32
+    deh_bfg_cells: i32
+    deh_infight: bool
+    deh_max_ammo: [i32; 4]
+    deh_clip_ammo: [i32; 4]
+
+    fatal: bool
+    fatal_msg: str
+
+    // version (chapter 16)
+    commercial: bool     // Doom II style game
+    ultimate: bool       // Ultimate Doom rules or later
+    shareware: bool
+    registered: bool
+    retail: bool
+    gamekind: i32
+    episodes: i32
+
+    mobjs: Vec<Mobj>
+    thinkers: Vec<Thinker>
+    movers: Vec<Mover>
+    rng: Rng
+    players: [Player; 4]
+    playeringame: [bool; 4]
+    consoleplayer: i32
+    displayplayer: i32
+    playerstarts: [MapThing; 4]
+    playerstart_seen: [bool; 4]
+    deathmatchstarts: Vec<MapThing>
+    itemrespawnque: [MapThing; 128]
+    itemrespawntime: [i32; 128]
+    iquehead: i32
+    iquetail: i32
+    bodyque: [i32; 32]
+    bodyqueslot: i32
+
+    gameskill: i32
+    gameepisode: i32
+    gamemap: i32
+    deathmatch: i32
+    netgame: bool
+    nomonsters: bool
+    respawnparm: bool
+    respawnmonsters: bool
+    fastparm: bool
+    fast_applied: bool
+    leveltime: i32
+    totalkills: i32
+    totalitems: i32
+    totalsecret: i32
+    skyflatnum: i32
+    skytexture: i32
+    onground: bool
+    exit_kind: i32     // 0 none, 1 normal, 2 secret
+    paused: bool
+    menuactive: bool
+
+    // movement / collision scratch (chapter 05)
+    validcount: i32
+    openrange: i32
+    opentop: i32
+    openbottom: i32
+    lowfloor: i32
+    tmthing: i32
+    tmflags: i32
+    tmx: i32
+    tmy: i32
+    tmbbox: [i32; 4]
+    tmfloorz: i32
+    tmceilingz: i32
+    tmdropoffz: i32
+    ceilingline: i32
+    spechit: Vec<i32>
+    numspechit: i32
+    floatok: bool
+    crushchange: bool
+    nofit: bool
+    intercepts: Vec<Intercept>
+    trace: Divline
+    earlyout: bool
+    bulletslope: i32
+    slidemo: i32
+    bestslidefrac: i32
+    secondslidefrac: i32
+    bestslideline: i32
+    secondslideline: i32
+    tmxmove: i32
+    tmymove: i32
+    shootthing: i32
+    shootz: i32
+    attackrange: i32
+    aimslope: i32
+    topslope: i32
+    bottomslope: i32
+    linetarget: i32
+    la_damage: i32
+    usething: i32
+    bombspot: i32
+    bombsource: i32
+    bombdamage: i32
+    strace: Divline
+    t2x: i32
+    t2y: i32
+    sightzstart: i32
+    stopslope: i32
+    sbottomslope: i32
+    // monster scratch (chapter 06)
+    soundtarget: i32
+    corpsehit: i32
+    vileobj: i32
+    viletryx: i32
+    viletryy: i32
+    braintargets: Vec<i32>
+    braintargeton: i32
+    brain_easy: i32
+
+    // sound (chapter 11)
+    channels: Vec<Channel>
+    sfx_volume: i32
+    music_volume: i32
+    sound_handle: i32
+    sound_events: Vec<SoundEvent>
+    sfx_lengths: Vec<i32>
+    pitchshift: bool
+    mus_playing: i32
+    mus_looping: bool
+    mus_changed: bool
+    buttons: [Button; 16]
+    switchlist: Vec<i32>
+    anims: Vec<Anim>
+    texturetranslation: Vec<i32>
+    flattranslation: Vec<i32>
+    linespecials: Vec<i32>
+    leveltimer: bool
+    leveltimecount: i32
+    timelimit: i32
+    activeceilings: [i32; 30]
+    activeplats: [i32; 30]
+    mus_paused: bool
+    usergame: bool
+    wipe_pending: bool
+    gamestate: i32
+    gameaction: i32
+    sendpause: bool
+    sendsave: bool
+    wminfo: WbInfo
+    playerstart_ever: [bool; 4]
+    secretexit: bool
+    defdemoname: str
+    demobuf: Vec<u8>
+    demo_p: u64
+    demoplayback: bool
+    solonet: bool
+    netdemo: bool
+    demostarttic: i32
+    demorecording: bool
+    demorec: Vec<u8>
+    quit_record_key: bool
+    maxdemo: u64
+    demorec_end: bool
+    timingdemo: bool
+    demo_ended: bool
+    quit_requested: bool
+    singledemo: bool
+    advancedemo: bool
+    demosequence: i32
+    pagetic: i32
+    pagename: str
+    screenshot_requested: bool
+    savegameslot: i32
+    loadgame_path: str
+    d_skill: i32
+    d_episode: i32
+    d_map: i32
+    input_reset: bool
+    nocheats: bool
+    devparm: bool
+    deh_bg: Map<str, str>
+    cheat_codes: Vec<str>
+    st: StState
+    hu: HuState
+    wi: WiState
+    fi: FiState
+    show_messages: bool
+    viewactive: bool
+    inhelpscreens: bool
+    mn: MenuState
+    am: AmState
+}
+
+@overflow(wrap)
+pub fn fatal(mut g: Game, msg: str) {
+    if !g.fatal {
+        g.fatal = true
+        g.fatal_msg = msg.clone()
+    }
+}
+
+pub fn Game.new(move wad: Wad, move gr: Graphics) -> Game {
+    let chans: Vec<Channel> = []
+    for i in 0..8 { chans.push(Channel { sfx: 0, source: 0, priority: 0, volume: 0, sep: 0, remaining: 0, handle: 0 }) }
+    let texts: Vec<str> = []
+    for i in 0..TEXTS_INIT.len() { texts.push(TEXTS_INIT[i].clone()) }
+    let sn: Vec<str> = []
+    for i in 0..SPRITE_NAMES.len() { sn.push(SPRITE_NAMES[i].clone()) }
+    let mt = MapThing.empty()
+    let cc: Vec<str> = []
+    for i in 0..CHEAT_CODES.len() { cc.push(CHEAT_CODES[i].clone()) }
+    Game {
+        version: V_ULTIMATE, automapactive: false, gametic: 0,
+        wad, gr, lv: Level.empty(), states: initial_states(), mobjinfo: initial_mobjinfo(), weaponinfo: initial_weaponinfo(), texts, sprite_names: sn,
+        deh_initial_health: 100, deh_initial_bullets: 50, deh_max_health: 200, deh_max_armor: 200, deh_green_class: 1, deh_blue_class: 2,
+        deh_max_soulsphere: 200, deh_soulsphere_health: 100, deh_megasphere_health: 200, deh_god_health: 100, deh_idfa_armor: 200,
+        deh_idfa_class: 2, deh_idkfa_armor: 200, deh_idkfa_class: 2, deh_bfg_cells: 40, deh_infight: false,
+        deh_max_ammo: [200, 50, 300, 50], deh_clip_ammo: [10, 4, 20, 1],
+        fatal: false, fatal_msg: "",
+        commercial: false, ultimate: true, shareware: false, registered: false, retail: true, gamekind: 0, episodes: 4,
+        mobjs: [], thinkers: [], movers: [], rng: Rng { prnd: 0, mrnd: 0 },
+        players: [Player.new(), Player.new(), Player.new(), Player.new()], playeringame: [true, false, false, false],
+        consoleplayer: 0, displayplayer: 0, playerstarts: [mt, mt, mt, mt], playerstart_seen: [false, false, false, false],
+        deathmatchstarts: [], itemrespawnque: [mt; 128], itemrespawntime: [0; 128], iquehead: 0, iquetail: 0,
+        bodyque: [-1; 32], bodyqueslot: 0,
+        gameskill: 2, gameepisode: 1, gamemap: 1, deathmatch: 0, netgame: false, nomonsters: false, respawnparm: false,
+        respawnmonsters: false, fastparm: false, fast_applied: false, leveltime: 0, totalkills: 0, totalitems: 0, totalsecret: 0,
+        skyflatnum: -1, skytexture: 0, onground: false, exit_kind: 0, paused: false, menuactive: false,
+        validcount: 1, openrange: 0, opentop: 0, openbottom: 0, lowfloor: 0, tmthing: -1, tmflags: 0, tmx: 0, tmy: 0,
+        tmbbox: [0, 0, 0, 0], tmfloorz: 0, tmceilingz: 0, tmdropoffz: 0, ceilingline: -1, spechit: [], numspechit: 0,
+        floatok: false, crushchange: false, nofit: false, intercepts: [], trace: Divline { x: 0, y: 0, dx: 0, dy: 0 }, earlyout: false,
+        bulletslope: 0, slidemo: -1, bestslidefrac: 0, secondslidefrac: 0, bestslideline: -1, secondslideline: -1, tmxmove: 0, tmymove: 0,
+        shootthing: -1, shootz: 0, attackrange: 0, aimslope: 0, topslope: 0, bottomslope: 0, linetarget: -1, la_damage: 0,
+        usething: -1, bombspot: -1, bombsource: -1, bombdamage: 0, strace: Divline { x: 0, y: 0, dx: 0, dy: 0 }, t2x: 0, t2y: 0,
+        sightzstart: 0, stopslope: 0, sbottomslope: 0,
+        soundtarget: -1, corpsehit: -1, vileobj: -1, viletryx: 0, viletryy: 0, braintargets: [], braintargeton: 0, brain_easy: 0,
+        channels: chans, sfx_volume: 64, music_volume: 64, sound_handle: 0, sound_events: [], sfx_lengths: [], pitchshift: false,
+        mus_playing: 0, mus_looping: false, mus_changed: false, buttons: [Button { line: 0, where_: 0, texture: 0, timer: 0, sector: 0 }; 16],
+        switchlist: [], anims: [], texturetranslation: [], flattranslation: [], linespecials: [], leveltimer: false, leveltimecount: 0,
+        timelimit: 0, activeceilings: [-1; 30], activeplats: [-1; 30],
+        mus_paused: false, usergame: false, wipe_pending: false, gamestate: 3, gameaction: 0, sendpause: false, sendsave: false,
+        wminfo: WbInfo.empty(), playerstart_ever: [false, false, false, false], secretexit: false, defdemoname: "", demobuf: [], demo_p: 0, demoplayback: false,
+        solonet: false, netdemo: false, demostarttic: 0, demorecording: false, demorec: [], quit_record_key: false, maxdemo: 131072,
+        demorec_end: false, timingdemo: false, demo_ended: false, quit_requested: false, singledemo: false, advancedemo: false,
+        demosequence: -1, pagetic: 0, pagename: "TITLEPIC", screenshot_requested: false, savegameslot: 0, loadgame_path: "", d_skill: 2, d_episode: 1, d_map: 1,
+        input_reset: false, nocheats: false, devparm: false, deh_bg: Map.new(), cheat_codes: cc,
+        st: StState.new(), hu: HuState.new(), wi: WiState.new(), fi: FiState.new(), show_messages: true, viewactive: true, inhelpscreens: false, mn: MenuState.new(), am: AmState.new(),
+    }
+}

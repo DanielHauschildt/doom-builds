@@ -1,0 +1,282 @@
+namespace ichor
+
+// Tests. Game files are copied into an in-memory file system (`std.sys.MemFs`), so the game code reads them
+// through the same `Files` service as the program; nothing is drawn on a window.
+
+const IWAD1: str = "/home/doombuild120/spec/iwads/freedoom1.wad"
+const IWAD2: str = "/home/doombuild120/spec/iwads/freedoom2.wad"
+
+fn host_file(path: str) -> Vec<u8> needs { std.sys.Fs } { std.sys.Fs.read(path) ?? [] }
+
+/// Builds a game from a game file that lies in the in-memory file system.
+fn test_game(words: Vec<str>) -> Game needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } {
+    let a = Args { words: words.clone() }
+    let g = try { setup_game(a)? } catch { Fatal { msg } => { Game.new(Wad.new(), Graphics.empty()) } }
+    configure(mut g, a)
+    g
+}
+
+/// Runs tics with empty commands until `n` tics ran or the game wants to quit.
+fn run_tics(mut g: Game, n: i32) needs { Files } {
+    let cmds = [TicCmd.empty(), TicCmd.empty(), TicCmd.empty(), TicCmd.empty()]
+    for i in 0..n {
+        run_tic(mut g, cmds)
+        if g.fatal || g.quit_requested { return }
+    }
+}
+
+test "fixed-point product and division" {
+    assert fmul(3 * 65536, 2 * 65536) == 6 * 65536
+    assert fmul(-65536, 32768) == -32768
+    assert fdiv(65536, 2 * 65536) == 32768
+    // division overflow gives the extreme values (chapter 02)
+    assert fdiv(0x7fffffff, 1) == 0x7fffffff
+    assert fdiv(-0x7fffffff, 1) == -0x7fffffff - 1
+}
+
+test "random numbers follow the table" {
+    let r = Rng { prnd: 0, mrnd: 0 }
+    let a = r.p()
+    let b = r.p()
+    let c = r.m()
+    assert a == 8
+    assert b == 109
+    assert c == 8
+    r.clear()
+    assert r.p() == 8
+}
+
+test "command line numbers and settings numbers" {
+    assert atoi("12abc") == 12
+    assert atoi(" -7") == -7
+    assert parse_cfg_number("0x1F") == 31
+    assert parse_cfg_number("017") == 15
+    assert parse_cfg_number("42") == 42
+    assert scan_to_key(57) == 32
+    assert key_to_scan(KEY_RSHIFT) == 54
+    assert key_to_scan(KEY_UPARROW) == 72
+}
+
+test "texts with arguments" {
+    assert fmt_text("%s is turbo!", ["Green: "]) == "Green:  is turbo!"
+    assert hex(255) == "ff"
+    assert hex(0) == "0"
+}
+
+test "script lines" {
+    let s = parse_script("# comment\n5 d up\n7 u ctrl\n9 d f11\n")
+    assert s.len() == 3
+    assert s[0].tic == 5 && s[0].ev.data1 == KEY_UPARROW && s[0].ev.kind == EV_KEYDOWN
+    assert s[1].ev.kind == EV_KEYUP && s[1].ev.data1 == KEY_RCTRL
+    assert s[2].ev.data1 == KEY_F11
+}
+
+test "automap line drawing stays on the map" {
+    let scr: Vec<u8> = []
+    for i in 0..64000u64 { scr.push(0) }
+    draw_fline(mut scr, 0, 0, 10, 5, 7)
+    assert scr[0] == 7
+    assert scr[5 * 320 + 10] == 7
+    let n: i32 = 0
+    for i in 0..64000u64 { if scr[i] == 7 { n = n + 1 } }
+    assert n == 11
+}
+
+test "all recordings of freedoom1 play to their end" {
+    let iwad: Vec<u8> = []
+    provide { std.sys.Host } { iwad = host_file(IWAD1) }
+    provide { std.sys.MemFs, Files.Disk, std.sys.Env.Test, std.sys.Stdio.Null } {
+        std.sys.Fs.write("/freedoom1.wad", iwad) ?? ()
+        let ends: [i32; 4] = [7118, 7090, 6043, 3137]
+        for k in 0..4u64 {
+            let g = test_game(["ichor", "-iwad", "/freedoom1.wad"])
+            g.singledemo = true
+            g.timingdemo = true
+            defer_play_demo(mut g, "DEMO${k + 1}")
+            run_tics(mut g, 20000)
+            assert !g.fatal
+            assert g.demo_ended
+            assert g.gametic - g.demostarttic == ends[k]
+        }
+    }
+}
+
+test "all recordings of freedoom2 play to their end" {
+    let iwad: Vec<u8> = []
+    provide { std.sys.Host } { iwad = host_file(IWAD2) }
+    provide { std.sys.MemFs, Files.Disk, std.sys.Env.Test, std.sys.Stdio.Null } {
+        std.sys.Fs.write("/freedoom2.wad", iwad) ?? ()
+        let ends: [i32; 4] = [2665, 5445, 2744, 4663]
+        for k in 0..4u64 {
+            let g = test_game(["ichor", "-iwad", "/freedoom2.wad"])
+            g.singledemo = true
+            g.timingdemo = true
+            defer_play_demo(mut g, "DEMO${k + 1}")
+            run_tics(mut g, 20000)
+            assert !g.fatal
+            assert g.gametic - g.demostarttic == ends[k]
+        }
+    }
+}
+
+test "a saved game loads and saves again to the same bytes" {
+    let iwad: Vec<u8> = []
+    provide { std.sys.Host } { iwad = host_file(IWAD1) }
+    provide { std.sys.MemFs, Files.Disk, std.sys.Env.Test, std.sys.Stdio.Null } {
+        std.sys.Fs.write("/freedoom1.wad", iwad) ?? ()
+        let g = test_game(["ichor", "-iwad", "/freedoom1.wad", "-warp", "1", "3", "-skill", "4"])
+        g.mn.savedir = "/"
+        init_new(mut g, g.d_skill, g.d_episode, g.d_map)
+        run_tics(mut g, 200)
+        assert !g.fatal
+        g.savegameslot = 2
+        g.mn.save_desc = "TEST SAVE"
+        do_save_game(mut g)
+        assert !g.fatal
+        let first = std.sys.Fs.read("/doomsav2.dsg") ?? []
+        assert first.len() > 1000
+        assert first[first.len() - 1] == 0x1D
+        assert g.mn.save_desc == ""
+        // load into a fresh game
+        let h = test_game(["ichor", "-iwad", "/freedoom1.wad"])
+        h.mn.savedir = "/"
+        h.loadgame_path = save_name(h, 2)
+        do_load_game(mut h)
+        assert !h.fatal
+        assert h.gamestate == GS_LEVEL
+        assert h.gameepisode == 1 && h.gamemap == 3 && h.gameskill == 3
+        assert h.leveltime == g.leveltime
+        let again = save_game_data(h, "TEST SAVE")
+        assert again.len() == first.len()
+        let same = true
+        for i in 0..again.len() { if again[i] != first[i] { same = false } }
+        assert same
+        // the loaded game goes on running
+        run_tics(mut h, 100)
+        assert !h.fatal
+    }
+}
+
+test "a wrong version text leaves the game alone" {
+    let iwad: Vec<u8> = []
+    provide { std.sys.Host } { iwad = host_file(IWAD1) }
+    provide { std.sys.MemFs, Files.Disk, std.sys.Env.Test, std.sys.Stdio.Null } {
+        std.sys.Fs.write("/freedoom1.wad", iwad) ?? ()
+        let bad: Vec<u8> = []
+        for i in 0..100u64 { bad.push(0) }
+        std.sys.Fs.write("/doomsav1.dsg", bad) ?? ()
+        let g = test_game(["ichor", "-iwad", "/freedoom1.wad"])
+        g.mn.savedir = "/"
+        start_title(mut g)
+        let gs = g.gamestate
+        g.loadgame_path = save_name(g, 1)
+        do_load_game(mut g)
+        assert !g.fatal
+        assert g.gamestate == gs
+    }
+}
+
+test "a recording made from commands plays back the same way" {
+    let iwad: Vec<u8> = []
+    provide { std.sys.Host } { iwad = host_file(IWAD1) }
+    provide { std.sys.MemFs, Files.Disk, std.sys.Env.Test, std.sys.Stdio.Null } {
+        std.sys.Fs.write("/freedoom1.wad", iwad) ?? ()
+        let g = test_game(["ichor", "-iwad", "/freedoom1.wad", "-warp", "1", "1"])
+        init_new(mut g, 3, 1, 1)
+        begin_recording(mut g)
+        let cmds = [TicCmd.empty(), TicCmd.empty(), TicCmd.empty(), TicCmd.empty()]
+        for t in 0..300i32 {
+            cmds[0] = TicCmd { forwardmove: if t < 200 { 50 } else { 0 }, sidemove: 0, angleturn: if t > 100 && t < 140 { 300 } else { 0 },
+                consistancy: 0, chatchar: 0, buttons: if t > 150 && t < 200 { BT_ATTACK } else { 0 } }
+            run_tic(mut g, cmds)
+        }
+        assert g.demorec.len() == 13 + 4 * 300
+        let ok = finish_recording(mut g, "/rec.lmp")
+        assert ok
+        let mo = g.mobjs[u(g.players[0].mo)]
+        // play it back
+        let h = test_game(["ichor", "-iwad", "/freedoom1.wad", "-file", "/rec.lmp"])
+        h.singledemo = true
+        defer_play_demo(mut h, "REC")
+        run_tics(mut h, 400)
+        assert !h.fatal
+        assert h.demo_ended
+        let mo2 = h.mobjs[u(h.players[0].mo)]
+        assert mo2.x == mo.x && mo2.y == mo.y && mo2.angle == mo.angle
+        assert h.players[0].health == g.players[0].health
+    }
+}
+
+test "pictures of the title screen and the menu" {
+    let iwad: Vec<u8> = []
+    provide { std.sys.Host } { iwad = host_file(IWAD1) }
+    provide { std.sys.MemFs, Files.Disk, std.sys.Env.Test, std.sys.Stdio.Null } {
+        std.sys.Fs.write("/freedoom1.wad", iwad) ?? ()
+        let g = test_game(["ichor", "-iwad", "/freedoom1.wad"])
+        let gx = try { init_gfx(g, false)? } catch { Fatal { msg } => { return } }
+        let r = Rend.new()
+        let d = Disp.new()
+        start_title(mut g)
+        run_tics(mut g, 1)
+        display(mut g, gx, mut r, mut d)
+        assert !g.fatal
+        let ev = Event { kind: EV_KEYDOWN, data1: KEY_ESCAPE, data2: 0, data3: 0 }
+        assert m_responder(mut g, mut r, mut d, ev)
+        assert g.menuactive
+        run_tics(mut g, 1)
+        display(mut g, gx, mut r, mut d)
+        assert write_ppm("/menu.ppm", r.screen, gx, d.palette, d.gamma)
+        let f = std.sys.Fs.read("/menu.ppm") ?? []
+        assert f.len() == 15 + 64000 * 3
+        // down arrow moves the skull to "options"
+        let down = Event { kind: EV_KEYDOWN, data1: KEY_DOWNARROW, data2: 0, data3: 0 }
+        assert m_responder(mut g, mut r, mut d, down)
+        assert g.mn.itemon == 1
+    }
+}
+
+test "automap opens with tab and closes again" {
+    let iwad: Vec<u8> = []
+    provide { std.sys.Host } { iwad = host_file(IWAD1) }
+    provide { std.sys.MemFs, Files.Disk, std.sys.Env.Test, std.sys.Stdio.Null } {
+        std.sys.Fs.write("/freedoom1.wad", iwad) ?? ()
+        let g = test_game(["ichor", "-iwad", "/freedoom1.wad"])
+        let inp = Input.new()
+        init_new(mut g, 2, 1, 1)
+        run_tics(mut g, 2)
+        let tab = Event { kind: EV_KEYDOWN, data1: KEY_TAB, data2: 0, data3: 0 }
+        assert g_responder(mut g, mut inp, tab)
+        assert g.automapactive
+        assert !g.viewactive
+        assert g.am.scale_mtof <= g.am.max_scale
+        // iddt while the map is open
+        for c in [105i32, 100, 100, 116] {
+            let _ = g_responder(mut g, mut inp, Event { kind: EV_KEYDOWN, data1: c, data2: 0, data3: 0 })
+        }
+        assert g.am.cheating == 1
+        assert g_responder(mut g, mut inp, tab)
+        assert !g.automapactive
+    }
+}
+
+test "cheats: iddqd and idkfa" {
+    let iwad: Vec<u8> = []
+    provide { std.sys.Host } { iwad = host_file(IWAD1) }
+    provide { std.sys.MemFs, Files.Disk, std.sys.Env.Test, std.sys.Stdio.Null } {
+        std.sys.Fs.write("/freedoom1.wad", iwad) ?? ()
+        let g = test_game(["ichor", "-iwad", "/freedoom1.wad"])
+        let inp = Input.new()
+        init_new(mut g, 2, 1, 1)
+        run_tics(mut g, 2)
+        for c in [105i32, 100, 100, 113, 100] {
+            let _ = g_responder(mut g, mut inp, Event { kind: EV_KEYDOWN, data1: c, data2: 0, data3: 0 })
+        }
+        assert (g.players[0].cheats & CF_GODMODE) != 0
+        for c in [105i32, 100, 107, 102, 97] {
+            let _ = g_responder(mut g, mut inp, Event { kind: EV_KEYDOWN, data1: c, data2: 0, data3: 0 })
+        }
+        assert g.players[0].weaponowned[7]
+        assert g.players[0].cards[0]
+        assert g.players[0].armorpoints == 200
+    }
+}

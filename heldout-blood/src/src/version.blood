@@ -1,0 +1,105 @@
+namespace ichor
+
+// Choosing game, edition and version (chapter 16 §16.2).
+
+pub const GAME_DOOM: i32 = 0
+pub const GAME_DOOM2: i32 = 1
+pub const GAME_PLUTONIA: i32 = 2
+pub const GAME_TNT: i32 = 3
+pub const GAME_CHEX: i32 = 4
+pub const GAME_HACX: i32 = 5
+
+pub const VERSION_NAMES: [str; 11] = ["1.2", "1.5", "1.666", "1.7", "1.8", "1.9", "hacx", "ultimate", "final", "final2", "chex"]
+
+pub fn base_name(path: str) -> str {
+    let b: [u8] = path
+    let start: u64 = 0
+    for i in 0..b.len() { if b[i] == '/' { start = i + 1 } }
+    path[start..]
+}
+
+/// Lump index that counts for edition checks (not the very first lump of the game file).
+pub fn lump_not_first(w: Wad, name: str) -> bool {
+    let l = w.check(name)
+    l > 0
+}
+
+@overflow(wrap)
+pub fn identify(mut g: Game, iwad_path: str, gameversion: str, pack: str) {
+    let n = upper_str(base_name(iwad_path))
+    let lname = std.text.lower(base_name(iwad_path))
+    let game: i32 = -1
+    if lname == "doom2.wad" || lname == "doom2f.wad" || lname == "freedoom2.wad" || lname == "freedm.wad" { game = GAME_DOOM2 }
+    else if lname == "plutonia.wad" { game = GAME_PLUTONIA }
+    else if lname == "tnt.wad" { game = GAME_TNT }
+    else if lname == "doom.wad" || lname == "doom1.wad" || lname == "freedoom1.wad" { game = GAME_DOOM }
+    else if lname == "chex.wad" { game = GAME_CHEX }
+    else if lname == "hacx.wad" { game = GAME_HACX }
+    else {
+        for i in 0..g.wad.lumps.len() {
+            let nm = g.wad.lumps[i].name.clone()
+            if nm == "MAP01" { game = GAME_DOOM2; break }
+            if nm == "E1M1" { game = GAME_DOOM; break }
+        }
+        if game < 0 { fatal(mut g, "Unknown or invalid IWAD file."); return }
+    }
+    let _ = n
+    // edition
+    g.commercial = false
+    g.shareware = false
+    g.registered = false
+    g.retail = false
+    if game == GAME_DOOM || game == GAME_CHEX {
+        if lump_not_first(g.wad, "E4M1") { g.retail = true }
+        else if lump_not_first(g.wad, "E3M1") { g.registered = true }
+        else { g.shareware = true }
+    } else {
+        g.commercial = true
+        if pack != "" {
+            let p = std.text.lower(pack)
+            if p == "doom2" { game = GAME_DOOM2 } else if p == "tnt" { game = GAME_TNT } else if p == "plutonia" { game = GAME_PLUTONIA }
+            else { fatal(mut g, "Invalid parameter '${pack}' for -pack"); return }
+        }
+    }
+    // version
+    let v: i32 = 0
+    if gameversion != "" {
+        for i in 0..VERSION_NAMES.len() {
+            if VERSION_NAMES[i] == gameversion { v = i.to_i32() + 1 }
+        }
+        if v == 0 {
+            let lst = ""
+            for i in 0..VERSION_NAMES.len() { lst = "${lst} ${VERSION_NAMES[i]}" }
+            fatal(mut g, "Unknown game version '${gameversion}' (supported:${lst})")
+            return
+        }
+    } else if game == GAME_CHEX {
+        v = V_CHEX
+    } else if game == GAME_HACX {
+        v = V_HACX
+    } else if g.retail && game == GAME_DOOM {
+        v = V_ULTIMATE
+    } else if game == GAME_TNT || game == GAME_PLUTONIA {
+        v = V_FINAL
+    } else {
+        v = V_19
+        let names = ["DEMO1", "DEMO2", "DEMO3"]
+        for k in 0..3 {
+            let l = g.wad.check(names[k])
+            if l <= 0 { continue }
+            if g.wad.lump_size(l) < 1 { continue }
+            let b = g.wad.read(l)[0].to_i32()
+            if b >= 0 && b <= 4 { v = V_12; break }
+            if b == 106 { v = V_1666; break }
+            if b == 107 { v = V_17; break }
+            if b == 108 { v = V_18; break }
+            if b == 109 { v = V_19; break }
+        }
+    }
+    g.version = v
+    if v < V_ULTIMATE && g.retail { g.retail = false; g.registered = true }
+    if v < V_FINAL && (game == GAME_TNT || game == GAME_PLUTONIA) { game = GAME_DOOM2 }
+    g.gamekind = game
+    g.ultimate = v >= V_ULTIMATE && v != V_HACX
+    if v == V_HACX { g.ultimate = false }
+}

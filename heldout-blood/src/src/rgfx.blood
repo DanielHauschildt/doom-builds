@@ -1,0 +1,232 @@
+namespace ichor
+
+// Graphics prepared for the 3D picture: texture columns (chapter 03 §4.2, chapter 09 §7), sprite frames (chapter 03 §4.5),
+// light tables and palettes (chapter 03 §4.6).
+
+pub struct RTex {
+    width: i32
+    mask: i32
+    height: i32
+    collump: Vec<i32>
+    colofs: Vec<i32>
+    composite: Vec<u8>
+    compsize: i32
+}
+
+@derive(Copy)
+pub struct SprFrame { rotate: i32, lump: [i32; 8], flip: [bool; 8] }
+
+pub struct SprDef { frames: Vec<SprFrame> }
+
+pub struct Gfx {
+    tex: Vec<RTex>
+    sprites: Vec<SprDef>
+    colormaps: Vec<u8>
+    playpal: Vec<u8>
+    translations: Vec<u8>
+    messages: Vec<str>
+}
+
+@overflow(wrap)
+pub fn Gfx.empty() -> Gfx {
+    Gfx { tex: [], sprites: [], colormaps: [], playpal: [], translations: [], messages: [] }
+}
+
+@overflow(wrap)
+pub fn pic_width(d: [u8]) -> i32 { if d.len() >= 2 { rd16(d, 0) } else { 0 } }
+@overflow(wrap)
+pub fn pic_height(d: [u8]) -> i32 { if d.len() >= 4 { rd16(d, 2) } else { 0 } }
+@overflow(wrap)
+pub fn pic_left(d: [u8]) -> i32 { if d.len() >= 6 { rd16(d, 4) } else { 0 } }
+@overflow(wrap)
+pub fn pic_top(d: [u8]) -> i32 { if d.len() >= 8 { rd16(d, 6) } else { 0 } }
+@overflow(wrap)
+pub fn pic_colofs(d: [u8], c: i32) -> i32 {
+    let at = 8 + c.to_u64() * 4
+    if c < 0 || at + 4 > d.len() { 0 } else { rd32(d, at) }
+}
+
+@overflow(wrap)
+@inline
+pub fn byte_at(d: [u8], i: i32) -> i32 {
+    if i < 0 || i.to_u64() >= d.len() { 0 } else { d[i.to_u64()].to_i32() }
+}
+
+/// Builds the column lookup of one texture (R_GenerateLookup) and its put-together columns (R_GenerateComposite).
+@overflow(wrap)
+fn build_texture(w: Wad, td: TextureDef, mut msgs: Vec<str>) -> RTex fails { Fatal } {
+    let width = td.width
+    let height = td.height
+    let j: i32 = 1
+    while j * 2 <= width { j = j * 2 }
+    let nw = std.num.max(width, 0).to_u64()
+    let collump: Vec<i32> = []
+    let colofs: Vec<i32> = []
+    let count: Vec<i32> = []
+    for x in 0..nw { collump.push(0); colofs.push(0); count.push(0) }
+    for p in 0..td.patches.len() {
+        let tp = td.patches[p]
+        if tp.patch < 0 { fail Fatal { msg: "R_InitTextures: Missing patch in texture ${td.name}" } }
+        let d = w.lump_data(tp.patch)
+        let x1 = tp.originx
+        let x2 = std.num.min(x1 + pic_width(d), width)
+        let x = std.num.max(x1, 0)
+        while x < x2 {
+            count[x.to_u64()] = (count[x.to_u64()] + 1) & 255
+            collump[x.to_u64()] = tp.patch
+            colofs[x.to_u64()] = (pic_colofs(d, x - x1) + 3) & 65535
+            x = x + 1
+        }
+    }
+    let compsize: i32 = 0
+    let stopped = false
+    for x in 0..nw {
+        if count[x] == 0 {
+            msgs.push("R_GenerateLookup: column without a patch (${td.name})")
+            stopped = true
+            break
+        }
+        if count[x] > 1 {
+            collump[x] = -1
+            colofs[x] = compsize & 65535
+            if compsize > 65536 - height { fail Fatal { msg: "R_GenerateLookup: texture ${td.name} is >64k" } }
+            compsize = compsize + height
+        }
+    }
+    let _ = stopped
+    // put-together columns, then the stand-in for the memory after them (chapter 09 §7)
+    let n = (compsize + 7) & -8
+    let comp: Vec<u8> = []
+    for i in 0..(n + 24).to_u64() { comp.push(0) }
+    for p in 0..td.patches.len() {
+        let tp = td.patches[p]
+        let d = w.lump_data(tp.patch)
+        let x1 = tp.originx
+        let x2 = std.num.min(x1 + pic_width(d), width)
+        let x = std.num.max(x1, 0)
+        while x < x2 {
+            if collump[x.to_u64()] < 0 {
+                let pc = pic_colofs(d, x - x1)
+                let base = colofs[x.to_u64()]
+                let guard: i32 = 0
+                while guard < 256 {
+                    guard = guard + 1
+                    let top = byte_at(d, pc)
+                    if top == 255 || pc.to_u64() >= d.len() { break }
+                    let len = byte_at(d, pc + 1)
+                    let count2 = len
+                    let position = tp.originy + top
+                    if position < 0 { count2 = count2 + position; position = 0 }
+                    if position + count2 > height { count2 = height - position }
+                    let k: i32 = 0
+                    while k < count2 {
+                        let at = base + position + k
+                        if at >= 0 && at.to_u64() < comp.len() { comp[at.to_u64()] = byte_at(d, pc + 3 + k).to_u8() }
+                        k = k + 1
+                    }
+                    pc = pc + len + 4
+                }
+            }
+            x = x + 1
+        }
+    }
+    let words: [i32; 3] = [n + 40, 1, 0x1D4A11]
+    let places: [i32; 3] = [n, n + 16, n + 20]
+    for k in 0..3u64 {
+        let v = words[k]
+        let at = places[k].to_u64()
+        comp[at] = (v & 255).to_u8()
+        comp[at + 1] = ((v >> 8) & 255).to_u8()
+        comp[at + 2] = ((v >> 16) & 255).to_u8()
+        comp[at + 3] = ((v >> 24) & 255).to_u8()
+    }
+    RTex { width, mask: j - 1, height, collump, colofs, composite: comp, compsize }
+}
+
+@overflow(wrap)
+priv fn install_sprite_lump(mut frames: Vec<SprFrame>, mut maxframe: i32, lump: i32, frame: i32, rotation: i32, flipped: bool, sname: str) -> () fails { Fatal } {
+    if frame < 0 || frame >= 29 || rotation < 0 || rotation > 8 { fail Fatal { msg: "R_InstallSpriteLump: Bad frame characters in lump $lump" } }
+    if frame > maxframe { maxframe = frame }
+    let f = frames[frame.to_u64()]
+    if rotation == 0 {
+        if f.rotate == 0 { fail Fatal { msg: "R_InitSprites: Sprite $sname frame ${frame} has multip rot=0 lump" } }
+        if f.rotate == 1 { fail Fatal { msg: "R_InitSprites: Sprite $sname frame ${frame} has rotations and a rot=0 lump" } }
+        f.rotate = 0
+        for r in 0..8u64 { f.lump[r] = lump; f.flip[r] = flipped }
+        frames[frame.to_u64()] = f
+        return
+    }
+    if f.rotate == 0 { fail Fatal { msg: "R_InitSprites: Sprite $sname frame ${frame} has rotations and a rot=0 lump" } }
+    f.rotate = 1
+    let r = (rotation - 1).to_u64()
+    if f.lump[r] != -1 { fail Fatal { msg: "R_InitSprites: Sprite $sname : ${frame} : ${rotation} has two lumps mapped to it" } }
+    f.lump[r] = lump
+    f.flip[r] = flipped
+    frames[frame.to_u64()] = f
+}
+
+/// Sprite frames (chapter 03 §4.5). `modified` is true when a -file was given.
+@overflow(wrap)
+pub fn init_sprites(w: Wad, gr: Graphics, names: Vec<str>, modified: bool) -> Vec<SprDef> fails { Fatal } {
+    let out: Vec<SprDef> = []
+    for i in 0..names.len() {
+        let sname = names[i].clone()
+        let sb: [u8] = sname
+        let frames: Vec<SprFrame> = []
+        for k in 0..29u64 { frames.push(SprFrame { rotate: -1, lump: [-1, -1, -1, -1, -1, -1, -1, -1], flip: [false, false, false, false, false, false, false, false] }) }
+        let maxframe: i32 = -1
+        let l = gr.firstspritelump
+        while l <= gr.lastspritelump {
+            let nm = w.name(l)
+            let nb: [u8] = nm
+            if nb.len() >= 6 && sb.len() >= 4 && nb[0] == sb[0] && nb[1] == sb[1] && nb[2] == sb[2] && nb[3] == sb[3] {
+                let frame = nb[4].to_i32() - 65
+                let rotation = nb[5].to_i32() - 48
+                let patched = if modified { w.check(nm) } else { l }
+                install_sprite_lump(mut frames, mut maxframe, patched, frame, rotation, false, sname)?
+                if nb.len() >= 7 {
+                    let f2 = nb[6].to_i32() - 65
+                    let r2 = if nb.len() >= 8 { nb[7].to_i32() - 48 } else { -48 }
+                    install_sprite_lump(mut frames, mut maxframe, l, f2, r2, true, sname)?
+                }
+            }
+            l = l + 1
+        }
+        let used: Vec<SprFrame> = []
+        if maxframe >= 0 {
+            for f in 0..(maxframe + 1).to_u64() {
+                let fr = frames[f]
+                if fr.rotate == -1 { fail Fatal { msg: "R_InitSprites: No patches found for $sname frame ${f}" } }
+                if fr.rotate == 1 {
+                    for r in 0..8u64 { if fr.lump[r] == -1 { fail Fatal { msg: "R_InitSprites: Sprite $sname frame ${f} is missing rotations" } } }
+                }
+                used.push(fr)
+            }
+        }
+        out.push(SprDef { frames: used })
+    }
+    out
+}
+
+@overflow(wrap)
+pub fn init_gfx(g: Game, modified: bool) -> Gfx fails { Fatal } {
+    let gx = Gfx.empty()
+    for t in 0..g.gr.textures.len() {
+        let rt = build_texture(g.wad, g.gr.textures[t], mut gx.messages)?
+        gx.tex.push(rt)
+    }
+    gx.sprites = init_sprites(g.wad, g.gr, g.sprite_names, modified)?
+    gx.colormaps = g.wad.read_name("COLORMAP")?
+    while gx.colormaps.len() < 34 * 256 { gx.colormaps.push(0) }
+    gx.playpal = g.wad.read_name("PLAYPAL")?
+    while gx.playpal.len() < 14 * 768 { gx.playpal.push(0) }
+    // player colors (chapter 03 §4.7)
+    let firsts: [i32; 3] = [0x60, 0x40, 0x20]
+    for t in 0..3u64 {
+        for c in 0..256i32 {
+            let v = if c >= 0x70 && c <= 0x7F { firsts[t] + (c - 0x70) } else { c }
+            gx.translations.push(v.to_u8())
+        }
+    }
+    gx
+}

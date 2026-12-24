@@ -1,0 +1,499 @@
+namespace ichor
+
+// Automap (chapter 10 §3).
+
+@derive(Copy)
+pub struct MPoint { x: i32, y: i32 }
+
+pub struct AmState {
+    stopped: bool
+    lastlevel: i32
+    lastepisode: i32
+    m_x: i32
+    m_y: i32
+    m_w: i32
+    m_h: i32
+    old_x: i32
+    old_y: i32
+    old_w: i32
+    old_h: i32
+    min_x: i32
+    min_y: i32
+    max_x: i32
+    max_y: i32
+    min_scale: i32
+    max_scale: i32
+    scale_mtof: i32
+    scale_ftom: i32
+    mtof_zoommul: i32
+    ftom_zoommul: i32
+    pan_x: i32
+    pan_y: i32
+    oldloc_x: i32
+    oldloc_y: i32
+    follow: bool
+    grid: bool
+    cheating: i32
+    bigstate: bool
+    marks: [MPoint; 10]
+    markpointnum: i32
+    player: i32
+    feed_pending: i32
+    opened: i32
+}
+
+pub fn AmState.new() -> AmState {
+    let mp = MPoint { x: -1, y: 0 }
+    AmState { stopped: true, lastlevel: -1, lastepisode: -1, m_x: 0, m_y: 0, m_w: 0, m_h: 0, old_x: 0, old_y: 0, old_w: 0, old_h: 0,
+        min_x: 0, min_y: 0, max_x: 0, max_y: 0, min_scale: 0, max_scale: 0, scale_mtof: 0, scale_ftom: 0, mtof_zoommul: 65536, ftom_zoommul: 65536,
+        pan_x: 0, pan_y: 0, oldloc_x: 0, oldloc_y: 0, follow: true, grid: false, cheating: 0, bigstate: false, marks: [mp; 10], markpointnum: 0,
+        player: 0, feed_pending: 0, opened: 0 }
+}
+
+const F_W: i32 = 320
+const F_H: i32 = 168
+const M_ZOOMIN: i32 = 66846
+const M_ZOOMOUT: i32 = 64250
+const INT_MAX: i32 = 2147483647
+
+@overflow(wrap)
+fn ftom(a: AmState, x: i32) -> i32 { fmul(x << 16, a.scale_ftom) }
+@overflow(wrap)
+fn mtof(a: AmState, x: i32) -> i32 { fmul(x, a.scale_mtof) >> 16 }
+@overflow(wrap)
+fn cxmtof(a: AmState, x: i32) -> i32 { mtof(a, x - a.m_x) }
+@overflow(wrap)
+fn cymtof(a: AmState, y: i32) -> i32 { F_H - mtof(a, y - a.m_y) }
+
+fn am_player_mo(g: Game) -> i32 { g.players[u(g.am.player)].mo }
+
+@overflow(wrap)
+fn find_min_max(mut g: Game) {
+    g.am.min_x = INT_MAX
+    g.am.min_y = INT_MAX
+    g.am.max_x = -INT_MAX
+    g.am.max_y = -INT_MAX
+    for i in 0..g.lv.vertexes.len() {
+        let v = g.lv.vertexes[i]
+        if v.x < g.am.min_x { g.am.min_x = v.x } else if v.x > g.am.max_x { g.am.max_x = v.x }
+        if v.y < g.am.min_y { g.am.min_y = v.y } else if v.y > g.am.max_y { g.am.max_y = v.y }
+    }
+    let a = fdiv(F_W << 16, g.am.max_x - g.am.min_x)
+    let b = fdiv(F_H << 16, g.am.max_y - g.am.min_y)
+    g.am.min_scale = if a < b { a } else { b }
+    g.am.max_scale = 344064
+}
+
+fn clear_marks(mut g: Game) {
+    for i in 0..10u64 { g.am.marks[i].x = -1 }
+    g.am.markpointnum = 0
+}
+
+@overflow(wrap)
+fn change_window_loc(mut g: Game) {
+    if g.am.pan_x != 0 || g.am.pan_y != 0 {
+        g.am.follow = false
+        g.am.oldloc_x = INT_MAX
+    }
+    g.am.m_x = g.am.m_x + g.am.pan_x
+    g.am.m_y = g.am.m_y + g.am.pan_y
+    if g.am.m_x + g.am.m_w / 2 > g.am.max_x { g.am.m_x = g.am.max_x - g.am.m_w / 2 }
+    else if g.am.m_x + g.am.m_w / 2 < g.am.min_x { g.am.m_x = g.am.min_x - g.am.m_w / 2 }
+    if g.am.m_y + g.am.m_h / 2 > g.am.max_y { g.am.m_y = g.am.max_y - g.am.m_h / 2 }
+    else if g.am.m_y + g.am.m_h / 2 < g.am.min_y { g.am.m_y = g.am.min_y - g.am.m_h / 2 }
+}
+
+@overflow(wrap)
+fn activate_new_scale(mut g: Game) {
+    g.am.m_x = g.am.m_x + g.am.m_w / 2
+    g.am.m_y = g.am.m_y + g.am.m_h / 2
+    g.am.m_w = ftom(g.am, F_W)
+    g.am.m_h = ftom(g.am, F_H)
+    g.am.m_x = g.am.m_x - g.am.m_w / 2
+    g.am.m_y = g.am.m_y - g.am.m_h / 2
+}
+
+fn min_out_window_scale(mut g: Game) {
+    g.am.scale_mtof = g.am.min_scale
+    g.am.scale_ftom = fdiv(65536, g.am.scale_mtof)
+    activate_new_scale(mut g)
+}
+
+fn max_out_window_scale(mut g: Game) {
+    g.am.scale_mtof = g.am.max_scale
+    g.am.scale_ftom = fdiv(65536, g.am.scale_mtof)
+    activate_new_scale(mut g)
+}
+
+fn level_init(mut g: Game) {
+    clear_marks(mut g)
+    find_min_max(mut g)
+    g.am.scale_mtof = fdiv(g.am.min_scale, 45875)
+    if g.am.scale_mtof > g.am.max_scale { g.am.scale_mtof = g.am.min_scale }
+    g.am.scale_ftom = fdiv(65536, g.am.scale_mtof)
+}
+
+@overflow(wrap)
+fn am_start(mut g: Game) {
+    if !g.am.stopped { am_stop(mut g) }
+    g.am.stopped = false
+    if g.am.lastlevel != g.gamemap || g.am.lastepisode != g.gameepisode {
+        level_init(mut g)
+        g.am.lastlevel = g.gamemap
+        g.am.lastepisode = g.gameepisode
+    }
+    g.automapactive = true
+    g.am.oldloc_x = INT_MAX
+    g.am.pan_x = 0
+    g.am.pan_y = 0
+    g.am.ftom_zoommul = 65536
+    g.am.mtof_zoommul = 65536
+    g.am.m_w = ftom(g.am, F_W)
+    g.am.m_h = ftom(g.am, F_H)
+    g.am.player = g.consoleplayer
+    if !g.playeringame[u(g.consoleplayer)] {
+        for i in 0..4i32 { if g.playeringame[u(i)] { g.am.player = i; break } }
+    }
+    let mo = g.mobjs[u(am_player_mo(g))]
+    g.am.m_x = mo.x - g.am.m_w / 2
+    g.am.m_y = mo.y - g.am.m_h / 2
+    change_window_loc(mut g)
+    g.am.old_x = g.am.m_x
+    g.am.old_y = g.am.m_y
+    g.am.old_w = g.am.m_w
+    g.am.old_h = g.am.m_h
+    g.am.opened = g.am.opened + 1
+}
+
+/// AM_Stop: closing the map feeds the cheats a key 0 (done by the responder at the next key).
+pub fn am_stop(mut g: Game) {
+    g.automapactive = false
+    g.am.feed_pending = g.am.feed_pending + 1
+    g.am.stopped = true
+}
+
+@overflow(wrap)
+fn restore_scale_and_loc(mut g: Game) {
+    g.am.m_w = g.am.old_w
+    g.am.m_h = g.am.old_h
+    if !g.am.follow {
+        g.am.m_x = g.am.old_x
+        g.am.m_y = g.am.old_y
+    } else {
+        let mo = g.mobjs[u(am_player_mo(g))]
+        g.am.m_x = mo.x - g.am.m_w / 2
+        g.am.m_y = mo.y - g.am.m_h / 2
+    }
+    g.am.scale_mtof = fdiv(F_W << 16, g.am.m_w)
+    g.am.scale_ftom = fdiv(65536, g.am.scale_mtof)
+}
+
+/// AM_Responder. `inp` carries the cheat progress (iddt and the key-0 feeding).
+@overflow(wrap)
+pub fn am_responder(mut g: Game, mut inp: Input, ev: Event) -> bool {
+    let rc = false
+    let key = ev.data1
+    if !g.automapactive {
+        if ev.kind == EV_KEYDOWN && key == KEY_TAB {
+            am_start(mut g)
+            am_feed_cheats(mut g, mut inp)
+            g.viewactive = false
+            rc = true
+        }
+        return rc
+    }
+    if ev.kind == EV_KEYDOWN {
+        rc = true
+        let cp = g.consoleplayer
+        if key == KEY_RIGHTARROW { if !g.am.follow { g.am.pan_x = ftom(g.am, 4) } else { rc = false } }
+        else if key == KEY_LEFTARROW { if !g.am.follow { g.am.pan_x = -ftom(g.am, 4) } else { rc = false } }
+        else if key == KEY_UPARROW { if !g.am.follow { g.am.pan_y = ftom(g.am, 4) } else { rc = false } }
+        else if key == KEY_DOWNARROW { if !g.am.follow { g.am.pan_y = -ftom(g.am, 4) } else { rc = false } }
+        else if key == KEY_MINUS { g.am.mtof_zoommul = M_ZOOMOUT; g.am.ftom_zoommul = M_ZOOMIN }
+        else if key == KEY_EQUALS { g.am.mtof_zoommul = M_ZOOMIN; g.am.ftom_zoommul = M_ZOOMOUT }
+        else if key == KEY_TAB {
+            g.am.bigstate = false
+            g.viewactive = true
+            am_stop(mut g)
+            am_feed_cheats(mut g, mut inp)
+        } else if key == 48 {
+            g.am.bigstate = !g.am.bigstate
+            if g.am.bigstate {
+                g.am.old_x = g.am.m_x
+                g.am.old_y = g.am.m_y
+                g.am.old_w = g.am.m_w
+                g.am.old_h = g.am.m_h
+                min_out_window_scale(mut g)
+            } else {
+                restore_scale_and_loc(mut g)
+            }
+        } else if key == 102 {
+            g.am.follow = !g.am.follow
+            g.am.oldloc_x = INT_MAX
+            set_message(mut g, cp, if g.am.follow { TX_FOLLOW_MODE_ON } else { TX_FOLLOW_MODE_OFF })
+        } else if key == 103 {
+            g.am.grid = !g.am.grid
+            set_message(mut g, cp, if g.am.grid { TX_GRID_ON } else { TX_GRID_OFF })
+        } else if key == 109 {
+            set_message_text(mut g, cp, "${g.texts[TX_MARKED_SPOT]} ${g.am.markpointnum}")
+            let k = u(g.am.markpointnum)
+            g.am.marks[k].x = g.am.m_x + g.am.m_w / 2
+            g.am.marks[k].y = g.am.m_y + g.am.m_h / 2
+            g.am.markpointnum = (g.am.markpointnum + 1) % 10
+        } else if key == 99 {
+            clear_marks(mut g)
+            set_message(mut g, cp, TX_MARKS_CLEARED)
+        } else {
+            rc = false
+        }
+        if g.deathmatch == 0 && check_cheat(g, mut inp, CH_IDDT, key) {
+            rc = false
+            g.am.cheating = (g.am.cheating + 1) % 3
+        }
+        return rc
+    }
+    if ev.kind == EV_KEYUP {
+        if key == KEY_RIGHTARROW || key == KEY_LEFTARROW { if !g.am.follow { g.am.pan_x = 0 } }
+        else if key == KEY_UPARROW || key == KEY_DOWNARROW { if !g.am.follow { g.am.pan_y = 0 } }
+        else if key == KEY_MINUS || key == KEY_EQUALS { g.am.mtof_zoommul = 65536; g.am.ftom_zoommul = 65536 }
+    }
+    false
+}
+
+/// The key 0 that each closing of the map gives the cheats (chapter 10 §3.2).
+pub fn am_feed_cheats(mut g: Game, mut inp: Input) {
+    while g.am.feed_pending > 0 {
+        g.am.feed_pending = g.am.feed_pending - 1
+        cheat_responder(mut g, mut inp, 0)
+    }
+}
+
+@overflow(wrap)
+pub fn am_ticker(mut g: Game) {
+    if !g.automapactive { return }
+    if g.am.follow {
+        let mo = g.mobjs[u(am_player_mo(g))]
+        if g.am.oldloc_x != mo.x || g.am.oldloc_y != mo.y {
+            g.am.m_x = ftom(g.am, mtof(g.am, mo.x)) - g.am.m_w / 2
+            g.am.m_y = ftom(g.am, mtof(g.am, mo.y)) - g.am.m_h / 2
+            g.am.oldloc_x = mo.x
+            g.am.oldloc_y = mo.y
+        }
+    }
+    if g.am.ftom_zoommul != 65536 {
+        g.am.scale_mtof = fmul(g.am.scale_mtof, g.am.mtof_zoommul)
+        g.am.scale_ftom = fdiv(65536, g.am.scale_mtof)
+        if g.am.scale_mtof < g.am.min_scale { min_out_window_scale(mut g) }
+        else if g.am.scale_mtof > g.am.max_scale { max_out_window_scale(mut g) }
+        else { activate_new_scale(mut g) }
+    }
+    if g.am.pan_x != 0 || g.am.pan_y != 0 { change_window_loc(mut g) }
+}
+
+// ---------------------------------------------------------------- drawing
+
+const OC_LEFT: i32 = 1
+const OC_RIGHT: i32 = 2
+const OC_BOTTOM: i32 = 4
+const OC_TOP: i32 = 8
+
+fn outcode(x: i32, y: i32) -> i32 {
+    let oc: i32 = 0
+    if y < 0 { oc = oc | OC_TOP } else if y >= F_H { oc = oc | OC_BOTTOM }
+    if x < 0 { oc = oc | OC_LEFT } else if x >= F_W { oc = oc | OC_RIGHT }
+    oc
+}
+
+/// AM_drawMline: clip in map units, then on the screen, then draw.
+@overflow(wrap)
+fn draw_mline(mut scr: Vec<u8>, a: AmState, ax: i32, ay: i32, bx: i32, by: i32, color: u8) {
+    let m_x2 = a.m_x + a.m_w
+    let m_y2 = a.m_y + a.m_h
+    let o1: i32 = 0
+    let o2: i32 = 0
+    if ay > m_y2 { o1 = OC_TOP } else if ay < a.m_y { o1 = OC_BOTTOM }
+    if by > m_y2 { o2 = OC_TOP } else if by < a.m_y { o2 = OC_BOTTOM }
+    if (o1 & o2) != 0 { return }
+    o1 = 0
+    o2 = 0
+    if ax < a.m_x { o1 = o1 | OC_LEFT } else if ax > m_x2 { o1 = o1 | OC_RIGHT }
+    if bx < a.m_x { o2 = o2 | OC_LEFT } else if bx > m_x2 { o2 = o2 | OC_RIGHT }
+    if (o1 & o2) != 0 { return }
+    let x1 = cxmtof(a, ax)
+    let y1 = cymtof(a, ay)
+    let x2 = cxmtof(a, bx)
+    let y2 = cymtof(a, by)
+    o1 = outcode(x1, y1)
+    o2 = outcode(x2, y2)
+    if (o1 & o2) != 0 { return }
+    while (o1 | o2) != 0 {
+        let outside = if o1 != 0 { o1 } else { o2 }
+        let tx: i32 = 0
+        let ty: i32 = 0
+        if (outside & OC_TOP) != 0 {
+            let dy = y1 - y2
+            let dx = x2 - x1
+            tx = x1 + (dx * y1) / dy
+            ty = 0
+        } else if (outside & OC_BOTTOM) != 0 {
+            let dy = y1 - y2
+            let dx = x2 - x1
+            tx = x1 + (dx * (y1 - F_H)) / dy
+            ty = F_H - 1
+        } else if (outside & OC_RIGHT) != 0 {
+            let dy = y2 - y1
+            let dx = x2 - x1
+            ty = y1 + (dy * (F_W - 1 - x1)) / dx
+            tx = F_W - 1
+        } else {
+            let dy = y2 - y1
+            let dx = x2 - x1
+            ty = y1 + (dy * (0 - x1)) / dx
+            tx = 0
+        }
+        if outside == o1 { x1 = tx; y1 = ty; o1 = outcode(x1, y1) } else { x2 = tx; y2 = ty; o2 = outcode(x2, y2) }
+        if (o1 & o2) != 0 { return }
+    }
+    draw_fline(mut scr, x1, y1, x2, y2, color)
+}
+
+fn putdot(mut scr: Vec<u8>, x: i32, y: i32, c: u8) {
+    if x >= 0 && x < F_W && y >= 0 && y < F_H { scr[u(y * 320 + x)] = c }
+}
+
+@overflow(wrap)
+fn draw_fline(mut scr: Vec<u8>, x1: i32, y1: i32, x2: i32, y2: i32, c: u8) {
+    let dx = x2 - x1
+    let ax = 2 * iabs(dx)
+    let sx: i32 = if dx < 0 { -1 } else { 1 }
+    let dy = y2 - y1
+    let ay = 2 * iabs(dy)
+    let sy: i32 = if dy < 0 { -1 } else { 1 }
+    let x = x1
+    let y = y1
+    if ax > ay {
+        let d = ay - ax / 2
+        loop {
+            putdot(mut scr, x, y, c)
+            if x == x2 { return }
+            if d >= 0 { y = y + sy; d = d - ax }
+            x = x + sx
+            d = d + ay
+        }
+    } else {
+        let d = ax - ay / 2
+        loop {
+            putdot(mut scr, x, y, c)
+            if y == y2 { return }
+            if d >= 0 { x = x + sx; d = d - ay }
+            y = y + sy
+            d = d + ax
+        }
+    }
+}
+
+const ARROW: [i32; 28] = [-1048576, 0, 1198372, 0, 1198372, 0, 599186, 299593, 1198372, 0, 599186, -299593,
+    -1048576, 0, -1348168, 299593, -1048576, 0, -1348168, -299593, -748983, 0, -1048576, 299593, -748983, 0, -1048576, -299593]
+
+const CHEAT_ARROW: [i32; 64] = [-1048576, 0, 1198372, 0, 1198372, 0, 599186, 199728, 1198372, 0, 599186, -199728,
+    -1048576, 0, -1348168, 199728, -1048576, 0, -1348168, -199728, -748983, 0, -1048576, 199728, -748983, 0, -1048576, -199728,
+    -599186, 0, -599186, -199728, -599186, -199728, -399458, -199728, -399458, -199728, -399458, 299593,
+    -199728, 0, -199728, -199728, -199728, -199728, 0, -199728, 0, -199728, 0, 299593,
+    199728, 299593, 199728, -171196, 199728, -171196, 237177, -208645, 237177, -208645, 319565, -171196]
+
+const TRIANGLE: [i32; 12] = [-524288, -734000, 1048576, 0, 1048576, 0, -524288, 734000, -524288, 734000, -524288, -734000]
+
+@overflow(wrap)
+fn draw_line_character(mut scr: Vec<u8>, a: AmState, shape: [i32], angle: u32, color: u8, x: i32, y: i32) {
+    let n = shape.len() / 4
+    for i in 0..n {
+        let p: [i32; 4] = [shape[i * 4], shape[i * 4 + 1], shape[i * 4 + 2], shape[i * 4 + 3]]
+        if angle != 0 {
+            let c = cos_of(angle)
+            let s = sin_of(angle)
+            for k in 0..2u64 {
+                let px = p[k * 2]
+                let py = p[k * 2 + 1]
+                p[k * 2] = fmul(px, c) - fmul(py, s)
+                p[k * 2 + 1] = fmul(px, s) + fmul(py, c)
+            }
+        }
+        draw_mline(mut scr, a, p[0] + x, p[1] + y, p[2] + x, p[3] + y, color)
+    }
+}
+
+@overflow(wrap)
+pub fn am_drawer(mut g: Game, mut r: Rend) {
+    if !g.automapactive { return }
+    let a = g.am
+    for i in 0..53760u64 { r.screen[i] = 0 }
+    if a.grid {
+        let blk = 128 << 16
+        let start = a.m_x
+        let rem = (start - g.lv.bmaporgx) % blk
+        if rem != 0 { start = start + blk - rem }
+        let end = a.m_x + a.m_w
+        let x = start
+        while x < end { draw_mline(mut r.screen, a, x, a.m_y, x, a.m_y + a.m_h, 104); x = x + blk }
+        start = a.m_y
+        let rem2 = (start - g.lv.bmaporgy) % blk
+        if rem2 != 0 { start = start + blk - rem2 }
+        let end2 = a.m_y + a.m_h
+        let y = start
+        while y < end2 { draw_mline(mut r.screen, a, a.m_x, y, a.m_x + a.m_w, y, 104); y = y + blk }
+    }
+    let pl = u(a.player)
+    let allmap = g.players[pl].powers[PW_ALLMAP] != 0
+    for i in 0..g.lv.lines.len() {
+        let l = g.lv.lines[i]
+        let color: i32 = -1
+        if a.cheating == 0 && (l.flags & ML_DONTDRAW) != 0 { continue }
+        if a.cheating == 0 && (l.flags & ML_MAPPED) == 0 {
+            if !allmap { continue }
+            color = 99
+        } else if l.backsector < 0 { color = 176 }
+        else if l.special == 39 { color = 184 }
+        else if (l.flags & ML_SECRET) != 0 { color = 176 }
+        else if g.lv.sectors[u(l.backsector)].floorheight != g.lv.sectors[u(l.frontsector)].floorheight { color = 64 }
+        else if g.lv.sectors[u(l.backsector)].ceilingheight != g.lv.sectors[u(l.frontsector)].ceilingheight { color = 231 }
+        else if a.cheating != 0 { color = 96 }
+        if color < 0 { continue }
+        draw_mline(mut r.screen, a, l.v1x, l.v1y, l.v2x, l.v2y, color.to_u8())
+    }
+    // players
+    if !g.netgame {
+        let mo = g.mobjs[u(g.players[pl].mo)]
+        if a.cheating != 0 { draw_line_character(mut r.screen, a, CHEAT_ARROW, mo.angle, 209, mo.x, mo.y) }
+        else { draw_line_character(mut r.screen, a, ARROW, mo.angle, 209, mo.x, mo.y) }
+    } else {
+        let colors: [u8; 4] = [112, 96, 64, 176]
+        for i in 0..4u64 {
+            if g.deathmatch != 0 && !g.singledemo && i != pl { continue }
+            if !g.playeringame[i] { continue }
+            let c = if g.players[i].powers[PW_INVISIBILITY] != 0 { 246u8 } else { colors[i] }
+            let mo = g.mobjs[u(g.players[i].mo)]
+            draw_line_character(mut r.screen, a, ARROW, mo.angle, c, mo.x, mo.y)
+        }
+    }
+    if a.cheating == 2 {
+        for s in 0..g.lv.sectors.len() {
+            let t = g.lv.sectors[s].thinglist
+            let guard: i32 = 0
+            while t >= 0 && guard < 100000 {
+                let mo = g.mobjs[u(t)]
+                draw_line_character(mut r.screen, a, TRIANGLE, mo.angle, 112, mo.x, mo.y)
+                t = mo.snext
+                guard = guard + 1
+            }
+        }
+    }
+    r.screen[27040] = 96
+    for i in 0..10u64 {
+        if a.marks[i].x == -1 { continue }
+        let fx = cxmtof(a, a.marks[i].x)
+        let fy = cymtof(a, a.marks[i].y)
+        if fx >= 0 && fx <= F_W - 5 && fy >= 0 && fy <= F_H - 6 {
+            dpic(mut g, mut r.screen, "AMMNUM${i}", fx, fy)
+        }
+    }
+}

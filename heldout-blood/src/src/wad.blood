@@ -1,0 +1,128 @@
+namespace ichor
+
+// Game files: lumps, lookup by name (chapter 03 §1).
+
+pub struct Fatal { msg: str }
+
+pub struct Lump {
+    name: str
+    file: u64
+    pos: u64
+    size: u64
+}
+
+pub struct Wad {
+    files: Vec<Vec<u8>>
+    lumps: Vec<Lump>
+    names: Map<str, i32>
+}
+
+pub fn Wad.new() -> Wad {
+    Wad { files: [], lumps: [], names: Map.new() }
+}
+
+pub fn upper8(b: [u8]) -> str {
+    let out = std.bytes.Bytes.new()
+    for i in 0..std.num.min(b.len(), 8) {
+        let c = b[i]
+        if c == 0 { break }
+        if c >= 'a' && c <= 'z' { out.push_byte(c - 32) } else { out.push_byte(c) }
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+pub fn upper_str(s: str) -> str { upper8(s) }
+
+@overflow(wrap)
+pub fn rd16(b: [u8], at: u64) -> i32 {
+    let v = b[at].to_i32() | (b[at + 1].to_i32() << 8)
+    if v >= 32768 { v - 65536 } else { v }
+}
+
+@overflow(wrap)
+pub fn rdu16(b: [u8], at: u64) -> i32 {
+    b[at].to_i32() | (b[at + 1].to_i32() << 8)
+}
+
+@overflow(wrap)
+pub fn rd32(b: [u8], at: u64) -> i32 {
+    (b[at].to_u32() | (b[at + 1].to_u32() << 8) | (b[at + 2].to_u32() << 16) | (b[at + 3].to_u32() << 24)).to_i32()
+}
+
+/// Adds a game file (WAD) or a single-lump file.
+pub fn Wad.add_file(mut w: Wad, path: str, move data: Vec<u8>) -> () fails { Fatal } {
+    let fi = w.files.len()
+    let lower = path.clone()
+    let is_wad = path.len() >= 3 && upper_str(path[path.len() - 3..]) == "WAD"
+    if !is_wad {
+        // a single lump named after the file
+        let base = path.clone()
+        let bb: [u8] = path
+        let start: u64 = 0
+        for i in 0..bb.len() { if bb[i] == '/' { start = i + 1 } }
+        let endp = bb.len()
+        for i in start..bb.len() { if bb[i] == '.' { endp = i; break } }
+        let nm = upper8(bb[start..endp])
+        let size = data.len()
+        w.files.push(move data)
+        w.lumps.push(Lump { name: nm, file: fi, pos: 0, size })
+        let _ = base
+        let _ = lower
+        return
+    }
+    if data.len() < 12 { fail Fatal { msg: "bad game file $path" } }
+    let id = upper8(data[0..4])
+    if id != "IWAD" && id != "PWAD" { fail Fatal { msg: "bad game file $path" } }
+    let n = rd32(data, 4)
+    let dir = rd32(data, 8).to_u64()
+    for i in 0..n.to_u64() {
+        let e = dir + i * 16
+        let pos = rd32(data, e).to_u64()
+        let size = rd32(data, e + 4).to_u64()
+        let nm = upper8(data[e + 8..e + 16])
+        w.lumps.push(Lump { name: nm, file: fi, pos, size })
+    }
+    w.files.push(move data)
+}
+
+/// Rebuilds the name index: the last lump with a name wins.
+pub fn Wad.index(mut w: Wad) {
+    w.names = Map.new()
+    for i in 0..w.lumps.len() {
+        w.names.insert(w.lumps[i].name.clone(), i.to_i32())
+    }
+}
+
+pub fn Wad.check(w: Wad, name: str) -> i32 {
+    w.names.lookup(upper_str(name)) ?? -1
+}
+
+pub fn Wad.lump_size(w: Wad, i: i32) -> u64 { w.lumps[i.to_u64()].size }
+
+/// A copy of a lump's data.
+pub fn Wad.read(w: Wad, i: i32) -> Vec<u8> {
+    let l = w.lumps[i.to_u64()]
+    let f = w.files[l.file]
+    let endp = std.num.min(l.pos + l.size, f.len())
+    let startp = std.num.min(l.pos, endp)
+    f.view_of()[startp..endp].to_vec()
+}
+
+pub fn Wad.read_name(w: Wad, name: str) -> Vec<u8> fails { Fatal } {
+    let i = w.check(name)
+    if i < 0 { fail Fatal { msg: "W_GetNumForName: $name not found!" } }
+    w.read(i)
+}
+
+pub fn Wad.name(w: Wad, i: i32) -> str { w.lumps[i.to_u64()].name.clone() }
+
+/// The bytes of a lump, without copying.
+pub fn Wad.lump_data(w: Wad, i: i32) -> [u8] {
+    let l = w.lumps[i.to_u64()]
+    let f = w.files[l.file]
+    let endp = std.num.min(l.pos + l.size, f.len())
+    let startp = std.num.min(l.pos, endp)
+    w.files[l.file][startp..endp]
+}
+
+pub fn Wad.num_lumps(w: Wad) -> i32 { w.lumps.len().to_i32() }

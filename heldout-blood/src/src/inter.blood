@@ -1,0 +1,321 @@
+namespace ichor
+
+// Items, damage and death (chapter 07 §4-§7).
+
+pub const BONUSADD: i32 = 6
+
+@overflow(wrap)
+pub fn give_ammo(mut g: Game, p: i32, ammo: i32, num0: i32) -> bool {
+    if ammo == AM_NOAMMO { return false }
+    if ammo < 0 || ammo > 3 { fatal(mut g, "P_GiveAmmo: bad type ${ammo}"); return false }
+    let a = u(ammo)
+    if g.players[u(p)].ammo[a] == g.players[u(p)].maxammo[a] { return false }
+    let num = if num0 != 0 { num0 * g.deh_clip_ammo[a] } else { g.deh_clip_ammo[a] / 2 }
+    if g.gameskill == 0 || g.gameskill == 4 { num = num << 1 }
+    let oldammo = g.players[u(p)].ammo[a]
+    g.players[u(p)].ammo[a] = oldammo + num
+    if g.players[u(p)].ammo[a] > g.players[u(p)].maxammo[a] { g.players[u(p)].ammo[a] = g.players[u(p)].maxammo[a] }
+    if oldammo != 0 { return true }
+    let pl = g.players[u(p)]
+    if ammo == AM_CLIP {
+        if pl.readyweapon == WP_FIST {
+            g.players[u(p)].pendingweapon = if pl.weaponowned[u(WP_CHAINGUN)] { WP_CHAINGUN } else { WP_PISTOL }
+        }
+    } else if ammo == AM_SHELL {
+        if (pl.readyweapon == WP_FIST || pl.readyweapon == WP_PISTOL) && pl.weaponowned[u(WP_SHOTGUN)] { g.players[u(p)].pendingweapon = WP_SHOTGUN }
+    } else if ammo == AM_CELL {
+        if (pl.readyweapon == WP_FIST || pl.readyweapon == WP_PISTOL) && pl.weaponowned[u(WP_PLASMA)] { g.players[u(p)].pendingweapon = WP_PLASMA }
+    } else {
+        if pl.readyweapon == WP_FIST && pl.weaponowned[u(WP_MISSILE)] { g.players[u(p)].pendingweapon = WP_MISSILE }
+    }
+    true
+}
+
+@overflow(wrap)
+pub fn give_weapon(mut g: Game, p: i32, w: i32, dropped: bool) -> bool {
+    let am = g.weaponinfo[u(w)].ammo
+    if g.netgame && g.deathmatch != 2 && !dropped {
+        if g.players[u(p)].weaponowned[u(w)] { return false }
+        g.players[u(p)].bonuscount += BONUSADD
+        g.players[u(p)].weaponowned[u(w)] = true
+        let _ = give_ammo(mut g, p, am, if g.deathmatch != 0 { 5 } else { 2 })
+        g.players[u(p)].pendingweapon = w
+        if p == g.consoleplayer { start_sound(mut g, -1, SFX_WPNUP) }
+        return false
+    }
+    let gaveammo = false
+    if am != AM_NOAMMO {
+        gaveammo = give_ammo(mut g, p, am, if dropped { 1 } else { 2 })
+    }
+    let gaveweapon = false
+    if !g.players[u(p)].weaponowned[u(w)] {
+        gaveweapon = true
+        g.players[u(p)].weaponowned[u(w)] = true
+        g.players[u(p)].pendingweapon = w
+    }
+    gaveweapon || gaveammo
+}
+
+@overflow(wrap)
+pub fn give_body(mut g: Game, p: i32, num: i32) -> bool {
+    if g.players[u(p)].health >= 100 { return false }
+    g.players[u(p)].health = g.players[u(p)].health + num
+    if g.players[u(p)].health > 100 { g.players[u(p)].health = 100 }
+    let mo = g.players[u(p)].mo
+    g.mobjs[u(mo)].health = g.players[u(p)].health
+    true
+}
+
+@overflow(wrap)
+pub fn give_armor(mut g: Game, p: i32, armortype: i32) -> bool {
+    let hits = armortype * 100
+    if g.players[u(p)].armorpoints >= hits { return false }
+    g.players[u(p)].armortype = armortype
+    g.players[u(p)].armorpoints = hits
+    true
+}
+
+@overflow(wrap)
+pub fn give_card(mut g: Game, p: i32, card: u64) {
+    if g.players[u(p)].cards[card] { return }
+    g.players[u(p)].bonuscount = BONUSADD
+    g.players[u(p)].cards[card] = true
+}
+
+@overflow(wrap)
+pub fn give_power(mut g: Game, p: i32, pw: u64) -> bool {
+    if pw == PW_INVULNERABILITY { g.players[u(p)].powers[pw] = 30 * 35; return true }
+    if pw == PW_INVISIBILITY {
+        g.players[u(p)].powers[pw] = 60 * 35
+        let mo = g.players[u(p)].mo
+        g.mobjs[u(mo)].flags = g.mobjs[u(mo)].flags | MF_SHADOWED
+        return true
+    }
+    if pw == PW_INFRARED { g.players[u(p)].powers[pw] = 120 * 35; return true }
+    if pw == PW_IRONFEET { g.players[u(p)].powers[pw] = 60 * 35; return true }
+    if pw == PW_STRENGTH {
+        let _ = give_body(mut g, p, 100)
+        g.players[u(p)].powers[pw] = 1
+        return true
+    }
+    if g.players[u(p)].powers[pw] != 0 { return false }
+    g.players[u(p)].powers[pw] = 1
+    true
+}
+
+pub fn set_message(mut g: Game, p: i32, tx: u64) {
+    g.players[u(p)].message = tx.to_i32()
+}
+
+@overflow(wrap)
+pub fn touch_special_thing(mut g: Game, special: i32, toucher: i32) {
+    let s = g.mobjs[u(special)]
+    let tch = g.mobjs[u(toucher)]
+    let delta = s.z - tch.z
+    if delta > tch.height || delta < -8 * FRACUNIT { return }
+    let p = tch.player
+    if p < 0 { return }
+    if tch.health <= 0 { return }
+    let pow = if g.version == V_12 { SFX_ITEMUP } else { SFX_GETPOW }
+    let sound = SFX_ITEMUP
+    let dropped = (s.flags & MF_DROPPED) != 0
+    let msg: u64 = 0
+    match s.sprite {
+        55 => { if !give_armor(mut g, p, g.deh_green_class) { return }; msg = TX_PICKUP_GREEN_ARMOR },
+        56 => { if !give_armor(mut g, p, g.deh_blue_class) { return }; msg = TX_PICKUP_BLUE_ARMOR },
+        60 => {
+            g.players[u(p)].health = g.players[u(p)].health + 1
+            if g.players[u(p)].health > g.deh_max_health { g.players[u(p)].health = g.deh_max_health }
+            g.mobjs[u(toucher)].health = g.players[u(p)].health
+            msg = TX_PICKUP_HEALTH_BONUS
+        },
+        61 => {
+            g.players[u(p)].armorpoints = g.players[u(p)].armorpoints + 1
+            if g.players[u(p)].armorpoints > g.deh_max_armor { g.players[u(p)].armorpoints = g.deh_max_armor }
+            if g.players[u(p)].armortype == 0 { g.players[u(p)].armortype = 1 }
+            msg = TX_PICKUP_ARMOR_BONUS
+        },
+        70 => {
+            g.players[u(p)].health = g.players[u(p)].health + g.deh_soulsphere_health
+            if g.players[u(p)].health > g.deh_max_soulsphere { g.players[u(p)].health = g.deh_max_soulsphere }
+            g.mobjs[u(toucher)].health = g.players[u(p)].health
+            msg = TX_PICKUP_SOULSPHERE
+            sound = pow
+        },
+        74 => {
+            if !g.commercial { return }
+            g.players[u(p)].health = g.deh_megasphere_health
+            g.mobjs[u(toucher)].health = g.players[u(p)].health
+            let _ = give_armor(mut g, p, g.deh_blue_class)
+            msg = TX_PICKUP_MEGASPHERE
+            sound = pow
+        },
+        62 => { if !pickup_key(mut g, p, 0, TX_PICKUP_BLUE_KEYCARD) { return } },
+        64 => { if !pickup_key(mut g, p, 1, TX_PICKUP_YELLOW_KEYCARD) { return } },
+        63 => { if !pickup_key(mut g, p, 2, TX_PICKUP_RED_KEYCARD) { return } },
+        65 => { if !pickup_key(mut g, p, 3, TX_PICKUP_BLUE_SKULL_KEY) { return } },
+        67 => { if !pickup_key(mut g, p, 4, TX_PICKUP_YELLOW_SKULL_KEY) { return } },
+        66 => { if !pickup_key(mut g, p, 5, TX_PICKUP_RED_SKULL_KEY) { return } },
+        68 => { if !give_body(mut g, p, 10) { return }; msg = TX_PICKUP_STIMPACK },
+        69 => {
+            if !give_body(mut g, p, 25) { return }
+            msg = if g.players[u(p)].health < 25 { TX_PICKUP_MEDIKIT_WHEN_BADLY_HURT } else { TX_PICKUP_MEDIKIT }
+        },
+        71 => { if !give_power(mut g, p, PW_INVULNERABILITY) { return }; msg = TX_PICKUP_INVULNERABILITY; sound = pow },
+        72 => {
+            if !give_power(mut g, p, PW_STRENGTH) { return }
+            msg = TX_PICKUP_BERSERK_PACK
+            if g.players[u(p)].readyweapon != WP_FIST { g.players[u(p)].pendingweapon = WP_FIST }
+            sound = pow
+        },
+        73 => { if !give_power(mut g, p, PW_INVISIBILITY) { return }; msg = TX_PICKUP_PARTIAL_INVISIBILITY; sound = pow },
+        75 => { if !give_power(mut g, p, PW_IRONFEET) { return }; msg = TX_PICKUP_RADIATION_SUIT; sound = pow },
+        76 => { if !give_power(mut g, p, PW_ALLMAP) { return }; msg = TX_PICKUP_COMPUTER_MAP; sound = pow },
+        77 => { if !give_power(mut g, p, PW_INFRARED) { return }; msg = TX_PICKUP_LIGHT_VISOR; sound = pow },
+        78 => { if !give_ammo(mut g, p, AM_CLIP, if dropped { 0 } else { 1 }) { return }; msg = TX_PICKUP_CLIP },
+        79 => { if !give_ammo(mut g, p, AM_CLIP, 5) { return }; msg = TX_PICKUP_BOX_OF_BULLETS },
+        80 => { if !give_ammo(mut g, p, AM_MISL, 1) { return }; msg = TX_PICKUP_ROCKET },
+        81 => { if !give_ammo(mut g, p, AM_MISL, 5) { return }; msg = TX_PICKUP_BOX_OF_ROCKETS },
+        82 => { if !give_ammo(mut g, p, AM_CELL, 1) { return }; msg = TX_PICKUP_ENERGY_CELL },
+        83 => { if !give_ammo(mut g, p, AM_CELL, 5) { return }; msg = TX_PICKUP_CELL_PACK },
+        84 => { if !give_ammo(mut g, p, AM_SHELL, 1) { return }; msg = TX_PICKUP_SHELLS },
+        85 => { if !give_ammo(mut g, p, AM_SHELL, 5) { return }; msg = TX_PICKUP_BOX_OF_SHELLS },
+        86 => {
+            if !g.players[u(p)].backpack {
+                for i in 0..4 { g.players[u(p)].maxammo[i] = g.players[u(p)].maxammo[i] * 2 }
+                g.players[u(p)].backpack = true
+            }
+            for i in 0..4 { let _ = give_ammo(mut g, p, i.to_i32(), 1) }
+            msg = TX_PICKUP_BACKPACK
+        },
+        87 => { if !give_weapon(mut g, p, WP_BFG, false) { return }; msg = TX_PICKUP_BFG; sound = SFX_WPNUP },
+        88 => { if !give_weapon(mut g, p, WP_CHAINGUN, dropped) { return }; msg = TX_PICKUP_CHAINGUN; sound = SFX_WPNUP },
+        89 => { if !give_weapon(mut g, p, WP_CHAINSAW, false) { return }; msg = TX_PICKUP_CHAINSAW; sound = SFX_WPNUP },
+        90 => { if !give_weapon(mut g, p, WP_MISSILE, false) { return }; msg = TX_PICKUP_ROCKET_LAUNCHER; sound = SFX_WPNUP },
+        91 => { if !give_weapon(mut g, p, WP_PLASMA, false) { return }; msg = TX_PICKUP_PLASMA_RIFLE; sound = SFX_WPNUP },
+        92 => { if !give_weapon(mut g, p, WP_SHOTGUN, dropped) { return }; msg = TX_PICKUP_SHOTGUN; sound = SFX_WPNUP },
+        93 => { if !give_weapon(mut g, p, WP_SUPERSHOTGUN, dropped) { return }; msg = TX_PICKUP_SUPER_SHOTGUN; sound = SFX_WPNUP },
+        _ => { fatal(mut g, "P_SpecialThing: Unknown gettable thing"); return },
+    }
+    let spr = s.sprite
+    let is_key = spr >= 62 && spr <= 67
+    if !is_key { set_message(mut g, p, msg) }
+    if (s.flags & MF_COUNTS_AS_ITEM) != 0 { g.players[u(p)].itemcount += 1 }
+    remove_mobj(mut g, special)
+    g.players[u(p)].bonuscount += BONUSADD
+    if p == g.consoleplayer { start_sound(mut g, -1, sound) }
+}
+
+/// Key pickup; false means "done, the key stays" (network game).
+@overflow(wrap)
+pub fn pickup_key(mut g: Game, p: i32, card: u64, msg: u64) -> bool {
+    if !g.players[u(p)].cards[card] { set_message(mut g, p, msg) }
+    give_card(mut g, p, card)
+    !g.netgame
+}
+
+@overflow(wrap)
+pub fn kill_mobj(mut g: Game, source: i32, target: i32) {
+    let f = g.mobjs[u(target)].flags & ~(MF_SHOOTABLE | MF_FLOATS | MF_CHARGING)
+    if g.mobjs[u(target)].kind != MT_LOST_SOUL { f = f & ~MF_NO_GRAVITY }
+    g.mobjs[u(target)].flags = f | MF_CORPSE | MF_CROSSES_LEDGES
+    g.mobjs[u(target)].height = g.mobjs[u(target)].height >> 2
+    let tp = g.mobjs[u(target)].player
+    if source >= 0 && g.mobjs[u(source)].player >= 0 {
+        let sp = g.mobjs[u(source)].player
+        if (g.mobjs[u(target)].flags & MF_COUNTS_AS_KILL) != 0 { g.players[u(sp)].killcount += 1 }
+        if tp >= 0 { g.players[u(sp)].frags[u(tp)] = g.players[u(sp)].frags[u(tp)] + 1 }
+    } else if !g.netgame && (g.mobjs[u(target)].flags & MF_COUNTS_AS_KILL) != 0 {
+        g.players[0].killcount += 1
+    }
+    if tp >= 0 {
+        if source < 0 { g.players[u(tp)].frags[u(tp)] = g.players[u(tp)].frags[u(tp)] + 1 }
+        g.mobjs[u(target)].flags = g.mobjs[u(target)].flags & ~MF_SOLID
+        g.players[u(tp)].playerstate = PST_DEAD
+        drop_weapon(mut g, tp)
+        if tp == g.consoleplayer && g.automapactive { am_stop(mut g) }
+    }
+    let info = g.mobjinfo[u(g.mobjs[u(target)].kind)]
+    if g.mobjs[u(target)].health < -info.spawnhealth && info.xdeathstate != 0 {
+        let _ = set_mobj_state(mut g, target, info.xdeathstate)
+    } else {
+        let _ = set_mobj_state(mut g, target, info.deathstate)
+    }
+    g.mobjs[u(target)].tics = g.mobjs[u(target)].tics - (g.rng.p() & 3)
+    if g.mobjs[u(target)].tics < 1 { g.mobjs[u(target)].tics = 1 }
+    if g.version == V_CHEX { return }
+    let k = g.mobjs[u(target)].kind
+    let item = if k == MT_SS_SOLDIER || k == MT_ZOMBIEMAN { MT_CLIP } else if k == MT_SHOTGUN_GUY { MT_SHOTGUN_PICKUP }
+        else if k == MT_CHAINGUNNER { MT_CHAINGUN_PICKUP } else { -1 }
+    if item < 0 { return }
+    let mo = spawn_mobj(mut g, g.mobjs[u(target)].x, g.mobjs[u(target)].y, ONFLOORZ, item)
+    g.mobjs[u(mo)].flags = g.mobjs[u(mo)].flags | MF_DROPPED
+}
+
+@overflow(wrap)
+pub fn damage_mobj(mut g: Game, target: i32, inflictor: i32, source: i32, damage0: i32) {
+    let damage = damage0
+    if (g.mobjs[u(target)].flags & MF_SHOOTABLE) == 0 { return }
+    if g.mobjs[u(target)].health <= 0 { return }
+    if (g.mobjs[u(target)].flags & MF_CHARGING) != 0 {
+        g.mobjs[u(target)].momx = 0
+        g.mobjs[u(target)].momy = 0
+        g.mobjs[u(target)].momz = 0
+    }
+    let p = g.mobjs[u(target)].player
+    if p >= 0 && g.gameskill == 0 { damage = damage >> 1 }
+    let saw = source >= 0 && g.mobjs[u(source)].player >= 0 && g.players[u(g.mobjs[u(source)].player)].readyweapon == WP_CHAINSAW
+    if inflictor >= 0 && (g.mobjs[u(target)].flags & MF_NO_CLIPPING) == 0 && !saw {
+        let t = g.mobjs[u(target)]
+        let inf = g.mobjs[u(inflictor)]
+        let ang = point_to_angle2(inf.x, inf.y, t.x, t.y)
+        let thrust = damage * (FRACUNIT >> 3) * 100 / g.mobjinfo[u(t.kind)].mass
+        if damage < 40 && damage > t.health && t.z - inf.z > 64 * FRACUNIT && (g.rng.p() & 1) != 0 {
+            ang = ang + ANG180
+            thrust = thrust * 4
+        }
+        g.mobjs[u(target)].momx = t.momx + fmul(thrust, cos_of(ang))
+        g.mobjs[u(target)].momy = t.momy + fmul(thrust, sin_of(ang))
+    }
+    if p >= 0 {
+        let sec = g.lv.subsectors[u(g.mobjs[u(target)].subsector)].sector
+        if g.lv.sectors[u(sec)].special == 11 && damage >= g.mobjs[u(target)].health {
+            damage = g.mobjs[u(target)].health - 1
+        }
+        if damage < 1000 && ((g.players[u(p)].cheats & CF_GODMODE) != 0 || g.players[u(p)].powers[PW_INVULNERABILITY] != 0) { return }
+        if g.players[u(p)].armortype != 0 {
+            let saved = if g.players[u(p)].armortype == 1 { damage / 3 } else { damage / 2 }
+            if g.players[u(p)].armorpoints <= saved {
+                saved = g.players[u(p)].armorpoints
+                g.players[u(p)].armortype = 0
+            }
+            g.players[u(p)].armorpoints = g.players[u(p)].armorpoints - saved
+            damage = damage - saved
+        }
+        g.players[u(p)].health = g.players[u(p)].health - damage
+        if g.players[u(p)].health < 0 { g.players[u(p)].health = 0 }
+        g.players[u(p)].attacker = source
+        g.players[u(p)].damagecount = g.players[u(p)].damagecount + damage
+        if g.players[u(p)].damagecount > 100 { g.players[u(p)].damagecount = 100 }
+    }
+    g.mobjs[u(target)].health = g.mobjs[u(target)].health - damage
+    if g.mobjs[u(target)].health <= 0 {
+        kill_mobj(mut g, source, target)
+        return
+    }
+    let info = g.mobjinfo[u(g.mobjs[u(target)].kind)]
+    if g.rng.p() < info.painchance && (g.mobjs[u(target)].flags & MF_CHARGING) == 0 {
+        g.mobjs[u(target)].flags = g.mobjs[u(target)].flags | MF_JUST_HURT
+        let _ = set_mobj_state(mut g, target, info.painstate)
+    }
+    g.mobjs[u(target)].reactiontime = 0
+    let tk = g.mobjs[u(target)].kind
+    if (g.mobjs[u(target)].threshold == 0 || tk == MT_ARCH_VILE) && source >= 0
+        && (source != target || g.version == V_12) && g.mobjs[u(source)].kind != MT_ARCH_VILE {
+        g.mobjs[u(target)].target = source
+        g.mobjs[u(target)].threshold = 100
+        if g.mobjs[u(target)].state == info.spawnstate && info.seestate != 0 {
+            let _ = set_mobj_state(mut g, target, info.seestate)
+        }
+    }
+}

@@ -1,0 +1,159 @@
+namespace ichor
+
+// The player's tic (chapter 04 §9).
+
+pub const MAXBOB: i32 = 16 * 65536
+
+@overflow(wrap)
+pub fn thrust(mut g: Game, mo: i32, angle: u32, mv: i32) {
+    g.mobjs[u(mo)].momx = g.mobjs[u(mo)].momx + fmul(mv, cos_of(angle))
+    g.mobjs[u(mo)].momy = g.mobjs[u(mo)].momy + fmul(mv, sin_of(angle))
+}
+
+@overflow(wrap)
+pub fn calc_height(mut g: Game, p: i32) {
+    let mo = g.players[u(p)].mo
+    let m = g.mobjs[u(mo)]
+    let bob = fmul(m.momx, m.momx) + fmul(m.momy, m.momy)
+    bob = bob >> 2
+    if bob > MAXBOB { bob = MAXBOB }
+    g.players[u(p)].bob = bob
+    if (g.players[u(p)].cheats & CF_NOMOMENTUM) != 0 || !g.onground {
+        g.players[u(p)].viewz = m.z + g.players[u(p)].viewheight
+        return
+    }
+    let angle = (409 * g.leveltime) & FINEMASK
+    let b = fmul(bob / 2, finesine(angle))
+    if g.players[u(p)].playerstate == PST_LIVE {
+        let vh = g.players[u(p)].viewheight + g.players[u(p)].deltaviewheight
+        let dvh = g.players[u(p)].deltaviewheight
+        if vh > VIEWHEIGHT { vh = VIEWHEIGHT; dvh = 0 }
+        if vh < VIEWHEIGHT / 2 {
+            vh = VIEWHEIGHT / 2
+            if dvh <= 0 { dvh = 1 }
+        }
+        if dvh != 0 {
+            dvh = dvh + FRACUNIT / 4
+            if dvh == 0 { dvh = 1 }
+        }
+        g.players[u(p)].viewheight = vh
+        g.players[u(p)].deltaviewheight = dvh
+    }
+    let vz = m.z + g.players[u(p)].viewheight + b
+    if vz > m.ceilingz - 4 * FRACUNIT { vz = m.ceilingz - 4 * FRACUNIT }
+    g.players[u(p)].viewz = vz
+}
+
+@overflow(wrap)
+pub fn move_player(mut g: Game, p: i32) {
+    let cmd = g.players[u(p)].cmd
+    let mo = g.players[u(p)].mo
+    g.mobjs[u(mo)].angle = g.mobjs[u(mo)].angle + (cmd.angleturn << 16).to_u32()
+    g.onground = g.mobjs[u(mo)].z <= g.mobjs[u(mo)].floorz
+    let ang = g.mobjs[u(mo)].angle
+    if cmd.forwardmove != 0 && g.onground { thrust(mut g, mo, ang, cmd.forwardmove * 2048) }
+    if cmd.sidemove != 0 && g.onground { thrust(mut g, mo, ang - ANG90, cmd.sidemove * 2048) }
+    if (cmd.forwardmove != 0 || cmd.sidemove != 0) && g.mobjs[u(mo)].state == S_PLAYER {
+        let _ = set_mobj_state(mut g, mo, S_PLAYER_CHASE_1)
+    }
+}
+
+@overflow(wrap)
+pub fn death_think(mut g: Game, p: i32) {
+    move_psprites(mut g, p)
+    if g.players[u(p)].viewheight > 6 * FRACUNIT { g.players[u(p)].viewheight = g.players[u(p)].viewheight - FRACUNIT }
+    if g.players[u(p)].viewheight < 6 * FRACUNIT { g.players[u(p)].viewheight = 6 * FRACUNIT }
+    g.players[u(p)].deltaviewheight = 0
+    let mo = g.players[u(p)].mo
+    g.onground = g.mobjs[u(mo)].z <= g.mobjs[u(mo)].floorz
+    calc_height(mut g, p)
+    let att = g.players[u(p)].attacker
+    if att >= 0 && att != mo {
+        let m = g.mobjs[u(mo)]
+        let a = g.mobjs[u(att)]
+        let angle = point_to_angle2(m.x, m.y, a.x, a.y)
+        let delta = angle - m.angle
+        if delta < 0x038E38E3u32 || delta > (0u32 - 0x038E38E3u32) {
+            g.mobjs[u(mo)].angle = angle
+            if g.players[u(p)].damagecount != 0 { g.players[u(p)].damagecount = g.players[u(p)].damagecount - 1 }
+        } else if delta < ANG180 {
+            g.mobjs[u(mo)].angle = m.angle + 0x038E38E3u32
+        } else {
+            g.mobjs[u(mo)].angle = m.angle - 0x038E38E3u32
+        }
+    } else if g.players[u(p)].damagecount != 0 {
+        g.players[u(p)].damagecount = g.players[u(p)].damagecount - 1
+    }
+    if (g.players[u(p)].cmd.buttons & BT_USE) != 0 { g.players[u(p)].playerstate = PST_REBORN }
+}
+
+@overflow(wrap)
+pub fn player_think(mut g: Game, p: i32) {
+    let mo = g.players[u(p)].mo
+    if (g.players[u(p)].cheats & CF_NOCLIP) != 0 {
+        g.mobjs[u(mo)].flags = g.mobjs[u(mo)].flags | MF_NO_CLIPPING
+    } else {
+        g.mobjs[u(mo)].flags = g.mobjs[u(mo)].flags & ~MF_NO_CLIPPING
+    }
+    if (g.mobjs[u(mo)].flags & MF_JUST_ATTACKED) != 0 {
+        g.players[u(p)].cmd.angleturn = 0
+        g.players[u(p)].cmd.forwardmove = 100
+        g.players[u(p)].cmd.sidemove = 0
+        g.mobjs[u(mo)].flags = g.mobjs[u(mo)].flags & ~MF_JUST_ATTACKED
+    }
+    if g.players[u(p)].playerstate == PST_DEAD {
+        death_think(mut g, p)
+        return
+    }
+    if g.mobjs[u(mo)].reactiontime != 0 {
+        g.mobjs[u(mo)].reactiontime = g.mobjs[u(mo)].reactiontime - 1
+    } else {
+        move_player(mut g, p)
+    }
+    calc_height(mut g, p)
+    let sec = g.lv.subsectors[u(g.mobjs[u(mo)].subsector)].sector
+    if g.lv.sectors[u(sec)].special != 0 { player_in_special_sector(mut g, p) }
+    if (g.players[u(p)].cmd.buttons & BT_SPECIAL) != 0 { g.players[u(p)].cmd.buttons = 0 }
+    let buttons = g.players[u(p)].cmd.buttons
+    if (buttons & BT_CHANGE) != 0 {
+        let nw = (buttons & BT_WEAPONMASK) >> BT_WEAPONSHIFT
+        let pl = g.players[u(p)]
+        if nw == WP_FIST && pl.weaponowned[u(WP_CHAINSAW)] && !(pl.readyweapon == WP_CHAINSAW && pl.powers[PW_STRENGTH] != 0) { nw = WP_CHAINSAW }
+        if g.commercial && nw == WP_SHOTGUN && pl.weaponowned[u(WP_SUPERSHOTGUN)] && pl.readyweapon != WP_SUPERSHOTGUN { nw = WP_SUPERSHOTGUN }
+        if pl.weaponowned[u(nw)] && nw != pl.readyweapon {
+            if (nw != WP_PLASMA && nw != WP_BFG) || !g.shareware { g.players[u(p)].pendingweapon = nw }
+        }
+    }
+    if (buttons & BT_USE) != 0 {
+        if !g.players[u(p)].usedown {
+            use_lines(mut g, p)
+            g.players[u(p)].usedown = true
+        }
+    } else {
+        g.players[u(p)].usedown = false
+    }
+    move_psprites(mut g, p)
+    let pw = g.players[u(p)].powers
+    if pw[PW_STRENGTH] != 0 { g.players[u(p)].powers[PW_STRENGTH] = pw[PW_STRENGTH] + 1 }
+    if pw[PW_INVULNERABILITY] != 0 { g.players[u(p)].powers[PW_INVULNERABILITY] = pw[PW_INVULNERABILITY] - 1 }
+    if pw[PW_INVISIBILITY] != 0 {
+        g.players[u(p)].powers[PW_INVISIBILITY] = pw[PW_INVISIBILITY] - 1
+        if pw[PW_INVISIBILITY] - 1 == 0 {
+            let mo2 = g.players[u(p)].mo
+            g.mobjs[u(mo2)].flags = g.mobjs[u(mo2)].flags & ~MF_SHADOWED
+        }
+    }
+    if pw[PW_INFRARED] != 0 { g.players[u(p)].powers[PW_INFRARED] = pw[PW_INFRARED] - 1 }
+    if pw[PW_IRONFEET] != 0 { g.players[u(p)].powers[PW_IRONFEET] = pw[PW_IRONFEET] - 1 }
+    if g.players[u(p)].damagecount != 0 { g.players[u(p)].damagecount = g.players[u(p)].damagecount - 1 }
+    if g.players[u(p)].bonuscount != 0 { g.players[u(p)].bonuscount = g.players[u(p)].bonuscount - 1 }
+    let inv = g.players[u(p)].powers[PW_INVULNERABILITY]
+    let ir = g.players[u(p)].powers[PW_INFRARED]
+    if inv != 0 {
+        g.players[u(p)].fixedcolormap = if inv > 4 * 32 || (inv & 8) != 0 { 32 } else { 0 }
+    } else if ir != 0 {
+        g.players[u(p)].fixedcolormap = if ir > 4 * 32 || (ir & 8) != 0 { 1 } else { 0 }
+    } else {
+        g.players[u(p)].fixedcolormap = 0
+    }
+}

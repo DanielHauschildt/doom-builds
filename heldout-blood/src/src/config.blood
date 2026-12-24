@@ -1,0 +1,181 @@
+namespace ichor
+
+// The settings file (chapter 01 §8).
+
+/// Scan code → key code of the game (0: no key).
+pub fn scan_to_key(sc: i32) -> i32 {
+    if sc == 1 { return KEY_ESCAPE }
+    let row1: [u8] = "1234567890-="
+    if sc >= 2 && sc <= 13 { return row1[u(sc - 2)].to_i32() }
+    if sc == 14 { return KEY_BACKSPACE }
+    if sc == 15 { return KEY_TAB }
+    let row2: [u8] = "qwertyuiop[]"
+    if sc >= 16 && sc <= 27 { return row2[u(sc - 16)].to_i32() }
+    if sc == 28 { return KEY_ENTER }
+    if sc == 29 { return KEY_RCTRL }
+    let row3: [u8] = "asdfghjkl;'`"
+    if sc >= 30 && sc <= 41 { return row3[u(sc - 30)].to_i32() }
+    if sc == 42 || sc == 54 { return KEY_RSHIFT }
+    if sc == 43 { return 92 }
+    let row4: [u8] = "zxcvbnm,./"
+    if sc >= 44 && sc <= 53 { return row4[u(sc - 44)].to_i32() }
+    if sc == 55 { return 42 }
+    if sc == 56 { return KEY_RALT }
+    if sc == 57 { return 32 }
+    if sc >= 59 && sc <= 68 { return KEY_F1 + sc - 59 }
+    if sc == 69 { return KEY_PAUSE }
+    if sc == 72 { return KEY_UPARROW }
+    if sc == 74 { return KEY_MINUS }
+    if sc == 75 { return KEY_LEFTARROW }
+    if sc == 77 { return KEY_RIGHTARROW }
+    if sc == 78 { return 43 }
+    if sc == 80 { return KEY_DOWNARROW }
+    if sc == 87 { return KEY_F11 }
+    if sc == 88 { return KEY_F12 }
+    0
+}
+
+pub fn key_to_scan(k: i32) -> i32 {
+    if k == KEY_RSHIFT { return 54 }
+    for sc in 1..128i32 { if scan_to_key(sc) == k { return sc } }
+    0
+}
+
+/// Decimal, hexadecimal after 0x, octal after a leading 0.
+@overflow(wrap)
+pub fn parse_cfg_number(s: str) -> i32 {
+    let b: [u8] = s
+    let i: u64 = 0
+    let neg = false
+    if i < b.len() && b[i] == '-' { neg = true; i += 1 }
+    let base: i32 = 10
+    if i + 1 < b.len() && b[i] == '0' && (b[i + 1] == 'x' || b[i + 1] == 'X') { base = 16; i += 2 }
+    else if i < b.len() && b[i] == '0' { base = 8 }
+    let v: i32 = 0
+    while i < b.len() {
+        let c = b[i].to_i32()
+        let dgt: i32 = if c >= 48 && c <= 57 { c - 48 } else if c >= 97 && c <= 102 { c - 87 } else if c >= 65 && c <= 70 { c - 55 } else { 99 }
+        if dgt >= base { break }
+        v = v * base + dgt
+        i += 1
+    }
+    if neg { -v } else { v }
+}
+
+fn cfg_key(v: i32, old: i32) -> i32 {
+    if v < 0 || v > 127 { return 0 }
+    scan_to_key(v)
+}
+
+pub fn load_config(mut g: Game, mut r: Rend, mut d: Disp, mut inp: Input, path: str) needs { Files } {
+    if !Files.exists(path) { return }
+    let data = Files.read(path) ?? []
+    let text = std.text.from_utf8_lossy(data)
+    let b: [u8] = text
+    let start: u64 = 0
+    for i in 0..(b.len() + 1) {
+        if i < b.len() && b[i] != 10 { continue }
+        let line = b[start..i]
+        start = i + 1
+        // name, white space, value up to the end of the line
+        let p: u64 = 0
+        while p < line.len() && line[p] != ' ' && line[p] != '\t' { p += 1 }
+        let name = std.text.from_utf8_lossy(line[0..p])
+        while p < line.len() && (line[p] == ' ' || line[p] == '\t') { p += 1 }
+        let e = line.len()
+        while e > p && (line[e - 1] < 32 || line[e - 1] > 126) { e -= 1 }
+        if e <= p { continue }
+        let val = line[p..e]
+        if val[0] == '"' { continue }
+        let v = parse_cfg_number(std.text.from_utf8_lossy(val))
+        if name == "mouse_sensitivity" { g.mn.mouse_sens = v }
+        else if name == "sfx_volume" { g.mn.sfx_vol = v; g.sfx_volume = v * 8 }
+        else if name == "music_volume" { g.mn.mus_vol = v; g.music_volume = v * 8 }
+        else if name == "show_messages" { g.show_messages = v != 0 }
+        else if name == "key_right" { inp.key_right = cfg_key(v, inp.key_right) }
+        else if name == "key_left" { inp.key_left = cfg_key(v, inp.key_left) }
+        else if name == "key_up" { inp.key_up = cfg_key(v, inp.key_up) }
+        else if name == "key_down" { inp.key_down = cfg_key(v, inp.key_down) }
+        else if name == "key_strafeleft" { inp.key_strafeleft = cfg_key(v, inp.key_strafeleft) }
+        else if name == "key_straferight" { inp.key_straferight = cfg_key(v, inp.key_straferight) }
+        else if name == "key_fire" { inp.key_fire = cfg_key(v, inp.key_fire) }
+        else if name == "key_use" { inp.key_use = cfg_key(v, inp.key_use) }
+        else if name == "key_strafe" { inp.key_strafe = cfg_key(v, inp.key_strafe) }
+        else if name == "key_speed" { inp.key_speed = cfg_key(v, inp.key_speed) }
+ else if name.starts_with("key_weapon") && name.len() == 11 {
+            let k = atoi(name[10..])
+            if k >= 1 && k <= 8 { inp.key_weapon[u(k - 1)] = cfg_key(v, 0) }
+        }
+        else if name == "key_pause" { inp.key_pause = cfg_key(v, 0) }
+        else if name == "key_spy" { inp.key_spy = cfg_key(v, 0) }
+        else if name == "key_demo_quit" { inp.key_demo_quit = cfg_key(v, 0) }
+        else if name == "snd_pitchshift" { g.pitchshift = v != 0 }
+        else if name == "screenblocks" {
+            let sb = if v < 3 { 3 } else if v > 11 { 11 } else { v }
+            g.mn.screensize = sb - 3
+            r.setblocks = sb
+            r.setsizeneeded = true
+        } else if name == "detaillevel" {
+            g.mn.detail = if v != 0 { 1 } else { 0 }
+            r.setdetail = g.mn.detail
+            r.setsizeneeded = true
+        } else if name == "usegamma" {
+            let gm = if v < 0 || v > 4 { 0 } else { v }
+            g.mn.gamma = gm
+            d.gamma = gm
+        }
+    }
+}
+
+fn cfg_line(mut out: std.bytes.Bytes, name: str, val: str) {
+    let nb: [u8] = name
+    for i in 0..nb.len() { out.push_byte(nb[i]) }
+    let n = nb.len()
+    out.push_byte(32)
+    let c = n + 1
+    while c < 30 { out.push_byte(32); c += 1 }
+    let vb: [u8] = val
+    for i in 0..vb.len() { out.push_byte(vb[i]) }
+    out.push_byte(10)
+}
+
+pub const CHAT_MACROS: [str; 10] = ["No", "I'm ready to kick butt!", "I'm OK.", "I'm not looking too good!", "Help!", "You suck!",
+    "Next time, scumbag...", "Come here!", "I'll take care of it.", "Yes"]
+
+pub fn save_config(g: Game, r: Rend, d: Disp, inp: Input, path: str) needs { Files } {
+    let out = std.bytes.Bytes.new()
+    cfg_line(mut out, "mouse_sensitivity", "${g.mn.mouse_sens}")
+    cfg_line(mut out, "sfx_volume", "${g.mn.sfx_vol}")
+    cfg_line(mut out, "music_volume", "${g.mn.mus_vol}")
+    cfg_line(mut out, "show_messages", if g.show_messages { "1" } else { "0" })
+    cfg_line(mut out, "key_right", "${key_to_scan(inp.key_right)}")
+    cfg_line(mut out, "key_left", "${key_to_scan(inp.key_left)}")
+    cfg_line(mut out, "key_up", "${key_to_scan(inp.key_up)}")
+    cfg_line(mut out, "key_down", "${key_to_scan(inp.key_down)}")
+    cfg_line(mut out, "key_strafeleft", "${key_to_scan(inp.key_strafeleft)}")
+    cfg_line(mut out, "key_straferight", "${key_to_scan(inp.key_straferight)}")
+    cfg_line(mut out, "key_fire", "${key_to_scan(inp.key_fire)}")
+    cfg_line(mut out, "key_use", "${key_to_scan(inp.key_use)}")
+    cfg_line(mut out, "key_strafe", "${key_to_scan(inp.key_strafe)}")
+    cfg_line(mut out, "key_speed", "${key_to_scan(inp.key_speed)}")
+    cfg_line(mut out, "use_mouse", "1")
+    cfg_line(mut out, "mouseb_fire", "0")
+    cfg_line(mut out, "mouseb_strafe", "1")
+    cfg_line(mut out, "mouseb_forward", "2")
+    cfg_line(mut out, "use_joystick", "0")
+    cfg_line(mut out, "joyb_fire", "0")
+    cfg_line(mut out, "joyb_strafe", "1")
+    cfg_line(mut out, "joyb_use", "3")
+    cfg_line(mut out, "joyb_speed", "2")
+    cfg_line(mut out, "screenblocks", "${g.mn.screensize + 3}")
+    cfg_line(mut out, "detaillevel", "${g.mn.detail}")
+    cfg_line(mut out, "snd_channels", "8")
+    cfg_line(mut out, "usegamma", "${g.mn.gamma}")
+    for i in 0..8u64 { cfg_line(mut out, "key_weapon${i + 1}", "${key_to_scan(inp.key_weapon[i])}") }
+    cfg_line(mut out, "key_pause", "${key_to_scan(inp.key_pause)}")
+    cfg_line(mut out, "key_spy", "${key_to_scan(inp.key_spy)}")
+    cfg_line(mut out, "key_demo_quit", "${key_to_scan(inp.key_demo_quit)}")
+    cfg_line(mut out, "snd_pitchshift", if g.pitchshift { "1" } else { "0" })
+    for i in 0..10u64 { cfg_line(mut out, "chatmacro${i}", "\"${CHAT_MACROS[i]}\"") }
+    let _ = Files.write(path, out.view_of().to_vec())
+}

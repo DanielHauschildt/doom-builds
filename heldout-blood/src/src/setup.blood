@@ -1,0 +1,179 @@
+namespace ichor
+
+// Loading a map (chapter 03 §2, §3).
+
+pub fn u(i: i32) -> u64 { i.to_u64() }
+
+@overflow(wrap)
+pub fn load_map_data(mut g: Game, lumpnum: i32) -> () fails { Fatal } {
+    let lv = Level.empty()
+    // vertexes
+    let d = g.wad.read(lumpnum + 4)
+    for i in 0..d.len() / 4 {
+        lv.vertexes.push(Vertex { x: rd16(d, i * 4) << 16, y: rd16(d, i * 4 + 2) << 16 })
+    }
+    // sectors
+    let d2 = g.wad.read(lumpnum + 8)
+    let ns = d2.len() / 26
+    for i in 0..ns {
+        let p = i * 26
+        let fp = flat_num(g.wad, g.gr, upper8(d2[p + 4..p + 12]))?
+        let cp = flat_num(g.wad, g.gr, upper8(d2[p + 12..p + 20]))?
+        lv.sectors.push(Sector { floorheight: rd16(d2, p) << 16, ceilingheight: rd16(d2, p + 2) << 16, floorpic: fp, ceilingpic: cp,
+            lightlevel: rd16(d2, p + 20), special: rd16(d2, p + 22), tag: rd16(d2, p + 24), soundtraversed: 0, soundtarget: -1,
+            bbox0: 0, bbox1: 0, bbox2: 0, bbox3: 0, blk_top: 0, blk_bottom: 0, blk_left: 0, blk_right: 0, soundorg_x: 0, soundorg_y: 0,
+            validcount: 0, thinglist: -1, specialdata: -1, linecount: 0, firstline: 0, sound_id: 0 })
+    }
+    lv.numsectors = ns.to_i32()
+    // the made-up sector behind two-sided lines without a back side
+    lv.sectors.push(Sector { floorheight: 1675863, ceilingheight: 7341812, floorpic: 0, ceilingpic: 0, lightlevel: 0, special: 0, tag: 0,
+        soundtraversed: 0, soundtarget: -1, bbox0: 0, bbox1: 0, bbox2: 0, bbox3: 0, blk_top: 0, blk_bottom: 0, blk_left: 0, blk_right: 0,
+        soundorg_x: 0, soundorg_y: 0, validcount: 0, thinglist: -1, specialdata: -1, linecount: 0, firstline: 0, sound_id: 0 })
+    // sides
+    let d3 = g.wad.read(lumpnum + 3)
+    for i in 0..d3.len() / 30 {
+        let p = i * 30
+        lv.sides.push(Side { textureoffset: rd16(d3, p) << 16, rowoffset: rd16(d3, p + 2) << 16,
+            toptexture: g.gr.texture_num(upper8(d3[p + 4..p + 12]))?, bottomtexture: g.gr.texture_num(upper8(d3[p + 12..p + 20]))?,
+            midtexture: g.gr.texture_num(upper8(d3[p + 20..p + 28]))?, sector: rd16(d3, p + 28) })
+    }
+    // lines
+    let d4 = g.wad.read(lumpnum + 2)
+    for i in 0..d4.len() / 14 {
+        let p = i * 14
+        let v1 = rdu16(d4, p)
+        let v2 = rdu16(d4, p + 2)
+        let a = lv.vertexes[u(v1)]
+        let b = lv.vertexes[u(v2)]
+        let dx = b.x - a.x
+        let dy = b.y - a.y
+        let slope = if dx == 0 { ST_VERTICAL } else if dy == 0 { ST_HORIZONTAL } else if fdiv(dy, dx) > 0 { ST_POSITIVE } else { ST_NEGATIVE }
+        let s0 = rd16(d4, p + 10)
+        let s1 = rd16(d4, p + 12)
+        if s0 < 0 || u(s0) >= lv.sides.len() { fail Fatal { msg: "P_LoadLineDefs: line $i has no front side" } }
+        let fs = lv.sides[u(s0)].sector
+        let bs = if s1 != -1 && s1 >= 0 && u(s1) < lv.sides.len() { lv.sides[u(s1)].sector } else { -1 }
+        lv.lines.push(Line { v1, v2, v1x: a.x, v1y: a.y, v2x: b.x, v2y: b.y, dx, dy, flags: rd16(d4, p + 4), special: rd16(d4, p + 6), tag: rd16(d4, p + 8),
+            side0: s0, side1: if s1 == -1 { -1 } else { s1 },
+            bbtop: if a.y > b.y { a.y } else { b.y }, bbbottom: if a.y > b.y { b.y } else { a.y },
+            bbleft: if a.x < b.x { a.x } else { b.x }, bbright: if a.x < b.x { b.x } else { a.x },
+            slopetype: slope, frontsector: fs, backsector: bs, validcount: 0 })
+    }
+    // subsectors
+    let d5 = g.wad.read(lumpnum + 6)
+    for i in 0..d5.len() / 4 {
+        lv.subsectors.push(Subsector { numlines: rdu16(d5, i * 4), firstline: rdu16(d5, i * 4 + 2), sector: 0 })
+    }
+    // nodes
+    let d6 = g.wad.read(lumpnum + 7)
+    for i in 0..d6.len() / 28 {
+        let p = i * 28
+        lv.nodes.push(Node { x: rd16(d6, p) << 16, y: rd16(d6, p + 2) << 16, dx: rd16(d6, p + 4) << 16, dy: rd16(d6, p + 6) << 16,
+            bbox: [rd16(d6, p + 8) << 16, rd16(d6, p + 10) << 16, rd16(d6, p + 12) << 16, rd16(d6, p + 14) << 16,
+                   rd16(d6, p + 16) << 16, rd16(d6, p + 18) << 16, rd16(d6, p + 20) << 16, rd16(d6, p + 22) << 16],
+            child0: rdu16(d6, p + 24), child1: rdu16(d6, p + 26) })
+    }
+    // segs
+    let d7 = g.wad.read(lumpnum + 5)
+    let fake = lv.numsectors
+    for i in 0..d7.len() / 12 {
+        let p = i * 12
+        let ln = rdu16(d7, p + 6)
+        let side = rd16(d7, p + 8)
+        let l = lv.lines[u(ln)]
+        let sd = if side == 0 { l.side0 } else { l.side1 }
+        if sd < 0 { fail Fatal { msg: "P_LoadSegs: seg $i has no side" } }
+        let other = if side == 0 { l.side1 } else { l.side0 }
+        let fs = lv.sides[u(sd)].sector
+        let bs = if (l.flags & ML_TWOSIDED) != 0 { if other >= 0 { lv.sides[u(other)].sector } else { fake } } else { -1 }
+        lv.segs.push(Seg { v1: rdu16(d7, p), v2: rdu16(d7, p + 2), offset: rd16(d7, p + 10) << 16, angle: (rdu16(d7, p + 4) << 16).to_u32(),
+            sidedef: sd, linedef: ln, frontsector: fs, backsector: bs })
+    }
+    // reject
+    lv.reject = g.wad.read(lumpnum + 9)
+    // blockmap
+    let d8 = g.wad.read(lumpnum + 10)
+    for i in 0..d8.len() / 2 { lv.blockmap.push(rd16(d8, i * 2)) }
+    lv.bmaporgx = lv.blockmap[0] << 16
+    lv.bmaporgy = lv.blockmap[1] << 16
+    lv.bmapwidth = lv.blockmap[2]
+    lv.bmapheight = lv.blockmap[3]
+    let nb = lv.bmapwidth * lv.bmapheight
+    for _ in 0..u(nb) { lv.blocklinks.push(-1) }
+    // things
+    let d9 = g.wad.read(lumpnum + 1)
+    for i in 0..d9.len() / 10 {
+        let p = i * 10
+        lv.things.push(MapThing { x: rd16(d9, p), y: rd16(d9, p + 2), angle: rd16(d9, p + 4), kind: rd16(d9, p + 6), options: rd16(d9, p + 8) })
+    }
+    g.lv = lv
+    group_lines(mut g)
+    // reject padding (chapter 13 decision 22)
+    let need = (u(g.lv.numsectors) * u(g.lv.numsectors) + 7) / 8
+    if g.lv.reject.len() < need {
+        let pad: Vec<u8> = []
+        let n = (24 + 4 * g.lv.linebuffer.len()).to_u32()
+        pad.push((n & 255).to_u8()); pad.push(((n >> 8) & 255).to_u8()); pad.push(((n >> 16) & 255).to_u8()); pad.push(((n >> 24) & 255).to_u8())
+        pad.push(0); pad.push(0); pad.push(0); pad.push(0)
+        pad.push(50); pad.push(0); pad.push(0); pad.push(0)
+        pad.push(0x11); pad.push(0x4A); pad.push(0x1D); pad.push(0)
+        let k: u64 = 0
+        while g.lv.reject.len() < need {
+            if k < 16 { g.lv.reject.push(pad[k]) } else { g.lv.reject.push(0) }
+            k += 1
+        }
+    }
+}
+
+@overflow(wrap)
+priv fn group_lines(mut g: Game) {
+    for i in 0..g.lv.subsectors.len() {
+        let seg = g.lv.subsectors[i].firstline
+        let sd = g.lv.segs[u(seg)].sidedef
+        g.lv.subsectors[i].sector = g.lv.sides[u(sd)].sector
+    }
+    let total: i32 = 0
+    for s in 0..u(g.lv.numsectors) {
+        let top = MININT
+        let right = MININT
+        let bottom = MAXINT
+        let left = MAXINT
+        g.lv.sectors[s].firstline = g.lv.linebuffer.len().to_i32()
+        let cnt: i32 = 0
+        let si = s.to_i32()
+        for j in 0..g.lv.lines.len() {
+            let l = g.lv.lines[j]
+            if l.frontsector == si || l.backsector == si {
+                g.lv.linebuffer.push(j.to_i32())
+                cnt += 1
+                // M_AddToBox for both points
+                if l.v1x < left { left = l.v1x } else if l.v1x > right { right = l.v1x }
+                if l.v1y < bottom { bottom = l.v1y } else if l.v1y > top { top = l.v1y }
+                if l.v2x < left { left = l.v2x } else if l.v2x > right { right = l.v2x }
+                if l.v2y < bottom { bottom = l.v2y } else if l.v2y > top { top = l.v2y }
+            }
+        }
+        total += cnt
+        g.lv.sectors[s].linecount = cnt
+        if cnt == 0 {
+            g.lv.sectors[s].soundorg_x = 0
+            g.lv.sectors[s].soundorg_y = 0
+        } else {
+            g.lv.sectors[s].soundorg_x = (right + left) / 2
+            g.lv.sectors[s].soundorg_y = (top + bottom) / 2
+        }
+        g.lv.sectors[s].bbox0 = top
+        g.lv.sectors[s].bbox1 = bottom
+        g.lv.sectors[s].bbox2 = left
+        g.lv.sectors[s].bbox3 = right
+        let bt = (top - g.lv.bmaporgy + 32 * FRACUNIT) >> 23
+        g.lv.sectors[s].blk_top = if bt >= g.lv.bmapheight { g.lv.bmapheight - 1 } else { bt }
+        let bb = (bottom - g.lv.bmaporgy - 32 * FRACUNIT) >> 23
+        g.lv.sectors[s].blk_bottom = if bb < 0 { 0 } else { bb }
+        let br = (right - g.lv.bmaporgx + 32 * FRACUNIT) >> 23
+        g.lv.sectors[s].blk_right = if br >= g.lv.bmapwidth { g.lv.bmapwidth - 1 } else { br }
+        let bl = (left - g.lv.bmaporgx - 32 * FRACUNIT) >> 23
+        g.lv.sectors[s].blk_left = if bl < 0 { 0 } else { bl }
+    }
+    let _ = total
+}
