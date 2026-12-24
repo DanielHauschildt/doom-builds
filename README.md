@@ -1,7 +1,12 @@
 # doom-builds
 
-Code generated from the specification in the private repo `doom-spec`. The two are kept apart on purpose:
-`doom-spec` holds the recipe, the reference hashes and the scoring tools, and this repo holds every engine built from it.
+Every DOOM engine that an agent built from the DOOM recipe, with the exact inputs of each build.
+The recipe (spec, data, variants and tools) is public at [DanielHauschildt/doom-recipe](https://github.com/DanielHauschildt/doom-recipe).
+How and why: [Can it generate DOOM?](https://danielhauschildt.com/posts/20261221152000-can-it-generate-doom/)
+
+**About the spec commits.** Each `BUILD.md` names the commit of `doom-spec`, the private working repo of the recipe, that the build was made from.
+`doom-recipe` is a cleaned export of it with its own history, so those commit ids are not in it; its tags `spec-v1` to `spec-v9`
+are the published spec versions. The reference hashes and the scoring checks stay private, so that no build agent can see them.
 
 Four steps: **spec → variant → build → artifact** (`doom-spec/variants/README.md`). Spec and variant are in `doom-spec`. Each folder here is
 one build with its artifact:
@@ -34,11 +39,14 @@ The code will differ each time. The behavior must not, and the state check of th
 | `heldout-fast-relaxed` | Rust, as fast as possible, with the variant relaxed-display (same game, looser pictures) |
 | `heldout-paint` | Rust, the variant Paint: shoot paint, monsters surrender. All four views |
 | `heldout-{superhot,necromancer}-v3` | The two overrides, rebuilt from spec v3 |
+| `heldout-rattle` | Rattle, the Rust dialect (Hellgate) |
+| `heldout-rattle-rt` | Plain Rattle (`.rt`) with machine-checked proofs (Rattlebones) |
+| `heldout-speedrun` | Rust, the variant Speedrun: a ghost of your best run (Ghostrun) |
 | `heldout-control` | Control built **without** the spec, from the model's memory |
 | `rust` | Development build, tuned against the reference. Not proof of anything |
 | `play-wgsl`, `play-superhot` | Playable copies with hand-made changes. Not scored |
 
-`rust` and the two `play-*` folders break the rule and can't be rebuilt this way; their `BUILD.md` says why. `src/` in the `heldout-*` folders stays exactly as the agent committed it. Scores: `doom-spec/results/scoreboard.md`.
+`rust` and the two `play-*` folders break the rule and can't be rebuilt this way; their `BUILD.md` says why. `src/` in the `heldout-*` folders stays exactly as the agent committed it. 
 
 The scripts expect both repos side by side; set `DOOM_SPEC` if `doom-spec` is elsewhere. `bin/` and `transcripts/` are local only.
 License: GPLv2, see `LICENSE-GPLv2.txt`.

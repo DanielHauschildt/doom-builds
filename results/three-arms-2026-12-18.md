@@ -190,4 +190,4 @@ agent waited for background review agents and was woken again in the same sessio
   the transcripts in `transcripts/` (both ignored by git).
 - Scoring scripts and the changed reference build: `/tmp/claude-1000/s/249095902429/scratchpad/` (`score3.py`, `instep.py`,
   `fig3.py`, `run-*.sh`, `refbuild-chg/`).
-- Frame dumps, changed reference frames and per-picture scores: `/home/daniel.hauschildt/scratch-three-arms/`.
+- Frame dumps, changed reference frames and per-picture scores: a local scratch folder, not kept.
