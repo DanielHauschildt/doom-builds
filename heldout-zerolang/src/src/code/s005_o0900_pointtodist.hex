@@ -1,0 +1,70 @@
+; s005 offset 0x900 — R_PointToDist (pure leaf): edi = dx, esi = dy -> eax (spec 02 §7; both 0 -> 0)
+0000: 89 f8                      ; R_PointToDist: mov eax, edi
+0002: 99                         ; cdq
+0003: 31 d0                      ; xor eax, edx
+0005: 29 d0                      ; sub eax, edx          (|dx|)
+0007: 89 f1                      ; mov ecx, esi
+0009: 89 f2                      ; mov edx, esi
+000b: c1 fa 1f                   ; sar edx, 31
+000e: 31 d1                      ; xor ecx, edx
+0010: 29 d1                      ; sub ecx, edx          (|dy|)
+0012: 89 c2                      ; mov edx, eax
+0014: 09 ca                      ; or edx, ecx
+0016: 75 01                      ; jne s005.pt_nz
+0018: c3                         ; ret
+0019: 39 c1                      ; s005.pt_nz: cmp ecx, eax
+001b: 7e 01                      ; jle s005.pt_ns
+001d: 91                         ; xchg ecx, eax
+001e: 41 89 c0                   ; s005.pt_ns: mov r8d, eax   (larger)
+0021: 41 89 c9                   ; mov r9d, ecx                (smaller)
+0024: 44 89 c8                   ; mov eax, r9d                (FixedDiv(smaller, larger))
+0027: 99                         ; cdq
+0028: 31 d0                      ; xor eax, edx
+002a: 29 d0                      ; sub eax, edx
+002c: c1 f8 0e                   ; sar eax, 14
+002f: 44 89 c1                   ; mov ecx, r8d
+0032: 44 89 c2                   ; mov edx, r8d
+0035: c1 fa 1f                   ; sar edx, 31
+0038: 31 d1                      ; xor ecx, edx
+003a: 29 d1                      ; sub ecx, edx
+003c: 39 c8                      ; cmp eax, ecx
+003e: 7d 11                      ; jge s005.pt_ov1
+0040: 49 63 c1                   ; movsxd rax, r9d
+0043: 48 c1 e0 10                ; shl rax, 16
+0047: 48 99                      ; cqo
+0049: 49 63 c8                   ; movsxd rcx, r8d
+004c: 48 f7 f9                   ; idiv rcx
+004f: eb 0e                      ; jmp s005.pt_q
+0051: 44 89 c8                   ; s005.pt_ov1: mov eax, r9d
+0054: 44 31 c0                   ; xor eax, r8d
+0057: c1 f8 1f                   ; sar eax, 31
+005a: 35 ff ff ff 7f             ; xor eax, 0x7fffffff
+005f: c1 f8 05                   ; s005.pt_q: sar eax, 5
+0062: 48 63 c0                   ; movsxd rax, eax
+0065: 8b 04 85 00 e0 20 10       ; mov eax, [rax*4+0x1020e000]   (tantoangle)
+006c: 05 00 00 00 40             ; add eax, 0x40000000
+0071: c1 e8 13                   ; shr eax, 19
+0074: 8b 34 85 00 40 20 10       ; mov esi, [rax*4+0x10204000]   (finesine)
+007b: 44 89 c0                   ; mov eax, r8d                  (FixedDiv(larger, sine))
+007e: 99                         ; cdq
+007f: 31 d0                      ; xor eax, edx
+0081: 29 d0                      ; sub eax, edx
+0083: c1 f8 0e                   ; sar eax, 14
+0086: 89 f1                      ; mov ecx, esi
+0088: 89 f2                      ; mov edx, esi
+008a: c1 fa 1f                   ; sar edx, 31
+008d: 31 d1                      ; xor ecx, edx
+008f: 29 d1                      ; sub ecx, edx
+0091: 39 c8                      ; cmp eax, ecx
+0093: 7d 10                      ; jge s005.pt_ov2
+0095: 49 63 c0                   ; movsxd rax, r8d
+0098: 48 c1 e0 10                ; shl rax, 16
+009c: 48 99                      ; cqo
+009e: 48 63 ce                   ; movsxd rcx, esi
+00a1: 48 f7 f9                   ; idiv rcx
+00a4: c3                         ; ret
+00a5: 44 89 c0                   ; s005.pt_ov2: mov eax, r8d
+00a8: 31 f0                      ; xor eax, esi
+00aa: c1 f8 1f                   ; sar eax, 31
+00ad: 35 ff ff ff 7f             ; xor eax, 0x7fffffff
+00b2: c3                         ; ret

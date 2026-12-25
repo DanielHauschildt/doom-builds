@@ -1,0 +1,11 @@
+; s016 — module 1: P_PathTraverse, PIT_AddLineIntercepts, PIT_AddThingIntercepts, P_AddIntercept (leaf), P_TraverseIntercepts
+0000: e9 00 00 00 00             ; jmp s016.ret
+0005: 41 80 fb 01                ; s016.ret: cmp r11b, 1
+0009: 0f 84 eb 03 00 00          ; je s016.r1
+000f: 41 80 fb 02                ; cmp r11b, 2
+0013: 0f 84 09 04 00 00          ; je s016.r2
+0019: 41 80 fb 03                ; cmp r11b, 3
+001d: 0f 84 6f 04 00 00          ; je s016.r3
+0023: 41 80 fb 04                ; cmp r11b, 4
+0027: 0f 84 4a 0d 00 00          ; je s016.r4
+002d: e9 25 18 ff ff             ; jmp BADTOKEN

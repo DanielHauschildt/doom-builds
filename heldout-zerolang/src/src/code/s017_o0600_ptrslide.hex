@@ -1,0 +1,46 @@
+; s017.PTR_SlideTraverse — rdi crossing {frac, kind, ptr} -> eax (spec 05 §6 step 1)
+0000: 53                         ; s017.PTR_SlideTraverse: push rbx
+0001: 55                         ; push rbp
+0002: 89 fd                      ; mov ebp, edi
+0004: 8b 5f 08                   ; mov ebx, [rdi+8]
+0007: 8b 0c 25 94 40 00 10       ; mov ecx, [0x10004094]
+000e: f6 43 10 04                ; test byte [rbx+16], 4 (two-sided)
+0012: 75 13                      ; jnz s017.st_two
+0014: 8b 79 0c                   ; mov edi, [rcx+12]
+0017: 8b 71 10                   ; mov esi, [rcx+16]
+001a: 89 da                      ; mov edx, ebx
+001c: e8 df 3c ff ff             ; call P_PointOnLineSide
+0021: 85 c0                      ; test eax, eax
+0023: 75 43                      ; jnz s017.st_true
+0025: eb 48                      ; jmp s017.st_block
+0027: 89 df                      ; s017.st_two: mov edi, ebx
+0029: 41 bb 08 11 00 00          ; mov r11d, 0x1108
+002f: 41 53                      ; push r11
+0031: e9 b0 8a ff ff             ; jmp P_LineOpening
+0036: 8b 0c 25 94 40 00 10       ; s017.r8: mov ecx, [0x10004094]
+003d: 8b 51 44                   ; mov edx, [rcx+68]
+0040: 39 14 25 44 40 00 10       ; cmp [0x10004044], edx
+0047: 7c 26                      ; jl s017.st_block
+0049: 8b 04 25 3c 40 00 10       ; mov eax, [0x1000403c]
+0050: 2b 41 14                   ; sub eax, [rcx+20]
+0053: 39 d0                      ; cmp eax, edx
+0055: 7c 18                      ; jl s017.st_block
+0057: 8b 04 25 40 40 00 10       ; mov eax, [0x10004040]
+005e: 2b 41 14                   ; sub eax, [rcx+20]
+0061: 3d 00 00 18 00             ; cmp eax, 0x180000
+0066: 7f 07                      ; jg s017.st_block
+0068: b8 01 00 00 00             ; s017.st_true: mov eax, 1
+006d: eb 38                      ; jmp s017.st_out
+006f: 8b 45 00                   ; s017.st_block: mov eax, [rbp+0]
+0072: 3b 04 25 98 40 00 10       ; cmp eax, [0x10004098]
+0079: 7d 2a                      ; jge s017.st_false
+007b: 8b 0c 25 98 40 00 10       ; mov ecx, [0x10004098]
+0082: 89 0c 25 9c 40 00 10       ; mov [0x1000409c], ecx
+0089: 8b 0c 25 a0 40 00 10       ; mov ecx, [0x100040a0]
+0090: 89 0c 25 a4 40 00 10       ; mov [0x100040a4], ecx
+0097: 89 04 25 98 40 00 10       ; mov [0x10004098], eax
+009e: 89 1c 25 a0 40 00 10       ; mov [0x100040a0], ebx
+00a5: 31 c0                      ; s017.st_false: xor eax, eax
+00a7: 5d                         ; s017.st_out: pop rbp
+00a8: 5b                         ; pop rbx
+00a9: e9 52 f9 fe ff             ; jmp HUB

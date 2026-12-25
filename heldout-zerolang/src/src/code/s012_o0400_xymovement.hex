@@ -1,0 +1,186 @@
+; s012.P_XYMovement — rdi mobj (spec 04 §4.1): steps, slide/explode/stop, slowing down
+0000: 53                         ; s012.P_XYMovement: push rbx
+0001: 55                         ; push rbp
+0002: 41 54                      ; push r12
+0004: 41 55                      ; push r13
+0006: 89 fb                      ; mov ebx, edi
+0008: 8b 43 48                   ; mov eax, [rbx+72]
+000b: 0b 43 4c                   ; or eax, [rbx+76]
+000e: 75 39                      ; jnz s012.xy_moving
+0010: f7 43 68 00 00 00 01       ; test dword [rbx+104], 0x1000000
+0017: 0f 84 2a 02 00 00          ; jz s012.xy_out
+001d: 81 63 68 ff ff ff fe       ; and dword [rbx+104], 0xfeffffff
+0024: 31 c0                      ; xor eax, eax
+0026: 89 43 48                   ; mov [rbx+72], eax
+0029: 89 43 4c                   ; mov [rbx+76], eax
+002c: 89 43 50                   ; mov [rbx+80], eax
+002f: 8b 43 5c                   ; mov eax, [rbx+92]
+0032: 8b 70 04                   ; mov esi, [rax+4]
+0035: 89 df                      ; mov edi, ebx
+0037: 41 bb 05 0c 00 00          ; mov r11d, 0xc05
+003d: 41 53                      ; push r11
+003f: e9 d0 db ff ff             ; jmp P_SetMobjState
+0044: e9 fe 01 00 00             ; s012.r5: jmp s012.xy_out
+0049: 8b ab 84 00 00 00          ; s012.xy_moving: mov ebp, [rbx+132] (player)
+004f: 8b 43 48                   ; mov eax, [rbx+72]
+0052: b9 00 00 1e 00             ; mov ecx, 0x1e0000
+0057: 39 c8                      ; cmp eax, ecx
+0059: 0f 4f c1                   ; cmovg eax, ecx
+005c: f7 d9                      ; neg ecx
+005e: 39 c8                      ; cmp eax, ecx
+0060: 0f 4c c1                   ; cmovl eax, ecx
+0063: 89 43 48                   ; mov [rbx+72], eax
+0066: 41 89 c4                   ; mov r12d, eax (xmove)
+0069: 8b 43 4c                   ; mov eax, [rbx+76]
+006c: b9 00 00 1e 00             ; mov ecx, 0x1e0000
+0071: 39 c8                      ; cmp eax, ecx
+0073: 0f 4f c1                   ; cmovg eax, ecx
+0076: f7 d9                      ; neg ecx
+0078: 39 c8                      ; cmp eax, ecx
+007a: 0f 4c c1                   ; cmovl eax, ecx
+007d: 89 43 4c                   ; mov [rbx+76], eax
+0080: 41 89 c5                   ; mov r13d, eax (ymove)
+0083: 41 81 fc 00 00 0f 00       ; s012.xy_loop: cmp r12d, 0xf0000
+008a: 7f 1d                      ; jg s012.xy_half
+008c: 41 81 fd 00 00 0f 00       ; cmp r13d, 0xf0000
+0093: 7f 14                      ; jg s012.xy_half
+0095: 8b 73 0c                   ; mov esi, [rbx+12]
+0098: 44 01 e6                   ; add esi, r12d
+009b: 8b 53 10                   ; mov edx, [rbx+16]
+009e: 44 01 ea                   ; add edx, r13d
+00a1: 45 31 e4                   ; xor r12d, r12d
+00a4: 45 31 ed                   ; xor r13d, r13d
+00a7: eb 20                      ; jmp s012.xy_try
+00a9: 44 89 e0                   ; s012.xy_half: mov eax, r12d
+00ac: 99                         ; cdq
+00ad: 29 d0                      ; sub eax, edx
+00af: d1 f8                      ; sar eax, 1
+00b1: 8b 73 0c                   ; mov esi, [rbx+12]
+00b4: 01 c6                      ; add esi, eax
+00b6: 44 89 e8                   ; mov eax, r13d
+00b9: 99                         ; cdq
+00ba: 29 d0                      ; sub eax, edx
+00bc: d1 f8                      ; sar eax, 1
+00be: 8b 53 10                   ; mov edx, [rbx+16]
+00c1: 01 c2                      ; add edx, eax
+00c3: 41 d1 fc                   ; sar r12d, 1
+00c6: 41 d1 fd                   ; sar r13d, 1
+00c9: 89 df                      ; s012.xy_try: mov edi, ebx
+00cb: 41 bb 06 0c 00 00          ; mov r11d, 0xc06
+00d1: 41 53                      ; push r11
+00d3: e9 5f db ff ff             ; jmp P_TryMove
+00d8: 85 c0                      ; s012.r6: test eax, eax
+00da: 75 6b                      ; jnz s012.xy_next
+00dc: 83 bb 84 00 00 00 00       ; cmp dword [rbx+132], 0
+00e3: 74 11                      ; je s012.xy_np
+00e5: 89 df                      ; mov edi, ebx
+00e7: 41 bb 07 0c 00 00          ; mov r11d, 0xc07
+00ed: 41 53                      ; push r11
+00ef: e9 52 db ff ff             ; jmp P_SlideMove
+00f4: eb 51                      ; s012.r7: jmp s012.xy_next
+00f6: f6 43 6a 01                ; s012.xy_np: test byte [rbx+106], 1 (missile)
+00fa: 74 43                      ; jz s012.xy_stop
+00fc: 8b 04 25 1c 40 00 10       ; mov eax, [0x1000401c] (ceilingline)
+0103: 85 c0                      ; test eax, eax
+0105: 74 27                      ; jz s012.xy_expl
+0107: 8b 40 3c                   ; mov eax, [rax+60]
+010a: 85 c0                      ; test eax, eax
+010c: 74 20                      ; jz s012.xy_expl
+010e: 8b 40 0c                   ; mov eax, [rax+12]
+0111: 3b 04 25 8c 00 00 10       ; cmp eax, [0x1000008c] (skyflatnum)
+0118: 75 14                      ; jne s012.xy_expl
+011a: 89 df                      ; mov edi, ebx
+011c: 41 bb 08 0c 00 00          ; mov r11d, 0xc08
+0122: 41 53                      ; push r11
+0124: e9 e6 da ff ff             ; jmp P_RemoveMobj
+0129: e9 19 01 00 00             ; s012.r8: jmp s012.xy_out
+012e: 89 df                      ; s012.xy_expl: mov edi, ebx
+0130: 41 bb 09 0c 00 00          ; mov r11d, 0xc09
+0136: 41 53                      ; push r11
+0138: e9 f5 da ff ff             ; jmp P_ExplodeMissile
+013d: eb 08                      ; s012.r9: jmp s012.xy_next
+013f: 31 c0                      ; s012.xy_stop: xor eax, eax
+0141: 89 43 48                   ; mov [rbx+72], eax
+0144: 89 43 4c                   ; mov [rbx+76], eax
+0147: 44 89 e0                   ; s012.xy_next: mov eax, r12d
+014a: 44 09 e8                   ; or eax, r13d
+014d: 0f 85 30 ff ff ff          ; jnz s012.xy_loop
+0153: 85 ed                      ; test ebp, ebp
+0155: 74 16                      ; jz s012.xy_np1
+0157: f6 85 c4 00 00 00 04       ; test byte [rbp+196], 4 (no momentum)
+015e: 74 0d                      ; jz s012.xy_np1
+0160: 31 c0                      ; xor eax, eax
+0162: 89 43 48                   ; mov [rbx+72], eax
+0165: 89 43 4c                   ; mov [rbx+76], eax
+0168: e9 da 00 00 00             ; jmp s012.xy_out
+016d: f7 43 68 00 00 01 01       ; s012.xy_np1: test dword [rbx+104], 0x1010000
+0174: 0f 85 cd 00 00 00          ; jnz s012.xy_out
+017a: 8b 43 14                   ; mov eax, [rbx+20]
+017d: 3b 43 38                   ; cmp eax, [rbx+56]
+0180: 0f 8f c1 00 00 00          ; jg s012.xy_out
+0186: f6 43 6a 10                ; test byte [rbx+106], 16 (corpse)
+018a: 74 32                      ; jz s012.xy_nocorpse
+018c: 8b 43 48                   ; mov eax, [rbx+72]
+018f: 3d 00 40 00 00             ; cmp eax, 0x4000
+0194: 7f 18                      ; jg s012.xy_chk
+0196: 3d 00 c0 ff ff             ; cmp eax, -0x4000
+019b: 7c 11                      ; jl s012.xy_chk
+019d: 8b 43 4c                   ; mov eax, [rbx+76]
+01a0: 3d 00 40 00 00             ; cmp eax, 0x4000
+01a5: 7f 07                      ; jg s012.xy_chk
+01a7: 3d 00 c0 ff ff             ; cmp eax, -0x4000
+01ac: 7d 10                      ; jge s012.xy_nocorpse
+01ae: 8b 43 34                   ; s012.xy_chk: mov eax, [rbx+52]
+01b1: 8b 00                      ; mov eax, [rax]
+01b3: 8b 00                      ; mov eax, [rax]
+01b5: 3b 43 38                   ; cmp eax, [rbx+56]
+01b8: 0f 85 89 00 00 00          ; jne s012.xy_out
+01be: 8b 43 48                   ; s012.xy_nocorpse: mov eax, [rbx+72]
+01c1: 3d 00 f0 ff ff             ; cmp eax, -4096
+01c6: 7e 55                      ; jle s012.xy_fric
+01c8: 3d 00 10 00 00             ; cmp eax, 4096
+01cd: 7d 4e                      ; jge s012.xy_fric
+01cf: 8b 43 4c                   ; mov eax, [rbx+76]
+01d2: 3d 00 f0 ff ff             ; cmp eax, -4096
+01d7: 7e 44                      ; jle s012.xy_fric
+01d9: 3d 00 10 00 00             ; cmp eax, 4096
+01de: 7d 3d                      ; jge s012.xy_fric
+01e0: 85 ed                      ; test ebp, ebp
+01e2: 74 07                      ; jz s012.xy_stopit
+01e4: 66 83 7d 08 00             ; cmp word [rbp+8], 0
+01e9: 75 32                      ; jne s012.xy_fric
+01eb: 85 ed                      ; s012.xy_stopit: test ebp, ebp
+01ed: 74 24                      ; jz s012.xy_zero
+01ef: 8b 7d 00                   ; mov edi, [rbp+0]
+01f2: 8b 47 64                   ; mov eax, [rdi+100]
+01f5: 2d d0 13 21 10             ; sub eax, 0x102113d0 (state 150)
+01fa: 3d 80 00 00 00             ; cmp eax, 128
+01ff: 73 12                      ; jae s012.xy_zero
+0201: be 95 00 00 00             ; mov esi, 149
+0206: 41 bb 0a 0c 00 00          ; mov r11d, 0xc0a
+020c: 41 53                      ; push r11
+020e: e9 01 da ff ff             ; jmp P_SetMobjState
+; s012.xy_zero:
+0213: 31 c0                      ; s012.r10: xor eax, eax
+0215: 89 43 48                   ; mov [rbx+72], eax
+0218: 89 43 4c                   ; mov [rbx+76], eax
+021b: eb 2a                      ; jmp s012.xy_out
+021d: 8b 43 48                   ; s012.xy_fric: mov eax, [rbx+72]
+0220: b9 00 e8 00 00             ; mov ecx, 0xe800
+0225: f7 e9                      ; imul ecx
+0227: c1 e8 10                   ; shr eax, 16
+022a: c1 e2 10                   ; shl edx, 16
+022d: 09 d0                      ; or eax, edx
+022f: 89 43 48                   ; mov [rbx+72], eax
+0232: 8b 43 4c                   ; mov eax, [rbx+76]
+0235: b9 00 e8 00 00             ; mov ecx, 0xe800
+023a: f7 e9                      ; imul ecx
+023c: c1 e8 10                   ; shr eax, 16
+023f: c1 e2 10                   ; shl edx, 16
+0242: 09 d0                      ; or eax, edx
+0244: 89 43 4c                   ; mov [rbx+76], eax
+0247: 41 5d                      ; s012.xy_out: pop r13
+0249: 41 5c                      ; pop r12
+024b: 5d                         ; pop rbp
+024c: 5b                         ; pop rbx
+024d: e9 ae 49 ff ff             ; jmp HUB

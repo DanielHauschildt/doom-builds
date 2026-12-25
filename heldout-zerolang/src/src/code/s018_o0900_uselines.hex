@@ -1,0 +1,16 @@
+; s018.P_UseLines — rdi player (spec 05 §10); tail-jumps to P_PathTraverse, which returns to our caller
+0000: 8b 3f                      ; s018.P_UseLines: mov edi, [rdi]
+0002: 89 3c 25 74 40 00 10       ; mov [0x10004074], edi (usething)
+0009: 8b 47 20                   ; mov eax, [rdi+32]
+000c: c1 e8 13                   ; shr eax, 19
+000f: 8b 14 85 00 60 20 10       ; mov edx, [rax*4+0x10206000]
+0016: c1 e2 06                   ; shl edx, 6
+0019: 03 57 0c                   ; add edx, [rdi+12]
+001c: 8b 0c 85 00 40 20 10       ; mov ecx, [rax*4+0x10204000]
+0023: c1 e1 06                   ; shl ecx, 6
+0026: 03 4f 10                   ; add ecx, [rdi+16]
+0029: 8b 77 10                   ; mov esi, [rdi+16]
+002c: 8b 7f 0c                   ; mov edi, [rdi+12]
+002f: 41 b8 01 00 00 00          ; mov r8d, 1 (lines)
+0035: 41 b9 04 00 00 00          ; mov r9d, 4 (PTR_UseTraverse)
+003b: e9 88 77 ff ff             ; jmp P_PathTraverse

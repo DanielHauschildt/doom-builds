@@ -1,0 +1,407 @@
+; s117 — module 6: M_Responder, menu item effects, notes and questions, function keys (base VA 0x78000)
+; vars: key 0x1007583c, sound 0x10075838, sound count 0x10075840. New game: module 4 d_skill/d_episode/d_map
+; (0x10050884/88/8C) + gameaction 2. End game yes: request flag 0x1000E014 = 1 (module 4: D_StartTitle)
+0000: e9 1b 00 00 00             ; jmp s117.ret
+0005: e9 66 00 00 00             ; s117.E_Responder: jmp s117.Resp
+000a: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+0020: 41 80 fb 01                ; s117.ret: cmp r11b, 1
+0024: 0f 84 31 07 00 00          ; je s117.r1
+002a: 41 80 fb 02                ; cmp r11b, 2
+002e: 0f 84 73 06 00 00          ; je s117.r2
+0034: 41 80 fb 03                ; cmp r11b, 3
+0038: 0f 84 bc 05 00 00          ; je s117.r3
+003e: 41 80 fb 04                ; cmp r11b, 4
+0042: 0f 84 d9 01 00 00          ; je s117.r4
+0048: 41 80 fb 05                ; cmp r11b, 5
+004c: 0f 84 8e 06 00 00          ; je s117.r5
+0052: 41 80 fb 06                ; cmp r11b, 6
+0056: 0f 84 96 06 00 00          ; je s117.r6
+005c: e9 f6 c7 f8 ff             ; jmp BADTOKEN
+0061: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+; M_Responder — rdi = event -> eax 1 eaten
+0070: 83 3f 00                   ; s117.Resp: cmp dword [rdi], 0
+0073: 0f 85 ee 06 00 00          ; jne s117.pas
+0079: 8b 47 04                   ; mov eax, [rdi+4]
+007c: 89 04 25 3c 58 07 10       ; mov [0x1007583c], eax
+0083: c7 04 25 40 58 07 10 01 00 00 00 ; mov dword [0x10075840], 1
+008e: 83 3c 25 10 58 07 10 00    ; cmp dword [0x10075810], 0
+0096: 0f 84 85 00 00 00          ; je s117.nomsg
+009c: 83 3c 25 14 58 07 10 00    ; cmp dword [0x10075814], 0
+00a4: 74 19                      ; je s117.mclose
+00a6: 83 f8 20                   ; cmp eax, 32
+00a9: 74 14                      ; je s117.mclose
+00ab: 83 f8 6e                   ; cmp eax, 0x6e
+00ae: 74 0f                      ; je s117.mclose
+00b0: 83 f8 79                   ; cmp eax, 0x79
+00b3: 74 0a                      ; je s117.mclose
+00b5: 83 f8 1b                   ; cmp eax, 27
+00b8: 74 05                      ; je s117.mclose
+00ba: e9 a8 06 00 00             ; jmp s117.pas
+00bf: c7 04 25 10 58 07 10 00 00 00 00 ; s117.mclose: mov dword [0x10075810], 0
+00ca: c7 04 25 64 00 00 10 00 00 00 00 ; mov dword [0x10000064], 0
+00d5: c7 04 25 38 58 07 10 18 00 00 00 ; mov dword [0x10075838], 24   (swtchx)
+00e0: 83 f8 79                   ; cmp eax, 0x79
+00e3: 0f 85 4b 06 00 00          ; jne s117.eat_snd
+00e9: 8b 0c 25 18 58 07 10       ; mov ecx, [0x10075818]
+00f0: 83 f9 01                   ; cmp ecx, 1
+00f3: 0f 84 da 05 00 00          ; je s117.quityes
+00f9: 83 f9 02                   ; cmp ecx, 2
+00fc: 75 0a                      ; jne s117.mc3
+00fe: b9 04 00 00 00             ; mov ecx, 4
+0103: e9 97 04 00 00             ; jmp s117.newgame
+0108: 83 f9 03                   ; s117.mc3: cmp ecx, 3
+010b: 0f 85 23 06 00 00          ; jne s117.eat_snd
+0111: c7 04 25 14 e0 00 10 01 00 00 00 ; mov dword [0x1000e014], 1
+011c: e9 13 06 00 00             ; jmp s117.eat_snd
+0121: 83 3c 25 64 00 00 10 00    ; s117.nomsg: cmp dword [0x10000064], 0
+0129: 0f 85 f7 00 00 00          ; jne s117.inmenu
+012f: c7 04 25 38 58 07 10 17 00 00 00 ; mov dword [0x10075838], 23   (swtchn)
+013a: 83 f8 1b                   ; cmp eax, 27
+013d: 0f 84 7a 00 00 00          ; je s117.fesc
+0143: 3d bb 00 00 00             ; cmp eax, 0xbb
+0148: 0f 84 81 00 00 00          ; je s117.ff1
+014e: 3d c4 00 00 00             ; cmp eax, 0xc4
+0153: 0f 84 82 03 00 00          ; je s117.e_quit
+0159: 3d d7 00 00 00             ; cmp eax, 0xd7
+015e: 0f 84 80 00 00 00          ; je s117.ff11
+0164: 3d c2 00 00 00             ; cmp eax, 0xc2
+0169: 0f 84 bc 04 00 00          ; je s117.e_msgs
+016f: 3d be 00 00 00             ; cmp eax, 0xbe
+0174: 0f 84 e7 04 00 00          ; je s117.e_detail
+017a: c7 04 25 38 58 07 10 16 00 00 00 ; mov dword [0x10075838], 22   (stnmov)
+0185: 83 f8 2d                   ; cmp eax, 0x2d
+0188: 74 10                      ; je s117.fminus
+018a: 83 f8 3d                   ; cmp eax, 0x3d
+018d: 0f 85 d4 05 00 00          ; jne s117.pas
+0193: b9 01 00 00 00             ; mov ecx, 1
+0198: eb 02                      ; jmp s117.fsz
+019a: 31 c9                      ; s117.fminus: xor ecx, ecx
+019c: 83 3c 25 70 00 00 10 00    ; s117.fsz: cmp dword [0x10000070], 0
+01a4: 0f 85 bd 05 00 00          ; jne s117.pas
+01aa: 83 3c 25 10 33 07 10 00    ; cmp dword [0x10073310], 0
+01b2: 0f 85 af 05 00 00          ; jne s117.pas
+01b8: e9 ef 04 00 00             ; jmp s117.e_size
+01bd: c7 04 25 64 00 00 10 01 00 00 00 ; s117.fesc: mov dword [0x10000064], 1
+01c8: 31 c9                      ; xor ecx, ecx
+01ca: e9 9f 05 00 00             ; jmp s117.setup
+01cf: c7 04 25 64 00 00 10 01 00 00 00 ; s117.ff1: mov dword [0x10000064], 1
+01da: b9 05 00 00 00             ; mov ecx, 5
+01df: e9 8a 05 00 00             ; jmp s117.setup
+01e4: 8b 04 25 b8 01 00 10       ; s117.ff11: mov eax, [0x100001b8]
+01eb: ff c0                      ; inc eax
+01ed: 83 f8 04                   ; cmp eax, 4
+01f0: 7e 02                      ; jle s117.fg1
+01f2: 31 c0                      ; xor eax, eax
+01f4: 89 04 25 b8 01 00 10       ; s117.fg1: mov [0x100001b8], eax
+01fb: 8b 04 85 68 d2 21 10       ; mov eax, [rax*4+0x1021d268]   (gamma n)
+0202: 8b 0c 25 2c 00 00 10       ; mov ecx, [0x1000002c]
+0209: c1 e1 09                   ; shl ecx, 9
+020c: 89 81 d8 04 00 10          ; mov [rcx+0x100004d8], eax
+0212: 31 ff                      ; xor edi, edi
+0214: 41 bb 04 75 00 00          ; mov r11d, 0x7504
+021a: 41 53                      ; push r11
+021c: e9 02 8e ff ff             ; jmp I_SetPalette
+0221: e9 37 05 00 00             ; s117.r4: jmp s117.eat
+0226: 8b 0c 25 00 58 07 10       ; s117.inmenu: mov ecx, [0x10075800]
+022d: c1 e1 06                   ; shl ecx, 6
+0230: 81 c1 00 50 07 10          ; add ecx, 0x10075000
+0236: 8b 14 25 04 58 07 10       ; mov edx, [0x10075804]
+023d: 8b 74 91 20                ; mov esi, [rcx+rdx*4+0x20]
+0241: c7 04 25 38 58 07 10 13 00 00 00 ; mov dword [0x10075838], 19   (pstop)
+024c: 3d af 00 00 00             ; cmp eax, 0xaf
+0251: 0f 84 82 00 00 00          ; je s117.kdown
+0257: 3d ad 00 00 00             ; cmp eax, 0xad
+025c: 0f 84 a0 00 00 00          ; je s117.kup
+0262: c7 04 25 38 58 07 10 16 00 00 00 ; mov dword [0x10075838], 22   (stnmov)
+026d: 3d ac 00 00 00             ; cmp eax, 0xac
+0272: 0f 84 a1 00 00 00          ; je s117.kleft
+0278: 3d ae 00 00 00             ; cmp eax, 0xae
+027d: 0f 84 9a 00 00 00          ; je s117.kright
+0283: 83 f8 0d                   ; cmp eax, 13
+0286: 0f 84 a5 00 00 00          ; je s117.kenter
+028c: 83 f8 1b                   ; cmp eax, 27
+028f: 0f 84 c9 00 00 00          ; je s117.kesc
+0295: 83 f8 7f                   ; cmp eax, 127
+0298: 0f 84 de 00 00 00          ; je s117.kback
+029e: 89 d7                      ; mov edi, edx
+02a0: ff c7                      ; s117.ls1: inc edi
+02a2: 3b 39                      ; cmp edi, [rcx]
+02a4: 7d 08                      ; jge s117.ls2
+02a6: 3a 44 b9 22                ; cmp al, [rcx+rdi*4+0x22]
+02aa: 75 f4                      ; jne s117.ls1
+02ac: eb 14                      ; jmp s117.lfound
+02ae: 31 ff                      ; s117.ls2: xor edi, edi
+02b0: 39 d7                      ; s117.ls3: cmp edi, edx
+02b2: 0f 8f af 04 00 00          ; jg s117.pas
+02b8: 3a 44 b9 22                ; cmp al, [rcx+rdi*4+0x22]
+02bc: 74 04                      ; je s117.lfound
+02be: ff c7                      ; inc edi
+02c0: eb ee                      ; jmp s117.ls3
+02c2: 89 3c 25 04 58 07 10       ; s117.lfound: mov [0x10075804], edi
+02c9: c7 04 25 38 58 07 10 13 00 00 00 ; mov dword [0x10075838], 19
+02d4: e9 5b 04 00 00             ; jmp s117.eat_snd
+02d9: 45 31 c0                   ; s117.kdown: xor r8d, r8d
+02dc: 41 ff c0                   ; s117.kd1: inc r8d
+02df: ff c2                      ; inc edx
+02e1: 3b 11                      ; cmp edx, [rcx]
+02e3: 7c 02                      ; jl s117.kd2
+02e5: 31 d2                      ; xor edx, edx
+02e7: 80 7c 91 20 00             ; s117.kd2: cmp byte [rcx+rdx*4+0x20], 0
+02ec: 74 ee                      ; je s117.kd1
+02ee: 89 14 25 04 58 07 10       ; s117.kstore: mov [0x10075804], edx
+02f5: 44 89 04 25 40 58 07 10    ; mov [0x10075840], r8d
+02fd: e9 32 04 00 00             ; jmp s117.eat_snd
+0302: 45 31 c0                   ; s117.kup: xor r8d, r8d
+0305: 41 ff c0                   ; s117.ku1: inc r8d
+0308: ff ca                      ; dec edx
+030a: 79 04                      ; jns s117.ku2
+030c: 8b 11                      ; mov edx, [rcx]
+030e: ff ca                      ; dec edx
+0310: 80 7c 91 20 00             ; s117.ku2: cmp byte [rcx+rdx*4+0x20], 0
+0315: 74 ee                      ; je s117.ku1
+0317: eb d5                      ; jmp s117.kstore
+0319: 31 ff                      ; s117.kleft: xor edi, edi
+031b: eb 05                      ; jmp s117.klr
+031d: bf 01 00 00 00             ; s117.kright: mov edi, 1
+0322: 89 f0                      ; s117.klr: mov eax, esi
+0324: 3c 02                      ; cmp al, 2
+0326: 0f 85 31 04 00 00          ; jne s117.eat
+032c: e9 69 00 00 00             ; jmp s117.effect
+0331: 89 f0                      ; s117.kenter: mov eax, esi
+0333: 84 c0                      ; test al, al
+0335: 0f 84 22 04 00 00          ; je s117.eat
+033b: 89 51 10                   ; mov [rcx+0x10], edx
+033e: 3c 02                      ; cmp al, 2
+0340: 75 0a                      ; jne s117.ke2
+0342: bf 01 00 00 00             ; mov edi, 1
+0347: e9 4e 00 00 00             ; jmp s117.effect
+034c: 89 d7                      ; s117.ke2: mov edi, edx
+034e: c7 04 25 38 58 07 10 01 00 00 00 ; mov dword [0x10075838], 1   (pistol)
+0359: e9 3c 00 00 00             ; jmp s117.effect
+035e: 89 51 10                   ; s117.kesc: mov [rcx+0x10], edx
+0361: c7 04 25 64 00 00 10 00 00 00 00 ; mov dword [0x10000064], 0
+036c: c7 04 25 38 58 07 10 18 00 00 00 ; mov dword [0x10075838], 24
+0377: e9 b8 03 00 00             ; jmp s117.eat_snd
+037c: 89 51 10                   ; s117.kback: mov [rcx+0x10], edx
+037f: 8b 49 0c                   ; mov ecx, [rcx+0xc]
+0382: 85 c9                      ; test ecx, ecx
+0384: 0f 88 d3 03 00 00          ; js s117.eat
+038a: c7 04 25 38 58 07 10 17 00 00 00 ; mov dword [0x10075838], 23
+0395: e9 d4 03 00 00             ; jmp s117.setup
+; effect: esi = item (routine in byte 1), edi = choice -> ecx
+039a: 89 f0                      ; s117.effect: mov eax, esi
+039c: 0f b6 c4                   ; movzx eax, ah
+039f: 89 f9                      ; mov ecx, edi
+03a1: 83 f8 01                   ; cmp eax, 1
+03a4: 0f 84 8c 00 00 00          ; je s117.e_new
+03aa: 83 f8 02                   ; cmp eax, 2
+03ad: 0f 84 f9 00 00 00          ; je s117.e_opt
+03b3: 83 f8 05                   ; cmp eax, 5
+03b6: 0f 84 fa 00 00 00          ; je s117.e_read
+03bc: 83 f8 06                   ; cmp eax, 6
+03bf: 0f 84 16 01 00 00          ; je s117.e_quit
+03c5: 83 f8 07                   ; cmp eax, 7
+03c8: 0f 84 75 01 00 00          ; je s117.e_epi
+03ce: 83 f8 08                   ; cmp eax, 8
+03d1: 0f 84 af 01 00 00          ; je s117.e_skill
+03d7: 83 f8 09                   ; cmp eax, 9
+03da: 0f 84 fc 01 00 00          ; je s117.e_end
+03e0: 83 f8 0a                   ; cmp eax, 10
+03e3: 0f 84 42 02 00 00          ; je s117.e_msgs
+03e9: 83 f8 0b                   ; cmp eax, 11
+03ec: 0f 84 6f 02 00 00          ; je s117.e_detail
+03f2: 83 f8 0c                   ; cmp eax, 12
+03f5: 0f 84 b1 02 00 00          ; je s117.e_size
+03fb: 83 f8 0d                   ; cmp eax, 13
+03fe: 0f 84 f5 02 00 00          ; je s117.e_sens
+0404: 83 f8 0e                   ; cmp eax, 14
+0407: 0f 84 c4 00 00 00          ; je s117.e_sound
+040d: 83 f8 0f                   ; cmp eax, 15
+0410: 0f 84 f2 02 00 00          ; je s117.e_sfx
+0416: 83 f8 10                   ; cmp eax, 16
+0419: 0f 84 f8 02 00 00          ; je s117.e_mus
+041f: 83 f8 11                   ; cmp eax, 17
+0422: 0f 84 98 00 00 00          ; je s117.e_read2
+0428: 83 f8 12                   ; cmp eax, 18
+042b: 0f 84 99 00 00 00          ; je s117.e_readend
+0431: e9 fe 02 00 00             ; jmp s117.eat_snd
+0436: 83 3c 25 24 00 00 10 00    ; s117.e_new: cmp dword [0x10000024], 0
+043e: 74 18                      ; je s117.en2
+0440: 83 3c 25 50 00 00 10 00    ; cmp dword [0x10000050], 0
+0448: 75 0e                      ; jne s117.en2
+044a: b8 51 00 00 00             ; mov eax, 81
+044f: 31 c9                      ; xor ecx, ecx
+0451: 31 d2                      ; xor edx, edx
+0453: e9 1d 00 00 00             ; jmp s117.msgtext
+0458: b9 01 00 00 00             ; s117.en2: mov ecx, 1
+045d: 83 3c 25 1c 00 00 10 02    ; cmp dword [0x1000001c], 2
+0465: 0f 85 03 03 00 00          ; jne s117.setup
+046b: b9 02 00 00 00             ; mov ecx, 2
+0470: e9 f9 02 00 00             ; jmp s117.setup
+0475: 8b 04 85 60 d1 21 10       ; s117.msgtext: mov eax, [rax*4+0x1021d160]
+047c: 89 04 25 1c 58 07 10       ; s117.msgstr: mov [0x1007581c], eax
+0483: 89 0c 25 18 58 07 10       ; mov [0x10075818], ecx
+048a: 89 14 25 14 58 07 10       ; mov [0x10075814], edx
+0491: c7 04 25 10 58 07 10 01 00 00 00 ; mov dword [0x10075810], 1
+049c: c7 04 25 64 00 00 10 01 00 00 00 ; mov dword [0x10000064], 1
+04a7: e9 88 02 00 00             ; jmp s117.eat_snd
+04ac: b9 03 00 00 00             ; s117.e_opt: mov ecx, 3
+04b1: e9 b8 02 00 00             ; jmp s117.setup
+04b6: b9 05 00 00 00             ; s117.e_read: mov ecx, 5
+04bb: e9 ae 02 00 00             ; jmp s117.setup
+04c0: b9 06 00 00 00             ; s117.e_read2: mov ecx, 6
+04c5: e9 a4 02 00 00             ; jmp s117.setup
+04ca: 31 c9                      ; s117.e_readend: xor ecx, ecx
+04cc: e9 9d 02 00 00             ; jmp s117.setup
+04d1: b9 04 00 00 00             ; s117.e_sound: mov ecx, 4
+04d6: e9 93 02 00 00             ; jmp s117.setup
+04db: 8b 04 25 00 00 00 10       ; s117.e_quit: mov eax, [0x10000000]
+04e2: 83 e0 07                   ; and eax, 7
+04e5: 83 c0 58                   ; add eax, 88
+04e8: 83 3c 25 1c 00 00 10 02    ; cmp dword [0x1000001c], 2
+04f0: 75 03                      ; jne s117.eq1
+04f2: 83 c0 08                   ; add eax, 8
+04f5: 8b 34 85 60 d1 21 10       ; s117.eq1: mov esi, [rax*4+0x1021d160]
+04fc: bf 00 5c 07 10             ; mov edi, 0x10075c00
+0501: 8a 06                      ; s117.qc1: mov al, [rsi]
+0503: 84 c0                      ; test al, al
+0505: 74 0a                      ; je s117.qc2
+0507: 88 07                      ; mov [rdi], al
+0509: 48 ff c6                   ; inc rsi
+050c: 48 ff c7                   ; inc rdi
+050f: eb f0                      ; jmp s117.qc1
+0511: 66 c7 07 0a 0a             ; s117.qc2: mov word [rdi], 0xa0a
+0516: 48 83 c7 02                ; add rdi, 2
+051a: 8b 34 25 bc d2 21 10       ; mov esi, [0x1021d2bc]   (quit ending)
+0521: 8a 06                      ; s117.qc3: mov al, [rsi]
+0523: 88 07                      ; mov [rdi], al
+0525: 48 ff c6                   ; inc rsi
+0528: 48 ff c7                   ; inc rdi
+052b: 84 c0                      ; test al, al
+052d: 75 f2                      ; jne s117.qc3
+052f: b8 00 5c 07 10             ; mov eax, 0x10075c00
+0534: b9 01 00 00 00             ; mov ecx, 1
+0539: ba 01 00 00 00             ; mov edx, 1
+053e: e9 39 ff ff ff             ; jmp s117.msgstr
+0543: 83 3c 25 1c 00 00 10 00    ; s117.e_epi: cmp dword [0x1000001c], 0
+054b: 75 28                      ; jne s117.ep2
+054d: 85 c9                      ; test ecx, ecx
+054f: 74 24                      ; je s117.ep2
+0551: c7 04 25 00 58 07 10 05 00 00 00 ; mov dword [0x10075800], 5
+055c: c7 04 25 04 58 07 10 00 00 00 00 ; mov dword [0x10075804], 0
+0567: b8 53 00 00 00             ; mov eax, 83
+056c: 31 c9                      ; xor ecx, ecx
+056e: 31 d2                      ; xor edx, edx
+0570: e9 00 ff ff ff             ; jmp s117.msgtext
+0575: 89 0c 25 20 58 07 10       ; s117.ep2: mov [0x10075820], ecx
+057c: b9 02 00 00 00             ; mov ecx, 2
+0581: e9 e8 01 00 00             ; jmp s117.setup
+0586: 83 f9 04                   ; s117.e_skill: cmp ecx, 4
+0589: 75 14                      ; jne s117.newgame
+058b: b8 52 00 00 00             ; mov eax, 82
+0590: b9 02 00 00 00             ; mov ecx, 2
+0595: ba 01 00 00 00             ; mov edx, 1
+059a: e9 d6 fe ff ff             ; jmp s117.msgtext
+059f: 89 0c 25 84 08 05 10       ; s117.newgame: mov [0x10050884], ecx
+05a6: 8b 04 25 20 58 07 10       ; mov eax, [0x10075820]
+05ad: ff c0                      ; inc eax
+05af: 89 04 25 88 08 05 10       ; mov [0x10050888], eax
+05b6: c7 04 25 8c 08 05 10 01 00 00 00 ; mov dword [0x1005088c], 1
+05c1: c7 04 25 0c 00 00 10 02 00 00 00 ; mov dword [0x1000000c], 2
+05cc: c7 04 25 64 00 00 10 00 00 00 00 ; mov dword [0x10000064], 0
+05d7: e9 58 01 00 00             ; jmp s117.eat_snd
+05dc: 83 3c 25 68 00 00 10 00    ; s117.e_end: cmp dword [0x10000068], 0
+05e4: 75 19                      ; jne s117.ee2
+05e6: 31 ff                      ; xor edi, edi
+05e8: be 22 00 00 00             ; mov esi, 34   (oof)
+05ed: 41 bb 03 75 00 00          ; mov r11d, 0x7503
+05f3: 41 53                      ; push r11
+05f5: e9 38 8a ff ff             ; jmp S_StartSound
+05fa: e9 35 01 00 00             ; s117.r3: jmp s117.eat_snd
+05ff: 83 3c 25 24 00 00 10 00    ; s117.ee2: cmp dword [0x10000024], 0
+0607: 74 0e                      ; je s117.ee3
+0609: b8 54 00 00 00             ; mov eax, 84
+060e: 31 c9                      ; xor ecx, ecx
+0610: 31 d2                      ; xor edx, edx
+0612: e9 5e fe ff ff             ; jmp s117.msgtext
+0617: b8 55 00 00 00             ; s117.ee3: mov eax, 85
+061c: b9 03 00 00 00             ; mov ecx, 3
+0621: ba 01 00 00 00             ; mov edx, 1
+0626: e9 4a fe ff ff             ; jmp s117.msgtext
+062b: 83 34 25 bc 01 00 10 01    ; s117.e_msgs: xor dword [0x100001bc], 1
+0633: 8b 04 25 bc 01 00 10       ; mov eax, [0x100001bc]
+063a: 8b 04 85 30 d2 21 10       ; mov eax, [rax*4+0x1021d230]
+0641: c7 04 25 08 33 07 10 01 00 00 00 ; mov dword [0x10073308], 1
+064c: 8b 0c 25 2c 00 00 10       ; s117.setmsg: mov ecx, [0x1000002c]
+0653: c1 e1 09                   ; shl ecx, 9
+0656: 89 81 d8 04 00 10          ; mov [rcx+0x100004d8], eax
+065c: e9 d3 00 00 00             ; jmp s117.eat_snd
+0661: 83 34 25 b4 01 00 10 01    ; s117.e_detail: xor dword [0x100001b4], 1
+0669: 8b 04 25 b4 01 00 10       ; mov eax, [0x100001b4]
+0670: 8b 04 85 38 d2 21 10       ; mov eax, [rax*4+0x1021d238]
+0677: 8b 0c 25 2c 00 00 10       ; mov ecx, [0x1000002c]
+067e: c1 e1 09                   ; shl ecx, 9
+0681: 89 81 d8 04 00 10          ; mov [rcx+0x100004d8], eax
+0687: e9 00 00 00 00             ; jmp s117.setvs
+068c: 8b 3c 25 b0 01 00 10       ; s117.setvs: mov edi, [0x100001b0]
+0693: 8b 34 25 b4 01 00 10       ; mov esi, [0x100001b4]
+069a: 41 bb 02 75 00 00          ; mov r11d, 0x7502
+06a0: 41 53                      ; push r11
+06a2: e9 68 f9 fd ff             ; jmp R_SetViewSize
+06a7: e9 88 00 00 00             ; s117.r2: jmp s117.eat_snd
+06ac: 8b 04 25 b0 01 00 10       ; s117.e_size: mov eax, [0x100001b0]
+06b3: 85 c9                      ; test ecx, ecx
+06b5: 75 09                      ; jne s117.sz1
+06b7: 83 f8 03                   ; cmp eax, 3
+06ba: 7e 0b                      ; jle s117.szd
+06bc: ff c8                      ; dec eax
+06be: eb 07                      ; jmp s117.szd
+06c0: 83 f8 0b                   ; s117.sz1: cmp eax, 11
+06c3: 7d 02                      ; jge s117.szd
+06c5: ff c0                      ; inc eax
+06c7: 89 04 25 b0 01 00 10       ; s117.szd: mov [0x100001b0], eax
+06ce: e9 b9 ff ff ff             ; jmp s117.setvs
+06d3: 41 bb 05 75 00 00          ; s117.quityes: mov r11d, 0x7505
+06d9: 41 53                      ; push r11
+06db: e9 ed 89 ff ff             ; jmp I_ShutdownGraphics
+06e0: bf dc 05 00 00             ; s117.r5: mov edi, 1500
+06e5: 41 bb 06 75 00 00          ; mov r11d, 0x7506
+06eb: 41 53                      ; push r11
+06ed: e9 54 c9 f8 ff             ; jmp I_SleepMS
+06f2: 31 ff                      ; s117.r6: xor edi, edi
+06f4: e9 da 99 00 00             ; jmp s127.quit   (finishes a recording, exit 0)
+06f9: b8 28 58 07 10             ; s117.e_sens: mov eax, 0x10075828
+06fe: ba 09 00 00 00             ; mov edx, 9
+0703: e9 19 00 00 00             ; jmp s117.adj
+0708: b8 d8 01 00 10             ; s117.e_sfx: mov eax, 0x100001d8
+070d: ba 0f 00 00 00             ; mov edx, 15
+0712: e9 0a 00 00 00             ; jmp s117.adj
+0717: b8 dc 01 00 10             ; s117.e_mus: mov eax, 0x100001dc
+071c: ba 0f 00 00 00             ; mov edx, 15
+0721: 85 c9                      ; s117.adj: test ecx, ecx
+0723: 75 09                      ; jne s117.aj1
+0725: 83 38 00                   ; cmp dword [rax], 0
+0728: 7e 0a                      ; jle s117.eat_snd
+072a: ff 08                      ; dec dword [rax]
+072c: eb 06                      ; jmp s117.eat_snd
+072e: 39 10                      ; s117.aj1: cmp [rax], edx
+0730: 7d 02                      ; jge s117.eat_snd
+0732: ff 00                      ; inc dword [rax]
+0734: 83 3c 25 40 58 07 10 00    ; s117.eat_snd: cmp dword [0x10075840], 0
+073c: 7e 1f                      ; jle s117.eat
+073e: ff 0c 25 40 58 07 10       ; dec dword [0x10075840]
+0745: 31 ff                      ; xor edi, edi
+0747: 8b 34 25 38 58 07 10       ; mov esi, [0x10075838]
+074e: 41 bb 01 75 00 00          ; mov r11d, 0x7501
+0754: 41 53                      ; push r11
+0756: e9 d7 88 ff ff             ; jmp S_StartSound
+075b: eb d7                      ; s117.r1: jmp s117.eat_snd
+075d: b8 01 00 00 00             ; s117.eat: mov eax, 1
+0762: e9 99 b8 f8 ff             ; jmp HUB
+0767: 31 c0                      ; s117.pas: xor eax, eax
+0769: e9 92 b8 f8 ff             ; jmp HUB
+076e: 89 0c 25 00 58 07 10       ; s117.setup: mov [0x10075800], ecx
+0775: c1 e1 06                   ; shl ecx, 6
+0778: 8b 81 10 50 07 10          ; mov eax, [rcx+0x10075010]
+077e: 89 04 25 04 58 07 10       ; mov [0x10075804], eax
+0785: eb ad                      ; jmp s117.eat_snd

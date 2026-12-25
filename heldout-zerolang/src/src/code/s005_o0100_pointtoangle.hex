@@ -1,0 +1,69 @@
+; s005 offset 0x100 — PointToAngle (pure leaf): edi = dx, esi = dy -> eax angle (spec 02 §5, R_PointToAngle)
+; Octant code sets r10d = base, r11d = mask (0: +t, -1: -t), then num/den for SlopeDiv; result = base + (t^m) - m.
+0000: 31 c0                      ; PointToAngle: xor eax, eax
+0002: 89 f9                      ; mov ecx, edi
+0004: 09 f1                      ; or ecx, esi
+0006: 75 01                      ; jne s005.pa_nz
+0008: c3                         ; ret
+0009: 85 ff                      ; s005.pa_nz: test edi, edi
+000b: 78 3a                      ; js s005.pa_xneg
+000d: 85 f6                      ; test esi, esi
+000f: 78 1a                      ; js s005.pa_q4
+0011: 39 f7                      ; cmp edi, esi
+0013: 7e 08                      ; jle s005.pa_o1
+0015: 45 31 d2                   ; xor r10d, r10d        (octant 0: t)
+0018: 45 31 db                   ; xor r11d, r11d
+001b: eb 6c                      ; jmp s005.pa_yx
+001d: 41 ba ff ff ff 3f          ; s005.pa_o1: mov r10d, 0x3fffffff   (90 deg - 1 - t)
+0023: 41 bb ff ff ff ff          ; mov r11d, 0xffffffff
+0029: eb 66                      ; jmp s005.pa_xy
+002b: f7 de                      ; s005.pa_q4: neg esi
+002d: 39 f7                      ; cmp edi, esi
+002f: 7e 0b                      ; jle s005.pa_o7
+0031: 45 31 d2                   ; xor r10d, r10d        (-t)
+0034: 41 bb ff ff ff ff          ; mov r11d, 0xffffffff
+003a: eb 4d                      ; jmp s005.pa_yx
+003c: 41 ba 00 00 00 c0          ; s005.pa_o7: mov r10d, 0xc0000000   (270 deg + t)
+0042: 45 31 db                   ; xor r11d, r11d
+0045: eb 4a                      ; jmp s005.pa_xy
+0047: f7 df                      ; s005.pa_xneg: neg edi
+0049: 85 f6                      ; test esi, esi
+004b: 78 1d                      ; js s005.pa_q3
+004d: 39 f7                      ; cmp edi, esi
+004f: 7e 0e                      ; jle s005.pa_o2
+0051: 41 ba ff ff ff 7f          ; mov r10d, 0x7fffffff   (180 deg - 1 - t)
+0057: 41 bb ff ff ff ff          ; mov r11d, 0xffffffff
+005d: eb 2a                      ; jmp s005.pa_yx
+005f: 41 ba 00 00 00 40          ; s005.pa_o2: mov r10d, 0x40000000   (90 deg + t)
+0065: 45 31 db                   ; xor r11d, r11d
+0068: eb 27                      ; jmp s005.pa_xy
+006a: f7 de                      ; s005.pa_q3: neg esi
+006c: 39 f7                      ; cmp edi, esi
+006e: 7e 0b                      ; jle s005.pa_o6
+0070: 41 ba 00 00 00 80          ; mov r10d, 0x80000000   (180 deg + t)
+0076: 45 31 db                   ; xor r11d, r11d
+0079: eb 0e                      ; jmp s005.pa_yx
+007b: 41 ba ff ff ff bf          ; s005.pa_o6: mov r10d, 0xbfffffff   (270 deg - 1 - t)
+0081: 41 bb ff ff ff ff          ; mov r11d, 0xffffffff
+0087: eb 08                      ; jmp s005.pa_xy
+0089: 41 89 f0                   ; s005.pa_yx: mov r8d, esi   (num = y)
+008c: 41 89 f9                   ; mov r9d, edi                (den = x)
+008f: eb 06                      ; jmp s005.pa_sd
+0091: 41 89 f8                   ; s005.pa_xy: mov r8d, edi   (num = x)
+0094: 41 89 f1                   ; mov r9d, esi                (den = y)
+0097: b8 00 08 00 00             ; s005.pa_sd: mov eax, 2048
+009c: 41 81 f9 00 02 00 00       ; cmp r9d, 512
+00a3: 72 1b                      ; jb s005.pa_lk
+00a5: 44 89 c0                   ; mov eax, r8d
+00a8: c1 e0 03                   ; shl eax, 3
+00ab: 31 d2                      ; xor edx, edx
+00ad: 41 c1 e9 08                ; shr r9d, 8
+00b1: 41 f7 f1                   ; div r9d
+00b4: 3d 00 08 00 00             ; cmp eax, 2048
+00b9: 76 05                      ; jbe s005.pa_lk
+00bb: b8 00 08 00 00             ; mov eax, 2048
+00c0: 8b 04 85 00 e0 20 10       ; s005.pa_lk: mov eax, [rax*4+0x1020e000]   (tantoangle)
+00c7: 44 31 d8                   ; xor eax, r11d
+00ca: 44 29 d8                   ; sub eax, r11d
+00cd: 44 01 d0                   ; add eax, r10d
+00d0: c3                         ; ret

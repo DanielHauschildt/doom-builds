@@ -1,0 +1,81 @@
+; s015.PIT_ChangeSector — rdi thing -> eax 1 (spec 05 §12)
+0000: 53                         ; s015.PIT_ChangeSector: push rbx
+0001: 89 fb                      ; mov ebx, edi
+0003: 41 bb 06 0f 00 00          ; mov r11d, 0xf06
+0009: 41 53                      ; push r11
+000b: e9 f9 a9 ff ff             ; jmp P_ThingHeightClip
+0010: 85 c0                      ; s015.r6: test eax, eax
+0012: 0f 85 31 01 00 00          ; jnz s015.cs_true
+0018: 83 7b 6c 00                ; cmp dword [rbx+108], 0
+001c: 7f 2b                      ; jg s015.cs_alive
+001e: 89 df                      ; mov edi, ebx
+0020: be 7f 03 00 00             ; mov esi, 895 (crushed remains)
+0025: 41 bb 07 0f 00 00          ; mov r11d, 0xf07
+002b: 41 53                      ; push r11
+002d: e9 e2 a8 ff ff             ; jmp P_SetMobjState
+0032: 83 63 68 fd                ; s015.r7: and dword [rbx+104], 0xfffffffd
+0036: c7 43 44 00 00 00 00       ; mov dword [rbx+68], 0
+003d: c7 43 40 00 00 00 00       ; mov dword [rbx+64], 0
+0044: e9 00 01 00 00             ; jmp s015.cs_true
+0049: 8b 43 68                   ; s015.cs_alive: mov eax, [rbx+104]
+004c: a9 00 00 02 00             ; test eax, 0x20000 (dropped)
+0051: 74 14                      ; jz s015.cs_nd
+0053: 89 df                      ; mov edi, ebx
+0055: 41 bb 08 0f 00 00          ; mov r11d, 0xf08
+005b: 41 53                      ; push r11
+005d: e9 ad a8 ff ff             ; jmp P_RemoveMobj
+0062: e9 e2 00 00 00             ; s015.r8: jmp s015.cs_true
+0067: a8 04                      ; s015.cs_nd: test al, 4
+0069: 0f 84 da 00 00 00          ; jz s015.cs_true
+006f: c7 04 25 38 40 00 10 01 00 00 00 ; mov dword [0x10004038], 1 (nofit)
+007a: 83 3c 25 34 40 00 10 00    ; cmp dword [0x10004034], 0 (crushchange)
+0082: 0f 84 c1 00 00 00          ; je s015.cs_true
+0088: f6 04 25 04 00 00 10 03    ; test byte [0x10000004], 3
+0090: 0f 85 b3 00 00 00          ; jnz s015.cs_true
+0096: 89 df                      ; mov edi, ebx
+0098: 31 f6                      ; xor esi, esi
+009a: 31 d2                      ; xor edx, edx
+009c: b9 0a 00 00 00             ; mov ecx, 10
+00a1: 41 bb 09 0f 00 00          ; mov r11d, 0xf09
+00a7: 41 53                      ; push r11
+00a9: e9 66 e8 00 00             ; jmp P_DamageMobj
+00ae: 8b 43 44                   ; s015.r9: mov eax, [rbx+68]
+00b1: 99                         ; cdq
+00b2: 29 d0                      ; sub eax, edx
+00b4: d1 f8                      ; sar eax, 1
+00b6: 8b 53 14                   ; mov edx, [rbx+20]
+00b9: 01 c2                      ; add edx, eax
+00bb: 8b 7b 0c                   ; mov edi, [rbx+12]
+00be: 8b 73 10                   ; mov esi, [rbx+16]
+00c1: b9 26 00 00 00             ; mov ecx, 38 (blood)
+00c6: 41 bb 0a 0f 00 00          ; mov r11d, 0xf0a
+00cc: 41 53                      ; push r11
+00ce: e9 37 a8 ff ff             ; jmp P_SpawnMobj
+00d3: 89 c3                      ; s015.r10: mov ebx, eax
+00d5: 0f b6 04 25 80 00 00 10    ; movzx eax, byte [0x10000080] (P_Random)
+00dd: fe c0                      ; inc al
+00df: 88 04 25 80 00 00 10       ; mov [0x10000080], al
+00e6: 0f b6 80 10 00 21 10       ; movzx eax, byte [rax+0x10210010]
+00ed: 89 c1                      ; mov ecx, eax
+00ef: 0f b6 04 25 80 00 00 10    ; movzx eax, byte [0x10000080] (P_Random)
+00f7: fe c0                      ; inc al
+00f9: 88 04 25 80 00 00 10       ; mov [0x10000080], al
+0100: 0f b6 80 10 00 21 10       ; movzx eax, byte [rax+0x10210010]
+0107: 29 c1                      ; sub ecx, eax
+0109: c1 e1 0c                   ; shl ecx, 12
+010c: 89 4b 48                   ; mov [rbx+72], ecx
+010f: 0f b6 04 25 80 00 00 10    ; movzx eax, byte [0x10000080] (P_Random)
+0117: fe c0                      ; inc al
+0119: 88 04 25 80 00 00 10       ; mov [0x10000080], al
+0120: 0f b6 80 10 00 21 10       ; movzx eax, byte [rax+0x10210010]
+0127: 89 c1                      ; mov ecx, eax
+0129: 0f b6 04 25 80 00 00 10    ; movzx eax, byte [0x10000080] (P_Random)
+0131: fe c0                      ; inc al
+0133: 88 04 25 80 00 00 10       ; mov [0x10000080], al
+013a: 0f b6 80 10 00 21 10       ; movzx eax, byte [rax+0x10210010]
+0141: 29 c1                      ; sub ecx, eax
+0143: c1 e1 0c                   ; shl ecx, 12
+0146: 89 4b 4c                   ; mov [rbx+76], ecx
+0149: b8 01 00 00 00             ; s015.cs_true: mov eax, 1
+014e: 5b                         ; pop rbx
+014f: e9 ac 17 ff ff             ; jmp HUB

@@ -1,0 +1,140 @@
+; m6 test driver (slot 65): status bar — fake player 0, ST_Init/Start/Ticker/Drawer(0,1), HU, front end, screenshot
+0000: e9 2b 00 00 00             ; jmp u65.ret
+0005: e9 f6 00 00 00             ; D_DoomMain: jmp u65.main
+000a: e9 41 02 00 00             ; G_FatalHook: jmp u65.fh
+000f: e9 3c 02 00 00             ; jmp u65.fh
+0014: e9 37 02 00 00             ; jmp u65.fh
+0019: e9 32 02 00 00             ; jmp u65.fh
+001e: e9 2d 02 00 00             ; jmp u65.fh
+0023: e9 28 02 00 00             ; D_PostEvent: jmp u65.fh
+0028: 90 90 90 90 90 90 90 90    ; nop
+0030: 41 80 fb 01                ; u65.ret: cmp r11b, 1
+0034: 0f 84 ea 00 00 00          ; je u65.r1
+003a: 41 80 fb 02                ; cmp r11b, 2
+003e: 0f 84 f0 00 00 00          ; je u65.r2
+0044: 41 80 fb 03                ; cmp r11b, 3
+0048: 0f 84 f6 00 00 00          ; je u65.r3
+004e: 41 80 fb 04                ; cmp r11b, 4
+0052: 0f 84 f9 00 00 00          ; je u65.r4
+0058: 41 80 fb 05                ; cmp r11b, 5
+005c: 0f 84 13 01 00 00          ; je u65.r5
+0062: 41 80 fb 06                ; cmp r11b, 6
+0066: 0f 84 a1 01 00 00          ; je u65.r6
+006c: 41 80 fb 07                ; cmp r11b, 7
+0070: 0f 84 a4 01 00 00          ; je u65.r7
+0076: 41 80 fb 08                ; cmp r11b, 8
+007a: 0f 84 a7 01 00 00          ; je u65.r8
+0080: 41 80 fb 09                ; cmp r11b, 9
+0084: 0f 84 b1 01 00 00          ; je u65.r9
+008a: 41 80 fb 0a                ; cmp r11b, 10
+008e: 0f 84 b4 01 00 00          ; je u65.r10
+0094: 41 80 fb 0b                ; cmp r11b, 11
+0098: 0f 84 cf 01 00 00          ; je u65.r11
+009e: 41 80 fb 0c                ; cmp r11b, 12
+00a2: 0f 84 d2 01 00 00          ; je u65.r12
+00a8: 41 80 fb 0d                ; cmp r11b, 13
+00ac: 0f 84 f9 01 00 00          ; je u65.r13
+00b2: 41 80 fb 0e                ; cmp r11b, 14
+00b6: 0f 84 fc 01 00 00          ; je u65.r14
+00bc: 41 80 fb 0f                ; cmp r11b, 15
+00c0: 0f 84 17 02 00 00          ; je u65.r15
+00c6: 41 80 fb 10                ; cmp r11b, 16
+00ca: 0f 84 1a 02 00 00          ; je u65.r16
+00d0: 41 80 fb 11                ; cmp r11b, 17
+00d4: 0f 84 1d 02 00 00          ; je u65.r17
+00da: 41 80 fb 12                ; cmp r11b, 18
+00de: 0f 84 20 02 00 00          ; je u65.r18
+00e4: e9 6e 07 fc ff             ; jmp BADTOKEN
+00e9: 90 90 90 90 90 90 90       ; nop
+00f0: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+0100: 48 b8 2d 69 77 61 64 00 00 00 ; u65.main: mov rax, "-iwad"
+010a: 48 89 04 25 00 f0 07 10    ; mov [0x1007f000], rax
+0112: bf 00 f0 07 10             ; mov edi, 0x1007f000
+0117: 41 bb 01 41 00 00          ; mov r11d, 0x4101
+011d: 41 53                      ; push r11
+011f: e9 59 0f fc ff             ; jmp M_CheckParm
+0124: 8d 78 01                   ; u65.r1: lea edi, [rax+1]
+0127: 41 bb 02 41 00 00          ; mov r11d, 0x4102
+012d: 41 53                      ; push r11
+012f: e9 4e 0f fc ff             ; jmp M_Argv
+0134: 48 89 c7                   ; u65.r2: mov rdi, rax
+0137: 41 bb 03 41 00 00          ; mov r11d, 0x4103
+013d: 41 53                      ; push r11
+013f: e9 c1 1e fc ff             ; jmp W_InitFile
+0144: 41 bb 04 41 00 00          ; u65.r3: mov r11d, 0x4104
+014a: 41 53                      ; push r11
+014c: e9 b4 ce 02 00             ; jmp V_Init
+0151: 48 b8 50 4c 41 59 50 41 4c 00 ; u65.r4: mov rax, "PLAYPAL"
+015b: 48 89 04 25 20 f0 07 10    ; mov [0x1007f020], rax
+0163: bf 20 f0 07 10             ; mov edi, 0x1007f020
+0168: 41 bb 05 41 00 00          ; mov r11d, 0x4105
+016e: 41 53                      ; push r11
+0170: e9 a9 1e fc ff             ; jmp W_CacheLumpName
+0175: 89 04 25 3c 01 00 10       ; u65.r5: mov [0x1000013c], eax
+017c: c7 04 25 20 04 00 10 43 00 00 00 ; mov dword [0x10000420], 67
+0187: c7 04 25 24 04 00 10 32 00 00 00 ; mov dword [0x10000424], 50
+0192: c7 04 25 70 04 00 10 01 00 00 00 ; mov dword [0x10000470], 1
+019d: c7 04 25 78 04 00 10 01 00 00 00 ; mov dword [0x10000478], 1
+01a8: c7 04 25 7c 04 00 10 01 00 00 00 ; mov dword [0x1000047c], 1
+01b3: c7 04 25 80 04 00 10 01 00 00 00 ; mov dword [0x10000480], 1
+01be: c7 04 25 9c 04 00 10 32 00 00 00 ; mov dword [0x1000049c], 50
+01c9: c7 04 25 a0 04 00 10 08 00 00 00 ; mov dword [0x100004a0], 8
+01d4: c7 04 25 ac 04 00 10 c8 00 00 00 ; mov dword [0x100004ac], 200
+01df: c7 04 25 b0 04 00 10 32 00 00 00 ; mov dword [0x100004b0], 50
+01ea: c7 04 25 44 04 00 10 01 00 00 00 ; mov dword [0x10000444], 1
+01f5: c7 04 25 58 04 00 10 01 00 00 00 ; mov dword [0x10000458], 1
+0200: 41 bb 06 41 00 00          ; mov r11d, 0x4106
+0206: 41 53                      ; push r11
+0208: e9 43 ce 02 00             ; jmp ST_Init
+020d: 41 bb 07 41 00 00          ; u65.r6: mov r11d, 0x4107
+0213: 41 53                      ; push r11
+0215: e9 3b ce 02 00             ; jmp ST_Start
+021a: 41 bb 08 41 00 00          ; u65.r7: mov r11d, 0x4108
+0220: 41 53                      ; push r11
+0222: e9 33 ce 02 00             ; jmp ST_Ticker
+0227: 31 ff                      ; u65.r8: xor edi, edi
+0229: be 01 00 00 00             ; mov esi, 1
+022e: 41 bb 09 41 00 00          ; mov r11d, 0x4109
+0234: 41 53                      ; push r11
+0236: e9 24 ce 02 00             ; jmp ST_Drawer
+023b: e9 20 00 00 00             ; u65.r9: jmp u65.hu
+0240: 90 90 90 90 90 90 90 90    ; nop
+0248: 31 ff                      ; u65.r10: xor edi, edi
+024a: e9 cf 0d fc ff             ; jmp I_Exit
+024f: 90                         ; nop
+0250: e9 ab fd fb ff             ; u65.fh: jmp HUB
+0255: 90 90 90 90 90 90 90 90 90 90 90 ; nop
+0260: 41 bb 0b 41 00 00          ; u65.hu: mov r11d, 0x410b
+0266: 41 53                      ; push r11
+0268: e9 f7 cd 02 00             ; jmp HU_Init
+026d: 41 bb 0c 41 00 00          ; u65.r11: mov r11d, 0x410c
+0273: 41 53                      ; push r11
+0275: e9 ef cd 02 00             ; jmp HU_Start
+027a: c7 04 25 bc 01 00 10 01 00 00 00 ; u65.r12: mov dword [0x100001bc], 1
+0285: 8b 04 25 60 d1 21 10       ; mov eax, [0x1021d160]
+028c: 89 04 25 d8 04 00 10       ; mov [0x100004d8], eax
+0293: c7 04 25 70 00 00 10 01 00 00 00 ; mov dword [0x10000070], 1
+029e: 41 bb 0d 41 00 00          ; mov r11d, 0x410d
+02a4: 41 53                      ; push r11
+02a6: e9 c3 cd 02 00             ; jmp HU_Ticker
+02ab: 41 bb 0e 41 00 00          ; u65.r13: mov r11d, 0x410e
+02b1: 41 53                      ; push r11
+02b3: e9 bb cd 02 00             ; jmp HU_Drawer
+02b8: e9 13 00 00 00             ; u65.r14: jmp u65.gr
+02bd: 90 90 90 90 90 90 90 90    ; nop
+02c5: 90 90 90 90 90 90 90 90 90 90 90 ; nop
+02d0: 41 bb 0f 41 00 00          ; u65.gr: mov r11d, 0x410f
+02d6: 41 53                      ; push r11
+02d8: e9 eb cd 02 00             ; jmp I_InitGraphics
+02dd: 41 bb 10 41 00 00          ; u65.r15: mov r11d, 0x4110
+02e3: 41 53                      ; push r11
+02e5: e9 34 cd 02 00             ; jmp I_FinishUpdate
+02ea: 41 bb 11 41 00 00          ; u65.r16: mov r11d, 0x4111
+02f0: 41 53                      ; push r11
+02f2: e9 cc cd 02 00             ; jmp I_StartTic
+02f7: 41 bb 12 41 00 00          ; u65.r17: mov r11d, 0x4112
+02fd: 41 53                      ; push r11
+02ff: e9 c9 cd 02 00             ; jmp I_ShutdownGraphics
+0304: 41 bb 0a 41 00 00          ; u65.r18: mov r11d, 0x410a
+030a: 41 53                      ; push r11
+030c: e9 cb cd 02 00             ; jmp I_ScreenShot

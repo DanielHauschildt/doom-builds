@@ -1,0 +1,25 @@
+; s005 offset 0xB00 — FixedDiv (pure leaf, VA 0x8B00): edi = a, esi = b -> eax = a/b in 16.16 (spec 02 §3)
+; Overflow rule: (|a| >> 14) >= |b| (signed) -> MAXINT if a,b same sign else MININT. a = MININT, b = 0 traps.
+0000: 89 f8                      ; FixedDiv: mov eax, edi
+0002: 99                         ; cdq
+0003: 31 d0                      ; xor eax, edx
+0005: 29 d0                      ; sub eax, edx          (|a|)
+0007: c1 f8 0e                   ; sar eax, 14
+000a: 89 f1                      ; mov ecx, esi
+000c: 89 f2                      ; mov edx, esi
+000e: c1 fa 1f                   ; sar edx, 31
+0011: 31 d1                      ; xor ecx, edx
+0013: 29 d1                      ; sub ecx, edx          (|b|)
+0015: 39 c8                      ; cmp eax, ecx
+0017: 7d 10                      ; jge s005.fd_ov
+0019: 48 63 c7                   ; movsxd rax, edi
+001c: 48 c1 e0 10                ; shl rax, 16
+0020: 48 99                      ; cqo
+0022: 48 63 ce                   ; movsxd rcx, esi
+0025: 48 f7 f9                   ; idiv rcx
+0028: c3                         ; ret
+0029: 89 f8                      ; s005.fd_ov: mov eax, edi
+002b: 31 f0                      ; xor eax, esi
+002d: c1 f8 1f                   ; sar eax, 31
+0030: 35 ff ff ff 7f             ; xor eax, 0x7fffffff
+0035: c3                         ; ret

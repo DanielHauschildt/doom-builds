@@ -1,0 +1,35 @@
+; s055.EV_LightTurnOn — rdi = line, esi = bright (0 = take the brightest neighbor once, spec 08 §4.5)
+0000: 53                         ; s055.EV_LightTurnOn: push rbx
+0001: 41 54                      ; push r12
+0003: 41 55                      ; push r13
+0005: 44 8b 67 18                ; mov r12d, [rdi+0x18]
+0009: 41 89 f5                   ; mov r13d, esi
+000c: bb ff ff ff ff             ; mov ebx, -1
+0011: 44 89 e7                   ; s055.lo_loop: mov edi, r12d
+0014: 89 de                      ; mov esi, ebx
+0016: 41 bb 0b 37 00 00          ; mov r11d, 0x370b
+001c: 41 53                      ; push r11
+001e: e9 e2 85 00 00             ; jmp FindSectorFromTag
+0023: 85 c0                      ; s055.r11: test eax, eax
+0025: 78 37                      ; js s055.lo_out
+0027: 89 c3                      ; mov ebx, eax
+0029: c1 e0 07                   ; shl eax, 7
+002c: 03 04 25 ac 00 00 10       ; add eax, [0x100000ac]
+0033: 45 85 ed                   ; test r13d, r13d
+0036: 75 20                      ; jnz s055.lo_set
+0038: 50                         ; push rax
+0039: 89 c7                      ; mov edi, eax
+003b: be 10 00 00 00             ; mov esi, 16
+0040: 31 d2                      ; xor edx, edx
+0042: b9 01 00 00 00             ; mov ecx, 1
+0047: 41 bb 0c 37 00 00          ; mov r11d, 0x370c
+004d: 41 53                      ; push r11
+004f: e9 b6 85 00 00             ; jmp FindSurrounding
+0054: 41 89 c5                   ; s055.r12: mov r13d, eax
+0057: 58                         ; pop rax
+0058: 44 89 68 10                ; s055.lo_set: mov [rax+0x10], r13d
+005c: eb b3                      ; jmp s055.lo_loop
+005e: 41 5d                      ; s055.lo_out: pop r13
+0060: 41 5c                      ; pop r12
+0062: 5b                         ; pop rbx
+0063: e9 98 95 fc ff             ; jmp HUB

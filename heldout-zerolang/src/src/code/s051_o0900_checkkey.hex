@@ -1,0 +1,21 @@
+; s051.P_CheckKey — rdi = thing, esi = card (0 blue, 1 yellow, 2 red), edx = message text index → eax 1 if the
+; thing is a player with the card or the skull; else message, oof from nowhere, eax 0
+0000: 8b 87 84 00 00 00          ; s051.P_CheckKey: mov eax, [rdi+0x84]
+0006: 85 c0                      ; test eax, eax
+0008: 74 39                      ; jz s051.ck_out
+000a: 8d 0c b0                   ; lea ecx, [rax+rsi*4]
+000d: 83 79 44 00                ; cmp dword [rcx+0x44], 0
+0011: 75 2b                      ; jne s051.ck_ok
+0013: 83 79 50 00                ; cmp dword [rcx+0x50], 0
+0017: 75 25                      ; jne s051.ck_ok
+0019: 8b 0c 95 60 d1 21 10       ; mov ecx, [rdx*4+0x1021d160]
+0020: 89 88 d8 00 00 00          ; mov [rax+0xd8], ecx
+0026: 31 ff                      ; xor edi, edi
+0028: be 22 00 00 00             ; mov esi, 34
+002d: 41 bb 0e 33 00 00          ; mov r11d, 0x330e
+0033: 41 53                      ; push r11
+0035: e9 f8 a6 03 00             ; jmp S_StartSound
+003a: 31 c0                      ; s051.r14: xor eax, eax
+003c: eb 05                      ; jmp s051.ck_out
+003e: b8 01 00 00 00             ; s051.ck_ok: mov eax, 1
+0043: e9 b8 d6 fc ff             ; s051.ck_out: jmp HUB

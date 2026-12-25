@@ -1,0 +1,92 @@
+; s054.T_PlatRaise — rdi = plat thinker (spec 08 §8.2). rbx = plat, r12 = sector, r13d = move result
+0000: 53                         ; s054.T_PlatRaise: push rbx
+0001: 41 54                      ; push r12
+0003: 41 55                      ; push r13
+0005: 48 89 fb                   ; mov rbx, rdi
+0008: 44 8b 67 0c                ; mov r12d, [rdi+0xc]
+000c: 8b 47 24                   ; mov eax, [rdi+0x24]
+000f: 85 c0                      ; test eax, eax
+0011: 74 34                      ; jz s054.pr_up
+0013: 83 f8 01                   ; cmp eax, 1
+0016: 0f 84 dd 00 00 00          ; je s054.pr_down
+001c: 83 f8 02                   ; cmp eax, 2
+001f: 0f 85 1e 01 00 00          ; jne s054.r11
+0025: ff 4b 20                   ; dec dword [rbx+0x20]
+0028: 0f 85 15 01 00 00          ; jnz s054.r11
+002e: 41 8b 04 24                ; mov eax, [r12]
+0032: 31 c9                      ; xor ecx, ecx
+0034: 3b 43 14                   ; cmp eax, [rbx+0x14]
+0037: 0f 95 c1                   ; setne cl
+003a: 89 4b 24                   ; mov [rbx+0x24], ecx
+003d: be 12 00 00 00             ; mov esi, 18
+0042: e9 ea 00 00 00             ; jmp s054.pr_snd
+0047: 44 89 e7                   ; s054.pr_up: mov edi, r12d
+004a: 8b 73 10                   ; mov esi, [rbx+0x10]
+004d: 8b 53 18                   ; mov edx, [rbx+0x18]
+0050: 8b 4b 2c                   ; mov ecx, [rbx+0x2c]
+0053: 45 31 c0                   ; xor r8d, r8d
+0056: 41 b9 01 00 00 00          ; mov r9d, 1
+005c: 41 bb 07 36 00 00          ; mov r11d, 0x3607
+0062: 41 53                      ; push r11
+0064: e9 9c 1c 00 00             ; jmp T_MovePlane
+0069: 41 89 c5                   ; s054.r7: mov r13d, eax
+006c: 8b 43 34                   ; mov eax, [rbx+0x34]
+006f: 83 e8 02                   ; sub eax, 2
+0072: 83 f8 01                   ; cmp eax, 1
+0075: 77 21                      ; ja s054.r8
+0077: f6 04 25 04 00 00 10 07    ; test byte [0x10000004], 7
+007f: 75 17                      ; jnz s054.r8
+0081: 41 8d 7c 24 34             ; lea edi, [r12+0x34]
+0086: be 16 00 00 00             ; mov esi, 22
+008b: 41 bb 08 36 00 00          ; mov r11d, 0x3608
+0091: 41 53                      ; push r11
+0093: e9 9a 7c 03 00             ; jmp S_StartSound
+0098: 41 83 fd 01                ; s054.r8: cmp r13d, 1
+009c: 75 1a                      ; jne s054.pr_u2
+009e: 83 7b 2c 00                ; cmp dword [rbx+0x2c], 0
+00a2: 75 14                      ; jne s054.pr_u2
+00a4: 8b 43 1c                   ; mov eax, [rbx+0x1c]
+00a7: 89 43 20                   ; mov [rbx+0x20], eax
+00aa: c7 43 24 01 00 00 00       ; mov dword [rbx+0x24], 1
+00b1: be 12 00 00 00             ; mov esi, 18
+00b6: eb 79                      ; jmp s054.pr_snd
+00b8: 41 83 fd 02                ; s054.pr_u2: cmp r13d, 2
+00bc: 0f 85 81 00 00 00          ; jne s054.r11
+00c2: 8b 43 1c                   ; mov eax, [rbx+0x1c]
+00c5: 89 43 20                   ; mov [rbx+0x20], eax
+00c8: c7 43 24 02 00 00 00       ; mov dword [rbx+0x24], 2
+00cf: 41 8d 7c 24 34             ; lea edi, [r12+0x34]
+00d4: be 13 00 00 00             ; mov esi, 19
+00d9: 41 bb 09 36 00 00          ; mov r11d, 0x3609
+00df: 41 53                      ; push r11
+00e1: e9 4c 7c 03 00             ; jmp S_StartSound
+00e6: 83 7b 34 00                ; s054.r9: cmp dword [rbx+0x34], 0
+00ea: 74 57                      ; je s054.r11
+00ec: 48 89 df                   ; mov rdi, rbx
+00ef: 41 5d                      ; pop r13
+00f1: 41 5c                      ; pop r12
+00f3: 5b                         ; pop rbx
+00f4: e9 1b fc ff ff             ; jmp P_RemoveActivePlat
+00f9: 44 89 e7                   ; s054.pr_down: mov edi, r12d
+00fc: 8b 73 10                   ; mov esi, [rbx+0x10]
+00ff: 8b 53 14                   ; mov edx, [rbx+0x14]
+0102: 31 c9                      ; xor ecx, ecx
+0104: 45 31 c0                   ; xor r8d, r8d
+0107: 41 b9 ff ff ff ff          ; mov r9d, -1
+010d: 41 bb 0a 36 00 00          ; mov r11d, 0x360a
+0113: 41 53                      ; push r11
+0115: e9 eb 1b 00 00             ; jmp T_MovePlane
+011a: 83 f8 02                   ; s054.r10: cmp eax, 2
+011d: 75 24                      ; jne s054.r11
+011f: 8b 43 1c                   ; mov eax, [rbx+0x1c]
+0122: 89 43 20                   ; mov [rbx+0x20], eax
+0125: c7 43 24 02 00 00 00       ; mov dword [rbx+0x24], 2
+012c: be 13 00 00 00             ; mov esi, 19
+0131: 41 8d 7c 24 34             ; s054.pr_snd: lea edi, [r12+0x34]
+0136: 41 bb 0b 36 00 00          ; mov r11d, 0x360b
+013c: 41 53                      ; push r11
+013e: e9 ef 7b 03 00             ; jmp S_StartSound
+0143: 41 5d                      ; s054.r11: pop r13
+0145: 41 5c                      ; pop r12
+0147: 5b                         ; pop rbx
+0148: e9 b3 ab fc ff             ; jmp HUB

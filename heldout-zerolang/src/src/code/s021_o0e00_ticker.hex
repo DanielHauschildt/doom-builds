@@ -1,0 +1,39 @@
+; s021.P_Ticker — the level part of a tic (spec 04 §1.1)
+0000: 83 3c 25 60 00 00 10 00    ; s021.P_Ticker: cmp dword [0x10000060], 0 (paused)
+0008: 75 31                      ; jne s021.tk_r0
+000a: 83 3c 25 24 00 00 10 00    ; cmp dword [0x10000024], 0 (netgame)
+0012: 75 2c                      ; jne s021.tk_go
+0014: 83 3c 25 64 00 00 10 00    ; cmp dword [0x10000064], 0 (menuactive)
+001c: 74 22                      ; je s021.tk_go
+001e: 83 3c 25 50 00 00 10 00    ; cmp dword [0x10000050], 0 (demoplayback)
+0026: 75 18                      ; jne s021.tk_go
+0028: 8b 04 25 2c 00 00 10       ; mov eax, [0x1000002c]
+002f: c1 e0 09                   ; shl eax, 9
+0032: 83 b8 10 04 00 10 01       ; cmp dword [rax+0x10000410], 1 (no tic run yet)
+0039: 74 05                      ; je s021.tk_go
+003b: e9 c0 b1 fe ff             ; s021.tk_r0: jmp HUB
+0040: 53                         ; s021.tk_go: push rbx
+0041: 31 db                      ; xor ebx, ebx
+0043: 83 3c 9d 34 00 00 10 00    ; s021.tk_pl: cmp dword [rbx*4+0x10000034], 0
+004b: 74 18                      ; je s021.r18
+004d: 89 df                      ; mov edi, ebx
+004f: c1 e7 09                   ; shl edi, 9
+0052: 81 c7 00 04 00 10          ; add edi, 0x10000400
+0058: 41 bb 12 15 00 00          ; mov r11d, 0x1512
+005e: 41 53                      ; push r11
+0060: e9 1d 42 ff ff             ; jmp P_PlayerThink
+0065: ff c3                      ; s021.r18: inc ebx
+0067: 83 fb 04                   ; cmp ebx, 4
+006a: 7c d7                      ; jl s021.tk_pl
+006c: 41 bb 13 15 00 00          ; mov r11d, 0x1513
+0072: 41 53                      ; push r11
+0074: e9 04 42 ff ff             ; jmp P_RunThinkers
+0079: 41 bb 14 15 00 00          ; s021.r19: mov r11d, 0x1514
+007f: 41 53                      ; push r11
+0081: e9 8e c1 01 00             ; jmp P_UpdateSpecials
+0086: 41 bb 15 15 00 00          ; s021.r20: mov r11d, 0x1515
+008c: 41 53                      ; push r11
+008e: e9 f9 41 ff ff             ; jmp P_RespawnSpecials
+0093: ff 04 25 04 00 00 10       ; s021.r21: inc dword [0x10000004] (leveltime)
+009a: 5b                         ; pop rbx
+009b: e9 60 b1 fe ff             ; jmp HUB

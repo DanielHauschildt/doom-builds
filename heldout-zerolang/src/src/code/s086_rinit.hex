@@ -1,0 +1,295 @@
+; s086 — module 5: R_Init, R_InitSprites (m5.md), base VA 0x59000
+; R_Init uses the temp name buffer 0x100611C0 for "F_SKY1".
+0000: e9 ce 04 00 00             ; jmp s086.ret
+0005: 90                         ; nop
+0006: 90                         ; nop
+0007: 90                         ; nop
+0008: 53                         ; s086.R_Init: push rbx
+0009: 8b 04 25 38 01 00 10       ; mov eax, dword [0x10000138]
+0010: 89 04 25 6c 00 06 10       ; mov dword [0x1006006c], eax   (COLORMAPS)
+0017: c7 04 25 b4 01 06 10 00 00 00 14 ; mov dword [0x100601b4], 0x14000000   (CACHEPTR)
+; MSG_VISPLANES R_FindPlane: no more visplanes
+0022: 48 b8 52 5f 46 69 6e 64 50 6c ; mov rax, 0x6c50646e69465f52
+002c: 48 89 04 25 00 10 06 10    ; mov qword [0x10061000], rax
+0034: 48 b8 61 6e 65 3a 20 6e 6f 20 ; mov rax, 0x206f6e203a656e61
+003e: 48 89 04 25 08 10 06 10    ; mov qword [0x10061008], rax
+0046: 48 b8 6d 6f 72 65 20 76 69 73 ; mov rax, 0x7369762065726f6d
+0050: 48 89 04 25 10 10 06 10    ; mov qword [0x10061010], rax
+0058: 48 b8 70 6c 61 6e 65 73 00 00 ; mov rax, 0x73656e616c70
+0062: 48 89 04 25 18 10 06 10    ; mov qword [0x10061018], rax
+; MSG_OPENINGS R_DrawPlanes: opening overflow
+006a: 48 b8 52 5f 44 72 61 77 50 6c ; mov rax, 0x6c50776172445f52
+0074: 48 89 04 25 40 10 06 10    ; mov qword [0x10061040], rax
+007c: 48 b8 61 6e 65 73 3a 20 6f 70 ; mov rax, 0x706f203a73656e61
+0086: 48 89 04 25 48 10 06 10    ; mov qword [0x10061048], rax
+008e: 48 b8 65 6e 69 6e 67 20 6f 76 ; mov rax, 0x766f20676e696e65
+0098: 48 89 04 25 50 10 06 10    ; mov qword [0x10061050], rax
+00a0: 48 b8 65 72 66 6c 6f 77 00 00 ; mov rax, 0x776f6c667265
+00aa: 48 89 04 25 58 10 06 10    ; mov qword [0x10061058], rax
+; MSG_SOLIDSEGS R_Subsector: solidsegs overflow
+00b2: 48 b8 52 5f 53 75 62 73 65 63 ; mov rax, 0x6365736275535f52
+00bc: 48 89 04 25 80 10 06 10    ; mov qword [0x10061080], rax
+00c4: 48 b8 74 6f 72 3a 20 73 6f 6c ; mov rax, 0x6c6f73203a726f74
+00ce: 48 89 04 25 88 10 06 10    ; mov qword [0x10061088], rax
+00d6: 48 b8 69 64 73 65 67 73 20 6f ; mov rax, 0x6f20736765736469
+00e0: 48 89 04 25 90 10 06 10    ; mov qword [0x10061090], rax
+00e8: 48 b8 76 65 72 66 6c 6f 77 00 ; mov rax, 0x776f6c66726576
+00f2: 48 89 04 25 98 10 06 10    ; mov qword [0x10061098], rax
+; MSG_FRAME R_ProjectSprite: invalid sprite frame
+00fa: 48 b8 52 5f 50 72 6f 6a 65 63 ; mov rax, 0x63656a6f72505f52
+0104: 48 89 04 25 c0 10 06 10    ; mov qword [0x100610c0], rax
+010c: 48 b8 74 53 70 72 69 74 65 3a ; mov rax, 0x3a65746972705374
+0116: 48 89 04 25 c8 10 06 10    ; mov qword [0x100610c8], rax
+011e: 48 b8 20 69 6e 76 61 6c 69 64 ; mov rax, 0x64696c61766e6920
+0128: 48 89 04 25 d0 10 06 10    ; mov qword [0x100610d0], rax
+0130: 48 b8 20 73 70 72 69 74 65 20 ; mov rax, 0x2065746972707320
+013a: 48 89 04 25 d8 10 06 10    ; mov qword [0x100610d8], rax
+0142: 48 b8 66 72 61 6d 65 00 00 00 ; mov rax, 0x656d617266
+014c: 48 89 04 25 e0 10 06 10    ; mov qword [0x100610e0], rax
+; MSG_RANGE R_DrawColumn: bad range
+0154: 48 b8 52 5f 44 72 61 77 43 6f ; mov rax, 0x6f43776172445f52
+015e: 48 89 04 25 00 11 06 10    ; mov qword [0x10061100], rax
+0166: 48 b8 6c 75 6d 6e 3a 20 62 61 ; mov rax, 0x6162203a6e6d756c
+0170: 48 89 04 25 08 11 06 10    ; mov qword [0x10061108], rax
+0178: 48 b8 64 20 72 61 6e 67 65 00 ; mov rax, 0x65676e61722064
+0182: 48 89 04 25 10 11 06 10    ; mov qword [0x10061110], rax
+; MSG_SPRCOL R_DrawSpriteRange: bad texturecolumn
+018a: 48 b8 52 5f 44 72 61 77 53 70 ; mov rax, 0x7053776172445f52
+0194: 48 89 04 25 40 11 06 10    ; mov qword [0x10061140], rax
+019c: 48 b8 72 69 74 65 52 61 6e 67 ; mov rax, 0x676e615265746972
+01a6: 48 89 04 25 48 11 06 10    ; mov qword [0x10061148], rax
+01ae: 48 b8 65 3a 20 62 61 64 20 74 ; mov rax, 0x7420646162203a65
+01b8: 48 89 04 25 50 11 06 10    ; mov qword [0x10061150], rax
+01c0: 48 b8 65 78 74 75 72 65 63 6f ; mov rax, 0x6f63657275747865
+01ca: 48 89 04 25 58 11 06 10    ; mov qword [0x10061158], rax
+01d2: 48 b8 6c 75 6d 6e 00 00 00 00 ; mov rax, 0x6e6d756c
+01dc: 48 89 04 25 60 11 06 10    ; mov qword [0x10061160], rax
+; MSG_DRAWSEGS R_DrawPlanes: drawseg overflow
+01e4: 48 b8 52 5f 44 72 61 77 50 6c ; mov rax, 0x6c50776172445f52
+01ee: 48 89 04 25 80 11 06 10    ; mov qword [0x10061180], rax
+01f6: 48 b8 61 6e 65 73 3a 20 64 72 ; mov rax, 0x7264203a73656e61
+0200: 48 89 04 25 88 11 06 10    ; mov qword [0x10061188], rax
+0208: 48 b8 61 77 73 65 67 20 6f 76 ; mov rax, 0x766f206765737761
+0212: 48 89 04 25 90 11 06 10    ; mov qword [0x10061190], rax
+021a: 48 b8 65 72 66 6c 6f 77 00 00 ; mov rax, 0x776f6c667265
+0224: 48 89 04 25 98 11 06 10    ; mov qword [0x10061198], rax
+; LUMPPTR[l] = W_CacheLumpNum(l)
+022c: 31 db                      ; xor ebx, ebx
+; s086.lp:
+022e: 3b 1c 25 2c 01 00 10       ; cmp ebx, dword [0x1000012c]
+0235: 7d 1a                      ; jge s086.lpd
+0237: 89 df                      ; mov edi, ebx
+0239: 41 bb 01 56 00 00          ; mov r11d, 0x5601
+023f: 41 53                      ; push r11
+0241: e9 d3 cd fa ff             ; jmp W_CacheLumpNum
+; s086.r1:
+0246: 89 04 9d 00 00 48 10       ; mov dword [rbx*4+0x10480000], eax
+024d: ff c3                      ; inc ebx
+024f: eb dd                      ; jmp s086.lp
+; s086.lpd:
+0251: 31 c0                      ; xor eax, eax
+; s086.tt:
+0253: 89 04 85 00 00 78 10       ; mov dword [rax*4+0x10780000], eax   (TEXTURETRANSLATION)
+025a: ff c0                      ; inc eax
+025c: 3b 04 25 14 01 00 10       ; cmp eax, dword [0x10000114]
+0263: 7e ee                      ; jle s086.tt
+0265: 31 c0                      ; xor eax, eax
+; s086.ft:
+0267: 89 04 85 00 00 79 10       ; mov dword [rax*4+0x10790000], eax   (FLATTRANSLATION)
+026e: ff c0                      ; inc eax
+0270: 3b 04 25 20 01 00 10       ; cmp eax, dword [0x10000120]
+0277: 7e ee                      ; jle s086.ft
+0279: 48 b8 46 5f 53 4b 59 31 00 00 ; mov rax, 0x31594b535f46   (F_SKY1)
+0283: 48 89 04 25 c0 11 06 10    ; mov qword [0x100611c0], rax
+028b: bf c0 11 06 10             ; mov edi, 0x100611c0
+0290: 41 bb 02 56 00 00          ; mov r11d, 0x5602
+0296: 41 53                      ; push r11
+0298: e9 9a cd fa ff             ; jmp R_FlatNumForName
+; s086.r2:
+029d: 89 04 25 8c 00 00 10       ; mov dword [0x1000008c], eax   (skyflatnum)
+02a4: 41 bb 03 56 00 00          ; mov r11d, 0x5603
+02aa: 41 53                      ; push r11
+02ac: e9 81 ed ff ff             ; jmp R_InitTextures
+; s086.r3:
+02b1: 41 bb 04 56 00 00          ; mov r11d, 0x5604
+02b7: 41 53                      ; push r11
+02b9: e9 79 ed ff ff             ; jmp R_InitSprites
+; s086.r4:
+02be: 31 c9                      ; xor ecx, ecx
+; s086.tr:
+02c0: 89 c8                      ; mov eax, ecx
+02c2: 89 ca                      ; mov edx, ecx
+02c4: 41 89 c8                   ; mov r8d, ecx
+02c7: 8d 71 90                   ; lea esi, [rcx-0x70]
+02ca: 83 fe 0f                   ; cmp esi, 15
+02cd: 77 0a                      ; ja s086.trs
+02cf: 8d 46 60                   ; lea eax, [rsi+0x60]
+02d2: 8d 56 40                   ; lea edx, [rsi+0x40]
+02d5: 44 8d 46 20                ; lea r8d, [rsi+0x20]
+; s086.trs:
+02d9: 88 81 00 08 06 10          ; mov byte [rcx+0x10060800], al
+02df: 88 91 00 09 06 10          ; mov byte [rcx+0x10060900], dl
+02e5: 44 88 81 00 0a 06 10       ; mov byte [rcx+0x10060a00], r8b
+02ec: ff c1                      ; inc ecx
+02ee: 81 f9 00 01 00 00          ; cmp ecx, 0x100
+02f4: 7c ca                      ; jl s086.tr
+; zlight
+02f6: 31 db                      ; xor ebx, ebx
+; s086.zi:
+02f8: 41 b8 0f 00 00 00          ; mov r8d, 15
+02fe: 41 29 d8                   ; sub r8d, ebx
+0301: 41 c1 e0 02                ; shl r8d, 2   (startmap)
+0305: 31 c9                      ; xor ecx, ecx
+; s086.zj:
+0307: 8d 71 01                   ; lea esi, [rcx+0x1]
+030a: b8 50 00 00 00             ; mov eax, 80
+030f: 31 d2                      ; xor edx, edx
+0311: f7 f6                      ; div esi
+0313: 44 89 c2                   ; mov edx, r8d
+0316: 29 c2                      ; sub edx, eax   (level)
+0318: 31 c0                      ; xor eax, eax
+031a: 85 d2                      ; test edx, edx
+031c: 0f 48 d0                   ; cmovs edx, eax
+031f: b8 1f 00 00 00             ; mov eax, 31
+0324: 39 c2                      ; cmp edx, eax
+0326: 0f 4f d0                   ; cmovg edx, eax
+0329: c1 e2 08                   ; shl edx, 8
+032c: 03 14 25 6c 00 06 10       ; add edx, dword [0x1006006c]
+0333: 89 d8                      ; mov eax, ebx
+0335: c1 e0 07                   ; shl eax, 7
+0338: 01 c8                      ; add eax, ecx
+033a: 89 14 85 00 b0 06 10       ; mov dword [rax*4+0x1006b000], edx   (ZLIGHT[i][j])
+0341: ff c1                      ; inc ecx
+0343: 81 f9 80 00 00 00          ; cmp ecx, 0x80
+0349: 7c bc                      ; jl s086.zj
+034b: ff c3                      ; inc ebx
+034d: 83 fb 10                   ; cmp ebx, 16
+0350: 7c a6                      ; jl s086.zi
+0352: 31 c0                      ; xor eax, eax
+; s086.ng:
+0354: 66 c7 04 45 00 40 06 10 ff ff ; mov word [rax*2+0x10064000], 0xffff   (NEGONEARRAY)
+035e: ff c0                      ; inc eax
+0360: 3d 40 01 00 00             ; cmp eax, 0x140
+0365: 7c ed                      ; jl s086.ng
+0367: 8b 3c 25 b0 01 00 10       ; mov edi, dword [0x100001b0]   (screenblocks)
+036e: b8 09 00 00 00             ; mov eax, 9
+0373: 85 ff                      ; test edi, edi
+0375: 0f 44 f8                   ; cmove edi, eax
+0378: 8b 34 25 b4 01 00 10       ; mov esi, dword [0x100001b4]   (detail)
+037f: 41 bb 05 56 00 00          ; mov r11d, 0x5605
+0385: 41 53                      ; push r11
+0387: e9 83 ec ff ff             ; jmp R_SetViewSize
+; s086.r5:
+038c: 41 bb 06 56 00 00          ; mov r11d, 0x5606
+0392: 41 53                      ; push r11
+0394: e9 8a ec ff ff             ; jmp R_ExecuteSetViewSize
+; s086.r6:
+0399: 5b                         ; pop rbx
+039a: e9 61 ac fa ff             ; jmp HUB
+039f: 90                         ; nop
+03a0: 90                         ; nop
+03a1: 90                         ; nop
+03a2: 90                         ; nop
+03a3: 90                         ; nop
+; s086.R_InitSprites — r8 = s, r9 = name4|0x20202020, r10 = maxframe, ecx = l, r11 = end, rax = lumpinfo entry
+03a4: 53                         ; s086.R_InitSprites: push rbx
+03a5: 55                         ; push rbp
+03a6: 45 31 c0                   ; xor r8d, r8d
+; s086.ss:
+03a9: 46 8b 0c c5 30 ae 21 10    ; mov r9d, dword [r8*8+0x1021ae30]   (SPRNAMES)
+03b1: 41 81 c9 20 20 20 20       ; or r9d, 0x20202020
+03b8: 41 ba ff ff ff ff          ; mov r10d, 0xffffffff
+03be: 41 69 f8 40 07 00 00       ; imul edi, r8d, 0x740
+03c5: 81 c7 00 00 44 10          ; add edi, 0x10440000
+03cb: be 1d 00 00 00             ; mov esi, 29
+; s086.cf:
+03d0: 31 d2                      ; xor edx, edx
+; s086.cd:
+03d2: c7 04 97 ff ff ff ff       ; mov dword [rdi+rdx*4], 0xffffffff
+03d9: ff c2                      ; inc edx
+03db: 83 fa 09                   ; cmp edx, 9
+03de: 7c f2                      ; jl s086.cd
+03e0: 83 c7 40                   ; add edi, 0x40
+03e3: ff ce                      ; dec esi
+03e5: 75 e9                      ; jne s086.cf
+03e7: 8b 0c 25 24 01 00 10       ; mov ecx, dword [0x10000124]
+03ee: 41 89 cb                   ; mov r11d, ecx
+03f1: 44 03 1c 25 28 01 00 10    ; add r11d, dword [0x10000128]
+; s086.ml:
+03f9: 44 39 d9                   ; cmp ecx, r11d
+03fc: 0f 8d ab 00 00 00          ; jge s086.md
+0402: 89 c8                      ; mov eax, ecx
+0404: c1 e0 04                   ; shl eax, 4
+0407: 03 04 25 30 01 00 10       ; add eax, dword [0x10000130]
+040e: 8b 10                      ; mov edx, dword [rax]
+0410: 81 ca 20 20 20 20          ; or edx, 0x20202020
+0416: 44 39 ca                   ; cmp edx, r9d
+0419: 0f 85 87 00 00 00          ; jne s086.mn
+041f: 0f b6 70 04                ; movzx esi, byte [rax+0x4]
+0423: 83 ee 41                   ; sub esi, 0x41   (frame)
+0426: 0f b6 78 05                ; movzx edi, byte [rax+0x5]
+042a: 83 ef 30                   ; sub edi, 0x30   (rotation)
+042d: 31 d2                      ; xor edx, edx   (flip)
+; s086.in:
+042f: 44 39 d6                   ; cmp esi, r10d
+0432: 44 0f 4f d6                ; cmovg r10d, esi
+0436: 41 6b d8 1d                ; imul ebx, r8d, 29
+043a: 01 f3                      ; add ebx, esi
+043c: c1 e3 06                   ; shl ebx, 6
+043f: 89 cd                      ; mov ebp, ecx
+0441: 2b 2c 25 24 01 00 10       ; sub ebp, dword [0x10000124]
+0448: 85 ff                      ; test edi, edi
+044a: 75 23                      ; jne s086.ir
+044c: c7 83 00 00 44 10 00 00 00 00 ; mov dword [rbx+0x10440000], 0
+0456: 31 f6                      ; xor esi, esi
+; s086.ia:
+0458: 89 ac b3 04 00 44 10       ; mov dword [rbx+rsi*4+0x10440004], ebp
+045f: 88 94 33 24 00 44 10       ; mov byte [rbx+rsi*1+0x10440024], dl
+0466: ff c6                      ; inc esi
+0468: 83 fe 08                   ; cmp esi, 8
+046b: 7c eb                      ; jl s086.ia
+046d: eb 18                      ; jmp s086.id
+; s086.ir:
+046f: c7 83 00 00 44 10 01 00 00 00 ; mov dword [rbx+0x10440000], 1
+0479: 89 ac bb 00 00 44 10       ; mov dword [rbx+rdi*4+0x10440000], ebp
+0480: 88 94 3b 23 00 44 10       ; mov byte [rbx+rdi*1+0x10440023], dl
+; s086.id:
+0487: 85 d2                      ; test edx, edx
+0489: 75 1b                      ; jne s086.mn
+048b: 80 78 06 00                ; cmp byte [rax+0x6], 0
+048f: 74 15                      ; je s086.mn
+0491: 0f b6 70 06                ; movzx esi, byte [rax+0x6]
+0495: 83 ee 41                   ; sub esi, 0x41
+0498: 0f b6 78 07                ; movzx edi, byte [rax+0x7]
+049c: 83 ef 30                   ; sub edi, 0x30
+049f: ba 01 00 00 00             ; mov edx, 1
+04a4: eb 89                      ; jmp s086.in
+; s086.mn:
+04a6: ff c1                      ; inc ecx
+04a8: e9 4c ff ff ff             ; jmp s086.ml
+; s086.md:
+04ad: 41 8d 42 01                ; lea eax, [r10+0x1]
+04b1: 42 89 04 85 00 02 06 10    ; mov dword [r8*4+0x10060200], eax   (NUMFRAMES[s])
+04b9: 41 ff c0                   ; inc r8d
+04bc: 41 81 f8 8a 00 00 00       ; cmp r8d, 0x8a
+04c3: 0f 8c e0 fe ff ff          ; jl s086.ss
+04c9: 5d                         ; pop rbp
+04ca: 5b                         ; pop rbx
+04cb: e9 30 ab fa ff             ; jmp HUB
+04d0: 90                         ; nop
+04d1: 90                         ; nop
+04d2: 90                         ; nop
+; s086.ret:
+04d3: 41 80 fb 01                ; cmp r11b, 1
+04d7: 0f 84 69 fd ff ff          ; je s086.r1
+04dd: 41 80 fb 02                ; cmp r11b, 2
+04e1: 0f 84 b6 fd ff ff          ; je s086.r2
+04e7: 41 80 fb 03                ; cmp r11b, 3
+04eb: 0f 84 c0 fd ff ff          ; je s086.r3
+04f1: 41 80 fb 04                ; cmp r11b, 4
+04f5: 0f 84 c3 fd ff ff          ; je s086.r4
+04fb: 41 80 fb 05                ; cmp r11b, 5
+04ff: 0f 84 87 fe ff ff          ; je s086.r5
+0505: 41 80 fb 06                ; cmp r11b, 6
+0509: 0f 84 8a fe ff ff          ; je s086.r6
+050f: e9 43 b3 fa ff             ; jmp BADTOKEN

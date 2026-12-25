@@ -1,0 +1,17 @@
+; s020 — module 1: P_PlayerThink, P_MovePlayer, P_CalcHeight, P_DeathThink, P_Thrust (spec 04 §9)
+0000: e9 00 00 00 00             ; jmp s020.ret
+0005: 41 80 fb 01                ; s020.ret: cmp r11b, 1
+0009: 0f 84 5b 02 00 00          ; je s020.r1
+000f: 41 80 fb 02                ; cmp r11b, 2
+0013: 0f 84 60 02 00 00          ; je s020.r2
+0019: 41 80 fb 03                ; cmp r11b, 3
+001d: 0f 84 75 02 00 00          ; je s020.r3
+0023: 41 80 fb 04                ; cmp r11b, 4
+0027: 0f 84 17 03 00 00          ; je s020.r4
+002d: 41 80 fb 05                ; cmp r11b, 5
+0031: 0f 84 1c 03 00 00          ; je s020.r5
+0037: 41 80 fb 06                ; cmp r11b, 6
+003b: 0f 84 cf 09 00 00          ; je s020.r6
+0041: 41 80 fb 07                ; cmp r11b, 7
+0045: 0f 84 0e 0a 00 00          ; je s020.r7
+004b: e9 07 d8 fe ff             ; jmp BADTOKEN

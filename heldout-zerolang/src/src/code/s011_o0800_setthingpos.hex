@@ -1,0 +1,50 @@
+; s011.P_SetThingPosition — rdi mobj: subsector, sector list front, block list front (spec 05 §2)
+0000: 53                         ; s011.P_SetThingPosition: push rbx
+0001: 89 fb                      ; mov ebx, edi
+0003: 8b 7b 0c                   ; mov edi, [rbx+12]
+0006: 8b 73 10                   ; mov esi, [rbx+16]
+0009: e8 f2 9e ff ff             ; call R_PointInSubsector
+000e: 89 43 34                   ; mov [rbx+52], eax
+0011: 8b 4b 68                   ; mov ecx, [rbx+104]
+0014: f6 c1 08                   ; test cl, 8
+0017: 75 19                      ; jnz s011.stp_nosec
+0019: 8b 00                      ; mov eax, [rax]
+001b: c7 43 1c 00 00 00 00       ; mov dword [rbx+28], 0
+0022: 8b 50 44                   ; mov edx, [rax+68]
+0025: 89 53 18                   ; mov [rbx+24], edx
+0028: 85 d2                      ; test edx, edx
+002a: 74 03                      ; jz s011.stp_nolist
+002c: 89 5a 1c                   ; mov [rdx+28], ebx
+002f: 89 58 44                   ; s011.stp_nolist: mov [rax+68], ebx
+0032: f6 c1 10                   ; s011.stp_nosec: test cl, 16
+0035: 75 6d                      ; jnz s011.stp_done
+0037: 8b 43 0c                   ; mov eax, [rbx+12]
+003a: 2b 04 25 d8 00 00 10       ; sub eax, [0x100000d8]
+0041: c1 f8 17                   ; sar eax, 23
+0044: 8b 53 10                   ; mov edx, [rbx+16]
+0047: 2b 14 25 dc 00 00 10       ; sub edx, [0x100000dc]
+004e: c1 fa 17                   ; sar edx, 23
+0051: 85 c0                      ; test eax, eax
+0053: 78 41                      ; js s011.stp_out
+0055: 3b 04 25 e0 00 00 10       ; cmp eax, [0x100000e0]
+005c: 7d 38                      ; jge s011.stp_out
+005e: 85 d2                      ; test edx, edx
+0060: 78 34                      ; js s011.stp_out
+0062: 3b 14 25 e4 00 00 10       ; cmp edx, [0x100000e4]
+0069: 7d 2b                      ; jge s011.stp_out
+006b: 0f af 14 25 e0 00 00 10    ; imul edx, [0x100000e0]
+0073: 01 c2                      ; add edx, eax
+0075: c1 e2 02                   ; shl edx, 2
+0078: 03 14 25 f0 00 00 10       ; add edx, [0x100000f0]
+007f: c7 43 30 00 00 00 00       ; mov dword [rbx+48], 0
+0086: 8b 02                      ; mov eax, [rdx]
+0088: 89 43 2c                   ; mov [rbx+44], eax
+008b: 85 c0                      ; test eax, eax
+008d: 74 03                      ; jz s011.stp_nol2
+008f: 89 58 30                   ; mov [rax+48], ebx
+0092: 89 1a                      ; s011.stp_nol2: mov [rdx], ebx
+0094: eb 0e                      ; jmp s011.stp_done
+0096: c7 43 2c 00 00 00 00       ; s011.stp_out: mov dword [rbx+44], 0
+009d: c7 43 30 00 00 00 00       ; mov dword [rbx+48], 0
+00a4: 5b                         ; s011.stp_done: pop rbx
+00a5: e9 56 57 ff ff             ; jmp HUB

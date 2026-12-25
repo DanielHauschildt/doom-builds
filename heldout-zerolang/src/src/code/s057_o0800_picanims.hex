@@ -1,0 +1,84 @@
+; s057.P_InitPicAnims — startup: m3 tables, identity translations (texture 0x10044000, flat 0x10048000), cycles from
+; ANIMDEFS into 0x10040600 (32 bytes each: istexture, picnum, basepic, numpics, speed). rbx = def, rbp = new cycle
+0000: 53                         ; s057.P_InitPicAnims: push rbx
+0001: 55                         ; push rbp
+0002: 41 54                      ; push r12
+0004: 41 bb 11 39 00 00          ; mov r11d, 0x3911
+000a: 41 53                      ; push r11
+000c: e9 f4 57 00 00             ; jmp P_InitM3Tables
+0011: c7 04 25 00 80 00 10 00 40 04 10 ; s057.r17: mov dword [0x10008000], 0x10044000
+001c: c7 04 25 04 80 00 10 00 80 04 10 ; mov dword [0x10008004], 0x10048000
+0027: 31 c0                      ; xor eax, eax
+0029: 3b 04 25 14 01 00 10       ; s057.pa_t: cmp eax, [0x10000114]
+0030: 7d 0b                      ; jge s057.pa_t2
+0032: 89 04 85 00 40 04 10       ; mov [rax*4+0x10044000], eax
+0039: ff c0                      ; inc eax
+003b: eb ec                      ; jmp s057.pa_t
+003d: 31 c0                      ; s057.pa_t2: xor eax, eax
+003f: 3b 04 25 20 01 00 10       ; s057.pa_f: cmp eax, [0x10000120]
+0046: 7d 0b                      ; jge s057.pa_go
+0048: 89 04 85 00 80 04 10       ; mov [rax*4+0x10048000], eax
+004f: ff c0                      ; inc eax
+0051: eb ec                      ; jmp s057.pa_f
+0053: bb 60 c4 21 10             ; s057.pa_go: mov ebx, 0x1021c460
+0058: bd 00 06 04 10             ; mov ebp, 0x10040600
+005d: 8b 03                      ; s057.pa_loop: mov eax, [rbx]
+005f: 83 f8 ff                   ; cmp eax, -1
+0062: 0f 84 b0 00 00 00          ; je s057.pa_end
+0068: 85 c0                      ; test eax, eax
+006a: 74 3e                      ; jz s057.pa_flat
+006c: 8d 7b 08                   ; lea edi, [rbx+8]
+006f: 41 bb 12 39 00 00          ; mov r11d, 0x3912
+0075: 41 53                      ; push r11
+0077: e9 b6 97 fc ff             ; jmp R_CheckTextureNumForName
+007c: 83 f8 ff                   ; s057.r18: cmp eax, -1
+007f: 0f 84 8b 00 00 00          ; je s057.pa_next
+0085: 8d 7b 10                   ; lea edi, [rbx+0x10]
+0088: 41 bb 13 39 00 00          ; mov r11d, 0x3913
+008e: 41 53                      ; push r11
+0090: e9 98 97 fc ff             ; jmp R_TextureNumForName
+0095: 41 89 c4                   ; s057.r19: mov r12d, eax
+0098: 8d 7b 08                   ; lea edi, [rbx+8]
+009b: 41 bb 14 39 00 00          ; mov r11d, 0x3914
+00a1: 41 53                      ; push r11
+00a3: e9 85 97 fc ff             ; jmp R_TextureNumForName
+00a8: eb 38                      ; s057.r20: jmp s057.r23
+00aa: 8d 7b 08                   ; s057.pa_flat: lea edi, [rbx+8]
+00ad: 41 bb 15 39 00 00          ; mov r11d, 0x3915
+00b3: 41 53                      ; push r11
+00b5: e9 50 97 fc ff             ; jmp W_CheckNumForName
+00ba: 83 f8 ff                   ; s057.r21: cmp eax, -1
+00bd: 74 51                      ; je s057.pa_next
+00bf: 8d 7b 10                   ; lea edi, [rbx+0x10]
+00c2: 41 bb 16 39 00 00          ; mov r11d, 0x3916
+00c8: 41 53                      ; push r11
+00ca: e9 68 97 fc ff             ; jmp R_FlatNumForName
+00cf: 41 89 c4                   ; s057.r22: mov r12d, eax
+00d2: 8d 7b 08                   ; lea edi, [rbx+8]
+00d5: 41 bb 17 39 00 00          ; mov r11d, 0x3917
+00db: 41 53                      ; push r11
+00dd: e9 55 97 fc ff             ; jmp R_FlatNumForName
+00e2: 8b 0b                      ; s057.r23: mov ecx, [rbx]
+00e4: 89 4d 00                   ; mov [rbp+0x0], ecx
+00e7: 44 89 65 04                ; mov [rbp+4], r12d
+00eb: 89 45 08                   ; mov [rbp+8], eax
+00ee: 44 89 e1                   ; mov ecx, r12d
+00f1: 29 c1                      ; sub ecx, eax
+00f3: ff c1                      ; inc ecx
+00f5: 89 4d 0c                   ; mov [rbp+0xc], ecx
+00f8: 83 f9 02                   ; cmp ecx, 2
+00fb: 7d 0a                      ; jge s057.pa_ok
+00fd: bf c0 0a 04 10             ; mov edi, 0x10040ac0
+0102: e9 fe 86 fc ff             ; jmp I_Fatal
+0107: 8b 43 04                   ; s057.pa_ok: mov eax, [rbx+4]
+010a: 89 45 10                   ; mov [rbp+0x10], eax
+010d: 83 c5 20                   ; add ebp, 32
+0110: 83 c3 20                   ; s057.pa_next: add ebx, 32
+0113: e9 45 ff ff ff             ; jmp s057.pa_loop
+0118: 81 ed 00 06 04 10          ; s057.pa_end: sub ebp, 0x10040600
+011e: c1 ed 05                   ; shr ebp, 5
+0121: 89 2c 25 08 00 04 10       ; mov [0x10040008], ebp
+0128: 41 5c                      ; pop r12
+012a: 5d                         ; pop rbp
+012b: 5b                         ; pop rbx
+012c: e9 cf 76 fc ff             ; jmp HUB

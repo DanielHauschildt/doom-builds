@@ -1,0 +1,10 @@
+; s100 offset 0x100 — R_GetColumn (pure leaf, VA 0x67100): edi = texture, esi = column -> eax = ptr to the column's
+; first pixel = TEXCOLS[tex][col & widthmask] (widthmask = dword [textures + 32*tex + 24])
+0000: 89 ff                      ; R_GetColumn: mov edi, edi
+0002: 89 f8                      ; mov eax, edi
+0004: c1 e0 05                   ; shl eax, 5
+0007: 03 04 25 18 01 00 10       ; add eax, dword [0x10000118]   (textures + 32*tex)
+000e: 23 70 18                   ; and esi, dword [rax+0x18]   (col & widthmask)
+0011: 8b 04 bd 00 00 4b 10       ; mov eax, dword [rdi*4+0x104b0000]   (TEXCOLS[tex])
+0018: 8b 04 b0                   ; mov eax, dword [rax+rsi*4]
+001b: c3                         ; ret

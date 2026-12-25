@@ -1,0 +1,52 @@
+; s016.P_AddIntercept (VA 0x13A00, entered by jmp from the two PITs) — edi frac, esi kind (1 line, 0 thing), edx ptr
+; stores up to 2048 at P+0, overflow effects of spec 05 §14.2; exits to s016.al_true (kind 1) or s016.at_true (kind 0)
+0000: 8b 0c 25 b8 40 00 10       ; s016.P_AddIntercept: mov ecx, [0x100040b8]
+0007: ff c1                      ; inc ecx
+0009: 89 0c 25 b8 40 00 10       ; mov [0x100040b8], ecx
+0010: 81 f9 00 08 00 00          ; cmp ecx, 2048
+0016: 7f 12                      ; jg s016.ai_ov
+0018: 8d 04 49                   ; lea eax, [rcx+rcx*2]
+001b: 8d 04 85 f4 ff 01 10       ; lea eax, [rax*4+0x1001fff4]
+0022: 89 38                      ; mov [rax], edi
+0024: 89 70 04                   ; mov [rax+4], esi
+0027: 89 50 08                   ; mov [rax+8], edx
+002a: 81 f9 83 00 00 00          ; s016.ai_ov: cmp ecx, 131
+0030: 75 07                      ; jne s016.ai_143
+0032: 89 34 25 40 40 00 10       ; mov [0x10004040], esi (openbottom)
+0039: 81 f9 8f 00 00 00          ; s016.ai_143: cmp ecx, 143
+003f: 75 07                      ; jne s016.ai_145
+0041: 89 34 25 60 40 00 10       ; mov [0x10004060], esi (bulletslope)
+0048: 81 f9 91 00 00 00          ; s016.ai_145: cmp ecx, 145
+004e: 75 25                      ; jne s016.ai_146
+0050: 66 89 3c 25 84 01 00 10    ; mov [0x10000184], di (start 0 angle = low)
+0058: c1 ef 10                   ; shr edi, 16
+005b: 66 89 3c 25 86 01 00 10    ; mov [0x10000186], di (start 0 type = high)
+0063: 66 89 34 25 88 01 00 10    ; mov [0x10000188], si (start 0 options = kind)
+006b: 66 c7 04 25 8c 01 00 10 00 00 ; mov word [0x1000018c], 0 (start 1 x)
+0075: 81 f9 92 00 00 00          ; s016.ai_146: cmp ecx, 146
+007b: 75 25                      ; jne s016.ai_147
+007d: 66 89 3c 25 92 01 00 10    ; mov [0x10000192], di (start 1 type = low)
+0085: c1 ef 10                   ; shr edi, 16
+0088: 66 89 3c 25 94 01 00 10    ; mov [0x10000194], di (start 1 options = high)
+0090: 66 89 34 25 98 01 00 10    ; mov [0x10000198], si (start 2 x = kind)
+0098: 66 c7 04 25 9a 01 00 10 00 00 ; mov word [0x1000019a], 0 (start 2 y)
+00a2: 81 f9 93 00 00 00          ; s016.ai_147: cmp ecx, 147
+00a8: 75 25                      ; jne s016.ai_148
+00aa: 66 89 3c 25 a0 01 00 10    ; mov [0x100001a0], di (start 2 options = low)
+00b2: c1 ef 10                   ; shr edi, 16
+00b5: 66 89 3c 25 a4 01 00 10    ; mov [0x100001a4], di (start 3 x = high)
+00bd: 66 89 34 25 a6 01 00 10    ; mov [0x100001a6], si (start 3 y = kind)
+00c5: 66 c7 04 25 a8 01 00 10 00 00 ; mov word [0x100001a8], 0 (start 3 angle)
+00cf: 81 f9 94 00 00 00          ; s016.ai_148: cmp ecx, 148
+00d5: 75 07                      ; jne s016.ai_149
+00d7: 89 34 25 e0 00 00 10       ; mov [0x100000e0], esi (bmapwidth)
+00de: 81 f9 95 00 00 00          ; s016.ai_149: cmp ecx, 149
+00e4: 75 0e                      ; jne s016.ai_150
+00e6: 89 3c 25 d8 00 00 10       ; mov [0x100000d8], edi (bmaporgx = frac)
+00ed: 89 34 25 dc 00 00 10       ; mov [0x100000dc], esi (bmaporgy = kind)
+00f4: 81 f9 96 00 00 00          ; s016.ai_150: cmp ecx, 150
+00fa: 75 07                      ; jne s016.ai_ret
+00fc: 89 3c 25 e4 00 00 10       ; mov [0x100000e4], edi (bmapheight = frac)
+0103: 85 f6                      ; s016.ai_ret: test esi, esi
+0105: 0f 85 ce fb ff ff          ; jnz s016.al_true
+010b: e9 9e fd ff ff             ; jmp s016.at_true

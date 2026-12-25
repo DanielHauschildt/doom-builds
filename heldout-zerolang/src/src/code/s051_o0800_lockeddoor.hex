@@ -1,0 +1,15 @@
+; s051.EV_DoLockedDoor — rdi = line, esi = card, edx = message index, rcx = thing: key check, then a fast open door
+0000: 53                         ; s051.EV_DoLockedDoor: push rbx
+0001: 48 89 fb                   ; mov rbx, rdi
+0004: 48 89 cf                   ; mov rdi, rcx
+0007: 41 bb 0d 33 00 00          ; mov r11d, 0x330d
+000d: 41 53                      ; push r11
+000f: e9 0f f8 ff ff             ; jmp P_CheckKey
+0014: 85 c0                      ; s051.r13: test eax, eax
+0016: 74 0e                      ; jz s051.dl_out
+0018: 48 89 df                   ; mov rdi, rbx
+001b: be 06 00 00 00             ; mov esi, 6
+0020: 5b                         ; pop rbx
+0021: e9 df f7 ff ff             ; jmp EV_DoDoor_
+0026: 5b                         ; s051.dl_out: pop rbx
+0027: e9 d4 d7 fc ff             ; jmp HUB

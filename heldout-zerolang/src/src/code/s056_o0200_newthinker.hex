@@ -1,0 +1,15 @@
+; s056.P_NewThinker — edi = func id → eax = zeroed pool slot with this func id, already linked (P_AddThinker)
+0000: 53                         ; s056.P_NewThinker: push rbx
+0001: 89 fb                      ; mov ebx, edi
+0003: 41 bb 05 38 00 00          ; mov r11d, 0x3805
+0009: 41 53                      ; push r11
+000b: e9 31 ae fc ff             ; jmp Z_Thinker
+0010: 89 58 08                   ; s056.r5: mov [rax+8], ebx
+0013: 89 c3                      ; mov ebx, eax
+0015: 89 c7                      ; mov edi, eax
+0017: 41 bb 06 38 00 00          ; mov r11d, 0x3806
+001d: 41 53                      ; push r11
+001f: e9 4f 1e fd ff             ; jmp P_AddThinker
+0024: 89 d8                      ; s056.r6: mov eax, ebx
+0026: 5b                         ; pop rbx
+0027: e9 d4 8d fc ff             ; jmp HUB

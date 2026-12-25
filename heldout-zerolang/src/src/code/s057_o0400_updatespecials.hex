@@ -1,0 +1,83 @@
+; s057.P_UpdateSpecials — end of tic (spec 08 §10, §11): level timer, animations, scrolling walls, returning switches
+0000: 53                         ; s057.P_UpdateSpecials: push rbx
+0001: 55                         ; push rbp
+0002: 41 54                      ; push r12
+0004: 41 55                      ; push r13
+0006: 83 3c 25 00 00 04 10 00    ; cmp dword [0x10040000], 0
+000e: 90                         ; nop
+000f: 74 16                      ; jz s057.r12
+0011: ff 0c 25 04 00 04 10       ; dec dword [0x10040004]
+0018: 75 0d                      ; jnz s057.r12
+001a: 41 bb 0c 39 00 00          ; mov r11d, 0x390c
+0020: 41 53                      ; push r11
+0022: e9 e8 7b 00 00             ; jmp G_ExitLevel
+0027: bb 00 06 04 10             ; s057.r12: mov ebx, 0x10040600
+002c: 8b 04 25 08 00 04 10       ; mov eax, [0x10040008]
+0033: c1 e0 05                   ; shl eax, 5
+0036: 8d 2c 03                   ; lea ebp, [rbx+rax]
+0039: 39 eb                      ; s057.us_al: cmp ebx, ebp
+003b: 73 47                      ; jae s057.us_scroll
+003d: 8b 04 25 04 00 00 10       ; mov eax, [0x10000004]
+0044: 31 d2                      ; xor edx, edx
+0046: f7 73 10                   ; div dword [rbx+0x10]
+0049: 41 89 c4                   ; mov r12d, eax
+004c: 8b 4b 08                   ; mov ecx, [rbx+8]
+004f: 44 8b 6b 0c                ; mov r13d, [rbx+0xc]
+0053: 8b 43 08                   ; s057.us_il: mov eax, [rbx+8]
+0056: 44 01 e8                   ; add eax, r13d
+0059: 39 c1                      ; cmp ecx, eax
+005b: 7d 22                      ; jge s057.us_an
+005d: 42 8d 04 21                ; lea eax, [rcx+r12]
+0061: 31 d2                      ; xor edx, edx
+0063: 41 f7 f5                   ; div r13d
+0066: 03 53 08                   ; add edx, [rbx+8]
+0069: b8 00 80 04 10             ; mov eax, 0x10048000
+006e: 83 3b 00                   ; cmp dword [rbx], 0
+0071: 74 05                      ; je s057.us_fl
+0073: b8 00 40 04 10             ; mov eax, 0x10044000
+0078: 89 14 88                   ; s057.us_fl: mov [rax+rcx*4], edx
+007b: ff c1                      ; inc ecx
+007d: eb d4                      ; jmp s057.us_il
+007f: 83 c3 20                   ; s057.us_an: add ebx, 32
+0082: eb b5                      ; jmp s057.us_al
+0084: 31 db                      ; s057.us_scroll: xor ebx, ebx
+0086: 3b 1c 25 10 00 04 10       ; s057.us_sc: cmp ebx, [0x10040010]
+008d: 7d 24                      ; jge s057.us_btn
+008f: 8b 04 9d 80 04 04 10       ; mov eax, [rbx*4+0x10040480]
+0096: ff c3                      ; inc ebx
+0098: 83 78 14 30                ; cmp dword [rax+0x14], 48
+009c: 75 e8                      ; jne s057.us_sc
+009e: 8b 40 1c                   ; mov eax, [rax+0x1c]
+00a1: c1 e0 05                   ; shl eax, 5
+00a4: 03 04 25 b4 00 00 10       ; add eax, [0x100000b4]
+00ab: 81 00 00 00 01 00          ; add dword [rax], 0x10000
+00b1: eb d3                      ; jmp s057.us_sc
+00b3: bb 00 02 04 10             ; s057.us_btn: mov ebx, 0x10040200
+00b8: 83 7b 0c 00                ; s057.us_bl: cmp dword [rbx+0xc], 0
+00bc: 74 4c                      ; je s057.us_bn
+00be: ff 4b 0c                   ; dec dword [rbx+0xc]
+00c1: 75 47                      ; jnz s057.us_bn
+00c3: 8b 03                      ; mov eax, [rbx]
+00c5: 8b 40 1c                   ; mov eax, [rax+0x1c]
+00c8: c1 e0 05                   ; shl eax, 5
+00cb: 03 04 25 b4 00 00 10       ; add eax, [0x100000b4]
+00d2: 03 43 04                   ; add eax, [rbx+4]
+00d5: 8b 4b 08                   ; mov ecx, [rbx+8]
+00d8: 89 08                      ; mov [rax], ecx
+00da: 8d 7b 2c                   ; lea edi, [rbx+0x2c]   (origin: x = timer of the next place, decision 29)
+00dd: be 17 00 00 00             ; mov esi, 23
+00e2: 41 bb 0d 39 00 00          ; mov r11d, 0x390d
+00e8: 41 53                      ; push r11
+00ea: e9 43 4b 03 00             ; jmp S_StartSound
+00ef: c7 03 00 00 00 00          ; s057.r13: mov dword [rbx], 0
+00f5: c7 43 04 00 00 00 00       ; mov dword [rbx+4], 0
+00fc: c7 43 08 00 00 00 00       ; mov dword [rbx+8], 0
+0103: c7 43 18 00 00 00 00       ; mov dword [rbx+0x18], 0
+010a: 83 c3 20                   ; s057.us_bn: add ebx, 32
+010d: 81 fb 00 04 04 10          ; cmp ebx, 0x10040400
+0113: 72 a3                      ; jb s057.us_bl
+0115: 41 5d                      ; pop r13
+0117: 41 5c                      ; pop r12
+0119: 5d                         ; pop rbp
+011a: 5b                         ; pop rbx
+011b: e9 e0 7a fc ff             ; jmp HUB

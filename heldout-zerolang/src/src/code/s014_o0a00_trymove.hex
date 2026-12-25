@@ -1,0 +1,94 @@
+; s014.P_TryMove — rdi thing, esi x, edx y -> eax (spec 05 §4)
+0000: 53                         ; s014.P_TryMove: push rbx
+0001: 55                         ; push rbp
+0002: 41 54                      ; push r12
+0004: 41 55                      ; push r13
+0006: 41 56                      ; push r14
+0008: 89 fb                      ; mov ebx, edi
+000a: 41 89 f4                   ; mov r12d, esi
+000d: 41 89 d5                   ; mov r13d, edx
+0010: c7 04 25 20 40 00 10 00 00 00 00 ; mov dword [0x10004020], 0 (floatok)
+001b: 41 bb 08 0e 00 00          ; mov r11d, 0xe08
+0021: 41 53                      ; push r11
+0023: e9 14 b6 ff ff             ; jmp P_CheckPosition
+0028: 85 c0                      ; s014.r8: test eax, eax
+002a: 0f 84 39 01 00 00          ; jz s014.tm_false
+0030: 8b 43 68                   ; mov eax, [rbx+104]
+0033: a9 00 10 00 00             ; test eax, 0x1000 (noclip)
+0038: 75 73                      ; jnz s014.tm_move
+003a: 8b 0c 25 14 40 00 10       ; mov ecx, [0x10004014]
+0041: 2b 0c 25 10 40 00 10       ; sub ecx, [0x10004010]
+0048: 3b 4b 44                   ; cmp ecx, [rbx+68]
+004b: 0f 8c 18 01 00 00          ; jl s014.tm_false
+0051: c7 04 25 20 40 00 10 01 00 00 00 ; mov dword [0x10004020], 1
+005c: a9 00 80 00 00             ; test eax, 0x8000 (teleport)
+0061: 75 29                      ; jnz s014.tm_s67
+0063: 8b 0c 25 14 40 00 10       ; mov ecx, [0x10004014]
+006a: 2b 4b 14                   ; sub ecx, [rbx+20]
+006d: 3b 4b 44                   ; cmp ecx, [rbx+68]
+0070: 0f 8c f3 00 00 00          ; jl s014.tm_false
+0076: 8b 0c 25 10 40 00 10       ; mov ecx, [0x10004010]
+007d: 2b 4b 14                   ; sub ecx, [rbx+20]
+0080: 81 f9 00 00 18 00          ; cmp ecx, 0x180000
+0086: 0f 8f dd 00 00 00          ; jg s014.tm_false
+008c: a9 00 44 00 00             ; s014.tm_s67: test eax, 0x4400 (dropoff, float)
+0091: 75 1a                      ; jnz s014.tm_move
+0093: 8b 0c 25 10 40 00 10       ; mov ecx, [0x10004010]
+009a: 2b 0c 25 18 40 00 10       ; sub ecx, [0x10004018]
+00a1: 81 f9 00 00 18 00          ; cmp ecx, 0x180000
+00a7: 0f 8f bc 00 00 00          ; jg s014.tm_false
+00ad: 89 df                      ; s014.tm_move: mov edi, ebx
+00af: 41 bb 09 0e 00 00          ; mov r11d, 0xe09
+00b5: 41 53                      ; push r11
+00b7: e9 b2 b5 ff ff             ; jmp P_UnsetThingPosition
+00bc: 8b 6b 0c                   ; s014.r9: mov ebp, [rbx+12] (oldx)
+00bf: 44 8b 73 10                ; mov r14d, [rbx+16] (oldy)
+00c3: 8b 04 25 10 40 00 10       ; mov eax, [0x10004010]
+00ca: 89 43 38                   ; mov [rbx+56], eax
+00cd: 8b 04 25 14 40 00 10       ; mov eax, [0x10004014]
+00d4: 89 43 3c                   ; mov [rbx+60], eax
+00d7: 44 89 63 0c                ; mov [rbx+12], r12d
+00db: 44 89 6b 10                ; mov [rbx+16], r13d
+00df: 89 df                      ; mov edi, ebx
+00e1: 41 bb 0a 0e 00 00          ; mov r11d, 0xe0a
+00e7: 41 53                      ; push r11
+00e9: e9 7b b5 ff ff             ; jmp P_SetThingPosition
+00ee: f7 43 68 00 90 00 00       ; s014.r10: test dword [rbx+104], 0x9000
+00f5: 75 6b                      ; jnz s014.tm_true
+00f7: 8b 04 25 04 03 00 10       ; s014.tm_loop: mov eax, [0x10000304]
+00fe: ff 0c 25 04 03 00 10       ; dec dword [0x10000304]
+0105: 85 c0                      ; test eax, eax
+0107: 7e 59                      ; jle s014.tm_true
+0109: 8b 04 25 04 03 00 10       ; mov eax, [0x10000304]
+0110: 3d 00 04 00 00             ; cmp eax, 1024
+0115: 73 e0                      ; jae s014.tm_loop
+0117: 44 8b 24 85 00 50 00 10    ; mov r12d, [rax*4+0x10005000]
+011f: 8b 7b 0c                   ; mov edi, [rbx+12]
+0122: 8b 73 10                   ; mov esi, [rbx+16]
+0125: 44 89 e2                   ; mov edx, r12d
+0128: e8 d3 67 ff ff             ; call P_PointOnLineSide
+012d: 41 89 c5                   ; mov r13d, eax
+0130: 89 ef                      ; mov edi, ebp
+0132: 44 89 f6                   ; mov esi, r14d
+0135: 44 89 e2                   ; mov edx, r12d
+0138: e8 c3 67 ff ff             ; call P_PointOnLineSide
+013d: 44 39 e8                   ; cmp eax, r13d
+0140: 74 b5                      ; je s014.tm_loop
+0142: 41 83 7c 24 14 00          ; cmp dword [r12+20], 0
+0148: 74 ad                      ; je s014.tm_loop
+014a: 41 8b 7c 24 48             ; mov edi, [r12+72]
+014f: 89 c6                      ; mov esi, eax
+0151: 89 da                      ; mov edx, ebx
+0153: 41 bb 0b 0e 00 00          ; mov r11d, 0xe0b
+0159: 41 53                      ; push r11
+015b: e9 b9 34 02 00             ; jmp P_CrossSpecialLine
+0160: eb 95                      ; s014.r11: jmp s014.tm_loop
+0162: b8 01 00 00 00             ; s014.tm_true: mov eax, 1
+0167: eb 02                      ; jmp s014.tm_out
+0169: 31 c0                      ; s014.tm_false: xor eax, eax
+016b: 41 5e                      ; s014.tm_out: pop r14
+016d: 41 5d                      ; pop r13
+016f: 41 5c                      ; pop r12
+0171: 5d                         ; pop rbp
+0172: 5b                         ; pop rbx
+0173: e9 88 24 ff ff             ; jmp HUB

@@ -1,0 +1,592 @@
+; s116 — module 6: menus M_Init / M_Ticker / M_Drawer / M_WriteText / M_StringWidth / M_StartControlPanel (base VA 0x77000)
+; menus at 0x10075000 + id*0x40: +0 num, +4 x, +8 y, +C prev (-1 none), +10 lastOn, +14 drawid, +18 page;
+;   items at +20 + 4i: byte status (0 empty, 1 item, 2 slider), routine, letter, name index (0xff none)
+; state 0x10075800: +0 curmenu, +4 itemOn, +8 skull counter, +C whichSkull, +10 msgToPrint, +14 msgNeedsInput,
+;   +18 msgRoutine, +1C msgString, +20 episode, +24 msgLastMenuActive, +28 mouse sensitivity
+; names 0x10076000 (16 each), patch ptrs 0x10076800 (4 each), draw list 0x10078000 (x, y, patch)
+0000: e9 2b 00 00 00             ; jmp s116.ret
+0005: e9 06 02 00 00             ; s116.E_Init: jmp s116.Init
+000a: e9 41 00 00 00             ; s116.E_Ticker: jmp s116.Ticker
+000f: e9 7c 08 00 00             ; s116.E_Drawer: jmp s116.Drawer
+0014: e9 97 01 00 00             ; s116.E_WriteText: jmp s116.WriteText
+0019: e9 86 00 00 00             ; s116.E_StringWidth: jmp s116.StringWidth
+001e: e9 4e 00 00 00             ; s116.E_StartCP: jmp s116.StartCP
+0023: 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+0030: 41 80 fb 01                ; s116.ret: cmp r11b, 1
+0034: 0f 84 d3 04 00 00          ; je s116.r1
+003a: 41 80 fb 02                ; cmp r11b, 2
+003e: 0f 84 ae 01 00 00          ; je s116.r2
+0044: e9 0e d8 f8 ff             ; jmp BADTOKEN
+0049: 90 90 90 90 90 90 90       ; nop
+; M_Ticker — skull every 8 tics (first after 10)
+0050: ff 0c 25 08 58 07 10       ; s116.Ticker: dec dword [0x10075808]
+0057: 7f 13                      ; jg s116.tkd
+0059: 83 34 25 0c 58 07 10 01    ; xor dword [0x1007580c], 1
+0061: c7 04 25 08 58 07 10 08 00 00 00 ; mov dword [0x10075808], 8
+006c: e9 8f cf f8 ff             ; s116.tkd: jmp HUB
+; M_StartControlPanel — main menu with its stored item, if no menu is open
+0071: 83 3c 25 64 00 00 10 00    ; s116.StartCP: cmp dword [0x10000064], 0
+0079: 75 24                      ; jne s116.scpd
+007b: c7 04 25 64 00 00 10 01 00 00 00 ; mov dword [0x10000064], 1
+0086: c7 04 25 00 58 07 10 00 00 00 00 ; mov dword [0x10075800], 0
+0091: 8b 04 25 10 50 07 10       ; mov eax, [0x10075010]
+0098: 89 04 25 04 58 07 10       ; mov [0x10075804], eax
+009f: e9 5c cf f8 ff             ; s116.scpd: jmp HUB
+; M_StringWidth — rdi = string -> eax
+00a4: e9 9e 0b 00 00             ; s116.StringWidth: jmp s116.w1
+00a9: e9 52 cf f8 ff             ; s116.rw1: jmp HUB
+00ae: 90 90                      ; nop
+; (leaf code moved to the end: authored slots may not use call/ret)
+00b0: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+; M_WriteText — edi x, esi y, rdx string
+01b0: 53                         ; s116.WriteText: push rbx
+01b1: 55                         ; push rbp
+01b2: 41 54                      ; push r12
+01b4: 41 55                      ; push r13
+01b6: 41 bd 00 80 07 10          ; mov r13d, 0x10078000
+01bc: e9 a6 0a 00 00             ; jmp s116.p1
+01c1: e9 00 00 00 00             ; s116.rp1: jmp s116.dl
+; dl: draw the list 0x10078000..r13 on screen 0 (zero patch = left out), pop, return
+01c6: 41 bc 00 80 07 10          ; s116.dl: mov r12d, 0x10078000
+01cc: 4d 39 ec                   ; s116.dloop: cmp r12, r13
+01cf: 73 27                      ; jae s116.dend
+01d1: 41 8b 4c 24 08             ; mov ecx, [r12+8]
+01d6: 85 c9                      ; test ecx, ecx
+01d8: 74 18                      ; jz s116.r2
+01da: 41 8b 3c 24                ; mov edi, [r12]
+01de: 41 8b 74 24 04             ; mov esi, [r12+4]
+01e3: 31 d2                      ; xor edx, edx
+01e5: 41 bb 02 74 00 00          ; mov r11d, 0x7402
+01eb: 41 53                      ; push r11
+01ed: e9 18 9e ff ff             ; jmp V_DrawPatch
+01f2: 49 83 c4 0c                ; s116.r2: add r12, 12
+01f6: eb d4                      ; jmp s116.dloop
+01f8: 41 5d                      ; s116.dend: pop r13
+01fa: 41 5c                      ; pop r12
+01fc: 5d                         ; pop rbp
+01fd: 5b                         ; pop rbx
+01fe: e9 fd cd f8 ff             ; jmp HUB
+0203: 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+; M_Init — names, patches (optional), menu tables
+0210: 48 b8 4d 5f 44 4f 4f 4d 00 00 ; s116.Init: mov rax, "M_DOOM"
+021a: 48 89 04 25 00 60 07 10    ; mov [0x10076000], rax
+0222: 48 b8 4d 5f 4e 47 41 4d 45 00 ; mov rax, "M_NGAME"
+022c: 48 89 04 25 10 60 07 10    ; mov [0x10076010], rax
+0234: 48 b8 4d 5f 4f 50 54 49 4f 4e ; mov rax, "M_OPTION"
+023e: 48 89 04 25 20 60 07 10    ; mov [0x10076020], rax
+0246: 48 b8 4d 5f 4c 4f 41 44 47 00 ; mov rax, "M_LOADG"
+0250: 48 89 04 25 30 60 07 10    ; mov [0x10076030], rax
+0258: 48 b8 4d 5f 53 41 56 45 47 00 ; mov rax, "M_SAVEG"
+0262: 48 89 04 25 40 60 07 10    ; mov [0x10076040], rax
+026a: 48 b8 4d 5f 52 44 54 48 49 53 ; mov rax, "M_RDTHIS"
+0274: 48 89 04 25 50 60 07 10    ; mov [0x10076050], rax
+027c: 48 b8 4d 5f 51 55 49 54 47 00 ; mov rax, "M_QUITG"
+0286: 48 89 04 25 60 60 07 10    ; mov [0x10076060], rax
+028e: 48 b8 4d 5f 45 50 49 53 4f 44 ; mov rax, "M_EPISOD"
+0298: 48 89 04 25 70 60 07 10    ; mov [0x10076070], rax
+02a0: 48 b8 4d 5f 45 50 49 31 00 00 ; mov rax, "M_EPI1"
+02aa: 48 89 04 25 80 60 07 10    ; mov [0x10076080], rax
+02b2: 48 b8 4d 5f 45 50 49 32 00 00 ; mov rax, "M_EPI2"
+02bc: 48 89 04 25 90 60 07 10    ; mov [0x10076090], rax
+02c4: 48 b8 4d 5f 45 50 49 33 00 00 ; mov rax, "M_EPI3"
+02ce: 48 89 04 25 a0 60 07 10    ; mov [0x100760a0], rax
+02d6: 48 b8 4d 5f 45 50 49 34 00 00 ; mov rax, "M_EPI4"
+02e0: 48 89 04 25 b0 60 07 10    ; mov [0x100760b0], rax
+02e8: 48 b8 4d 5f 4e 45 57 47 00 00 ; mov rax, "M_NEWG"
+02f2: 48 89 04 25 c0 60 07 10    ; mov [0x100760c0], rax
+02fa: 48 b8 4d 5f 53 4b 49 4c 4c 00 ; mov rax, "M_SKILL"
+0304: 48 89 04 25 d0 60 07 10    ; mov [0x100760d0], rax
+030c: 48 b8 4d 5f 4a 4b 49 4c 4c 00 ; mov rax, "M_JKILL"
+0316: 48 89 04 25 e0 60 07 10    ; mov [0x100760e0], rax
+031e: 48 b8 4d 5f 52 4f 55 47 48 00 ; mov rax, "M_ROUGH"
+0328: 48 89 04 25 f0 60 07 10    ; mov [0x100760f0], rax
+0330: 48 b8 4d 5f 48 55 52 54 00 00 ; mov rax, "M_HURT"
+033a: 48 89 04 25 00 61 07 10    ; mov [0x10076100], rax
+0342: 48 b8 4d 5f 55 4c 54 52 41 00 ; mov rax, "M_ULTRA"
+034c: 48 89 04 25 10 61 07 10    ; mov [0x10076110], rax
+0354: 48 b8 4d 5f 4e 4d 41 52 45 00 ; mov rax, "M_NMARE"
+035e: 48 89 04 25 20 61 07 10    ; mov [0x10076120], rax
+0366: 48 b8 4d 5f 4f 50 54 54 54 4c ; mov rax, "M_OPTTTL"
+0370: 48 89 04 25 30 61 07 10    ; mov [0x10076130], rax
+0378: 48 b8 4d 5f 45 4e 44 47 41 4d ; mov rax, "M_ENDGAM"
+0382: 48 89 04 25 40 61 07 10    ; mov [0x10076140], rax
+038a: 48 b8 4d 5f 4d 45 53 53 47 00 ; mov rax, "M_MESSG"
+0394: 48 89 04 25 50 61 07 10    ; mov [0x10076150], rax
+039c: 48 b8 4d 5f 44 45 54 41 49 4c ; mov rax, "M_DETAIL"
+03a6: 48 89 04 25 60 61 07 10    ; mov [0x10076160], rax
+03ae: 48 b8 4d 5f 53 43 52 4e 53 5a ; mov rax, "M_SCRNSZ"
+03b8: 48 89 04 25 70 61 07 10    ; mov [0x10076170], rax
+03c0: 48 b8 4d 5f 4d 53 45 4e 53 00 ; mov rax, "M_MSENS"
+03ca: 48 89 04 25 80 61 07 10    ; mov [0x10076180], rax
+03d2: 48 b8 4d 5f 53 56 4f 4c 00 00 ; mov rax, "M_SVOL"
+03dc: 48 89 04 25 90 61 07 10    ; mov [0x10076190], rax
+03e4: 48 b8 4d 5f 53 46 58 56 4f 4c ; mov rax, "M_SFXVOL"
+03ee: 48 89 04 25 a0 61 07 10    ; mov [0x100761a0], rax
+03f6: 48 b8 4d 5f 4d 55 53 56 4f 4c ; mov rax, "M_MUSVOL"
+0400: 48 89 04 25 b0 61 07 10    ; mov [0x100761b0], rax
+0408: 48 b8 4d 5f 54 48 45 52 4d 4c ; mov rax, "M_THERML"
+0412: 48 89 04 25 c0 61 07 10    ; mov [0x100761c0], rax
+041a: 48 b8 4d 5f 54 48 45 52 4d 4d ; mov rax, "M_THERMM"
+0424: 48 89 04 25 d0 61 07 10    ; mov [0x100761d0], rax
+042c: 48 b8 4d 5f 54 48 45 52 4d 52 ; mov rax, "M_THERMR"
+0436: 48 89 04 25 e0 61 07 10    ; mov [0x100761e0], rax
+043e: 48 b8 4d 5f 54 48 45 52 4d 4f ; mov rax, "M_THERMO"
+0448: 48 89 04 25 f0 61 07 10    ; mov [0x100761f0], rax
+0450: 48 b8 4d 5f 4d 53 47 4f 4e 00 ; mov rax, "M_MSGON"
+045a: 48 89 04 25 00 62 07 10    ; mov [0x10076200], rax
+0462: 48 b8 4d 5f 4d 53 47 4f 46 46 ; mov rax, "M_MSGOFF"
+046c: 48 89 04 25 10 62 07 10    ; mov [0x10076210], rax
+0474: 48 b8 4d 5f 47 44 48 49 47 48 ; mov rax, "M_GDHIGH"
+047e: 48 89 04 25 20 62 07 10    ; mov [0x10076220], rax
+0486: 48 b8 4d 5f 47 44 4c 4f 57 00 ; mov rax, "M_GDLOW"
+0490: 48 89 04 25 30 62 07 10    ; mov [0x10076230], rax
+0498: 48 b8 4d 5f 53 4b 55 4c 4c 31 ; mov rax, "M_SKULL1"
+04a2: 48 89 04 25 40 62 07 10    ; mov [0x10076240], rax
+04aa: 48 b8 4d 5f 53 4b 55 4c 4c 32 ; mov rax, "M_SKULL2"
+04b4: 48 89 04 25 50 62 07 10    ; mov [0x10076250], rax
+04bc: 48 b8 48 45 4c 50 31 00 00 00 ; mov rax, "HELP1"
+04c6: 48 89 04 25 60 62 07 10    ; mov [0x10076260], rax
+04ce: 48 b8 48 45 4c 50 32 00 00 00 ; mov rax, "HELP2"
+04d8: 48 89 04 25 70 62 07 10    ; mov [0x10076270], rax
+04e0: 48 b8 48 45 4c 50 00 00 00 00 ; mov rax, "HELP"
+04ea: 48 89 04 25 80 62 07 10    ; mov [0x10076280], rax
+04f2: 53                         ; push rbx
+04f3: 31 db                      ; xor ebx, ebx
+04f5: 89 df                      ; s116.il: mov edi, ebx
+04f7: c1 e7 04                   ; shl edi, 4
+04fa: 81 c7 00 60 07 10          ; add edi, 0x10076000
+0500: 41 bb 01 74 00 00          ; mov r11d, 0x7401
+0506: 41 53                      ; push r11
+0508: e9 02 1b 00 00             ; jmp s118.E_CacheOpt
+050d: 89 04 9d 00 68 07 10       ; s116.r1: mov [rbx*4+0x10076800], eax
+0514: ff c3                      ; inc ebx
+0516: 83 fb 29                   ; cmp ebx, 41
+0519: 72 da                      ; jb s116.il
+051b: 5b                         ; pop rbx
+051c: c7 04 25 00 50 07 10 06 00 00 00 ; mov dword [0x10075000], 6   (main)
+0527: c7 04 25 04 50 07 10 61 00 00 00 ; mov dword [0x10075004], 97
+0532: c7 04 25 08 50 07 10 40 00 00 00 ; mov dword [0x10075008], 64
+053d: c7 04 25 0c 50 07 10 ff ff ff ff ; mov dword [0x1007500c], -1
+0548: c7 04 25 20 50 07 10 01 01 6e 01 ; mov dword [0x10075020], 0x016e0101
+0553: c7 04 25 24 50 07 10 01 02 6f 02 ; mov dword [0x10075024], 0x026f0201
+055e: c7 04 25 28 50 07 10 01 03 6c 03 ; mov dword [0x10075028], 0x036c0301
+0569: c7 04 25 2c 50 07 10 01 04 73 04 ; mov dword [0x1007502c], 0x04730401
+0574: c7 04 25 30 50 07 10 01 05 72 05 ; mov dword [0x10075030], 0x05720501
+057f: c7 04 25 34 50 07 10 01 06 71 06 ; mov dword [0x10075034], 0x06710601
+058a: c7 04 25 40 50 07 10 03 00 00 00 ; mov dword [0x10075040], 3   (episodes)
+0595: c7 04 25 44 50 07 10 30 00 00 00 ; mov dword [0x10075044], 48
+05a0: c7 04 25 48 50 07 10 3f 00 00 00 ; mov dword [0x10075048], 63
+05ab: c7 04 25 54 50 07 10 01 00 00 00 ; mov dword [0x10075054], 1
+05b6: c7 04 25 60 50 07 10 01 07 6b 08 ; mov dword [0x10075060], 0x086b0701
+05c1: c7 04 25 64 50 07 10 01 07 74 09 ; mov dword [0x10075064], 0x09740701
+05cc: c7 04 25 68 50 07 10 01 07 69 0a ; mov dword [0x10075068], 0x0a690701
+05d7: c7 04 25 6c 50 07 10 01 07 74 0b ; mov dword [0x1007506c], 0x0b740701
+05e2: c7 04 25 80 50 07 10 05 00 00 00 ; mov dword [0x10075080], 5   (skill)
+05ed: c7 04 25 84 50 07 10 30 00 00 00 ; mov dword [0x10075084], 48
+05f8: c7 04 25 88 50 07 10 3f 00 00 00 ; mov dword [0x10075088], 63
+0603: c7 04 25 8c 50 07 10 01 00 00 00 ; mov dword [0x1007508c], 1
+060e: c7 04 25 90 50 07 10 02 00 00 00 ; mov dword [0x10075090], 2
+0619: c7 04 25 94 50 07 10 02 00 00 00 ; mov dword [0x10075094], 2
+0624: c7 04 25 a0 50 07 10 01 08 69 0e ; mov dword [0x100750a0], 0x0e690801
+062f: c7 04 25 a4 50 07 10 01 08 68 0f ; mov dword [0x100750a4], 0x0f680801
+063a: c7 04 25 a8 50 07 10 01 08 68 10 ; mov dword [0x100750a8], 0x10680801
+0645: c7 04 25 ac 50 07 10 01 08 75 11 ; mov dword [0x100750ac], 0x11750801
+0650: c7 04 25 b0 50 07 10 01 08 6e 12 ; mov dword [0x100750b0], 0x126e0801
+065b: c7 04 25 c0 50 07 10 08 00 00 00 ; mov dword [0x100750c0], 8   (options)
+0666: c7 04 25 c4 50 07 10 3c 00 00 00 ; mov dword [0x100750c4], 60
+0671: c7 04 25 c8 50 07 10 25 00 00 00 ; mov dword [0x100750c8], 37
+067c: c7 04 25 d4 50 07 10 03 00 00 00 ; mov dword [0x100750d4], 3
+0687: c7 04 25 e0 50 07 10 01 09 65 14 ; mov dword [0x100750e0], 0x14650901
+0692: c7 04 25 e4 50 07 10 01 0a 6d 15 ; mov dword [0x100750e4], 0x156d0a01
+069d: c7 04 25 e8 50 07 10 01 0b 67 16 ; mov dword [0x100750e8], 0x16670b01
+06a8: c7 04 25 ec 50 07 10 02 0c 73 17 ; mov dword [0x100750ec], 0x17730c02
+06b3: c7 04 25 f0 50 07 10 00 00 00 ff ; mov dword [0x100750f0], 0xff000000
+06be: c7 04 25 f4 50 07 10 02 0d 6d 18 ; mov dword [0x100750f4], 0x186d0d02
+06c9: c7 04 25 f8 50 07 10 00 00 00 ff ; mov dword [0x100750f8], 0xff000000
+06d4: c7 04 25 fc 50 07 10 01 0e 73 19 ; mov dword [0x100750fc], 0x19730e01
+06df: c7 04 25 00 51 07 10 04 00 00 00 ; mov dword [0x10075100], 4   (sound)
+06ea: c7 04 25 04 51 07 10 50 00 00 00 ; mov dword [0x10075104], 80
+06f5: c7 04 25 08 51 07 10 40 00 00 00 ; mov dword [0x10075108], 64
+0700: c7 04 25 0c 51 07 10 03 00 00 00 ; mov dword [0x1007510c], 3
+070b: c7 04 25 14 51 07 10 04 00 00 00 ; mov dword [0x10075114], 4
+0716: c7 04 25 20 51 07 10 02 0f 73 1a ; mov dword [0x10075120], 0x1a730f02
+0721: c7 04 25 24 51 07 10 00 00 00 ff ; mov dword [0x10075124], 0xff000000
+072c: c7 04 25 28 51 07 10 02 10 6d 1b ; mov dword [0x10075128], 0x1b6d1002
+0737: c7 04 25 2c 51 07 10 00 00 00 ff ; mov dword [0x1007512c], 0xff000000
+0742: c7 04 25 40 51 07 10 01 00 00 00 ; mov dword [0x10075140], 1   (help page 1)
+074d: c7 04 25 44 51 07 10 18 01 00 00 ; mov dword [0x10075144], 280
+0758: c7 04 25 48 51 07 10 b9 00 00 00 ; mov dword [0x10075148], 185
+0763: c7 04 25 54 51 07 10 05 00 00 00 ; mov dword [0x10075154], 5
+076e: c7 04 25 58 51 07 10 27 00 00 00 ; mov dword [0x10075158], 39
+0779: c7 04 25 60 51 07 10 01 11 00 ff ; mov dword [0x10075160], 0xff001101
+0784: c7 04 25 80 51 07 10 01 00 00 00 ; mov dword [0x10075180], 1   (help page 2)
+078f: c7 04 25 84 51 07 10 4a 01 00 00 ; mov dword [0x10075184], 330
+079a: c7 04 25 88 51 07 10 af 00 00 00 ; mov dword [0x10075188], 175
+07a5: c7 04 25 8c 51 07 10 05 00 00 00 ; mov dword [0x1007518c], 5
+07b0: c7 04 25 94 51 07 10 05 00 00 00 ; mov dword [0x10075194], 5
+07bb: c7 04 25 98 51 07 10 26 00 00 00 ; mov dword [0x10075198], 38
+07c6: c7 04 25 a0 51 07 10 01 12 00 ff ; mov dword [0x100751a0], 0xff001201
+07d1: c7 04 25 08 58 07 10 0a 00 00 00 ; mov dword [0x10075808], 10
+07dc: c7 04 25 28 58 07 10 05 00 00 00 ; mov dword [0x10075828], 5
+07e7: 8b 04 25 1c 00 00 10       ; mov eax, [0x1000001c]
+07ee: 83 f8 02                   ; cmp eax, 2
+07f1: 75 5a                      ; jne s116.notii
+07f3: c7 04 25 30 50 07 10 01 06 71 06 ; mov dword [0x10075030], 0x06710601
+07fe: c7 04 25 00 50 07 10 05 00 00 00 ; mov dword [0x10075000], 5
+0809: c7 04 25 08 50 07 10 48 00 00 00 ; mov dword [0x10075008], 72
+0814: c7 04 25 8c 50 07 10 00 00 00 00 ; mov dword [0x1007508c], 0
+081f: c7 04 25 44 51 07 10 4a 01 00 00 ; mov dword [0x10075144], 330
+082a: c7 04 25 48 51 07 10 a5 00 00 00 ; mov dword [0x10075148], 165
+0835: c7 04 25 58 51 07 10 28 00 00 00 ; mov dword [0x10075158], 40
+0840: c7 04 25 60 51 07 10 01 12 00 ff ; mov dword [0x10075160], 0xff001201
+084b: eb 3c                      ; jmp s116.idone
+084d: 83 f8 03                   ; s116.notii: cmp eax, 3
+0850: 75 37                      ; jne s116.idone
+0852: c7 04 25 40 50 07 10 04 00 00 00 ; mov dword [0x10075040], 4
+085d: c7 04 25 44 51 07 10 4a 01 00 00 ; mov dword [0x10075144], 330
+0868: c7 04 25 48 51 07 10 af 00 00 00 ; mov dword [0x10075148], 175
+0873: c7 04 25 58 51 07 10 26 00 00 00 ; mov dword [0x10075158], 38
+087e: c7 04 25 60 51 07 10 01 12 00 ff ; mov dword [0x10075160], 0xff001201
+0889: e9 72 c7 f8 ff             ; s116.idone: jmp HUB
+088e: 90 90                      ; nop
+; M_Drawer — note/question, or the current menu: decorations, items, skull
+0890: c7 04 25 10 e0 00 10 00 00 00 00 ; s116.Drawer: mov dword [0x1000e010], 0   (inhelpscreens)
+089b: 53                         ; push rbx
+089c: 55                         ; push rbp
+089d: 41 54                      ; push r12
+089f: 41 55                      ; push r13
+08a1: 41 bd 00 80 07 10          ; mov r13d, 0x10078000
+08a7: 83 3c 25 10 58 07 10 00    ; cmp dword [0x10075810], 0
+08af: 0f 85 23 02 00 00          ; jne s116.drawmsg
+08b5: 83 3c 25 64 00 00 10 00    ; cmp dword [0x10000064], 0
+08bd: 0f 84 03 f9 ff ff          ; je s116.dl
+08c3: 8b 04 25 00 58 07 10       ; mov eax, [0x10075800]
+08ca: c1 e0 06                   ; shl eax, 6
+08cd: 8d a8 00 50 07 10          ; lea ebp, [rax+0x10075000]
+08d3: 8b 45 14                   ; mov eax, [rbp+0x14]
+08d6: 85 c0                      ; test eax, eax
+08d8: 0f 84 47 00 00 00          ; je s116.d0
+08de: 83 f8 01                   ; cmp eax, 1
+08e1: 0f 84 59 00 00 00          ; je s116.d1
+08e7: 83 f8 02                   ; cmp eax, 2
+08ea: 0f 84 6b 00 00 00          ; je s116.d2
+08f0: 83 f8 03                   ; cmp eax, 3
+08f3: 0f 84 93 00 00 00          ; je s116.d3
+08f9: 83 f8 04                   ; cmp eax, 4
+08fc: 0f 84 2e 01 00 00          ; je s116.d4
+0902: c7 04 25 10 e0 00 10 01 00 00 00 ; mov dword [0x1000e010], 1
+090d: 31 ff                      ; xor edi, edi
+090f: 31 f6                      ; xor esi, esi
+0911: 8b 45 18                   ; mov eax, [rbp+0x18]
+0914: 8b 04 85 00 68 07 10       ; mov eax, [rax*4+0x10076800]
+091b: e9 40 02 00 00             ; jmp s116.t1
+0920: e9 57 01 00 00             ; s116.b1: jmp s116.items
+0925: bf 5e 00 00 00             ; s116.d0: mov edi, 94
+092a: be 02 00 00 00             ; mov esi, 2
+092f: 8b 04 25 00 68 07 10       ; mov eax, [0x10076800]   (doom)
+0936: e9 3a 02 00 00             ; jmp s116.t2
+093b: e9 3c 01 00 00             ; s116.b2: jmp s116.items
+0940: bf 36 00 00 00             ; s116.d1: mov edi, 54
+0945: be 26 00 00 00             ; mov esi, 38
+094a: 8b 04 25 1c 68 07 10       ; mov eax, [0x1007681c]   (episod)
+0951: e9 34 02 00 00             ; jmp s116.t3
+0956: e9 21 01 00 00             ; s116.b3: jmp s116.items
+095b: bf 60 00 00 00             ; s116.d2: mov edi, 96
+0960: be 0e 00 00 00             ; mov esi, 14
+0965: 8b 04 25 30 68 07 10       ; mov eax, [0x10076830]   (newg)
+096c: e9 2e 02 00 00             ; jmp s116.t4
+0971: bf 36 00 00 00             ; s116.b4: mov edi, 54
+0976: be 26 00 00 00             ; mov esi, 38
+097b: 8b 04 25 34 68 07 10       ; mov eax, [0x10076834]   (skill)
+0982: e9 2d 02 00 00             ; jmp s116.t5
+0987: e9 f0 00 00 00             ; s116.b5: jmp s116.items
+098c: bf 6c 00 00 00             ; s116.d3: mov edi, 108
+0991: be 0f 00 00 00             ; mov esi, 15
+0996: 8b 04 25 4c 68 07 10       ; mov eax, [0x1007684c]   (optttl)
+099d: e9 27 02 00 00             ; jmp s116.t6
+09a2: bf b4 00 00 00             ; s116.b6: mov edi, 180
+09a7: be 35 00 00 00             ; mov esi, 53
+09ac: 8b 04 25 bc 01 00 10       ; mov eax, [0x100001bc]   (showmessages)
+09b3: 85 c0                      ; test eax, eax
+09b5: 8b 04 25 80 68 07 10       ; mov eax, [0x10076880]   (msgon)
+09bc: 75 07                      ; jnz s116.d3a
+09be: 8b 04 25 84 68 07 10       ; mov eax, [0x10076884]   (msgoff)
+09c5: e9 14 02 00 00             ; s116.d3a: jmp s116.t7
+09ca: bf eb 00 00 00             ; s116.b7: mov edi, 235
+09cf: be 45 00 00 00             ; mov esi, 69
+09d4: 8b 04 25 b4 01 00 10       ; mov eax, [0x100001b4]   (detailshift)
+09db: 85 c0                      ; test eax, eax
+09dd: 8b 04 25 88 68 07 10       ; mov eax, [0x10076888]   (gdhigh)
+09e4: 74 07                      ; jz s116.d3b
+09e6: 8b 04 25 8c 68 07 10       ; mov eax, [0x1007688c]   (gdlow)
+09ed: e9 01 02 00 00             ; s116.d3b: jmp s116.t8
+09f2: bf 3c 00 00 00             ; s116.b8: mov edi, 60
+09f7: be 65 00 00 00             ; mov esi, 101
+09fc: ba 09 00 00 00             ; mov edx, 9
+0a01: 8b 0c 25 b0 01 00 10       ; mov ecx, [0x100001b0]   (screenblocks)
+0a08: 83 e9 03                   ; sub ecx, 3
+0a0b: e9 77 02 00 00             ; jmp s116.s1
+0a10: bf 3c 00 00 00             ; s116.rs1: mov edi, 60
+0a15: be 85 00 00 00             ; mov esi, 133
+0a1a: ba 0a 00 00 00             ; mov edx, 10
+0a1f: 8b 0c 25 28 58 07 10       ; mov ecx, [0x10075828]
+0a26: e9 6c 02 00 00             ; jmp s116.s2
+0a2b: e9 4c 00 00 00             ; s116.rs2: jmp s116.items
+0a30: bf 3c 00 00 00             ; s116.d4: mov edi, 60
+0a35: be 26 00 00 00             ; mov esi, 38
+0a3a: 8b 04 25 64 68 07 10       ; mov eax, [0x10076864]   (svol)
+0a41: e9 c2 01 00 00             ; jmp s116.t9
+0a46: bf 50 00 00 00             ; s116.b9: mov edi, 80
+0a4b: be 50 00 00 00             ; mov esi, 80
+0a50: ba 10 00 00 00             ; mov edx, 16
+0a55: 8b 0c 25 d8 01 00 10       ; mov ecx, [0x100001d8]
+0a5c: e9 46 02 00 00             ; jmp s116.s3
+0a61: bf 50 00 00 00             ; s116.rs3: mov edi, 80
+0a66: be 70 00 00 00             ; mov esi, 112
+0a6b: ba 10 00 00 00             ; mov edx, 16
+0a70: 8b 0c 25 dc 01 00 10       ; mov ecx, [0x100001dc]
+0a77: e9 3b 02 00 00             ; jmp s116.s4
+0a7c: 31 db                      ; s116.items: xor ebx, ebx
+0a7e: 3b 5d 00                   ; s116.itl: cmp ebx, [rbp+0]
+0a81: 7d 27                      ; jge s116.skull
+0a83: 0f b6 44 9d 23             ; movzx eax, byte [rbp+rbx*4+0x23]
+0a88: 3d ff 00 00 00             ; cmp eax, 0xff
+0a8d: 74 17                      ; je s116.inext
+0a8f: 8b 04 85 00 68 07 10       ; mov eax, [rax*4+0x10076800]
+0a96: 8b 7d 04                   ; mov edi, [rbp+4]
+0a99: 89 de                      ; mov esi, ebx
+0a9b: c1 e6 04                   ; shl esi, 4
+0a9e: 03 75 08                   ; add esi, [rbp+8]
+0aa1: e9 77 01 00 00             ; jmp s116.t10
+0aa6: ff c3                      ; s116.inext: inc ebx
+0aa8: eb d4                      ; jmp s116.itl
+0aaa: 8b 7d 04                   ; s116.skull: mov edi, [rbp+4]
+0aad: 83 ef 20                   ; sub edi, 32
+0ab0: 8b 34 25 04 58 07 10       ; mov esi, [0x10075804]
+0ab7: c1 e6 04                   ; shl esi, 4
+0aba: 03 75 08                   ; add esi, [rbp+8]
+0abd: 83 ee 05                   ; sub esi, 5
+0ac0: 8b 04 25 0c 58 07 10       ; mov eax, [0x1007580c]
+0ac7: 8b 04 85 90 68 07 10       ; mov eax, [rax*4+0x10076890]   (skull1/2)
+0ace: e9 5f 01 00 00             ; jmp s116.t11
+0ad3: e9 ee f6 ff ff             ; s116.b11: jmp s116.dl
+; note / question: lines centered (spec 10 §4.5)
+0ad8: 8b 1c 25 1c 58 07 10       ; s116.drawmsg: mov ebx, [0x1007581c]
+0adf: 89 df                      ; mov edi, ebx
+0ae1: b9 01 00 00 00             ; mov ecx, 1
+0ae6: 0f b6 07                   ; s116.cl: movzx eax, byte [rdi]
+0ae9: 85 c0                      ; test eax, eax
+0aeb: 74 0c                      ; jz s116.cdone
+0aed: 48 ff c7                   ; inc rdi
+0af0: 83 f8 0a                   ; cmp eax, 10
+0af3: 75 f1                      ; jne s116.cl
+0af5: ff c1                      ; inc ecx
+0af7: eb ed                      ; jmp s116.cl
+0af9: 8b 04 25 00 30 07 10       ; s116.cdone: mov eax, [0x10073000]
+0b00: 44 0f bf 60 02             ; movsx r12d, word [rax+2]
+0b05: 44 89 e0                   ; mov eax, r12d
+0b08: 0f af c1                   ; imul eax, ecx
+0b0b: d1 f8                      ; sar eax, 1
+0b0d: f7 d8                      ; neg eax
+0b0f: 83 c0 64                   ; add eax, 100
+0b12: 89 c5                      ; mov ebp, eax
+0b14: 80 3b 00                   ; s116.ml: cmp byte [rbx], 0
+0b17: 0f 84 a9 f6 ff ff          ; je s116.dl
+0b1d: bf 00 5b 07 10             ; mov edi, 0x10075b00
+0b22: 0f b6 03                   ; s116.mc: movzx eax, byte [rbx]
+0b25: 85 c0                      ; test eax, eax
+0b27: 74 0f                      ; jz s116.mce
+0b29: 48 ff c3                   ; inc rbx
+0b2c: 83 f8 0a                   ; cmp eax, 10
+0b2f: 74 07                      ; je s116.mce
+0b31: 88 07                      ; mov [rdi], al
+0b33: 48 ff c7                   ; inc rdi
+0b36: eb ea                      ; jmp s116.mc
+0b38: c6 07 00                   ; s116.mce: mov byte [rdi], 0
+0b3b: bf 00 5b 07 10             ; mov edi, 0x10075b00
+0b40: e9 12 01 00 00             ; jmp s116.w2
+0b45: d1 f8                      ; s116.rw2: sar eax, 1
+0b47: f7 d8                      ; neg eax
+0b49: 8d b8 a0 00 00 00          ; lea edi, [rax+160]
+0b4f: 89 ee                      ; mov esi, ebp
+0b51: ba 00 5b 07 10             ; mov edx, 0x10075b00
+0b56: e9 1c 01 00 00             ; jmp s116.p2
+0b5b: 44 01 e5                   ; s116.rp2: add ebp, r12d
+0b5e: eb b4                      ; jmp s116.ml
+; app trampolines: append (edi x, esi y, eax patch) at r13, back behind the site
+0b60: 41 89 7d 00                ; s116.t1: mov [r13+0], edi
+0b64: 41 89 75 04                ; mov [r13+4], esi
+0b68: 41 89 45 08                ; mov [r13+8], eax
+0b6c: 49 83 c5 0c                ; add r13, 12
+0b70: e9 ab fd ff ff             ; jmp s116.b1
+0b75: 41 89 7d 00                ; s116.t2: mov [r13+0], edi
+0b79: 41 89 75 04                ; mov [r13+4], esi
+0b7d: 41 89 45 08                ; mov [r13+8], eax
+0b81: 49 83 c5 0c                ; add r13, 12
+0b85: e9 b1 fd ff ff             ; jmp s116.b2
+0b8a: 41 89 7d 00                ; s116.t3: mov [r13+0], edi
+0b8e: 41 89 75 04                ; mov [r13+4], esi
+0b92: 41 89 45 08                ; mov [r13+8], eax
+0b96: 49 83 c5 0c                ; add r13, 12
+0b9a: e9 b7 fd ff ff             ; jmp s116.b3
+0b9f: 41 89 7d 00                ; s116.t4: mov [r13+0], edi
+0ba3: 41 89 75 04                ; mov [r13+4], esi
+0ba7: 41 89 45 08                ; mov [r13+8], eax
+0bab: 49 83 c5 0c                ; add r13, 12
+0baf: e9 bd fd ff ff             ; jmp s116.b4
+0bb4: 41 89 7d 00                ; s116.t5: mov [r13+0], edi
+0bb8: 41 89 75 04                ; mov [r13+4], esi
+0bbc: 41 89 45 08                ; mov [r13+8], eax
+0bc0: 49 83 c5 0c                ; add r13, 12
+0bc4: e9 be fd ff ff             ; jmp s116.b5
+0bc9: 41 89 7d 00                ; s116.t6: mov [r13+0], edi
+0bcd: 41 89 75 04                ; mov [r13+4], esi
+0bd1: 41 89 45 08                ; mov [r13+8], eax
+0bd5: 49 83 c5 0c                ; add r13, 12
+0bd9: e9 c4 fd ff ff             ; jmp s116.b6
+0bde: 41 89 7d 00                ; s116.t7: mov [r13+0], edi
+0be2: 41 89 75 04                ; mov [r13+4], esi
+0be6: 41 89 45 08                ; mov [r13+8], eax
+0bea: 49 83 c5 0c                ; add r13, 12
+0bee: e9 d7 fd ff ff             ; jmp s116.b7
+0bf3: 41 89 7d 00                ; s116.t8: mov [r13+0], edi
+0bf7: 41 89 75 04                ; mov [r13+4], esi
+0bfb: 41 89 45 08                ; mov [r13+8], eax
+0bff: 49 83 c5 0c                ; add r13, 12
+0c03: e9 ea fd ff ff             ; jmp s116.b8
+0c08: 41 89 7d 00                ; s116.t9: mov [r13+0], edi
+0c0c: 41 89 75 04                ; mov [r13+4], esi
+0c10: 41 89 45 08                ; mov [r13+8], eax
+0c14: 49 83 c5 0c                ; add r13, 12
+0c18: e9 29 fe ff ff             ; jmp s116.b9
+0c1d: 41 89 7d 00                ; s116.t10: mov [r13+0], edi
+0c21: 41 89 75 04                ; mov [r13+4], esi
+0c25: 41 89 45 08                ; mov [r13+8], eax
+0c29: 49 83 c5 0c                ; add r13, 12
+0c2d: e9 74 fe ff ff             ; jmp s116.inext
+0c32: 41 89 7d 00                ; s116.t11: mov [r13+0], edi
+0c36: 41 89 75 04                ; mov [r13+4], esi
+0c3a: 41 89 45 08                ; mov [r13+8], eax
+0c3e: 49 83 c5 0c                ; add r13, 12
+0c42: e9 8c fe ff ff             ; jmp s116.b11
+; subroutine trampolines: return id in [0x10075830]
+0c47: c7 04 25 30 58 07 10 01 00 00 00 ; s116.w1: mov dword [0x10075830], 1
+0c52: e9 e5 00 00 00             ; jmp s116.width
+0c57: c7 04 25 30 58 07 10 02 00 00 00 ; s116.w2: mov dword [0x10075830], 2
+0c62: e9 d5 00 00 00             ; jmp s116.width
+0c67: c7 04 25 30 58 07 10 03 00 00 00 ; s116.p1: mov dword [0x10075830], 3
+0c72: e9 fc 00 00 00             ; jmp s116.apptext
+0c77: c7 04 25 30 58 07 10 04 00 00 00 ; s116.p2: mov dword [0x10075830], 4
+0c82: e9 ec 00 00 00             ; jmp s116.apptext
+0c87: c7 04 25 30 58 07 10 05 00 00 00 ; s116.s1: mov dword [0x10075830], 5
+0c92: e9 47 01 00 00             ; jmp s116.slider
+0c97: c7 04 25 30 58 07 10 06 00 00 00 ; s116.s2: mov dword [0x10075830], 6
+0ca2: e9 37 01 00 00             ; jmp s116.slider
+0ca7: c7 04 25 30 58 07 10 07 00 00 00 ; s116.s3: mov dword [0x10075830], 7
+0cb2: e9 27 01 00 00             ; jmp s116.slider
+0cb7: c7 04 25 30 58 07 10 08 00 00 00 ; s116.s4: mov dword [0x10075830], 8
+0cc2: e9 17 01 00 00             ; jmp s116.slider
+0cc7: 83 3c 25 30 58 07 10 01    ; s116.sret: cmp dword [0x10075830], 1
+0ccf: 0f 84 d4 f3 ff ff          ; je s116.rw1
+0cd5: 83 3c 25 30 58 07 10 02    ; cmp dword [0x10075830], 2
+0cdd: 0f 84 62 fe ff ff          ; je s116.rw2
+0ce3: 83 3c 25 30 58 07 10 03    ; cmp dword [0x10075830], 3
+0ceb: 0f 84 d0 f4 ff ff          ; je s116.rp1
+0cf1: 83 3c 25 30 58 07 10 04    ; cmp dword [0x10075830], 4
+0cf9: 0f 84 5c fe ff ff          ; je s116.rp2
+0cff: 83 3c 25 30 58 07 10 05    ; cmp dword [0x10075830], 5
+0d07: 0f 84 03 fd ff ff          ; je s116.rs1
+0d0d: 83 3c 25 30 58 07 10 06    ; cmp dword [0x10075830], 6
+0d15: 0f 84 10 fd ff ff          ; je s116.rs2
+0d1b: 83 3c 25 30 58 07 10 07    ; cmp dword [0x10075830], 7
+0d23: 0f 84 38 fd ff ff          ; je s116.rs3
+0d29: 83 3c 25 30 58 07 10 08    ; cmp dword [0x10075830], 8
+0d31: 0f 84 45 fd ff ff          ; je s116.items
+0d37: e9 1b cb f8 ff             ; jmp BADTOKEN
+; width: rdi = string -> eax (menu text widths); uses ecx, edx
+0d3c: 31 c0                      ; s116.width: xor eax, eax
+0d3e: 0f b6 0f                   ; s116.wl: movzx ecx, byte [rdi]
+0d41: 85 c9                      ; test ecx, ecx
+0d43: 74 29                      ; jz s116.wdone
+0d45: 48 ff c7                   ; inc rdi
+0d48: 8d 51 9f                   ; lea edx, [rcx-0x61]
+0d4b: 83 fa 19                   ; cmp edx, 25
+0d4e: 77 03                      ; ja s116.wup
+0d50: 83 e9 20                   ; sub ecx, 32
+0d53: 83 e9 21                   ; s116.wup: sub ecx, 33
+0d56: 83 f9 3e                   ; cmp ecx, 62
+0d59: 77 0e                      ; ja s116.wfour
+0d5b: 8b 14 8d 00 30 07 10       ; mov edx, [rcx*4+0x10073000]
+0d62: 0f bf 12                   ; movsx edx, word [rdx]
+0d65: 01 d0                      ; add eax, edx
+0d67: eb d5                      ; jmp s116.wl
+0d69: 83 c0 04                   ; s116.wfour: add eax, 4
+0d6c: eb d0                      ; jmp s116.wl
+0d6e: e9 54 ff ff ff             ; s116.wdone: jmp s116.sret
+; apptext: edi x, esi y, rdx string — menu text rules (newline: x back, y+12; stop at column 320)
+0d73: 41 89 f8                   ; s116.apptext: mov r8d, edi
+0d76: 41 89 f9                   ; mov r9d, edi
+0d79: 41 89 f2                   ; mov r10d, esi
+0d7c: 0f b6 0a                   ; s116.tl: movzx ecx, byte [rdx]
+0d7f: 85 c9                      ; test ecx, ecx
+0d81: 74 56                      ; jz s116.tdone
+0d83: 48 ff c2                   ; inc rdx
+0d86: 83 f9 0a                   ; cmp ecx, 10
+0d89: 75 09                      ; jne s116.tnl
+0d8b: 45 89 c1                   ; mov r9d, r8d
+0d8e: 41 83 c2 0c                ; add r10d, 12
+0d92: eb e8                      ; jmp s116.tl
+0d94: 8d 41 9f                   ; s116.tnl: lea eax, [rcx-0x61]
+0d97: 83 f8 19                   ; cmp eax, 25
+0d9a: 77 03                      ; ja s116.tup
+0d9c: 83 e9 20                   ; sub ecx, 32
+0d9f: 83 e9 21                   ; s116.tup: sub ecx, 33
+0da2: 83 f9 3e                   ; cmp ecx, 62
+0da5: 77 2c                      ; ja s116.tfour
+0da7: 8b 04 8d 00 30 07 10       ; mov eax, [rcx*4+0x10073000]
+0dae: 0f bf 08                   ; movsx ecx, word [rax]
+0db1: 46 8d 1c 09                ; lea r11d, [rcx+r9]
+0db5: 41 81 fb 40 01 00 00       ; cmp r11d, 320
+0dbc: 7f 1b                      ; jg s116.tdone
+0dbe: 45 89 4d 00                ; mov [r13+0], r9d
+0dc2: 45 89 55 04                ; mov [r13+4], r10d
+0dc6: 41 89 45 08                ; mov [r13+8], eax
+0dca: 49 83 c5 0c                ; add r13, 12
+0dce: 41 01 c9                   ; add r9d, ecx
+0dd1: eb a9                      ; jmp s116.tl
+0dd3: 41 83 c1 04                ; s116.tfour: add r9d, 4
+0dd7: eb a3                      ; jmp s116.tl
+0dd9: e9 e9 fe ff ff             ; s116.tdone: jmp s116.sret
+; slider: edi x, esi y, edx steps, ecx value
+0dde: 41 89 f8                   ; s116.slider: mov r8d, edi
+0de1: 41 89 d1                   ; mov r9d, edx
+0de4: 41 89 ca                   ; mov r10d, ecx
+0de7: 8b 04 25 70 68 07 10       ; mov eax, [0x10076870]   (therml)
+0dee: 41 89 7d 00                ; mov [r13+0], edi
+0df2: 41 89 75 04                ; mov [r13+4], esi
+0df6: 41 89 45 08                ; mov [r13+8], eax
+0dfa: 49 83 c5 0c                ; add r13, 12
+0dfe: 45 31 db                   ; xor r11d, r11d
+0e01: 45 39 cb                   ; s116.sl: cmp r11d, r9d
+0e04: 7d 21                      ; jge s116.sdone
+0e06: 43 8d 7c d8 08             ; lea edi, [r8+r11*8+8]
+0e0b: 8b 04 25 74 68 07 10       ; mov eax, [0x10076874]   (thermm)
+0e12: 41 89 7d 00                ; mov [r13+0], edi
+0e16: 41 89 75 04                ; mov [r13+4], esi
+0e1a: 41 89 45 08                ; mov [r13+8], eax
+0e1e: 49 83 c5 0c                ; add r13, 12
+0e22: 41 ff c3                   ; inc r11d
+0e25: eb da                      ; jmp s116.sl
+0e27: 43 8d 7c c8 08             ; s116.sdone: lea edi, [r8+r9*8+8]
+0e2c: 8b 04 25 78 68 07 10       ; mov eax, [0x10076878]   (thermr)
+0e33: 41 89 7d 00                ; mov [r13+0], edi
+0e37: 41 89 75 04                ; mov [r13+4], esi
+0e3b: 41 89 45 08                ; mov [r13+8], eax
+0e3f: 49 83 c5 0c                ; add r13, 12
+0e43: 43 8d 7c d0 08             ; lea edi, [r8+r10*8+8]
+0e48: 8b 04 25 7c 68 07 10       ; mov eax, [0x1007687c]   (thermo)
+0e4f: 41 89 7d 00                ; mov [r13+0], edi
+0e53: 41 89 75 04                ; mov [r13+4], esi
+0e57: 41 89 45 08                ; mov [r13+8], eax
+0e5b: 49 83 c5 0c                ; add r13, 12
+0e5f: e9 63 fe ff ff             ; jmp s116.sret

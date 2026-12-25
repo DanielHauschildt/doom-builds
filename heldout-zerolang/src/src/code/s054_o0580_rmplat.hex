@@ -1,0 +1,13 @@
+; s054.P_RemoveActivePlat — rdi = plat: unlist, detach and remove; fatal if it isn't listed
+0000: b9 80 01 04 10             ; s054.P_RemoveActivePlat: mov ecx, 0x10040180
+0005: 39 39                      ; s054.rp_l: cmp [rcx], edi
+0007: 74 15                      ; je s054.rp_f
+0009: 83 c1 04                   ; add ecx, 4
+000c: 81 f9 f8 01 04 10          ; cmp ecx, 0x100401f8
+0012: 72 f1                      ; jb s054.rp_l
+0014: bf 60 0a 04 10             ; mov edi, 0x10040a60
+0019: e9 67 ba fc ff             ; jmp I_Fatal
+001e: c7 01 00 00 00 00          ; s054.rp_f: mov dword [rcx], 0
+0024: 8b 47 0c                   ; mov eax, [rdi+0xc]
+0027: c7 40 48 00 00 00 00       ; mov dword [rax+0x48], 0
+002e: e9 c5 3a fd ff             ; jmp P_RemoveThinker

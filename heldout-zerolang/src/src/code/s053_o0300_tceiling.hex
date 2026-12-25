@@ -1,0 +1,108 @@
+; s053.T_MoveCeiling — rdi = ceiling thinker (spec 08 §7.2). rbx = ceiling, r12 = sector, r13d = move result
+0000: 53                         ; s053.T_MoveCeiling: push rbx
+0001: 41 54                      ; push r12
+0003: 41 55                      ; push r13
+0005: 48 89 fb                   ; mov rbx, rdi
+0008: 44 8b 67 10                ; mov r12d, [rdi+0x10]
+000c: 8b 47 24                   ; mov eax, [rdi+0x24]
+000f: 83 f8 01                   ; cmp eax, 1
+0012: 0f 84 e2 00 00 00          ; je s053.mc_up
+0018: 83 f8 ff                   ; cmp eax, -1
+001b: 0f 85 64 01 00 00          ; jne s053.mc_out
+0021: 44 89 e7                   ; mov edi, r12d
+0024: 8b 73 1c                   ; mov esi, [rbx+0x1c]
+0027: 8b 53 14                   ; mov edx, [rbx+0x14]
+002a: 8b 4b 20                   ; mov ecx, [rbx+0x20]
+002d: 41 b8 01 00 00 00          ; mov r8d, 1
+0033: 41 b9 ff ff ff ff          ; mov r9d, -1
+0039: 41 bb 04 35 00 00          ; mov r11d, 0x3504
+003f: 41 53                      ; push r11
+0041: e9 bf 2c 00 00             ; jmp T_MovePlane
+0046: 41 89 c5                   ; s053.r4: mov r13d, eax
+0049: f6 04 25 04 00 00 10 07    ; test byte [0x10000004], 7
+0051: 75 1d                      ; jnz s053.r5
+0053: 83 7b 0c 05                ; cmp dword [rbx+0xc], 5
+0057: 74 17                      ; je s053.r5
+0059: 41 8d 7c 24 34             ; lea edi, [r12+0x34]
+005e: be 16 00 00 00             ; mov esi, 22
+0063: 41 bb 05 35 00 00          ; mov r11d, 0x3505
+0069: 41 53                      ; push r11
+006b: e9 c2 8c 03 00             ; jmp S_StartSound
+0070: 8b 4b 0c                   ; s053.r5: mov ecx, [rbx+0xc]
+0073: 41 83 fd 02                ; cmp r13d, 2
+0077: 74 25                      ; je s053.mc_dpast
+0079: 41 83 fd 01                ; cmp r13d, 1
+007d: 0f 85 02 01 00 00          ; jne s053.mc_out
+0083: 83 f9 05                   ; cmp ecx, 5
+0086: 74 0a                      ; je s053.mc_slow
+0088: 83 f9 03                   ; cmp ecx, 3
+008b: 74 05                      ; je s053.mc_slow
+008d: 83 f9 02                   ; cmp ecx, 2
+0090: 75 07                      ; jne s053.mc_dx
+0092: c7 43 1c 00 20 00 00       ; s053.mc_slow: mov dword [rbx+0x1c], 0x2000
+0099: e9 e7 00 00 00             ; s053.mc_dx: jmp s053.mc_out
+009e: 83 f9 05                   ; s053.mc_dpast: cmp ecx, 5
+00a1: 74 18                      ; je s053.mc_dsil
+00a3: 83 f9 03                   ; cmp ecx, 3
+00a6: 74 2a                      ; je s053.mc_dspd
+00a8: 83 f9 04                   ; cmp ecx, 4
+00ab: 74 2c                      ; je s053.mc_dup
+00ad: 83 f9 02                   ; cmp ecx, 2
+00b0: 74 33                      ; je s053.mc_rm
+00b2: 85 c9                      ; test ecx, ecx
+00b4: 74 2f                      ; jz s053.mc_rm
+00b6: e9 ca 00 00 00             ; jmp s053.mc_out
+00bb: 41 8d 7c 24 34             ; s053.mc_dsil: lea edi, [r12+0x34]
+00c0: be 13 00 00 00             ; mov esi, 19
+00c5: 41 bb 06 35 00 00          ; mov r11d, 0x3506
+00cb: 41 53                      ; push r11
+00cd: e9 60 8c 03 00             ; jmp S_StartSound
+00d2: c7 43 1c 00 00 01 00       ; s053.mc_dspd: mov dword [rbx+0x1c], 0x10000
+00d9: c7 43 24 01 00 00 00       ; s053.mc_dup: mov dword [rbx+0x24], 1
+00e0: e9 a0 00 00 00             ; jmp s053.mc_out
+00e5: 48 89 df                   ; s053.mc_rm: mov rdi, rbx
+00e8: 41 bb 07 35 00 00          ; mov r11d, 0x3507
+00ee: 41 53                      ; push r11
+00f0: e9 1f fc ff ff             ; jmp P_RemoveActiveCeiling
+00f5: e9 8b 00 00 00             ; s053.r7: jmp s053.mc_out
+00fa: 44 89 e7                   ; s053.mc_up: mov edi, r12d
+00fd: 8b 73 1c                   ; mov esi, [rbx+0x1c]
+0100: 8b 53 18                   ; mov edx, [rbx+0x18]
+0103: 31 c9                      ; xor ecx, ecx
+0105: 41 b8 01 00 00 00          ; mov r8d, 1
+010b: 41 b9 01 00 00 00          ; mov r9d, 1
+0111: 41 bb 08 35 00 00          ; mov r11d, 0x3508
+0117: 41 53                      ; push r11
+0119: e9 e7 2b 00 00             ; jmp T_MovePlane
+011e: 41 89 c5                   ; s053.r8: mov r13d, eax
+0121: f6 04 25 04 00 00 10 07    ; test byte [0x10000004], 7
+0129: 75 1d                      ; jnz s053.r9
+012b: 83 7b 0c 05                ; cmp dword [rbx+0xc], 5
+012f: 74 17                      ; je s053.r9
+0131: 41 8d 7c 24 34             ; lea edi, [r12+0x34]
+0136: be 16 00 00 00             ; mov esi, 22
+013b: 41 bb 09 35 00 00          ; mov r11d, 0x3509
+0141: 41 53                      ; push r11
+0143: e9 ea 8b 03 00             ; jmp S_StartSound
+0148: 41 83 fd 02                ; s053.r9: cmp r13d, 2
+014c: 75 37                      ; jne s053.mc_out
+014e: 8b 4b 0c                   ; mov ecx, [rbx+0xc]
+0151: 83 f9 01                   ; cmp ecx, 1
+0154: 74 8f                      ; je s053.mc_rm
+0156: 83 f9 05                   ; cmp ecx, 5
+0159: 74 0c                      ; je s053.mc_usil
+015b: 83 f9 03                   ; cmp ecx, 3
+015e: 74 1e                      ; je s053.r10
+0160: 83 f9 04                   ; cmp ecx, 4
+0163: 74 19                      ; je s053.r10
+0165: eb 1e                      ; jmp s053.mc_out
+0167: 41 8d 7c 24 34             ; s053.mc_usil: lea edi, [r12+0x34]
+016c: be 13 00 00 00             ; mov esi, 19
+0171: 41 bb 0a 35 00 00          ; mov r11d, 0x350a
+0177: 41 53                      ; push r11
+0179: e9 b4 8b 03 00             ; jmp S_StartSound
+017e: c7 43 24 ff ff ff ff       ; s053.r10: mov dword [rbx+0x24], -1
+0185: 41 5d                      ; s053.mc_out: pop r13
+0187: 41 5c                      ; pop r12
+0189: 5b                         ; pop rbx
+018a: e9 71 bb fc ff             ; jmp HUB

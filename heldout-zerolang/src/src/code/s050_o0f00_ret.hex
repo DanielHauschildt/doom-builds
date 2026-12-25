@@ -1,0 +1,14 @@
+; s050.ret — return dispatcher of slot 50
+0000: 41 80 fb 01                ; s050.ret: cmp r11b, 1
+0004: 0f 84 93 f2 ff ff          ; je s050.r1
+000a: 41 80 fb 02                ; cmp r11b, 2
+000e: 0f 84 bc f6 ff ff          ; je s050.r2
+0014: 41 80 fb 03                ; cmp r11b, 3
+0018: 0f 84 3f f4 ff ff          ; je s050.r3
+001e: 41 80 fb 04                ; cmp r11b, 4
+0022: 0f 84 51 f4 ff ff          ; je s050.r4
+0028: 41 80 fb 05                ; cmp r11b, 5
+002c: 0f 84 4e f5 ff ff          ; je s050.r5
+0032: 41 80 fb 06                ; cmp r11b, 6
+0036: 0f 84 76 f5 ff ff          ; je s050.r6
+003c: e9 16 e9 fc ff             ; jmp BADTOKEN

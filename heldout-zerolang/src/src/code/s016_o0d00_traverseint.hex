@@ -1,0 +1,50 @@
+; s016.P_TraverseIntercepts — edi traverser id (1 slide, 2 aim, 3 shoot, 4 use), esi maxfrac -> eax (spec 05 §7.3)
+0000: 53                         ; s016.P_TraverseIntercepts: push rbx
+0001: 55                         ; push rbp
+0002: 41 54                      ; push r12
+0004: 41 55                      ; push r13
+0006: 41 56                      ; push r14
+0008: 41 89 fc                   ; mov r12d, edi
+000b: 41 89 f5                   ; mov r13d, esi
+000e: 8b 2c 25 b8 40 00 10       ; mov ebp, [0x100040b8]
+0015: b8 00 08 00 00             ; mov eax, 2048
+001a: 39 c5                      ; cmp ebp, eax
+001c: 0f 4f e8                   ; cmovg ebp, eax
+001f: 41 89 ee                   ; mov r14d, ebp
+0022: 41 83 ee 01                ; s016.ti_loop: sub r14d, 1
+0026: 72 5b                      ; jb s016.ti_true
+0028: ba ff ff ff 7f             ; mov edx, 0x7fffffff
+002d: b8 00 00 02 10             ; mov eax, 0x10020000
+0032: 89 e9                      ; mov ecx, ebp
+0034: 31 db                      ; xor ebx, ebx
+0036: 85 c9                      ; s016.ti_scan: test ecx, ecx
+0038: 74 0f                      ; jz s016.ti_got
+003a: 39 10                      ; cmp [rax], edx
+003c: 7d 04                      ; jge s016.ti_nx
+003e: 8b 10                      ; mov edx, [rax]
+0040: 89 c3                      ; mov ebx, eax
+0042: 83 c0 0c                   ; s016.ti_nx: add eax, 12
+0045: ff c9                      ; dec ecx
+0047: eb ed                      ; jmp s016.ti_scan
+0049: 44 39 ea                   ; s016.ti_got: cmp edx, r13d
+004c: 7f 35                      ; jg s016.ti_true
+004e: 89 df                      ; mov edi, ebx
+0050: 41 bb 04 10 00 00          ; mov r11d, 0x1004
+0056: 41 53                      ; push r11
+0058: 41 83 fc 02                ; cmp r12d, 2
+005c: 0f 8c 70 93 ff ff          ; jl PTR_SlideTraverse
+0062: 0f 84 6f 93 ff ff          ; je PTR_AimTraverse
+0068: 41 83 fc 03                ; cmp r12d, 3
+006c: 0f 84 6a 93 ff ff          ; je PTR_ShootTraverse
+0072: e9 6a 93 ff ff             ; jmp PTR_UseTraverse
+0077: 85 c0                      ; s016.r4: test eax, eax
+0079: 74 0d                      ; jz s016.ti_out
+007b: c7 03 ff ff ff 7f          ; mov dword [rbx], 0x7fffffff
+0081: eb 9f                      ; jmp s016.ti_loop
+0083: b8 01 00 00 00             ; s016.ti_true: mov eax, 1
+0088: 41 5e                      ; s016.ti_out: pop r14
+008a: 41 5d                      ; pop r13
+008c: 41 5c                      ; pop r12
+008e: 5d                         ; pop rbp
+008f: 5b                         ; pop rbx
+0090: e9 6b 02 ff ff             ; jmp HUB

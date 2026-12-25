@@ -1,0 +1,90 @@
+; s021.P_SetupLevel — edi episode, esi map, edx skill (spec 03 §3); S+0x12C starts seen (bit per player), 0x130 skill, 0x140 message buffer
+0000: 53                         ; s021.P_SetupLevel: push rbx
+0001: 55                         ; push rbp
+0002: 41 54                      ; push r12
+0004: 41 55                      ; push r13
+0006: 41 89 fc                   ; mov r12d, edi
+0009: 41 89 f5                   ; mov r13d, esi
+000c: 89 14 25 30 41 00 10       ; mov [0x10004130], edx
+0013: 31 c0                      ; xor eax, eax
+0015: 89 04 25 74 00 00 10       ; mov [0x10000074], eax (totalkills)
+001c: 89 04 25 78 00 00 10       ; mov [0x10000078], eax (totalitems)
+0023: 89 04 25 7c 00 00 10       ; mov [0x1000007c], eax (totalsecret)
+002a: 89 04 25 2c 41 00 10       ; mov [0x1000412c], eax
+0031: b9 00 04 00 10             ; mov ecx, 0x10000400
+0036: 89 81 cc 00 00 00          ; s021.sl_pl: mov [rcx+204], eax
+003c: 89 81 d0 00 00 00          ; mov [rcx+208], eax
+0042: 89 81 d4 00 00 00          ; mov [rcx+212], eax
+0048: 81 c1 00 02 00 00          ; add ecx, 0x200
+004e: 81 f9 00 0c 00 10          ; cmp ecx, 0x10000c00
+0054: 75 e0                      ; jne s021.sl_pl
+0056: 8b 04 25 2c 00 00 10       ; mov eax, [0x1000002c] (consoleplayer)
+005d: c1 e0 09                   ; shl eax, 9
+0060: c7 80 10 04 00 10 01 00 00 00 ; mov dword [rax+0x10000410], 1 (viewz)
+006a: 41 bb 01 15 00 00          ; mov r11d, 0x1501
+0070: 41 53                      ; push r11
+0072: e9 b6 8d 05 00             ; jmp S_Start
+0077: 41 bb 02 15 00 00          ; s021.r1: mov r11d, 0x1502
+007d: 41 53                      ; push r11
+007f: e9 c7 dd fe ff             ; jmp Z_ResetThinkers
+0084: 44 89 e7                   ; s021.r2: mov edi, r12d
+0087: 44 89 ee                   ; mov esi, r13d
+008a: 41 bb 03 15 00 00          ; mov r11d, 0x1503
+0090: 41 53                      ; push r11
+0092: e9 a5 dd fe ff             ; jmp P_LoadLevelData
+0097: 31 c0                      ; s021.r3: xor eax, eax
+0099: 89 04 25 00 03 00 10       ; mov [0x10000300], eax (bodyqueslot)
+00a0: 89 04 25 04 00 00 10       ; mov [0x10000004], eax (leveltime)
+00a7: c7 04 25 10 01 00 10 00 02 00 10 ; mov dword [0x10000110], 0x10000200 (deathmatch_p)
+00b2: 41 bb 04 15 00 00          ; mov r11d, 0x1504
+00b8: 41 53                      ; push r11
+00ba: e9 6d 4e ff ff             ; jmp P_LoadThings
+00bf: 83 3c 25 28 00 00 10 00    ; s021.r4: cmp dword [0x10000028], 0 (deathmatch)
+00c7: 74 33                      ; je s021.sl_check
+00c9: 31 db                      ; xor ebx, ebx
+00cb: 83 3c 9d 34 00 00 10 00    ; s021.sl_dm: cmp dword [rbx*4+0x10000034], 0
+00d3: 74 1e                      ; je s021.r5
+00d5: 89 d8                      ; mov eax, ebx
+00d7: c1 e0 09                   ; shl eax, 9
+00da: c7 80 00 04 00 10 00 00 00 00 ; mov dword [rax+0x10000400], 0 (mo = none)
+00e4: 89 df                      ; mov edi, ebx
+00e6: 41 bb 05 15 00 00          ; mov r11d, 0x1505
+00ec: 41 53                      ; push r11
+00ee: e9 2b bd 02 00             ; jmp G_DeathMatchSpawnPlayer
+00f3: ff c3                      ; s021.r5: inc ebx
+00f5: 83 fb 04                   ; cmp ebx, 4
+00f8: 7c d1                      ; jl s021.sl_dm
+00fa: eb 22                      ; jmp s021.sl_q
+00fc: 31 db                      ; s021.sl_check: xor ebx, ebx
+00fe: 83 3c 9d 34 00 00 10 00    ; s021.sl_ck: cmp dword [rbx*4+0x10000034], 0
+0106: 74 0f                      ; je s021.sl_ckn
+0108: 8b 04 25 2c 41 00 10       ; mov eax, [0x1000412c]
+010f: 89 d9                      ; mov ecx, ebx
+0111: d3 e8                      ; shr eax, cl
+0113: a8 01                      ; test al, 1
+0115: 74 3c                      ; jz s021.sl_fatal
+0117: ff c3                      ; s021.sl_ckn: inc ebx
+0119: 83 fb 04                   ; cmp ebx, 4
+011c: 7c e0                      ; jl s021.sl_ck
+011e: 31 c0                      ; s021.sl_q: xor eax, eax
+0120: 89 04 25 b0 40 00 10       ; mov [0x100040b0], eax (iquehead)
+0127: 89 04 25 b4 40 00 10       ; mov [0x100040b4], eax (iquetail)
+012e: 41 bb 06 15 00 00          ; mov r11d, 0x1506
+0134: 41 53                      ; push r11
+0136: e9 d4 cc 01 00             ; jmp P_SpawnSpecials
+013b: 41 bb 07 15 00 00          ; s021.r6: mov r11d, 0x1507
+0141: 41 53                      ; push r11
+0143: e9 d6 fc 03 00             ; jmp R_PrecacheLevel
+0148: 41 5d                      ; s021.r7: pop r13
+014a: 41 5c                      ; pop r12
+014c: 5d                         ; pop rbp
+014d: 5b                         ; pop rbx
+014e: e9 ad bc fe ff             ; jmp HUB
+0153: c7 04 25 40 41 00 10 4d 69 73 73 ; s021.sl_fatal: mov dword [0x10004140], "Miss"
+015e: c7 04 25 44 41 00 10 69 6e 67 20 ; mov dword [0x10004144], "ing "
+0169: c7 04 25 48 41 00 10 70 6c 61 79 ; mov dword [0x10004148], "play"
+0174: c7 04 25 4c 41 00 10 65 72 20 73 ; mov dword [0x1000414c], "er s"
+017f: c7 04 25 50 41 00 10 74 61 72 74 ; mov dword [0x10004150], "tart"
+018a: c7 04 25 54 41 00 10 00 00 00 00 ; mov dword [0x10004154], 0
+0195: bf 40 41 00 10             ; mov edi, 0x10004140
+019a: e9 66 cc fe ff             ; jmp I_Fatal

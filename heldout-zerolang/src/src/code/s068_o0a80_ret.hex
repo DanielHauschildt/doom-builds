@@ -1,0 +1,120 @@
+; s068 return dispatcher
+0000: 41 80 fb 01                  ; s068.ret: cmp r11b, 1
+0004: 0f 84 ce f5 ff ff            ; je s068.r1
+000a: 41 80 fb 02                  ; cmp r11b, 2
+000e: 0f 84 02 f6 ff ff            ; je s068.r2
+0014: 41 80 fb 03                  ; cmp r11b, 3
+0018: 0f 84 05 f6 ff ff            ; je s068.r3
+001e: 41 80 fb 04                  ; cmp r11b, 4
+0022: 0f 84 19 f6 ff ff            ; je s068.r4
+0028: 41 80 fb 05                  ; cmp r11b, 5
+002c: 0f 84 1c f6 ff ff            ; je s068.r5
+0032: 41 80 fb 06                  ; cmp r11b, 6
+0036: 0f 84 30 f6 ff ff            ; je s068.r6
+003c: 41 80 fb 07                  ; cmp r11b, 7
+0040: 0f 84 3a f6 ff ff            ; je s068.r7
+0046: 41 80 fb 08                  ; cmp r11b, 8
+004a: 0f 84 3f f6 ff ff            ; je s068.r8
+0050: 41 80 fb 09                  ; cmp r11b, 9
+0054: 0f 84 57 f6 ff ff            ; je s068.r9
+005a: 41 80 fb 0a                  ; cmp r11b, 10
+005e: 0f 84 5c f6 ff ff            ; je s068.r10
+0064: 41 80 fb 0b                  ; cmp r11b, 11
+0068: 0f 84 7f f6 ff ff            ; je s068.r11
+006e: 41 80 fb 0c                  ; cmp r11b, 12
+0072: 0f 84 82 f6 ff ff            ; je s068.r12
+0078: 41 80 fb 0d                  ; cmp r11b, 13
+007c: 0f 84 85 f6 ff ff            ; je s068.r13
+0082: 41 80 fb 0e                  ; cmp r11b, 14
+0086: 0f 84 8e f6 ff ff            ; je s068.r14
+008c: 41 80 fb 0f                  ; cmp r11b, 15
+0090: 0f 84 a0 f6 ff ff            ; je s068.r15
+0096: 41 80 fb 10                  ; cmp r11b, 16
+009a: 0f 84 a3 f6 ff ff            ; je s068.r16
+00a0: 41 80 fb 11                  ; cmp r11b, 17
+00a4: 0f 84 ca f6 ff ff            ; je s068.r17
+00aa: 41 80 fb 12                  ; cmp r11b, 18
+00ae: 0f 84 e8 f6 ff ff            ; je s068.r18
+00b4: 41 80 fb 13                  ; cmp r11b, 19
+00b8: 0f 84 eb f6 ff ff            ; je s068.r19
+00be: 41 80 fb 14                  ; cmp r11b, 20
+00c2: 0f 84 ee f6 ff ff            ; je s068.r20
+00c8: 41 80 fb 15                  ; cmp r11b, 21
+00cc: 0f 84 f1 f6 ff ff            ; je s068.r21
+00d2: 41 80 fb 16                  ; cmp r11b, 22
+00d6: 0f 84 16 f7 ff ff            ; je s068.r22
+00dc: 41 80 fb 17                  ; cmp r11b, 23
+00e0: 0f 84 20 f7 ff ff            ; je s068.r23
+00e6: 41 80 fb 18                  ; cmp r11b, 24
+00ea: 0f 84 31 f7 ff ff            ; je s068.r24
+00f0: 41 80 fb 19                  ; cmp r11b, 25
+00f4: 0f 84 37 f7 ff ff            ; je s068.r25
+00fa: 41 80 fb 1a                  ; cmp r11b, 26
+00fe: 0f 84 3d f7 ff ff            ; je s068.r26
+0104: 41 80 fb 1b                  ; cmp r11b, 27
+0108: 0f 84 47 f7 ff ff            ; je s068.r27
+010e: 41 80 fb 1c                  ; cmp r11b, 28
+0112: 0f 84 4a f7 ff ff            ; je s068.r28
+0118: 41 80 fb 1d                  ; cmp r11b, 29
+011c: 0f 84 75 f7 ff ff            ; je s068.r29
+0122: 41 80 fb 1e                  ; cmp r11b, 30
+0126: 0f 84 93 f7 ff ff            ; je s068.r30
+012c: 41 80 fb 1f                  ; cmp r11b, 31
+0130: 0f 84 da f7 ff ff            ; je s068.r31
+0136: 41 80 fb 20                  ; cmp r11b, 32
+013a: 0f 84 0f f8 ff ff            ; je s068.r32
+0140: 41 80 fb 21                  ; cmp r11b, 33
+0144: 0f 84 eb f8 ff ff            ; je s068.r33
+014a: 41 80 fb 22                  ; cmp r11b, 34
+014e: 0f 84 81 f9 ff ff            ; je s068.r34
+0154: 41 80 fb 23                  ; cmp r11b, 35
+0158: 0f 84 c5 f9 ff ff            ; je s068.r35
+015e: 41 80 fb 24                  ; cmp r11b, 36
+0162: 0f 84 ce f9 ff ff            ; je s068.r36
+0168: 41 80 fb 25                  ; cmp r11b, 37
+016c: 0f 84 41 fb ff ff            ; je s068.r37
+0172: 41 80 fb 26                  ; cmp r11b, 38
+0176: 0f 84 5d fb ff ff            ; je s068.r38
+017c: 41 80 fb 27                  ; cmp r11b, 39
+0180: 0f 84 6a fb ff ff            ; je s068.r39
+0186: 41 80 fb 28                  ; cmp r11b, 40
+018a: 0f 84 a3 fb ff ff            ; je s068.r40
+0190: 41 80 fb 29                  ; cmp r11b, 41
+0194: 0f 84 ad fb ff ff            ; je s068.r41
+019a: 41 80 fb 2a                  ; cmp r11b, 42
+019e: 0f 84 b7 fb ff ff            ; je s068.r42
+01a4: 41 80 fb 2b                  ; cmp r11b, 43
+01a8: 0f 84 c1 fb ff ff            ; je s068.r43
+01ae: 41 80 fb 2c                  ; cmp r11b, 44
+01b2: 0f 84 f2 fb ff ff            ; je s068.r44
+01b8: 41 80 fb 2d                  ; cmp r11b, 45
+01bc: 0f 84 f5 fb ff ff            ; je s068.r45
+01c2: 41 80 fb 2e                  ; cmp r11b, 46
+01c6: 0f 84 0e fc ff ff            ; je s068.r46
+01cc: 41 80 fb 2f                  ; cmp r11b, 47
+01d0: 0f 84 34 fc ff ff            ; je s068.r47
+01d6: 41 80 fb 30                  ; cmp r11b, 48
+01da: 0f 84 88 fc ff ff            ; je s068.r48
+01e0: 41 80 fb 31                  ; cmp r11b, 49
+01e4: 0f 84 cb fc ff ff            ; je s068.r49
+01ea: 41 80 fb 32                  ; cmp r11b, 50
+01ee: 0f 84 13 fd ff ff            ; je s068.r50
+01f4: 41 80 fb 33                  ; cmp r11b, 51
+01f8: 0f 84 16 fd ff ff            ; je s068.r51
+01fe: 41 80 fb 34                  ; cmp r11b, 52
+0202: 0f 84 1d fd ff ff            ; je s068.r52
+0208: 41 80 fb 35                  ; cmp r11b, 53
+020c: 0f 84 26 fd ff ff            ; je s068.r53
+0212: 41 80 fb 36                  ; cmp r11b, 54
+0216: 0f 84 34 fd ff ff            ; je s068.r54
+021c: 41 80 fb 37                  ; cmp r11b, 55
+0220: 0f 84 4f fd ff ff            ; je s068.r55
+0226: 41 80 fb 38                  ; cmp r11b, 56
+022a: 0f 84 62 fd ff ff            ; je s068.r56
+0230: 41 80 fb 39                  ; cmp r11b, 57
+0234: 0f 84 6e fd ff ff            ; je s068.r57
+023a: 41 80 fb 3a                  ; cmp r11b, 58
+023e: 0f 84 78 fd ff ff            ; je s068.r58
+0244: 41 80 fb 3b                  ; cmp r11b, 59
+0248: 0f 84 7b fd ff ff            ; je s068.r59
+024e: e9 84 cb fb ff               ; jmp BADTOKEN

@@ -1,0 +1,36 @@
+; s064.ShortestLowerTex — edi = sector → eax = smallest texture height (fixed) of the lower textures on both
+; sides of its two-sided lines, 0x7fffffff if none
+0000: 44 8b 47 4c                ; s064.ShortestLowerTex: mov r8d, [rdi+0x4c]
+0004: 44 8b 4f 50                ; mov r9d, [rdi+0x50]
+0008: b8 ff ff ff 7f             ; mov eax, 0x7fffffff
+000d: 8b 34 25 b4 00 00 10       ; mov esi, [0x100000b4]   (sides)
+0014: 8b 3c 25 18 01 00 10       ; mov edi, [0x10000118]   (textures)
+001b: 45 85 c0                   ; s064.st_loop: test r8d, r8d
+001e: 74 4f                      ; jz s064.st_done
+0020: 45 8b 11                   ; mov r10d, [r9]
+0023: 49 83 c1 04                ; add r9, 4
+0027: 41 ff c8                   ; dec r8d
+002a: 41 f6 42 10 04             ; test byte [r10+0x10], 4
+002f: 74 ea                      ; jz s064.st_loop
+0031: 41 8b 4a 1c                ; mov ecx, [r10+0x1c]   (sidenum 0)
+0035: 85 c9                      ; test ecx, ecx
+0037: 78 16                      ; js s064.st_side1
+0039: c1 e1 05                   ; shl ecx, 5
+003c: 8b 4c 0e 0c                ; mov ecx, [rsi+rcx+0xc]   (bottomtexture)
+0040: c1 e1 05                   ; shl ecx, 5
+0043: 8b 54 0f 0c                ; mov edx, [rdi+rcx+0xc]   (texture height)
+0047: c1 e2 10                   ; shl edx, 16
+004a: 39 c2                      ; cmp edx, eax
+004c: 0f 4c c2                   ; cmovl eax, edx
+004f: 41 8b 4a 20                ; s064.st_side1: mov ecx, [r10+0x20]
+0053: 85 c9                      ; test ecx, ecx
+0055: 78 c4                      ; js s064.st_loop
+0057: c1 e1 05                   ; shl ecx, 5
+005a: 8b 4c 0e 0c                ; mov ecx, [rsi+rcx+0xc]
+005e: c1 e1 05                   ; shl ecx, 5
+0061: 8b 54 0f 0c                ; mov edx, [rdi+rcx+0xc]
+0065: c1 e2 10                   ; shl edx, 16
+0068: 39 c2                      ; cmp edx, eax
+006a: 0f 4c c2                   ; cmovl eax, edx
+006d: eb ac                      ; jmp s064.st_loop
+006f: e9 8c 0b fc ff             ; s064.st_done: jmp HUB

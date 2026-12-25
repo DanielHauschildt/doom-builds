@@ -1,0 +1,238 @@
+; D_Display — draw one picture (spec 10 §0.4, §7)
+0000: 83 3c 25 5c 00 00 10 00      ; s068.D_Display: cmp dword [0x1000005c], 0   (nodrawers)
+0008: 0f 85 98 02 00 00            ; jne s068.dd0
+000e: 53                           ; push rbx
+000f: 31 db                        ; xor ebx, ebx   (wipe)
+0011: 8b 04 25 08 00 00 10         ; mov eax, [0x10000008]
+0018: 3b 04 25 74 01 00 10         ; cmp eax, [0x10000174]
+001f: 74 12                        ; je s068.dd1
+0021: bb 01 00 00 00               ; mov ebx, 1
+0026: 41 bb 25 44 00 00            ; mov r11d, 0x4425
+002c: 41 53                        ; push r11
+002e: e9 81 99 02 00               ; jmp wipe_StartScreen
+; s068.r37:
+; s068.dd1:
+0033: 8b 04 25 08 00 00 10         ; mov eax, [0x10000008]
+003a: 85 c0                        ; test eax, eax
+003c: 75 77                        ; jne s068.dd4
+003e: 83 3c 25 00 00 00 10 00      ; cmp dword [0x10000000], 0
+0046: 0f 84 a3 00 00 00            ; je s068.dd7
+004c: 41 bb 26 44 00 00            ; mov r11d, 0x4426
+0052: 41 53                        ; push r11
+0054: e9 24 99 02 00               ; jmp HU_Erase
+; s068.r38:
+0059: 83 3c 25 70 00 00 10 00      ; cmp dword [0x10000070], 0
+0061: 74 0d                        ; je s068.dd2
+0063: 41 bb 27 44 00 00            ; mov r11d, 0x4427
+0069: 41 53                        ; push r11
+006b: e9 21 99 02 00               ; jmp AM_Drawer
+; s068.r39:
+; s068.dd2:
+0070: 89 de                        ; mov esi, ebx   (redraw the status bar)
+0072: 81 3c 25 7c 01 00 10 c8 00 00 00 ; cmp dword [0x1000017c], 200
+007d: 74 0f                        ; je s068.dd3
+007f: 83 3c 25 64 08 05 10 00      ; cmp dword [0x10050864], 0   (fullscreen before)
+0087: 74 05                        ; je s068.dd3
+0089: be 01 00 00 00               ; mov esi, 1
+; s068.dd3:
+008e: 31 ff                        ; xor edi, edi
+0090: 81 3c 25 7c 01 00 10 c8 00 00 00 ; cmp dword [0x1000017c], 200
+009b: 40 0f 94 c7                  ; sete dil
+009f: 89 3c 25 64 08 05 10         ; mov [0x10050864], edi
+00a6: 41 bb 28 44 00 00            ; mov r11d, 0x4428
+00ac: 41 53                        ; push r11
+00ae: e9 ac 98 02 00               ; jmp ST_Drawer
+; s068.r40:
+00b3: eb 3a                        ; jmp s068.dd7
+; s068.dd4:
+00b5: 83 f8 01                     ; cmp eax, 1
+00b8: 75 0f                        ; jne s068.dd5
+00ba: 41 bb 29 44 00 00            ; mov r11d, 0x4429
+00c0: 41 53                        ; push r11
+00c2: e9 48 08 00 00               ; jmp WI_Drawer
+; s068.r41:
+00c7: eb 26                        ; jmp s068.dd7
+; s068.dd5:
+00c9: 83 f8 02                     ; cmp eax, 2
+00cc: 75 0f                        ; jne s068.dd6
+00ce: 41 bb 2a 44 00 00            ; mov r11d, 0x442a
+00d4: 41 53                        ; push r11
+00d6: e9 34 28 00 00               ; jmp F_Drawer
+; s068.r42:
+00db: eb 12                        ; jmp s068.dd7
+; s068.dd6:
+00dd: 83 f8 03                     ; cmp eax, 3
+00e0: 75 0d                        ; jne s068.dd7
+00e2: 41 bb 2b 44 00 00            ; mov r11d, 0x442b
+00e8: 41 53                        ; push r11
+00ea: e9 34 f8 ff ff               ; jmp D_PageDrawer
+; s068.r43:
+; s068.dd7: the 3D view and the messages
+00ef: 83 3c 25 08 00 00 10 00      ; cmp dword [0x10000008], 0
+00f7: 75 3e                        ; jne s068.dd9
+00f9: 83 3c 25 00 00 00 10 00      ; cmp dword [0x10000000], 0
+0101: 74 34                        ; je s068.dd9
+0103: 83 3c 25 70 00 00 10 00      ; cmp dword [0x10000070], 0
+010b: 75 1d                        ; jne s068.dd8
+010d: 8b 04 25 30 00 00 10         ; mov eax, [0x10000030]   (displayplayer)
+0114: c1 e0 09                     ; shl eax, 9
+0117: 8d b8 00 04 00 10            ; lea edi, [rax+0x10000400]
+011d: 41 bb 2c 44 00 00            ; mov r11d, 0x442c
+0123: 41 53                        ; push r11
+0125: e9 e0 07 01 00               ; jmp R_RenderPlayerView
+; s068.r44:
+; s068.dd8:
+012a: 41 bb 2d 44 00 00            ; mov r11d, 0x442d
+0130: 41 53                        ; push r11
+0132: e9 3c 98 02 00               ; jmp HU_Drawer
+; s068.r45:
+; s068.dd9:
+0137: 8b 04 25 08 00 00 10         ; mov eax, [0x10000008]
+013e: 3b 04 25 54 08 05 10         ; cmp eax, [0x10050854]
+0145: 74 13                        ; je s068.dd10
+0147: 85 c0                        ; test eax, eax
+0149: 74 0f                        ; je s068.dd10
+014b: 31 ff                        ; xor edi, edi
+014d: 41 bb 2e 44 00 00            ; mov r11d, 0x442e
+0153: 41 53                        ; push r11
+0155: e9 c9 97 02 00               ; jmp I_SetPalette
+; s068.r46:
+; s068.dd10:
+015a: 83 3c 25 08 00 00 10 00      ; cmp dword [0x10000008], 0
+0162: 0f 85 80 00 00 00            ; jne s068.dd14
+0168: 83 3c 25 54 08 05 10 00      ; cmp dword [0x10050854], 0
+0170: 74 18                        ; je s068.dd11
+0172: c7 04 25 60 08 05 10 00 00 00 00 ; mov dword [0x10050860], 0   (viewactivestate)
+017d: 41 bb 2f 44 00 00            ; mov r11d, 0x442f
+0183: 41 53                        ; push r11
+0185: e9 8a 07 01 00               ; jmp R_FillBackScreen
+; s068.r47:
+; s068.dd11:
+018a: 83 3c 25 70 00 00 10 00      ; cmp dword [0x10000070], 0
+0192: 75 54                        ; jne s068.dd14
+0194: 81 3c 25 78 01 00 10 40 01 00 00 ; cmp dword [0x10000178], 320
+019f: 74 47                        ; je s068.dd14
+01a1: 83 3c 25 64 00 00 10 00      ; cmp dword [0x10000064], 0   (menuactive)
+01a9: 75 14                        ; jne s068.dd12
+01ab: 83 3c 25 5c 08 05 10 00      ; cmp dword [0x1005085c], 0   (menuactivestate)
+01b3: 75 0a                        ; jne s068.dd12
+01b5: 83 3c 25 60 08 05 10 00      ; cmp dword [0x10050860], 0
+01bd: 75 0b                        ; jne s068.dd13
+; s068.dd12:
+01bf: c7 04 25 58 08 05 10 03 00 00 00 ; mov dword [0x10050858], 3   (borderdrawcount)
+; s068.dd13:
+01ca: 83 3c 25 58 08 05 10 00      ; cmp dword [0x10050858], 0
+01d2: 74 14                        ; je s068.dd14
+01d4: ff 0c 25 58 08 05 10         ; dec dword [0x10050858]
+01db: 41 bb 30 44 00 00            ; mov r11d, 0x4430
+01e1: 41 53                        ; push r11
+01e3: e9 31 07 01 00               ; jmp R_DrawViewBorder
+; s068.r48:
+; s068.dd14:
+01e8: 8b 04 25 64 00 00 10         ; mov eax, [0x10000064]
+01ef: 89 04 25 5c 08 05 10         ; mov [0x1005085c], eax
+01f6: 8b 04 25 6c 00 00 10         ; mov eax, [0x1000006c]
+01fd: 89 04 25 60 08 05 10         ; mov [0x10050860], eax
+0204: 8b 04 25 08 00 00 10         ; mov eax, [0x10000008]
+020b: 89 04 25 54 08 05 10         ; mov [0x10050854], eax
+0212: 89 04 25 74 01 00 10         ; mov [0x10000174], eax
+0219: 83 3c 25 60 00 00 10 00      ; cmp dword [0x10000060], 0   (paused)
+0221: 74 64                        ; je s068.dd16
+0223: bf d8 01 05 10               ; mov edi, 0x100501d8   ("M_PAUSE")
+0228: 41 bb 31 44 00 00            ; mov r11d, 0x4431
+022e: 41 53                        ; push r11
+0230: e9 e9 e6 fb ff               ; jmp W_CacheLumpName
+; s068.r49:
+0235: 48 89 c1                     ; mov rcx, rax
+0238: 8b 14 25 78 01 00 10         ; mov edx, [0x10000178]
+023f: bf 40 01 00 00               ; mov edi, 320
+0244: 29 d7                        ; sub edi, edx
+0246: d1 ff                        ; sar edi, 1
+0248: 83 ea 44                     ; sub edx, 68
+024b: d1 fa                        ; sar edx, 1
+024d: 01 d7                        ; add edi, edx
+024f: be 04 00 00 00               ; mov esi, 4
+0254: 83 3c 25 70 00 00 10 00      ; cmp dword [0x10000070], 0
+025c: 75 1a                        ; jne s068.dd15
+025e: 8b 04 25 7c 01 00 10         ; mov eax, [0x1000017c]
+0265: 3d c8 00 00 00               ; cmp eax, 200
+026a: 74 0c                        ; je s068.dd15
+026c: ba a8 00 00 00               ; mov edx, 168
+0271: 29 c2                        ; sub edx, eax
+0273: d1 fa                        ; sar edx, 1
+0275: 8d 72 04                     ; lea esi, [rdx+4]
+; s068.dd15:
+0278: 31 d2                        ; xor edx, edx
+027a: 41 bb 32 44 00 00            ; mov r11d, 0x4432
+0280: 41 53                        ; push r11
+0282: e9 83 96 02 00               ; jmp V_DrawPatch
+; s068.r50:
+; s068.dd16:
+0287: 41 bb 33 44 00 00            ; mov r11d, 0x4433
+028d: 41 53                        ; push r11
+028f: e9 11 97 02 00               ; jmp M_Drawer
+; s068.r51:
+0294: 85 db                        ; test ebx, ebx
+0296: 75 13                        ; jne s068.dd17
+0298: 41 bb 34 44 00 00            ; mov r11d, 0x4434
+029e: 41 53                        ; push r11
+02a0: e9 79 96 02 00               ; jmp I_FinishUpdate
+; s068.r52:
+02a5: 5b                           ; pop rbx
+; s068.dd0:
+02a6: e9 55 c6 fb ff               ; jmp HUB
+; s068.dd17: the melt; without a clock in one step, else one step per tic of real time (at most 200 pictures)
+02ab: 41 bb 35 44 00 00            ; mov r11d, 0x4435
+02b1: 41 53                        ; push r11
+02b3: e9 01 97 02 00               ; jmp wipe_EndScreen
+; s068.r53:
+02b8: c7 04 25 a8 08 05 10 c8 00 00 00 ; mov dword [0x100508a8], 200
+02c3: 41 bb 36 44 00 00            ; mov r11d, 0x4436
+02c9: 41 53                        ; push r11
+02cb: e9 67 f6 ff ff               ; jmp M4_GetTics
+; s068.r54:
+02d0: ff c8                        ; dec eax
+02d2: 89 04 25 68 08 05 10         ; mov [0x10050868], eax   (wipestart)
+; s068.dd18:
+02d9: bf c8 00 00 00               ; mov edi, 200
+02de: 83 3c 25 14 08 05 10 00      ; cmp dword [0x10050814], 0
+02e6: 75 33                        ; jne s068.dd20
+; s068.dd19:
+02e8: 41 bb 37 44 00 00            ; mov r11d, 0x4437
+02ee: 41 53                        ; push r11
+02f0: e9 42 f6 ff ff               ; jmp M4_GetTics
+; s068.r55:
+02f5: 89 c7                        ; mov edi, eax
+02f7: 2b 3c 25 68 08 05 10         ; sub edi, [0x10050868]
+02fe: 7f 14                        ; jg s068.dd19b
+0300: bf 02 00 00 00               ; mov edi, 2
+0305: 41 bb 38 44 00 00            ; mov r11d, 0x4438
+030b: 41 53                        ; push r11
+030d: e9 34 d6 fb ff               ; jmp I_SleepMS
+; s068.r56:
+0312: eb d4                        ; jmp s068.dd19
+; s068.dd19b:
+0314: 89 04 25 68 08 05 10         ; mov [0x10050868], eax
+; s068.dd20:
+031b: 41 bb 39 44 00 00            ; mov r11d, 0x4439
+0321: 41 53                        ; push r11
+0323: e9 96 96 02 00               ; jmp wipe_ScreenWipe
+; s068.r57:
+0328: 89 04 25 6c 08 05 10         ; mov [0x1005086c], eax   (done)
+032f: 41 bb 3a 44 00 00            ; mov r11d, 0x443a
+0335: 41 53                        ; push r11
+0337: e9 69 96 02 00               ; jmp M_Drawer
+; s068.r58:
+033c: 41 bb 3b 44 00 00            ; mov r11d, 0x443b
+0342: 41 53                        ; push r11
+0344: e9 d5 95 02 00               ; jmp I_FinishUpdate
+; s068.r59:
+0349: 83 3c 25 14 08 05 10 00      ; cmp dword [0x10050814], 0
+0351: 75 17                        ; jne s068.dd21
+0353: 83 3c 25 6c 08 05 10 00      ; cmp dword [0x1005086c], 0
+035b: 75 0d                        ; jne s068.dd21
+035d: ff 0c 25 a8 08 05 10         ; dec dword [0x100508a8]
+0364: 0f 85 6f ff ff ff            ; jne s068.dd18
+; s068.dd21:
+036a: 5b                           ; pop rbx
+036b: e9 90 c5 fb ff               ; jmp HUB

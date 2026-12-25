@@ -1,0 +1,14 @@
+; s051.P_SpawnDoorCloseIn30 — rdi = sector (sector special 10)
+0000: 53                         ; s051.P_SpawnDoorCloseIn30: push rbx
+0001: 48 89 fb                   ; mov rbx, rdi
+0004: bf 02 00 00 00             ; mov edi, 2
+0009: 41 bb 0f 33 00 00          ; mov r11d, 0x330f
+000f: 41 53                      ; push r11
+0011: e9 f4 48 00 00             ; jmp P_NewThinker
+0016: 89 43 48                   ; s051.r15: mov [rbx+0x48], eax
+0019: c7 43 14 00 00 00 00       ; mov dword [rbx+0x14], 0
+0020: 89 58 10                   ; mov [rax+0x10], ebx
+0023: c7 40 18 00 00 02 00       ; mov dword [rax+0x18], 0x20000
+002a: c7 40 24 1a 04 00 00       ; mov dword [rax+0x24], 1050
+0031: 5b                         ; pop rbx
+0032: e9 c9 d8 fc ff             ; jmp HUB

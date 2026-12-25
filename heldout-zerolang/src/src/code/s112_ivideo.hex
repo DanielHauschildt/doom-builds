@@ -1,0 +1,188 @@
+; s112 — module 6: I_SetPalette, I_ScreenShot (PPM), front-end selection (base VA 0x73000)
+0000: e9 4b 00 00 00             ; jmp s112.ret
+0005: e9 f6 00 00 00             ; s112.E_SetPalette: jmp s112.SetPalette
+000a: e9 b1 02 00 00             ; s112.E_FinishUpdate: jmp s112.FinishUpdate
+000f: e9 0c 03 00 00             ; s112.E_InitGraphics: jmp s112.InitGraphics
+0014: e9 c7 02 00 00             ; s112.E_StartTic: jmp s112.StartTic
+0019: e9 e2 02 00 00             ; s112.E_Shutdown: jmp s112.Shutdown
+001e: e9 7d 01 00 00             ; s112.E_ScreenShot: jmp s112.ScreenShot
+0023: 90 90 90 90 90             ; nop
+0028: 90 90 90 90 90 90 90 90    ; nop
+0030: 90 90 90 90 90 90 90 90    ; nop
+0038: 90 90 90 90 90 90 90 90    ; nop
+0040: 90 90 90 90 90 90 90 90    ; nop
+0048: 90 90 90 90 90 90 90 90    ; nop
+0050: 41 80 fb 01                ; s112.ret: cmp r11b, 1
+0054: 0f 84 c2 01 00 00          ; je s112.r1
+005a: 41 80 fb 02                ; cmp r11b, 2
+005e: 0f 84 d3 01 00 00          ; je s112.r2
+0064: 41 80 fb 03                ; cmp r11b, 3
+0068: 0f 84 04 02 00 00          ; je s112.r3
+006e: 41 80 fb 04                ; cmp r11b, 4
+0072: 0f 84 0c 02 00 00          ; je s112.r4
+0078: 41 80 fb 05                ; cmp r11b, 5
+007c: 0f 84 21 02 00 00          ; je s112.r5
+0082: 41 80 fb 06                ; cmp r11b, 6
+0086: 0f 84 26 02 00 00          ; je s112.r6
+008c: 41 80 fb 07                ; cmp r11b, 7
+0090: 0f 84 9c 02 00 00          ; je s112.r7
+0096: 41 80 fb 08                ; cmp r11b, 8
+009a: 0f 84 a8 02 00 00          ; je s112.r8
+00a0: e9 b2 17 f9 ff             ; jmp BADTOKEN
+00a5: 90 90 90                   ; nop
+00a8: 90 90 90 90 90 90 90 90    ; nop
+00b0: 90 90 90 90 90 90 90 90    ; nop
+00b8: 90 90 90 90 90 90 90 90    ; nop
+00c0: 90 90 90 90 90 90 90 90    ; nop
+00c8: 90 90 90 90 90 90 90 90    ; nop
+00d0: 90 90 90 90 90 90 90 90    ; nop
+00d8: 90 90 90 90 90 90 90 90    ; nop
+00e0: 90 90 90 90 90 90 90 90    ; nop
+00e8: 90 90 90 90 90 90 90 90    ; nop
+00f0: 90 90 90 90 90 90 90 90    ; nop
+00f8: 90 90 90 90 90 90 90 90    ; nop
+; I_SetPalette — edi = palette 0..13: rgb (through GAMMA[usegamma]) at 0x10070000, 0x00RRGGBB at 0x10070300
+0100: 89 f8                      ; s112.SetPalette: mov eax, edi
+0102: 69 c0 00 03 00 00          ; imul eax, eax, 768
+0108: 03 04 25 3c 01 00 10       ; add eax, [0x1000013c]
+010f: 89 c6                      ; mov esi, eax
+0111: 8b 0c 25 b8 01 00 10       ; mov ecx, [0x100001b8]
+0118: 83 f9 04                   ; cmp ecx, 4
+011b: 76 02                      ; jbe s112.spg
+011d: 31 c9                      ; xor ecx, ecx
+011f: c1 e1 08                   ; s112.spg: shl ecx, 8
+0122: 81 c1 60 cc 21 10          ; add ecx, 0x1021cc60
+0128: 31 d2                      ; xor edx, edx
+012a: 81 fa 00 03 00 00          ; s112.spl: cmp edx, 768
+0130: 7d 12                      ; jge s112.spl2s
+0132: 0f b6 04 16                ; movzx eax, byte [rsi+rdx]
+0136: 0f b6 04 01                ; movzx eax, byte [rcx+rax]
+013a: 88 82 00 00 07 10          ; mov [rdx+0x10070000], al
+0140: ff c2                      ; inc edx
+0142: eb e6                      ; jmp s112.spl
+0144: 31 d2                      ; s112.spl2s: xor edx, edx
+0146: 81 fa 00 01 00 00          ; s112.spl2: cmp edx, 256
+014c: 7d 35                      ; jge s112.spdone
+014e: 8d 04 52                   ; lea eax, [rdx+rdx*2]
+0151: 44 0f b6 88 00 00 07 10    ; movzx r9d, byte [rax+0x10070000]
+0159: 41 c1 e1 10                ; shl r9d, 16
+015d: 44 0f b6 90 01 00 07 10    ; movzx r10d, byte [rax+0x10070001]
+0165: 41 c1 e2 08                ; shl r10d, 8
+0169: 45 09 d1                   ; or r9d, r10d
+016c: 44 0f b6 90 02 00 07 10    ; movzx r10d, byte [rax+0x10070002]
+0174: 45 09 d1                   ; or r9d, r10d
+0177: 44 89 0c 95 00 03 07 10    ; mov [rdx*4+0x10070300], r9d
+017f: ff c2                      ; inc edx
+0181: eb c3                      ; jmp s112.spl2
+0183: 89 3c 25 00 07 07 10       ; s112.spdone: mov [0x10070700], edi
+018a: c7 04 25 04 07 07 10 01 00 00 00 ; mov dword [0x10070704], 1
+0195: e9 66 0e f9 ff             ; jmp HUB
+019a: 90 90 90 90 90 90          ; nop
+; I_ScreenShot — screen 0 through the palette as P6 PPM to <[0x1000E000] or .>/shot_<gametic:06>.ppm
+01a0: 53                         ; s112.ScreenShot: push rbx
+01a1: 48 8b 04 25 40 10 07 10    ; mov rax, [0x10071040]
+01a9: 48 89 04 25 00 00 40 18    ; mov [0x18400000], rax
+01b1: 48 8b 04 25 48 10 07 10    ; mov rax, [0x10071048]
+01b9: 48 89 04 25 08 00 40 18    ; mov [0x18400008], rax
+01c1: 31 d2                      ; xor edx, edx
+01c3: bf 0f 00 40 18             ; mov edi, 0x1840000f
+01c8: 81 fa 00 fa 00 00          ; s112.ssl: cmp edx, 64000
+01ce: 7d 2f                      ; jge s112.sspath
+01d0: 0f b6 82 00 00 30 10       ; movzx eax, byte [rdx+0x10300000]
+01d7: 8d 04 40                   ; lea eax, [rax+rax*2]
+01da: 0f b6 88 00 00 07 10       ; movzx ecx, byte [rax+0x10070000]
+01e1: 88 0f                      ; mov [rdi], cl
+01e3: 0f b6 88 01 00 07 10       ; movzx ecx, byte [rax+0x10070001]
+01ea: 88 4f 01                   ; mov [rdi+1], cl
+01ed: 0f b6 88 02 00 07 10       ; movzx ecx, byte [rax+0x10070002]
+01f4: 88 4f 02                   ; mov [rdi+2], cl
+01f7: 48 83 c7 03                ; add rdi, 3
+01fb: ff c2                      ; inc edx
+01fd: eb c9                      ; jmp s112.ssl
+01ff: bf 00 08 07 10             ; s112.sspath: mov edi, 0x10070800
+0204: e9 15 ee 00 00             ; jmp s127.shotdir   (looks up -shotdir once)
+0209: 90 90 90 90 90 90          ; nop
+020f: 41 bb 01 70 00 00          ; s112.ssdir: mov r11d, 0x7001
+0215: 41 53                      ; push r11
+0217: e9 75 1e f9 ff             ; jmp M_StrCpy
+021c: 89 c7                      ; s112.r1: mov edi, eax
+021e: be 50 10 07 10             ; mov esi, 0x10071050
+0223: eb 05                      ; jmp s112.sscat
+0225: be 51 10 07 10             ; s112.ssnodir: mov esi, 0x10071051
+022a: 41 bb 02 70 00 00          ; s112.sscat: mov r11d, 0x7002
+0230: 41 53                      ; push r11
+0232: e9 5a 1e f9 ff             ; jmp M_StrCpy
+0237: 89 c7                      ; s112.r2: mov edi, eax
+0239: 8b 04 25 00 00 00 10       ; mov eax, [0x10000000]
+0240: b9 0a 00 00 00             ; mov ecx, 10
+0245: 41 b8 06 00 00 00          ; mov r8d, 6
+024b: 31 d2                      ; s112.ssdig: xor edx, edx
+024d: f7 f1                      ; div ecx
+024f: 83 c2 30                   ; add edx, 48
+0252: 42 88 54 07 ff             ; mov [rdi+r8-1], dl
+0257: 41 ff c8                   ; dec r8d
+025a: 75 ef                      ; jnz s112.ssdig
+025c: 48 83 c7 06                ; add rdi, 6
+0260: be 60 10 07 10             ; mov esi, 0x10071060
+0265: 41 bb 03 70 00 00          ; mov r11d, 0x7003
+026b: 41 53                      ; push r11
+026d: e9 1f 1e f9 ff             ; jmp M_StrCpy
+0272: e9 16 ee 00 00             ; s112.r3: jmp s127.open
+0277: 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+0284: 89 c3                      ; s112.r4: mov ebx, eax
+0286: 85 c0                      ; test eax, eax
+0288: 78 28                      ; js s112.ssfail
+028a: 89 df                      ; mov edi, ebx
+028c: be 00 00 40 18             ; mov esi, 0x18400000
+0291: ba 0f ee 02 00             ; mov edx, 192015
+0296: 41 bb 05 70 00 00          ; mov r11d, 0x7005
+029c: 41 53                      ; push r11
+029e: e9 8f 1d f9 ff             ; jmp I_Write
+02a3: e9 13 ee 00 00             ; s112.r5: jmp s127.close
+02a8: 90 90 90 90 90 90 90 90 90 90 ; nop
+; s112.ssfail:
+02b2: 5b                         ; s112.r6: pop rbx
+02b3: e9 48 0d f9 ff             ; jmp HUB
+02b8: 90 90 90 90 90 90 90 90    ; nop
+; I_FinishUpdate — front end 1 terminal, 2 X11, else nothing
+02c0: 8b 04 25 08 07 07 10       ; s112.FinishUpdate: mov eax, [0x10070708]
+02c7: 83 f8 01                   ; cmp eax, 1
+02ca: 0f 84 3a 0d 00 00          ; je s113.E_Draw
+02d0: 83 f8 02                   ; cmp eax, 2
+02d3: 0f 84 2c bd 00 00          ; je s124.E_Draw
+02d9: e9 22 0d f9 ff             ; s112.fudone: jmp HUB
+02de: 90 90                      ; nop
+; I_StartTic — read input of the front end
+02e0: 8b 04 25 08 07 07 10       ; s112.StartTic: mov eax, [0x10070708]
+02e7: 83 f8 01                   ; cmp eax, 1
+02ea: 0f 84 1f 0d 00 00          ; je s113.E_Input
+02f0: 83 f8 02                   ; cmp eax, 2
+02f3: 0f 84 11 bd 00 00          ; je s124.E_Input
+02f9: e9 02 0d f9 ff             ; s112.stdone: jmp HUB
+02fe: 90 90                      ; nop
+; I_ShutdownGraphics — restore the terminal / close the window
+0300: 8b 04 25 08 07 07 10       ; s112.Shutdown: mov eax, [0x10070708]
+0307: 83 f8 01                   ; cmp eax, 1
+030a: 0f 84 04 0d 00 00          ; je s113.E_Shutdown
+0310: 83 f8 02                   ; cmp eax, 2
+0313: 0f 84 f6 bc 00 00          ; je s124.E_Shutdown
+0319: e9 e2 0c f9 ff             ; s112.shdone: jmp HUB
+031e: 90 90                      ; nop
+; I_InitGraphics — -term / -x11 choose the front end (default none)
+0320: bf 10 10 07 10             ; s112.InitGraphics: mov edi, 0x10071010
+0325: 41 bb 07 70 00 00          ; mov r11d, 0x7007
+032b: 41 53                      ; push r11
+032d: e9 4b 1d f9 ff             ; jmp M_CheckParm
+0332: 85 c0                      ; s112.r7: test eax, eax
+0334: 75 1b                      ; jne s112.igterm
+0336: bf 20 10 07 10             ; mov edi, 0x10071020
+033b: 41 bb 08 70 00 00          ; mov r11d, 0x7008
+0341: 41 53                      ; push r11
+0343: e9 35 1d f9 ff             ; jmp M_CheckParm
+0348: 85 c0                      ; s112.r8: test eax, eax
+034a: 75 15                      ; jne s112.igx11
+034c: e9 af 0c f9 ff             ; jmp HUB
+0351: c7 04 25 08 07 07 10 01 00 00 00 ; s112.igterm: mov dword [0x10070708], 1
+035c: e9 a4 0c 00 00             ; jmp s113.E_Init
+0361: c7 04 25 08 07 07 10 02 00 00 00 ; s112.igx11: mov dword [0x10070708], 2
+036c: e9 94 ac 00 00             ; jmp s123.E_Init

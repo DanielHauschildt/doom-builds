@@ -1,0 +1,334 @@
+; s097 — module 5: R_DrawVisSprite, R_DrawMaskedColumn, R_RenderMaskedSegRange (base VA 0x64000)
+0000: e9 3b 04 00 00             ; jmp s097.ret
+0005: 90                         ; nop
+0006: 90                         ; nop
+0007: 90                         ; nop
+0008: 90                         ; nop
+0009: 90                         ; nop
+000a: 90                         ; nop
+000b: 90                         ; nop
+000c: 90                         ; nop
+000d: 90                         ; nop
+000e: 90                         ; nop
+000f: 90                         ; nop
+; s097.R_DrawVisSprite — edi = vissprite
+; s097.R_DrawVisSprite:
+0010: 53                         ; push rbx
+0011: 55                         ; push rbp
+0012: 41 54                      ; push r12
+0014: 89 fb                      ; mov ebx, edi
+0016: 8b 43 28                   ; mov eax, dword [rbx+0x28]
+0019: 03 04 25 24 01 00 10       ; add eax, dword [0x10000124]  (firstspritelump)
+0020: 8b 2c 85 00 00 48 10       ; mov ebp, dword [rax*4+0x10480000]  (patch = LUMPPTR[..])
+0027: 8b 43 2c                   ; mov eax, dword [rbx+0x2c]
+002a: 89 04 25 80 00 06 10       ; mov dword [0x10060080], eax  (DC_COLORMAP)
+0031: b9 01 00 00 00             ; mov ecx, 0x1
+0036: 85 c0                      ; test eax, eax
+0038: 74 27                      ; je s097.setmode
+003a: 31 c9                      ; xor ecx, ecx
+003c: 8b 53 30                   ; mov edx, dword [rbx+0x30]
+003f: 81 e2 00 00 00 0c          ; and edx, 0xc000000
+0045: 74 1a                      ; je s097.setmode
+0047: c1 ea 1a                   ; shr edx, 0x1a
+004a: ff ca                      ; dec edx
+004c: c1 e2 08                   ; shl edx, 0x8
+004f: 81 c2 00 08 06 10          ; add edx, 0x10060800
+0055: 89 14 25 a0 00 06 10       ; mov dword [0x100600a0], edx  (DC_TRANSLATION)
+005c: b9 02 00 00 00             ; mov ecx, 0x2
+; s097.setmode:
+0061: 89 0c 25 9c 00 06 10       ; mov dword [0x1006009c], ecx  (DC_MODE)
+0068: 8b 43 20                   ; mov eax, dword [rbx+0x20]
+006b: 99                         ; cdq
+006c: 31 d0                      ; xor eax, edx
+006e: 29 d0                      ; sub eax, edx
+0070: 8b 0c 25 14 c0 00 10       ; mov ecx, dword [0x1000c014]
+0077: d3 f8                      ; sar eax, cl
+0079: 89 04 25 90 00 06 10       ; mov dword [0x10060090], eax  (DC_ISCALE)
+0080: 8b 43 24                   ; mov eax, dword [rbx+0x24]
+0083: 89 04 25 94 00 06 10       ; mov dword [0x10060094], eax  (DC_TEXTUREMID)
+008a: 8b 4b 1c                   ; mov ecx, dword [rbx+0x1c]
+008d: 89 0c 25 f0 00 06 10       ; mov dword [0x100600f0], ecx  (SPRYSCALE)
+0094: 48 63 c0                   ; movsxd rax, eax
+0097: 48 63 c9                   ; movsxd rcx, ecx
+009a: 48 0f af c1                ; imul rax, rcx
+009e: 48 c1 f8 10                ; sar rax, 0x10
+00a2: 8b 0c 25 34 00 06 10       ; mov ecx, dword [0x10060034]
+00a9: 29 c1                      ; sub ecx, eax
+00ab: 89 0c 25 f4 00 06 10       ; mov dword [0x100600f4], ecx  (SPRTOPSCREEN)
+00b2: c7 04 25 c0 01 06 10 ff ff ff ff ; mov dword [0x100601c0], 0xffffffff  (MASKEND)
+00bd: 44 8b 63 18                ; mov r12d, dword [rbx+0x18]  (frac)
+00c1: 8b 03                      ; mov eax, dword [rbx]
+00c3: 89 04 25 84 00 06 10       ; mov dword [0x10060084], eax  (DC_X)
+; s097.dvloop:
+00ca: 8b 04 25 84 00 06 10       ; mov eax, dword [0x10060084]
+00d1: 3b 43 04                   ; cmp eax, dword [rbx+0x4]
+00d4: 7f 30                      ; jg s097.dvdone
+00d6: 44 89 e0                   ; mov eax, r12d
+00d9: c1 f8 10                   ; sar eax, 0x10
+00dc: 78 3c                      ; js s097.dvfatal
+00de: 0f bf 4d 00                ; movsx ecx, word [rbp+0x0]
+00e2: 39 c8                      ; cmp eax, ecx
+00e4: 7d 34                      ; jge s097.dvfatal
+00e6: 8b 7c 85 08                ; mov edi, dword [rbp+rax*4+0x8]
+00ea: 01 ef                      ; add edi, ebp
+00ec: 41 bb 01 61 00 00          ; mov r11d, 0x6101
+00f2: 41 53                      ; push r11
+00f4: e9 93 3f ff ff             ; jmp R_DrawMaskedColumn
+; s097.r01:
+00f9: ff 04 25 84 00 06 10       ; inc dword [0x10060084]
+0100: 44 03 63 20                ; add r12d, dword [rbx+0x20]
+0104: eb c4                      ; jmp s097.dvloop
+; s097.dvdone:
+0106: c7 04 25 9c 00 06 10 00 00 00 00 ; mov dword [0x1006009c], 0x0
+0111: 41 5c                      ; pop r12
+0113: 5d                         ; pop rbp
+0114: 5b                         ; pop rbx
+0115: e9 e6 fe f9 ff             ; jmp HUB
+; s097.dvfatal:
+011a: bf 40 11 06 10             ; mov edi, 0x10061140  (MSG_SPRCOL)
+011f: e9 e1 0e fa ff             ; jmp I_Fatal
+0124: 90                         ; nop
+0125: 90                         ; nop
+0126: 90                         ; nop
+0127: 90                         ; nop
+0128: 90                         ; nop
+0129: 90                         ; nop
+012a: 90                         ; nop
+012b: 90                         ; nop
+012c: 90                         ; nop
+012d: 90                         ; nop
+012e: 90                         ; nop
+012f: 90                         ; nop
+; s097.R_DrawMaskedColumn — edi = post list ptr
+; s097.R_DrawMaskedColumn:
+0130: 53                         ; push rbx
+0131: 55                         ; push rbp
+0132: 89 fb                      ; mov ebx, edi
+0134: 8b 2c 25 94 00 06 10       ; mov ebp, dword [0x10060094]  (base = DC_TEXTUREMID)
+; s097.mcloop:
+013b: 3b 1c 25 c0 01 06 10       ; cmp ebx, dword [0x100601c0]  (MASKEND)
+0142: 0f 83 af 00 00 00          ; jae s097.mcdone
+0148: 0f b6 03                   ; movzx eax, byte [rbx]
+014b: 3d ff 00 00 00             ; cmp eax, 0xff
+0150: 0f 84 a1 00 00 00          ; je s097.mcdone
+0156: 0f b6 4b 01                ; movzx ecx, byte [rbx+0x1]
+015a: 8b 14 25 f0 00 06 10       ; mov edx, dword [0x100600f0]
+0161: 89 d6                      ; mov esi, edx
+0163: 0f af f0                   ; imul esi, eax
+0166: 03 34 25 f4 00 06 10       ; add esi, dword [0x100600f4]  (topscreen)
+016d: 0f af d1                   ; imul edx, ecx
+0170: 01 f2                      ; add edx, esi  (bottomscreen)
+0172: 81 c6 ff ff 00 00          ; add esi, 0xffff
+0178: c1 fe 10                   ; sar esi, 0x10
+017b: ff ca                      ; dec edx
+017d: c1 fa 10                   ; sar edx, 0x10
+0180: 8b 3c 25 84 00 06 10       ; mov edi, dword [0x10060084]
+0187: 44 8b 04 25 f8 00 06 10    ; mov r8d, dword [0x100600f8]
+018f: 45 0f bf 0c 78             ; movsx r9d, word [r8+rdi*2]
+0194: 44 39 ca                   ; cmp edx, r9d
+0197: 7c 04                      ; jl s097.mc1
+0199: 41 8d 51 ff                ; lea edx, [r9-0x1]
+; s097.mc1:
+019d: 44 8b 04 25 fc 00 06 10    ; mov r8d, dword [0x100600fc]
+01a5: 45 0f bf 0c 78             ; movsx r9d, word [r8+rdi*2]
+01aa: 44 39 ce                   ; cmp esi, r9d
+01ad: 7f 04                      ; jg s097.mc2
+01af: 41 8d 71 01                ; lea esi, [r9+0x1]
+; s097.mc2:
+01b3: 89 34 25 88 00 06 10       ; mov dword [0x10060088], esi
+01ba: 89 14 25 8c 00 06 10       ; mov dword [0x1006008c], edx
+01c1: 39 d6                      ; cmp esi, edx
+01c3: 7f 25                      ; jg s097.mcnext
+01c5: 8d 4b 03                   ; lea ecx, [rbx+0x3]
+01c8: 89 0c 25 98 00 06 10       ; mov dword [0x10060098], ecx  (DC_SOURCE)
+01cf: c1 e0 10                   ; shl eax, 0x10
+01d2: 89 e9                      ; mov ecx, ebp
+01d4: 29 c1                      ; sub ecx, eax
+01d6: 89 0c 25 94 00 06 10       ; mov dword [0x10060094], ecx
+01dd: 41 bb 02 61 00 00          ; mov r11d, 0x6102
+01e3: 41 53                      ; push r11
+01e5: e9 3e 3e ff ff             ; jmp R_DrawColumn
+; s097.r02:
+; s097.mcnext:
+01ea: 0f b6 43 01                ; movzx eax, byte [rbx+0x1]
+01ee: 8d 5c 03 04                ; lea ebx, [rbx+rax*1+0x4]
+01f2: e9 44 ff ff ff             ; jmp s097.mcloop
+; s097.mcdone:
+01f7: 89 2c 25 94 00 06 10       ; mov dword [0x10060094], ebp
+01fe: 5d                         ; pop rbp
+01ff: 5b                         ; pop rbx
+0200: e9 fb fd f9 ff             ; jmp HUB
+0205: 90                         ; nop
+0206: 90                         ; nop
+0207: 90                         ; nop
+0208: 90                         ; nop
+0209: 90                         ; nop
+020a: 90                         ; nop
+020b: 90                         ; nop
+020c: 90                         ; nop
+020d: 90                         ; nop
+020e: 90                         ; nop
+020f: 90                         ; nop
+; s097.R_RenderMaskedSegRange — edi = drawseg, esi = x1, edx = x2
+; s097.R_RenderMaskedSegRange:
+0210: 53                         ; push rbx
+0211: 55                         ; push rbp
+0212: 41 54                      ; push r12
+0214: 41 55                      ; push r13
+0216: 41 56                      ; push r14
+0218: 41 57                      ; push r15
+021a: 89 fb                      ; mov ebx, edi
+021c: 89 34 25 84 00 06 10       ; mov dword [0x10060084], esi  (DC_X = x1)
+0223: 41 89 d4                   ; mov r12d, edx  (x2)
+0226: 44 8b 3b                   ; mov r15d, dword [rbx]  (seg)
+0229: 41 8b 47 10                ; mov eax, dword [r15+0x10]
+022d: 8b 40 10                   ; mov eax, dword [rax+0x10]
+0230: 44 8b 2c 85 00 00 78 10    ; mov r13d, dword [rax*4+0x10780000]  (tex)
+0238: 41 8b 4f 18                ; mov ecx, dword [r15+0x18]
+023c: 8b 41 10                   ; mov eax, dword [rcx+0x10]
+023f: c1 f8 04                   ; sar eax, 0x4
+0242: 03 04 25 1c 00 06 10       ; add eax, dword [0x1006001c]
+0249: 41 8b 37                   ; mov esi, dword [r15]
+024c: 41 8b 7f 04                ; mov edi, dword [r15+0x4]
+0250: 44 8b 46 04                ; mov r8d, dword [rsi+0x4]
+0254: 44 3b 47 04                ; cmp r8d, dword [rdi+0x4]
+0258: 75 04                      ; jne s097.rml1
+025a: ff c8                      ; dec eax
+025c: eb 0a                      ; jmp s097.rml2
+; s097.rml1:
+025e: 44 8b 06                   ; mov r8d, dword [rsi]
+0261: 44 3b 07                   ; cmp r8d, dword [rdi]
+0264: 75 02                      ; jne s097.rml2
+0266: ff c0                      ; inc eax
+; s097.rml2:
+0268: 85 c0                      ; test eax, eax
+026a: 79 02                      ; jns s097.rml3
+026c: 31 c0                      ; xor eax, eax
+; s097.rml3:
+026e: 83 f8 0f                   ; cmp eax, 0xf
+0271: 7e 05                      ; jle s097.rml4
+0273: b8 0f 00 00 00             ; mov eax, 0xf
+; s097.rml4:
+0278: 69 c0 c0 00 00 00          ; imul eax, eax, 0xc0
+027e: 05 00 a0 06 10             ; add eax, 0x1006a000
+0283: 89 04 25 ec 00 06 10       ; mov dword [0x100600ec], eax  (WALLLIGHTS)
+028a: 44 8b 73 2c                ; mov r14d, dword [rbx+0x2c]  (mtc)
+028e: 8b 6b 14                   ; mov ebp, dword [rbx+0x14]  (step)
+0291: 8b 04 25 84 00 06 10       ; mov eax, dword [0x10060084]
+0298: 2b 43 04                   ; sub eax, dword [rbx+0x4]
+029b: 0f af c5                   ; imul eax, ebp
+029e: 03 43 0c                   ; add eax, dword [rbx+0xc]
+02a1: 89 04 25 f0 00 06 10       ; mov dword [0x100600f0], eax  (SPRYSCALE)
+02a8: 8b 43 28                   ; mov eax, dword [rbx+0x28]
+02ab: 89 04 25 f8 00 06 10       ; mov dword [0x100600f8], eax
+02b2: 8b 43 24                   ; mov eax, dword [rbx+0x24]
+02b5: 89 04 25 fc 00 06 10       ; mov dword [0x100600fc], eax
+02bc: 41 8b 4f 18                ; mov ecx, dword [r15+0x18]  (front)
+02c0: 41 8b 57 1c                ; mov edx, dword [r15+0x1c]  (back)
+02c4: 41 8b 47 14                ; mov eax, dword [r15+0x14]  (linedef)
+02c8: f6 40 10 10                ; test byte [rax+0x10], 0x10
+02cc: 74 20                      ; je s097.rmtop
+02ce: 8b 01                      ; mov eax, dword [rcx]
+02d0: 3b 02                      ; cmp eax, dword [rdx]
+02d2: 7d 02                      ; jge s097.rmf1
+02d4: 8b 02                      ; mov eax, dword [rdx]
+; s097.rmf1:
+02d6: 8b 34 25 18 01 00 10       ; mov esi, dword [0x10000118]  (textures)
+02dd: 44 89 ef                   ; mov edi, r13d
+02e0: c1 e7 05                   ; shl edi, 0x5
+02e3: 8b 7c 3e 0c                ; mov edi, dword [rsi+rdi*1+0xc]
+02e7: c1 e7 10                   ; shl edi, 0x10
+02ea: 01 f8                      ; add eax, edi
+02ec: eb 0b                      ; jmp s097.rmsub
+; s097.rmtop:
+02ee: 8b 41 04                   ; mov eax, dword [rcx+0x4]
+02f1: 3b 42 04                   ; cmp eax, dword [rdx+0x4]
+02f4: 7e 03                      ; jle s097.rmsub
+02f6: 8b 42 04                   ; mov eax, dword [rdx+0x4]
+; s097.rmsub:
+02f9: 2b 04 25 08 00 06 10       ; sub eax, dword [0x10060008]  (VIEWZ)
+0300: 41 8b 77 10                ; mov esi, dword [r15+0x10]
+0304: 03 46 04                   ; add eax, dword [rsi+0x4]
+0307: 89 04 25 94 00 06 10       ; mov dword [0x10060094], eax  (DC_TEXTUREMID)
+030e: c7 04 25 9c 00 06 10 00 00 00 00 ; mov dword [0x1006009c], 0x0
+0319: 8b 04 25 20 00 06 10       ; mov eax, dword [0x10060020]
+0320: 85 c0                      ; test eax, eax
+0322: 74 07                      ; je s097.rmloop
+0324: 89 04 25 80 00 06 10       ; mov dword [0x10060080], eax
+; s097.rmloop:
+032b: 8b 04 25 84 00 06 10       ; mov eax, dword [0x10060084]
+0332: 44 39 e0                   ; cmp eax, r12d
+0335: 0f 8f e7 00 00 00          ; jg s097.rmdone
+033b: 41 0f bf 34 46             ; movsx esi, word [r14+rax*2]
+0340: 81 fe ff 7f 00 00          ; cmp esi, 0x7fff
+0346: 0f 84 c3 00 00 00          ; je s097.rmstep
+034c: 83 3c 25 20 00 06 10 00    ; cmp dword [0x10060020], 0x0
+0354: 75 25                      ; jne s097.rmnolight
+0356: 8b 0c 25 f0 00 06 10       ; mov ecx, dword [0x100600f0]
+035d: c1 e9 0c                   ; shr ecx, 0xc
+0360: 83 f9 30                   ; cmp ecx, 0x30
+0363: 72 05                      ; jb s097.rmli
+0365: b9 2f 00 00 00             ; mov ecx, 0x2f
+; s097.rmli:
+036a: 8b 14 25 ec 00 06 10       ; mov edx, dword [0x100600ec]
+0371: 8b 14 8a                   ; mov edx, dword [rdx+rcx*4]
+0374: 89 14 25 80 00 06 10       ; mov dword [0x10060080], edx
+; s097.rmnolight:
+037b: 8b 04 25 94 00 06 10       ; mov eax, dword [0x10060094]
+0382: 8b 0c 25 f0 00 06 10       ; mov ecx, dword [0x100600f0]
+0389: 48 63 c0                   ; movsxd rax, eax
+038c: 48 63 c9                   ; movsxd rcx, ecx
+038f: 48 0f af c1                ; imul rax, rcx
+0393: 48 c1 f8 10                ; sar rax, 0x10
+0397: 8b 14 25 34 00 06 10       ; mov edx, dword [0x10060034]
+039e: 29 c2                      ; sub edx, eax
+03a0: 89 14 25 f4 00 06 10       ; mov dword [0x100600f4], edx  (SPRTOPSCREEN)
+03a7: b8 ff ff ff ff             ; mov eax, 0xffffffff
+03ac: 31 d2                      ; xor edx, edx
+03ae: f7 34 25 f0 00 06 10       ; div dword [0x100600f0]
+03b5: 89 04 25 90 00 06 10       ; mov dword [0x10060090], eax  (DC_ISCALE)
+03bc: 44 89 ef                   ; mov edi, r13d
+03bf: e8 3c 2d 00 00             ; call R_GetColumn
+03c4: 3d 00 00 00 14             ; cmp eax, 0x14000000
+03c9: 72 1b                      ; jb s097.rmnocomp
+03cb: 42 3b 04 ad 00 80 4b 10    ; cmp eax, dword [r13*4+0x104b8000]  (TEXCOMP)
+03d3: 74 2c                      ; je s097.rmmark
+03d5: 42 8b 0c ad 00 00 4c 10    ; mov ecx, dword [r13*4+0x104c0000]  (TEXCOMPEND)
+03dd: 89 0c 25 c0 01 06 10       ; mov dword [0x100601c0], ecx
+03e4: eb 0b                      ; jmp s097.rmdraw
+; s097.rmnocomp:
+03e6: c7 04 25 c0 01 06 10 ff ff ff ff ; mov dword [0x100601c0], 0xffffffff
+; s097.rmdraw:
+03f1: 8d 78 fd                   ; lea edi, [rax-0x3]
+03f4: 41 bb 03 61 00 00          ; mov r11d, 0x6103
+03fa: 41 53                      ; push r11
+03fc: e9 8b 3c ff ff             ; jmp R_DrawMaskedColumn
+; s097.r03:
+; s097.rmmark:
+0401: 8b 04 25 84 00 06 10       ; mov eax, dword [0x10060084]
+0408: 66 41 c7 04 46 ff 7f       ; mov word [r14+rax*2], 0x7fff
+; s097.rmstep:
+040f: 01 2c 25 f0 00 06 10       ; add dword [0x100600f0], ebp
+0416: ff 04 25 84 00 06 10       ; inc dword [0x10060084]
+041d: e9 09 ff ff ff             ; jmp s097.rmloop
+; s097.rmdone:
+0422: c7 04 25 c0 01 06 10 ff ff ff ff ; mov dword [0x100601c0], 0xffffffff
+042d: 41 5f                      ; pop r15
+042f: 41 5e                      ; pop r14
+0431: 41 5d                      ; pop r13
+0433: 41 5c                      ; pop r12
+0435: 5d                         ; pop rbp
+0436: 5b                         ; pop rbx
+0437: e9 c4 fb f9 ff             ; jmp HUB
+043c: 90                         ; nop
+043d: 90                         ; nop
+043e: 90                         ; nop
+043f: 90                         ; nop
+; s097.ret:
+0440: 41 80 fb 01                ; cmp r11b, 0x1
+0444: 0f 84 af fc ff ff          ; je s097.r01
+044a: 41 80 fb 02                ; cmp r11b, 0x2
+044e: 0f 84 96 fd ff ff          ; je s097.r02
+0454: 41 80 fb 03                ; cmp r11b, 0x3
+0458: 0f 84 a3 ff ff ff          ; je s097.r03
+045e: e9 f4 03 fa ff             ; jmp BADTOKEN

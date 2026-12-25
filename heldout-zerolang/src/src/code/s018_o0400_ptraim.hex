@@ -1,0 +1,99 @@
+; s018.PTR_AimTraverse — rdi crossing -> eax (spec 05 §8); S+0x120 = distance temp
+0000: 53                         ; s018.PTR_AimTraverse: push rbx
+0001: 55                         ; push rbp
+0002: 89 fd                      ; mov ebp, edi
+0004: 8b 5f 08                   ; mov ebx, [rdi+8]
+0007: 83 7f 04 00                ; cmp dword [rdi+4], 0
+000b: 0f 84 d7 00 00 00          ; je s018.pa_thing
+0011: f6 43 10 04                ; test byte [rbx+16], 4
+0015: 0f 84 6a 01 00 00          ; jz s018.pa_false
+001b: 89 df                      ; mov edi, ebx
+001d: 41 bb 03 12 00 00          ; mov r11d, 0x1203
+0023: 41 53                      ; push r11
+0025: e9 bc 7c ff ff             ; jmp P_LineOpening
+002a: 8b 04 25 40 40 00 10       ; s018.r3: mov eax, [0x10004040]
+0031: 3b 04 25 3c 40 00 10       ; cmp eax, [0x1000403c]
+0038: 0f 8d 47 01 00 00          ; jge s018.pa_false
+003e: 8b 45 00                   ; mov eax, [rbp+0]
+0041: 8b 0c 25 50 40 00 10       ; mov ecx, [0x10004050]
+0048: f7 e9                      ; imul ecx
+004a: c1 e8 10                   ; shr eax, 16
+004d: c1 e2 10                   ; shl edx, 16
+0050: 09 d0                      ; or eax, edx
+0052: 89 04 25 20 41 00 10       ; mov [0x10004120], eax (distance)
+0059: 8b 43 38                   ; mov eax, [rbx+56]
+005c: 8b 4b 3c                   ; mov ecx, [rbx+60]
+005f: 85 c9                      ; test ecx, ecx
+0061: 74 06                      ; jz s018.pa_fl
+0063: 8b 10                      ; mov edx, [rax]
+0065: 3b 11                      ; cmp edx, [rcx]
+0067: 74 2a                      ; je s018.pa_ceil
+0069: 8b 3c 25 40 40 00 10       ; s018.pa_fl: mov edi, [0x10004040]
+0070: 2b 3c 25 58 40 00 10       ; sub edi, [0x10004058]
+0077: 8b 34 25 20 41 00 10       ; mov esi, [0x10004120]
+007e: e8 7d 36 ff ff             ; call FixedDiv
+0083: 3b 04 25 7c 40 00 10       ; cmp eax, [0x1000407c]
+008a: 7e 07                      ; jle s018.pa_ceil
+008c: 89 04 25 7c 40 00 10       ; mov [0x1000407c], eax
+0093: 8b 43 38                   ; s018.pa_ceil: mov eax, [rbx+56]
+0096: 8b 4b 3c                   ; mov ecx, [rbx+60]
+0099: 85 c9                      ; test ecx, ecx
+009b: 74 08                      ; jz s018.pa_cl
+009d: 8b 50 04                   ; mov edx, [rax+4]
+00a0: 3b 51 04                   ; cmp edx, [rcx+4]
+00a3: 74 2a                      ; je s018.pa_cmp
+00a5: 8b 3c 25 3c 40 00 10       ; s018.pa_cl: mov edi, [0x1000403c]
+00ac: 2b 3c 25 58 40 00 10       ; sub edi, [0x10004058]
+00b3: 8b 34 25 20 41 00 10       ; mov esi, [0x10004120]
+00ba: e8 41 36 ff ff             ; call FixedDiv
+00bf: 3b 04 25 78 40 00 10       ; cmp eax, [0x10004078]
+00c6: 7d 07                      ; jge s018.pa_cmp
+00c8: 89 04 25 78 40 00 10       ; mov [0x10004078], eax
+00cf: 8b 04 25 78 40 00 10       ; s018.pa_cmp: mov eax, [0x10004078]
+00d6: 3b 04 25 7c 40 00 10       ; cmp eax, [0x1000407c]
+00dd: 0f 8e a2 00 00 00          ; jle s018.pa_false
+00e3: e9 a1 00 00 00             ; jmp s018.pa_true
+00e8: 3b 1c 25 54 40 00 10       ; s018.pa_thing: cmp ebx, [0x10004054]
+00ef: 0f 84 94 00 00 00          ; je s018.pa_true
+00f5: f6 43 68 04                ; test byte [rbx+104], 4 (shootable)
+00f9: 0f 84 8a 00 00 00          ; jz s018.pa_true
+00ff: 8b 45 00                   ; mov eax, [rbp+0]
+0102: 8b 0c 25 50 40 00 10       ; mov ecx, [0x10004050]
+0109: f7 e9                      ; imul ecx
+010b: c1 e8 10                   ; shr eax, 16
+010e: c1 e2 10                   ; shl edx, 16
+0111: 09 d0                      ; or eax, edx
+0113: 89 04 25 20 41 00 10       ; mov [0x10004120], eax
+011a: 8b 7b 14                   ; mov edi, [rbx+20]
+011d: 03 7b 44                   ; add edi, [rbx+68]
+0120: 2b 3c 25 58 40 00 10       ; sub edi, [0x10004058]
+0127: 8b 34 25 20 41 00 10       ; mov esi, [0x10004120]
+012e: e8 cd 35 ff ff             ; call FixedDiv
+0133: 3b 04 25 7c 40 00 10       ; cmp eax, [0x1000407c]
+013a: 7c 4d                      ; jl s018.pa_true
+013c: 50                         ; push rax (top slope)
+013d: 8b 7b 14                   ; mov edi, [rbx+20]
+0140: 2b 3c 25 58 40 00 10       ; sub edi, [0x10004058]
+0147: 8b 34 25 20 41 00 10       ; mov esi, [0x10004120]
+014e: e8 ad 35 ff ff             ; call FixedDiv
+0153: 59                         ; pop rcx
+0154: 8b 14 25 78 40 00 10       ; mov edx, [0x10004078]
+015b: 39 d0                      ; cmp eax, edx
+015d: 7f 2a                      ; jg s018.pa_true
+015f: 39 d1                      ; cmp ecx, edx
+0161: 0f 4f ca                   ; cmovg ecx, edx
+0164: 8b 14 25 7c 40 00 10       ; mov edx, [0x1000407c]
+016b: 39 d0                      ; cmp eax, edx
+016d: 0f 4c c2                   ; cmovl eax, edx
+0170: 01 c8                      ; add eax, ecx
+0172: 99                         ; cdq
+0173: 29 d0                      ; sub eax, edx
+0175: d1 f8                      ; sar eax, 1
+0177: 89 04 25 5c 40 00 10       ; mov [0x1000405c], eax (aimslope)
+017e: 89 1c 25 4c 40 00 10       ; mov [0x1000404c], ebx (linetarget)
+0185: 31 c0                      ; s018.pa_false: xor eax, eax
+0187: eb 05                      ; jmp s018.pa_out
+0189: b8 01 00 00 00             ; s018.pa_true: mov eax, 1
+018e: 5d                         ; s018.pa_out: pop rbp
+018f: 5b                         ; pop rbx
+0190: e9 6b ea fe ff             ; jmp HUB

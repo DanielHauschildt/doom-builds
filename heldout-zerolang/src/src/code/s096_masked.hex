@@ -1,0 +1,238 @@
+; s096 — module 5: R_DrawMasked, R_DrawSprite (base VA 0x63000). Uses DIVLINE 0x100601A0 (PointOnSegSide), NUMVIS 0x100601C4.
+0000: e9 7b 02 00 00             ; jmp s096.ret
+0005: 90                         ; nop
+0006: 90                         ; nop
+0007: 90                         ; nop
+0008: 90                         ; nop
+0009: 90                         ; nop
+000a: 90                         ; nop
+000b: 90                         ; nop
+000c: 90                         ; nop
+000d: 90                         ; nop
+000e: 90                         ; nop
+000f: 90                         ; nop
+; s096.R_DrawMasked — draw vissprites far to near, then masked seg ranges, then player sprites
+; s096.R_DrawMasked:
+0010: 53                         ; push rbx
+0011: 55                         ; push rbp
+0012: 8b 1c 25 e4 00 06 10       ; mov ebx, dword [0x100600e4]  (VISSPRITE_P)
+0019: 81 eb 00 80 43 10          ; sub ebx, 0x10438000
+001f: c1 eb 06                   ; shr ebx, 6
+0022: 89 1c 25 c4 01 06 10       ; mov dword [0x100601c4], ebx  (NUMVIS)
+; s096.dmouter:
+0029: 85 db                      ; test ebx, ebx
+002b: 74 4a                      ; je s096.dmsegs
+002d: 31 ed                      ; xor ebp, ebp  (best)
+002f: ba ff ff ff 7f             ; mov edx, 0x7fffffff  (bestscale)
+0034: b8 00 80 43 10             ; mov eax, 0x10438000
+0039: 8b 0c 25 e4 00 06 10       ; mov ecx, dword [0x100600e4]
+; s096.dmscan:
+0040: 39 c8                      ; cmp eax, ecx
+0042: 73 15                      ; jae s096.dmfound
+0044: 83 78 34 00                ; cmp dword [rax+0x34], 0
+0048: 75 0a                      ; jne s096.dmnext
+004a: 39 50 1c                   ; cmp dword [rax+0x1c], edx
+004d: 7d 05                      ; jge s096.dmnext
+004f: 89 c5                      ; mov ebp, eax
+0051: 8b 50 1c                   ; mov edx, dword [rax+0x1c]
+; s096.dmnext:
+0054: 83 c0 40                   ; add eax, 0x40
+0057: eb e7                      ; jmp s096.dmscan
+; s096.dmfound:
+0059: 85 ed                      ; test ebp, ebp
+005b: 74 1a                      ; je s096.dmsegs
+005d: c7 45 34 01 00 00 00       ; mov dword [rbp+0x34], 1
+0064: 89 ef                      ; mov edi, ebp
+0066: 41 bb 01 60 00 00          ; mov r11d, 0x6001
+006c: 41 53                      ; push r11
+006e: e9 0f 50 ff ff             ; jmp R_DrawSprite
+; s096.r01:
+0073: ff cb                      ; dec ebx
+0075: eb b2                      ; jmp s096.dmouter
+; s096.dmsegs:
+0077: 8b 1c 25 e0 00 06 10       ; mov ebx, dword [0x100600e0]  (DS_P)
+; s096.dmsegloop:
+007e: 83 eb 40                   ; sub ebx, 0x40
+0081: 81 fb 00 00 43 10          ; cmp ebx, 0x10430000
+0087: 72 1d                      ; jb s096.dmpsp
+0089: 83 7b 2c 00                ; cmp dword [rbx+0x2c], 0
+008d: 74 ef                      ; je s096.dmsegloop
+008f: 89 df                      ; mov edi, ebx
+0091: 8b 73 04                   ; mov esi, dword [rbx+0x4]
+0094: 8b 53 08                   ; mov edx, dword [rbx+0x8]
+0097: 41 bb 02 60 00 00          ; mov r11d, 0x6002
+009d: 41 53                      ; push r11
+009f: e9 ed 4f ff ff             ; jmp R_RenderMaskedSegRange
+; s096.r02:
+00a4: eb d8                      ; jmp s096.dmsegloop
+; s096.dmpsp:
+00a6: 5d                         ; pop rbp
+00a7: 5b                         ; pop rbx
+00a8: e9 e9 4f ff ff             ; jmp R_DrawPlayerSprites
+00ad: 90                         ; nop
+00ae: 90                         ; nop
+00af: 90                         ; nop
+; s096.R_DrawSprite — edi = vissprite: build CLIPBOT/CLIPTOP from drawsegs, then R_DrawVisSprite (tail)
+; s096.R_DrawSprite:
+00b0: 53                         ; push rbx
+00b1: 55                         ; push rbp
+00b2: 41 54                      ; push r12
+00b4: 41 55                      ; push r13
+00b6: 41 56                      ; push r14
+00b8: 89 fb                      ; mov ebx, edi
+00ba: 8b 03                      ; mov eax, dword [rbx]
+; s096.clr:
+00bc: 3b 43 04                   ; cmp eax, dword [rbx+0x4]
+00bf: 7f 18                      ; jg s096.clrdone
+00c1: 66 c7 04 45 00 30 06 10 fe ff ; mov word [rax*2+0x10063000], 0xfffe
+00cb: 66 c7 04 45 00 34 06 10 fe ff ; mov word [rax*2+0x10063400], 0xfffe
+00d5: ff c0                      ; inc eax
+00d7: eb e3                      ; jmp s096.clr
+; s096.clrdone:
+00d9: 8b 2c 25 e0 00 06 10       ; mov ebp, dword [0x100600e0]  (DS_P)
+; s096.dsloop:
+00e0: 83 ed 40                   ; sub ebp, 0x40
+00e3: 81 fd 00 00 43 10          ; cmp ebp, 0x10430000
+00e9: 0f 82 2b 01 00 00          ; jb s096.final
+00ef: 8b 45 04                   ; mov eax, dword [rbp+0x4]
+00f2: 3b 43 04                   ; cmp eax, dword [rbx+0x4]
+00f5: 7f e9                      ; jg s096.dsloop
+00f7: 8b 4d 08                   ; mov ecx, dword [rbp+0x8]
+00fa: 3b 0b                      ; cmp ecx, dword [rbx]
+00fc: 7c e2                      ; jl s096.dsloop
+00fe: 8b 55 18                   ; mov edx, dword [rbp+0x18]
+0101: 0b 55 2c                   ; or edx, dword [rbp+0x2c]
+0104: 74 da                      ; je s096.dsloop
+0106: 41 89 c4                   ; mov r12d, eax
+0109: 44 3b 23                   ; cmp r12d, dword [rbx]
+010c: 7d 03                      ; jge s096.r1ok
+010e: 44 8b 23                   ; mov r12d, dword [rbx]
+; s096.r1ok:
+0111: 41 89 cd                   ; mov r13d, ecx
+0114: 44 3b 6b 04                ; cmp r13d, dword [rbx+0x4]
+0118: 7e 04                      ; jle s096.r2ok
+011a: 44 8b 6b 04                ; mov r13d, dword [rbx+0x4]
+; s096.r2ok:
+011e: 8b 45 0c                   ; mov eax, dword [rbp+0xc]
+0121: 8b 4d 10                   ; mov ecx, dword [rbp+0x10]
+0124: 39 c8                      ; cmp eax, ecx
+0126: 7e 01                      ; jle s096.noswap
+0128: 91                         ; xchg ecx, eax
+; s096.noswap: eax = lowscale, ecx = scale
+0129: 8b 53 1c                   ; mov edx, dword [rbx+0x1c]
+012c: 39 d1                      ; cmp ecx, edx
+012e: 7c 4a                      ; jl s096.behind
+0130: 39 d0                      ; cmp eax, edx
+0132: 7d 6a                      ; jge s096.sil
+0134: 8b 45 00                   ; mov eax, dword [rbp+0x0]
+0137: 8b 08                      ; mov ecx, dword [rax]
+0139: 8b 50 04                   ; mov edx, dword [rax+0x4]
+013c: 8b 31                      ; mov esi, dword [rcx]
+013e: 89 34 25 a0 01 06 10       ; mov dword [0x100601a0], esi
+0145: 8b 3a                      ; mov edi, dword [rdx]
+0147: 29 f7                      ; sub edi, esi
+0149: 89 3c 25 a8 01 06 10       ; mov dword [0x100601a8], edi
+0150: 8b 71 04                   ; mov esi, dword [rcx+0x4]
+0153: 89 34 25 a4 01 06 10       ; mov dword [0x100601a4], esi
+015a: 8b 7a 04                   ; mov edi, dword [rdx+0x4]
+015d: 29 f7                      ; sub edi, esi
+015f: 89 3c 25 ac 01 06 10       ; mov dword [0x100601ac], edi
+0166: 8b 7b 08                   ; mov edi, dword [rbx+0x8]
+0169: 8b 73 0c                   ; mov esi, dword [rbx+0xc]
+016c: ba a0 01 06 10             ; mov edx, 0x100601a0
+0171: e8 8a 54 fa ff             ; call R_PointOnSide
+0176: 85 c0                      ; test eax, eax
+0178: 75 24                      ; jne s096.sil
+; s096.behind:
+017a: 83 7d 2c 00                ; cmp dword [rbp+0x2c], 0
+017e: 0f 84 5c ff ff ff          ; je s096.dsloop
+0184: 89 ef                      ; mov edi, ebp
+0186: 44 89 e6                   ; mov esi, r12d
+0189: 44 89 ea                   ; mov edx, r13d
+018c: 41 bb 03 60 00 00          ; mov r11d, 0x6003
+0192: 41 53                      ; push r11
+0194: e9 f8 4e ff ff             ; jmp R_RenderMaskedSegRange
+; s096.r03:
+0199: e9 42 ff ff ff             ; jmp s096.dsloop
+; s096.sil:
+019e: 44 8b 75 18                ; mov r14d, dword [rbp+0x18]
+01a2: 8b 43 10                   ; mov eax, dword [rbx+0x10]
+01a5: 3b 45 1c                   ; cmp eax, dword [rbp+0x1c]
+01a8: 7c 04                      ; jl s096.s1
+01aa: 41 83 e6 fe                ; and r14d, 0xfffffffe
+; s096.s1:
+01ae: 8b 43 14                   ; mov eax, dword [rbx+0x14]
+01b1: 3b 45 20                   ; cmp eax, dword [rbp+0x20]
+01b4: 7f 04                      ; jg s096.s2
+01b6: 41 83 e6 fd                ; and r14d, 0xfffffffd
+; s096.s2:
+01ba: 41 f6 c6 01                ; test r14b, 0x1
+01be: 74 26                      ; je s096.s3
+01c0: 44 89 e0                   ; mov eax, r12d
+01c3: 8b 55 28                   ; mov edx, dword [rbp+0x28]
+; s096.bl:
+01c6: 44 39 e8                   ; cmp eax, r13d
+01c9: 7f 1b                      ; jg s096.s3
+01cb: 66 83 3c 45 00 30 06 10 fe ; cmp word [rax*2+0x10063000], 0xfffe
+01d4: 75 0c                      ; jne s096.bn
+01d6: 0f b7 0c 42                ; movzx ecx, word [rdx+rax*2]
+01da: 66 89 0c 45 00 30 06 10    ; mov word [rax*2+0x10063000], cx
+; s096.bn:
+01e2: ff c0                      ; inc eax
+01e4: eb e0                      ; jmp s096.bl
+; s096.s3:
+01e6: 41 f6 c6 02                ; test r14b, 0x2
+01ea: 0f 84 f0 fe ff ff          ; je s096.dsloop
+01f0: 44 89 e0                   ; mov eax, r12d
+01f3: 8b 55 24                   ; mov edx, dword [rbp+0x24]
+; s096.tl:
+01f6: 44 39 e8                   ; cmp eax, r13d
+01f9: 0f 8f e1 fe ff ff          ; jg s096.dsloop
+01ff: 66 83 3c 45 00 34 06 10 fe ; cmp word [rax*2+0x10063400], 0xfffe
+0208: 75 0c                      ; jne s096.tn
+020a: 0f b7 0c 42                ; movzx ecx, word [rdx+rax*2]
+020e: 66 89 0c 45 00 34 06 10    ; mov word [rax*2+0x10063400], cx
+; s096.tn:
+0216: ff c0                      ; inc eax
+0218: eb dc                      ; jmp s096.tl
+; s096.final:
+021a: 8b 03                      ; mov eax, dword [rbx]
+; s096.fl:
+021c: 3b 43 04                   ; cmp eax, dword [rbx+0x4]
+021f: 7f 33                      ; jg s096.draw
+0221: 66 83 3c 45 00 30 06 10 fe ; cmp word [rax*2+0x10063000], 0xfffe
+022a: 75 0f                      ; jne s096.f1
+022c: 8b 0c 25 0c c0 00 10       ; mov ecx, dword [0x1000c00c]  (VIEWHEIGHT)
+0233: 66 89 0c 45 00 30 06 10    ; mov word [rax*2+0x10063000], cx
+; s096.f1:
+023b: 66 83 3c 45 00 34 06 10 fe ; cmp word [rax*2+0x10063400], 0xfffe
+0244: 75 0a                      ; jne s096.f2
+0246: 66 c7 04 45 00 34 06 10 ff ff ; mov word [rax*2+0x10063400], 0xffff
+; s096.f2:
+0250: ff c0                      ; inc eax
+0252: eb c8                      ; jmp s096.fl
+; s096.draw:
+0254: c7 04 25 f8 00 06 10 00 30 06 10 ; mov dword [0x100600f8], 0x10063000  (MFLOORCLIP = CLIPBOT)
+025f: c7 04 25 fc 00 06 10 00 34 06 10 ; mov dword [0x100600fc], 0x10063400  (MCEILINGCLIP = CLIPTOP)
+026a: 89 df                      ; mov edi, ebx
+026c: 41 5e                      ; pop r14
+026e: 41 5d                      ; pop r13
+0270: 41 5c                      ; pop r12
+0272: 5d                         ; pop rbp
+0273: 5b                         ; pop rbx
+0274: e9 0e 4e ff ff             ; jmp R_DrawVisSprite
+0279: 90                         ; nop
+027a: 90                         ; nop
+027b: 90                         ; nop
+027c: 90                         ; nop
+027d: 90                         ; nop
+027e: 90                         ; nop
+027f: 90                         ; nop
+; s096.ret:
+0280: 41 80 fb 01                ; cmp r11b, 0x1
+0284: 0f 84 e9 fd ff ff          ; je s096.r01
+028a: 41 80 fb 02                ; cmp r11b, 0x2
+028e: 0f 84 10 fe ff ff          ; je s096.r02
+0294: 41 80 fb 03                ; cmp r11b, 0x3
+0298: 0f 84 fb fe ff ff          ; je s096.r03
+029e: e9 b4 15 fa ff             ; jmp BADTOKEN

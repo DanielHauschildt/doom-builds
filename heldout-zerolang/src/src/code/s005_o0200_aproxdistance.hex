@@ -1,0 +1,18 @@
+; s005 offset 0x200 — P_AproxDistance (pure leaf): edi = dx, esi = dy -> eax (spec 02 §6)
+0000: 89 f8                      ; P_AproxDistance: mov eax, edi
+0002: 99                         ; cdq
+0003: 31 d0                      ; xor eax, edx
+0005: 29 d0                      ; sub eax, edx          (|dx|)
+0007: 89 f1                      ; mov ecx, esi
+0009: 89 f2                      ; mov edx, esi
+000b: c1 fa 1f                   ; sar edx, 31
+000e: 31 d1                      ; xor ecx, edx
+0010: 29 d1                      ; sub ecx, edx          (|dy|)
+0012: 8d 14 08                   ; lea edx, [rax+rcx]
+0015: 39 c8                      ; cmp eax, ecx
+0017: 7c 02                      ; jl s005.ad_lt
+0019: 89 c8                      ; mov eax, ecx
+001b: d1 f8                      ; s005.ad_lt: sar eax, 1
+001d: 29 c2                      ; sub edx, eax
+001f: 89 d0                      ; mov eax, edx
+0021: c3                         ; ret

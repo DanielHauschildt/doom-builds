@@ -1,0 +1,21 @@
+; s055.T_FireFlicker — rdi = thinker
+0000: ff 4f 10                   ; s055.T_FireFlicker: dec dword [rdi+0x10]
+0003: 75 3f                      ; jnz s055.ff_out
+0005: 0f b6 04 25 80 00 00 10    ; movzx eax, byte [0x10000080]
+000d: fe c0                      ; inc al
+000f: 88 04 25 80 00 00 10       ; mov byte [0x10000080], al
+0016: 0f b6 80 10 00 21 10       ; movzx eax, byte [rax+0x10210010]
+001d: 83 e0 03                   ; and eax, 3
+0020: c1 e0 04                   ; shl eax, 4
+0023: 8b 57 0c                   ; mov edx, [rdi+0xc]
+0026: 8b 4a 10                   ; mov ecx, [rdx+0x10]
+0029: 29 c1                      ; sub ecx, eax
+002b: 3b 4f 18                   ; cmp ecx, [rdi+0x18]
+002e: 7d 05                      ; jge s055.ff_br
+0030: 8b 4f 18                   ; mov ecx, [rdi+0x18]
+0033: eb 05                      ; jmp s055.ff_set
+0035: 8b 4f 14                   ; s055.ff_br: mov ecx, [rdi+0x14]
+0038: 29 c1                      ; sub ecx, eax
+003a: 89 4a 10                   ; s055.ff_set: mov [rdx+0x10], ecx
+003d: c7 47 10 04 00 00 00       ; mov dword [rdi+0x10], 4
+0044: e9 b7 97 fc ff             ; s055.ff_out: jmp HUB

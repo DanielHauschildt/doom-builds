@@ -1,0 +1,61 @@
+; s016.PIT_AddThingIntercepts — rdi thing -> eax 1 (spec 05 §7.2)
+0000: 53                         ; s016.PIT_AddThingIntercepts: push rbx
+0001: 55                         ; push rbp
+0002: 41 54                      ; push r12
+0004: 41 55                      ; push r13
+0006: 41 56                      ; push r14
+0008: 89 fb                      ; mov ebx, edi
+000a: 8b 43 40                   ; mov eax, [rbx+64]
+000d: 8b 4b 0c                   ; mov ecx, [rbx+12]
+0010: 89 cd                      ; mov ebp, ecx
+0012: 29 c5                      ; sub ebp, eax (x1)
+0014: 41 89 ce                   ; mov r14d, ecx
+0017: 41 01 c6                   ; add r14d, eax (x2)
+001a: 8b 4b 10                   ; mov ecx, [rbx+16]
+001d: 41 89 cc                   ; mov r12d, ecx
+0020: 41 89 cd                   ; mov r13d, ecx
+0023: 8b 14 25 88 40 00 10       ; mov edx, [0x10004088]
+002a: 33 14 25 8c 40 00 10       ; xor edx, [0x1000408c]
+0031: 85 d2                      ; test edx, edx
+0033: 7e 08                      ; jle s016.at_neg
+0035: 41 01 c4                   ; add r12d, eax (y1 = y + r)
+0038: 41 29 c5                   ; sub r13d, eax (y2 = y - r)
+003b: eb 06                      ; jmp s016.at_c
+003d: 41 29 c4                   ; s016.at_neg: sub r12d, eax
+0040: 41 01 c5                   ; add r13d, eax
+0043: 89 ef                      ; s016.at_c: mov edi, ebp
+0045: 44 89 e6                   ; mov esi, r12d
+0048: ba 80 40 00 10             ; mov edx, 0x10004080
+004d: e8 ae 4c ff ff             ; call P_PointOnDivlineSide
+0052: 50                         ; push rax
+0053: 44 89 f7                   ; mov edi, r14d
+0056: 44 89 ee                   ; mov esi, r13d
+0059: ba 80 40 00 10             ; mov edx, 0x10004080
+005e: e8 9d 4c ff ff             ; call P_PointOnDivlineSide
+0063: 59                         ; pop rcx
+0064: 39 c8                      ; cmp eax, ecx
+0066: 74 46                      ; je s016.at_true
+0068: 89 2c 25 f4 40 00 10       ; mov [0x100040f4], ebp
+006f: 44 89 24 25 f8 40 00 10    ; mov [0x100040f8], r12d
+0077: 44 89 f0                   ; mov eax, r14d
+007a: 29 e8                      ; sub eax, ebp
+007c: 89 04 25 fc 40 00 10       ; mov [0x100040fc], eax
+0083: 44 89 e8                   ; mov eax, r13d
+0086: 44 29 e0                   ; sub eax, r12d
+0089: 89 04 25 00 41 00 10       ; mov [0x10004100], eax
+0090: bf 80 40 00 10             ; mov edi, 0x10004080
+0095: be f4 40 00 10             ; mov esi, 0x100040f4
+009a: e8 61 c9 00 00             ; call s029.InterceptVector
+009f: 85 c0                      ; test eax, eax
+00a1: 78 0b                      ; js s016.at_true
+00a3: 89 c7                      ; mov edi, eax
+00a5: 31 f6                      ; xor esi, esi
+00a7: 89 da                      ; mov edx, ebx
+00a9: e9 52 01 00 00             ; jmp s016.P_AddIntercept (comes back to s016.at_true)
+00ae: b8 01 00 00 00             ; s016.at_true: mov eax, 1
+00b3: 41 5e                      ; pop r14
+00b5: 41 5d                      ; pop r13
+00b7: 41 5c                      ; pop r12
+00b9: 5d                         ; pop rbp
+00ba: 5b                         ; pop rbx
+00bb: e9 40 07 ff ff             ; jmp HUB

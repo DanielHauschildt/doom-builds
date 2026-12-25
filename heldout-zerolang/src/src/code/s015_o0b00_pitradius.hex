@@ -1,0 +1,52 @@
+; s015.PIT_RadiusAttack — rdi thing -> eax 1 (spec 05 §11)
+0000: 53                         ; s015.PIT_RadiusAttack: push rbx
+0001: 55                         ; push rbp
+0002: 89 fb                      ; mov ebx, edi
+0004: f6 43 68 04                ; test byte [rbx+104], 4
+0008: 0f 84 81 00 00 00          ; jz s015.rt_true
+000e: 8b 43 58                   ; mov eax, [rbx+88]
+0011: 83 f8 15                   ; cmp eax, 21 (cyberdemon)
+0014: 74 79                      ; je s015.rt_true
+0016: 83 f8 13                   ; cmp eax, 19 (spider mastermind)
+0019: 74 74                      ; je s015.rt_true
+001b: 8b 0c 25 6c 40 00 10       ; mov ecx, [0x1000406c]
+0022: 8b 43 0c                   ; mov eax, [rbx+12]
+0025: 2b 41 0c                   ; sub eax, [rcx+12]
+0028: 99                         ; cdq
+0029: 31 d0                      ; xor eax, edx
+002b: 29 d0                      ; sub eax, edx
+002d: 89 c5                      ; mov ebp, eax
+002f: 8b 43 10                   ; mov eax, [rbx+16]
+0032: 2b 41 10                   ; sub eax, [rcx+16]
+0035: 99                         ; cdq
+0036: 31 d0                      ; xor eax, edx
+0038: 29 d0                      ; sub eax, edx
+003a: 39 c5                      ; cmp ebp, eax
+003c: 0f 4c e8                   ; cmovl ebp, eax
+003f: 2b 6b 40                   ; sub ebp, [rbx+64]
+0042: c1 fd 10                   ; sar ebp, 16
+0045: 85 ed                      ; test ebp, ebp
+0047: 79 02                      ; jns s015.rt_p
+0049: 31 ed                      ; xor ebp, ebp
+004b: 3b 2c 25 70 40 00 10       ; s015.rt_p: cmp ebp, [0x10004070]
+0052: 7d 3b                      ; jge s015.rt_true
+0054: 89 df                      ; mov edi, ebx
+0056: 89 ce                      ; mov esi, ecx
+0058: 41 bb 0d 0f 00 00          ; mov r11d, 0xf0d
+005e: 41 53                      ; push r11
+0060: e9 ff a4 ff ff             ; jmp P_CheckSight
+0065: 85 c0                      ; s015.r13: test eax, eax
+0067: 74 26                      ; jz s015.rt_true
+0069: 89 df                      ; mov edi, ebx
+006b: 8b 34 25 6c 40 00 10       ; mov esi, [0x1000406c]
+0072: 8b 14 25 68 40 00 10       ; mov edx, [0x10004068]
+0079: 8b 0c 25 70 40 00 10       ; mov ecx, [0x10004070]
+0080: 29 e9                      ; sub ecx, ebp
+0082: 41 bb 0e 0f 00 00          ; mov r11d, 0xf0e
+0088: 41 53                      ; push r11
+008a: e9 85 e4 00 00             ; jmp P_DamageMobj
+; s015.rt_true:
+008f: b8 01 00 00 00             ; s015.r14: mov eax, 1
+0094: 5d                         ; pop rbp
+0095: 5b                         ; pop rbx
+0096: e9 65 14 ff ff             ; jmp HUB

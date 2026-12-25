@@ -1,0 +1,336 @@
+; s004 — core overflow slot (module 0, base VA 0x7000): constant strings, R_InitData. Internal entries.
+0000: e9 14 00 00 00             ; jmp s004.ret
+0005: e9 f6 00 00 00             ; W_InitStrings: jmp s004.InitStrings
+000a: e9 d1 05 00 00             ; s004.e_R_InitData: jmp s004.R_InitData
+000f: e9 d2 00 00 00             ; jmp s004.zero
+0014: e9 cd 00 00 00             ; jmp s004.zero
+; return dispatcher (room for 20 sites, nop filled)
+0019: 41 80 fb 01                ; s004.ret: cmp r11b, 1
+001d: 0f 84 d9 05 00 00          ; je s004.r1
+0023: 41 80 fb 02                ; cmp r11b, 2
+0027: 0f 84 0a 06 00 00          ; je s004.r2
+002d: 41 80 fb 03                ; cmp r11b, 3
+0031: 0f 84 1f 06 00 00          ; je s004.r3
+0037: 41 80 fb 04                ; cmp r11b, 4
+003b: 0f 84 27 06 00 00          ; je s004.r4
+0041: 41 80 fb 05                ; cmp r11b, 5
+0045: 0f 84 34 06 00 00          ; je s004.r5
+004b: 41 80 fb 06                ; cmp r11b, 6
+004f: 0f 84 4e 06 00 00          ; je s004.r6
+0055: 41 80 fb 07                ; cmp r11b, 7
+0059: 0f 84 5a 06 00 00          ; je s004.r7
+005f: 41 80 fb 08                ; cmp r11b, 8
+0063: 0f 84 67 06 00 00          ; je s004.r8
+0069: 41 80 fb 09                ; cmp r11b, 9
+006d: 0f 84 59 07 00 00          ; je s004.r9
+0073: 41 80 fb 0a                ; cmp r11b, 10
+0077: 0f 84 6a 07 00 00          ; je s004.r10
+007d: 41 80 fb 0b                ; cmp r11b, 11
+0081: 0f 84 7b 07 00 00          ; je s004.r11
+0087: 41 80 fb 0c                ; cmp r11b, 12
+008b: 0f 84 83 07 00 00          ; je s004.r12
+0091: 41 80 fb 0d                ; cmp r11b, 13
+0095: 0f 84 92 07 00 00          ; je s004.r13
+009b: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+00ab: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+00bb: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+00cb: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+00db: 90 90 90 90 90 90          ; nop
+00e1: e9 71 d7 ff ff             ; jmp BADTOKEN
+00e6: 31 c0                      ; s004.zero: xor eax, eax
+00e8: e9 13 cf ff ff             ; jmp HUB
+00ed: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+00fd: 90 90 90                   ; nop
+; InitStrings — writes the constant messages and lump names to 0x10012100.. (W_InitFile calls it first)
+0100: 48 b8 57 5f 47 65 74 4e 75 6d ; s004.InitStrings: mov rax, "W_GetNum"
+010a: 48 89 04 25 00 21 01 10    ; mov [0x10012100], rax
+0112: 48 b8 46 6f 72 4e 61 6d 65 3a ; mov rax, "ForName:"
+011c: 48 89 04 25 08 21 01 10    ; mov [0x10012108], rax
+0124: 48 b8 20 00 00 00 00 00 00 00 ; mov rax, " "
+012e: 48 89 04 25 10 21 01 10    ; mov [0x10012110], rax
+0136: 48 b8 20 6e 6f 74 20 66 6f 75 ; mov rax, " not fou"
+0140: 48 89 04 25 18 21 01 10    ; mov [0x10012118], rax
+0148: 48 b8 6e 64 21 00 00 00 00 00 ; mov rax, "nd!"
+0152: 48 89 04 25 20 21 01 10    ; mov [0x10012120], rax
+015a: 48 b8 52 5f 54 65 78 74 75 72 ; mov rax, "R_Textur"
+0164: 48 89 04 25 28 21 01 10    ; mov [0x10012128], rax
+016c: 48 b8 65 4e 75 6d 46 6f 72 4e ; mov rax, "eNumForN"
+0176: 48 89 04 25 30 21 01 10    ; mov [0x10012130], rax
+017e: 48 b8 61 6d 65 3a 20 00 00 00 ; mov rax, "ame: "
+0188: 48 89 04 25 38 21 01 10    ; mov [0x10012138], rax
+0190: 48 b8 20 6e 6f 74 20 66 6f 75 ; mov rax, " not fou"
+019a: 48 89 04 25 40 21 01 10    ; mov [0x10012140], rax
+01a2: 48 b8 6e 64 00 00 00 00 00 00 ; mov rax, "nd"
+01ac: 48 89 04 25 48 21 01 10    ; mov [0x10012148], rax
+01b4: 48 b8 52 5f 46 6c 61 74 4e 75 ; mov rax, "R_FlatNu"
+01be: 48 89 04 25 50 21 01 10    ; mov [0x10012150], rax
+01c6: 48 b8 6d 46 6f 72 4e 61 6d 65 ; mov rax, "mForName"
+01d0: 48 89 04 25 58 21 01 10    ; mov [0x10012158], rax
+01d8: 48 b8 3a 20 00 00 00 00 00 00 ; mov rax, ": "
+01e2: 48 89 04 25 60 21 01 10    ; mov [0x10012160], rax
+01ea: 48 b8 57 5f 49 6e 69 74 46 69 ; mov rax, "W_InitFi"
+01f4: 48 89 04 25 68 21 01 10    ; mov [0x10012168], rax
+01fc: 48 b8 6c 65 3a 20 63 61 6e 27 ; mov rax, "le: can'"
+0206: 48 89 04 25 70 21 01 10    ; mov [0x10012170], rax
+020e: 48 b8 74 20 6f 70 65 6e 20 00 ; mov rax, "t open "
+0218: 48 89 04 25 78 21 01 10    ; mov [0x10012178], rax
+0220: 48 b8 57 5f 41 64 64 46 69 6c ; mov rax, "W_AddFil"
+022a: 48 89 04 25 80 21 01 10    ; mov [0x10012180], rax
+0232: 48 b8 65 3a 20 63 6f 75 6c 64 ; mov rax, "e: could"
+023c: 48 89 04 25 88 21 01 10    ; mov [0x10012188], rax
+0244: 48 b8 6e 27 74 20 6f 70 65 6e ; mov rax, "n't open"
+024e: 48 89 04 25 90 21 01 10    ; mov [0x10012190], rax
+0256: 48 b8 20 00 00 00 00 00 00 00 ; mov rax, " "
+0260: 48 89 04 25 98 21 01 10    ; mov [0x10012198], rax
+0268: 48 b8 42 61 64 20 57 41 44 20 ; mov rax, "Bad WAD "
+0272: 48 89 04 25 a0 21 01 10    ; mov [0x100121a0], rax
+027a: 48 b8 69 64 3a 20 00 00 00 00 ; mov rax, "id: "
+0284: 48 89 04 25 a8 21 01 10    ; mov [0x100121a8], rax
+028c: 48 b8 57 41 44 20 73 70 61 63 ; mov rax, "WAD spac"
+0296: 48 89 04 25 b0 21 01 10    ; mov [0x100121b0], rax
+029e: 48 b8 65 20 6f 72 20 6c 75 6d ; mov rax, "e or lum"
+02a8: 48 89 04 25 b8 21 01 10    ; mov [0x100121b8], rax
+02b0: 48 b8 70 20 74 61 62 6c 65 20 ; mov rax, "p table "
+02ba: 48 89 04 25 c0 21 01 10    ; mov [0x100121c0], rax
+02c2: 48 b8 66 75 6c 6c 3a 20 00 00 ; mov rax, "full: "
+02cc: 48 89 04 25 c8 21 01 10    ; mov [0x100121c8], rax
+02d4: 48 b8 52 5f 49 6e 69 74 54 65 ; mov rax, "R_InitTe"
+02de: 48 89 04 25 d8 21 01 10    ; mov [0x100121d8], rax
+02e6: 48 b8 78 74 75 72 65 73 3a 20 ; mov rax, "xtures: "
+02f0: 48 89 04 25 e0 21 01 10    ; mov [0x100121e0], rax
+02f8: 48 b8 4d 69 73 73 69 6e 67 20 ; mov rax, "Missing "
+0302: 48 89 04 25 e8 21 01 10    ; mov [0x100121e8], rax
+030a: 48 b8 70 61 74 63 68 20 69 6e ; mov rax, "patch in"
+0314: 48 89 04 25 f0 21 01 10    ; mov [0x100121f0], rax
+031c: 48 b8 20 74 65 78 74 75 72 65 ; mov rax, " texture"
+0326: 48 89 04 25 f8 21 01 10    ; mov [0x100121f8], rax
+032e: 48 b8 20 00 00 00 00 00 00 00 ; mov rax, " "
+0338: 48 89 04 25 00 22 01 10    ; mov [0x10012200], rax
+0340: 48 b8 52 5f 49 6e 69 74 54 65 ; mov rax, "R_InitTe"
+034a: 48 89 04 25 08 22 01 10    ; mov [0x10012208], rax
+0352: 48 b8 78 74 75 72 65 73 3a 20 ; mov rax, "xtures: "
+035c: 48 89 04 25 10 22 01 10    ; mov [0x10012210], rax
+0364: 48 b8 62 61 64 20 74 65 78 74 ; mov rax, "bad text"
+036e: 48 89 04 25 18 22 01 10    ; mov [0x10012218], rax
+0376: 48 b8 75 72 65 20 64 69 72 65 ; mov rax, "ure dire"
+0380: 48 89 04 25 20 22 01 10    ; mov [0x10012220], rax
+0388: 48 b8 63 74 6f 72 79 00 00 00 ; mov rax, "ctory"
+0392: 48 89 04 25 28 22 01 10    ; mov [0x10012228], rax
+039a: 48 b8 5a 5f 54 68 69 6e 6b 65 ; mov rax, "Z_Thinke"
+03a4: 48 89 04 25 30 22 01 10    ; mov [0x10012230], rax
+03ac: 48 b8 72 3a 20 6e 6f 20 66 72 ; mov rax, "r: no fr"
+03b6: 48 89 04 25 38 22 01 10    ; mov [0x10012238], rax
+03be: 48 b8 65 65 20 73 6c 6f 74 00 ; mov rax, "ee slot"
+03c8: 48 89 04 25 40 22 01 10    ; mov [0x10012240], rax
+03d0: 48 b8 5a 5f 4c 65 76 65 6c 41 ; mov rax, "Z_LevelA"
+03da: 48 89 04 25 48 22 01 10    ; mov [0x10012248], rax
+03e2: 48 b8 6c 6c 6f 63 3a 20 6c 65 ; mov rax, "lloc: le"
+03ec: 48 89 04 25 50 22 01 10    ; mov [0x10012250], rax
+03f4: 48 b8 76 65 6c 20 61 72 65 61 ; mov rax, "vel area"
+03fe: 48 89 04 25 58 22 01 10    ; mov [0x10012258], rax
+0406: 48 b8 20 66 75 6c 6c 00 00 00 ; mov rax, " full"
+0410: 48 89 04 25 60 22 01 10    ; mov [0x10012260], rax
+0418: 48 b8 50 5f 4c 6f 61 64 4c 65 ; mov rax, "P_LoadLe"
+0422: 48 89 04 25 68 22 01 10    ; mov [0x10012268], rax
+042a: 48 b8 76 65 6c 44 61 74 61 3a ; mov rax, "velData:"
+0434: 48 89 04 25 70 22 01 10    ; mov [0x10012270], rax
+043c: 48 b8 20 6d 69 73 73 69 6e 67 ; mov rax, " missing"
+0446: 48 89 04 25 78 22 01 10    ; mov [0x10012278], rax
+044e: 48 b8 20 73 69 64 65 00 00 00 ; mov rax, " side"
+0458: 48 89 04 25 80 22 01 10    ; mov [0x10012280], rax
+0460: 48 b8 57 5f 43 61 63 68 65 4c ; mov rax, "W_CacheL"
+046a: 48 89 04 25 88 22 01 10    ; mov [0x10012288], rax
+0472: 48 b8 75 6d 70 4e 75 6d 3a 20 ; mov rax, "umpNum: "
+047c: 48 89 04 25 90 22 01 10    ; mov [0x10012290], rax
+0484: 48 b8 62 61 64 20 6c 75 6d 70 ; mov rax, "bad lump"
+048e: 48 89 04 25 98 22 01 10    ; mov [0x10012298], rax
+0496: 48 b8 20 00 00 00 00 00 00 00 ; mov rax, " "
+04a0: 48 89 04 25 a0 22 01 10    ; mov [0x100122a0], rax
+04a8: 48 b8 50 57 41 44 20 77 69 74 ; mov rax, "PWAD wit"
+04b2: 48 89 04 25 b0 22 01 10    ; mov [0x100122b0], rax
+04ba: 48 b8 68 20 6d 6f 72 65 20 74 ; mov rax, "h more t"
+04c4: 48 89 04 25 b8 22 01 10    ; mov [0x100122b8], rax
+04cc: 48 b8 68 61 6e 20 34 30 34 36 ; mov rax, "han 4046"
+04d6: 48 89 04 25 c0 22 01 10    ; mov [0x100122c0], rax
+04de: 48 b8 20 6c 75 6d 70 73 3a 20 ; mov rax, " lumps: "
+04e8: 48 89 04 25 c8 22 01 10    ; mov [0x100122c8], rax
+04f0: 48 b8 0a 00 00 00 00 00 00 00 ; mov rax, "(newline)"
+04fa: 48 89 04 25 e0 22 01 10    ; mov [0x100122e0], rax
+0502: 48 b8 57 3a 20 72 65 61 64 20 ; mov rax, "W: read "
+050c: 48 89 04 25 e8 22 01 10    ; mov [0x100122e8], rax
+0514: 48 b8 65 72 72 6f 72 3a 20 00 ; mov rax, "error: "
+051e: 48 89 04 25 f0 22 01 10    ; mov [0x100122f0], rax
+0526: 48 b8 53 5f 53 54 41 52 54 00 ; mov rax, "S_START"
+0530: 48 89 04 25 f8 22 01 10    ; mov [0x100122f8], rax
+0538: 48 b8 53 5f 45 4e 44 00 00 00 ; mov rax, "S_END"
+0542: 48 89 04 25 00 23 01 10    ; mov [0x10012300], rax
+054a: 48 b8 46 5f 53 54 41 52 54 00 ; mov rax, "F_START"
+0554: 48 89 04 25 08 23 01 10    ; mov [0x10012308], rax
+055c: 48 b8 46 5f 45 4e 44 00 00 00 ; mov rax, "F_END"
+0566: 48 89 04 25 10 23 01 10    ; mov [0x10012310], rax
+056e: 48 b8 50 4e 41 4d 45 53 00 00 ; mov rax, "PNAMES"
+0578: 48 89 04 25 18 23 01 10    ; mov [0x10012318], rax
+0580: 48 b8 54 45 58 54 55 52 45 31 ; mov rax, "TEXTURE1"
+058a: 48 89 04 25 20 23 01 10    ; mov [0x10012320], rax
+0592: 48 b8 54 45 58 54 55 52 45 32 ; mov rax, "TEXTURE2"
+059c: 48 89 04 25 28 23 01 10    ; mov [0x10012328], rax
+05a4: 48 b8 43 4f 4c 4f 52 4d 41 50 ; mov rax, "COLORMAP"
+05ae: 48 89 04 25 30 23 01 10    ; mov [0x10012330], rax
+05b6: 48 b8 50 4c 41 59 50 41 4c 00 ; mov rax, "PLAYPAL"
+05c0: 48 89 04 25 38 23 01 10    ; mov [0x10012338], rax
+05c8: e9 33 ca ff ff             ; jmp HUB
+05cd: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+05dd: 90 90 90                   ; nop
+; R_InitData — PNAMES -> patchlookup (0x13F00000), TEXTURE1/2 -> descriptors (0x13F40000), flats, sprites,
+; COLORMAP and PLAYPAL pointers
+05e0: 53                         ; s004.R_InitData: push rbx
+05e1: 55                         ; push rbp
+05e2: 41 54                      ; push r12
+05e4: 41 55                      ; push r13
+05e6: 41 56                      ; push r14
+05e8: 41 57                      ; push r15
+05ea: bf 18 23 01 10             ; mov edi, 0x10012318   ("PNAMES")
+05ef: 41 bb 01 04 00 00          ; mov r11d, 0x401
+05f5: 41 53                      ; push r11
+05f7: e9 22 ea ff ff             ; jmp W_CacheLumpName
+05fc: 44 8b 20                   ; s004.r1: mov r12d, [rax]   (nummappatches)
+05ff: 8d 58 04                   ; lea ebx, [rax+4]
+0602: 44 89 24 25 04 10 01 10    ; mov [0x10011004], r12d
+060a: c7 04 25 00 10 01 10 00 00 f0 13 ; mov dword [0x10011000], 0x13f00000
+0615: 45 31 ed                   ; xor r13d, r13d
+0618: 45 39 e5                   ; s004.pn_loop: cmp r13d, r12d
+061b: 7d 27                      ; jge s004.pn_done
+061d: 41 81 fd 00 00 01 00       ; cmp r13d, 0x10000
+0624: 73 1e                      ; jae s004.pn_done
+0626: 4a 8d 3c eb                ; lea rdi, [rbx+r13*8]
+062a: 41 bb 02 04 00 00          ; mov r11d, 0x402
+0630: 41 53                      ; push r11
+0632: e9 d3 e9 ff ff             ; jmp W_CheckNumForName
+0637: 42 89 04 ad 00 00 f0 13    ; s004.r2: mov [r13*4+0x13f00000], eax
+063f: 41 ff c5                   ; inc r13d
+0642: eb d4                      ; jmp s004.pn_loop
+0644: bf 20 23 01 10             ; s004.pn_done: mov edi, 0x10012320   ("TEXTURE1")
+0649: 41 bb 03 04 00 00          ; mov r11d, 0x403
+064f: 41 53                      ; push r11
+0651: e9 b9 e9 ff ff             ; jmp W_GetNumForName
+0656: 41 89 c6                   ; s004.r3: mov r14d, eax
+0659: 89 c7                      ; mov edi, eax
+065b: 41 bb 04 04 00 00          ; mov r11d, 0x404
+0661: 41 53                      ; push r11
+0663: e9 ac e9 ff ff             ; jmp W_LumpLength
+0668: 89 04 25 54 20 01 10       ; s004.r4: mov [0x10012054], eax
+066f: 44 89 f7                   ; mov edi, r14d
+0672: 41 bb 05 04 00 00          ; mov r11d, 0x405
+0678: 41 53                      ; push r11
+067a: e9 9a e9 ff ff             ; jmp W_CacheLumpNum
+067f: 89 04 25 50 20 01 10       ; s004.r5: mov [0x10012050], eax
+0686: c7 04 25 58 20 01 10 00 00 00 00 ; mov dword [0x10012058], 0
+0691: bf 28 23 01 10             ; mov edi, 0x10012328   ("TEXTURE2")
+0696: 41 bb 06 04 00 00          ; mov r11d, 0x406
+069c: 41 53                      ; push r11
+069e: e9 67 e9 ff ff             ; jmp W_CheckNumForName
+06a3: 85 c0                      ; s004.r6: test eax, eax
+06a5: 78 30                      ; js s004.tx_go
+06a7: 41 89 c6                   ; mov r14d, eax
+06aa: 89 c7                      ; mov edi, eax
+06ac: 41 bb 07 04 00 00          ; mov r11d, 0x407
+06b2: 41 53                      ; push r11
+06b4: e9 5b e9 ff ff             ; jmp W_LumpLength
+06b9: 89 04 25 5c 20 01 10       ; s004.r7: mov [0x1001205c], eax
+06c0: 44 89 f7                   ; mov edi, r14d
+06c3: 41 bb 08 04 00 00          ; mov r11d, 0x408
+06c9: 41 53                      ; push r11
+06cb: e9 49 e9 ff ff             ; jmp W_CacheLumpNum
+06d0: 89 04 25 58 20 01 10       ; s004.r8: mov [0x10012058], eax
+06d7: 45 31 ff                   ; s004.tx_go: xor r15d, r15d   (texture number)
+06da: bd 50 20 01 10             ; mov ebp, 0x10012050   (lump ptr, length) x 2
+06df: 8b 5d 00                   ; s004.tx_file: mov ebx, [rbp+0]
+06e2: 85 db                      ; test ebx, ebx
+06e4: 0f 84 ae 00 00 00          ; je s004.tx_fnext
+06ea: 44 8b 6d 04                ; mov r13d, [rbp+4]   (maxoff)
+06ee: 44 8b 23                   ; mov r12d, [rbx]     (count)
+06f1: 45 31 f6                   ; xor r14d, r14d
+06f4: 45 39 e6                   ; s004.tx_loop: cmp r14d, r12d
+06f7: 0f 8d 9b 00 00 00          ; jge s004.tx_fnext
+06fd: 42 8b 44 b3 04             ; mov eax, [rbx+r14*4+4]
+0702: 44 39 e8                   ; cmp eax, r13d
+0705: 0f 8f 38 01 00 00          ; jg s004.tx_baddir
+070b: 8d 34 03                   ; lea esi, [rbx+rax]   (maptexture)
+070e: 89 f7                      ; mov edi, esi
+0710: e8 eb 12 00 00             ; call W_NameKey
+0715: 45 89 f9                   ; mov r9d, r15d
+0718: 41 c1 e1 05                ; shl r9d, 5
+071c: 49 89 81 00 00 f4 13       ; mov [r9+0x13f40000], rax
+0723: 0f bf 46 0c                ; movsx eax, word [rsi+12]
+0727: 41 89 81 08 00 f4 13       ; mov [r9+0x13f40008], eax
+072e: 0f bf 4e 0e                ; movsx ecx, word [rsi+14]
+0732: 41 89 89 0c 00 f4 13       ; mov [r9+0x13f4000c], ecx
+0739: 0f bf 56 14                ; movsx edx, word [rsi+20]
+073d: 41 89 91 10 00 f4 13       ; mov [r9+0x13f40010], edx
+0744: 8d 4e 16                   ; lea ecx, [rsi+22]
+0747: 41 89 89 14 00 f4 13       ; mov [r9+0x13f40014], ecx
+074e: b9 01 00 00 00             ; mov ecx, 1
+0753: 44 8d 04 09                ; s004.tx_wm: lea r8d, [rcx+rcx]
+0757: 41 39 c0                   ; cmp r8d, eax
+075a: 7f 05                      ; jg s004.tx_wmd
+075c: 44 89 c1                   ; mov ecx, r8d
+075f: eb f2                      ; jmp s004.tx_wm
+0761: ff c9                      ; s004.tx_wmd: dec ecx
+0763: 41 89 89 18 00 f4 13       ; mov [r9+0x13f40018], ecx
+076a: 48 8d 7e 16                ; lea rdi, [rsi+22]
+076e: 85 d2                      ; s004.tx_pc: test edx, edx
+0770: 7e 1b                      ; jle s004.tx_pcd
+0772: 48 0f bf 47 04             ; movsx rax, word [rdi+4]
+0777: 83 3c 85 00 00 f0 13 ff    ; cmp dword [rax*4+0x13f00000], -1
+077f: 0f 84 cc 00 00 00          ; je s004.tx_missing
+0785: 48 83 c7 0a                ; add rdi, 10
+0789: ff ca                      ; dec edx
+078b: eb e1                      ; jmp s004.tx_pc
+078d: 41 ff c7                   ; s004.tx_pcd: inc r15d
+0790: 41 ff c6                   ; inc r14d
+0793: e9 5c ff ff ff             ; jmp s004.tx_loop
+0798: 83 c5 08                   ; s004.tx_fnext: add ebp, 8
+079b: 81 fd 60 20 01 10          ; cmp ebp, 0x10012060
+07a1: 0f 82 38 ff ff ff          ; jb s004.tx_file
+07a7: 44 89 3c 25 14 01 00 10    ; mov [0x10000114], r15d   (numtextures)
+07af: c7 04 25 18 01 00 10 00 00 f4 13 ; mov dword [0x10000118], 0x13f40000
+07ba: bf 08 23 01 10             ; mov edi, 0x10012308   ("F_START")
+07bf: 41 bb 09 04 00 00          ; mov r11d, 0x409
+07c5: 41 53                      ; push r11
+07c7: e9 43 e8 ff ff             ; jmp W_GetNumForName
+07cc: ff c0                      ; s004.r9: inc eax
+07ce: 89 04 25 1c 01 00 10       ; mov [0x1000011c], eax   (firstflat)
+07d5: bf 10 23 01 10             ; mov edi, 0x10012310   ("F_END")
+07da: 41 bb 0a 04 00 00          ; mov r11d, 0x40a
+07e0: 41 53                      ; push r11
+07e2: e9 28 e8 ff ff             ; jmp W_GetNumForName
+07e7: 2b 04 25 1c 01 00 10       ; s004.r10: sub eax, [0x1000011c]
+07ee: 89 04 25 20 01 00 10       ; mov [0x10000120], eax   (numflats)
+07f5: 41 bb 0b 04 00 00          ; mov r11d, 0x40b
+07fb: 41 53                      ; push r11
+07fd: e9 53 e8 ff ff             ; jmp W_FindSpriteRange
+0802: bf 30 23 01 10             ; s004.r11: mov edi, 0x10012330   ("COLORMAP")
+0807: 41 bb 0c 04 00 00          ; mov r11d, 0x40c
+080d: 41 53                      ; push r11
+080f: e9 0a e8 ff ff             ; jmp W_CacheLumpName
+0814: 89 04 25 38 01 00 10       ; s004.r12: mov [0x10000138], eax
+081b: bf 38 23 01 10             ; mov edi, 0x10012338   ("PLAYPAL")
+0820: 41 bb 0d 04 00 00          ; mov r11d, 0x40d
+0826: 41 53                      ; push r11
+0828: e9 f1 e7 ff ff             ; jmp W_CacheLumpName
+082d: 89 04 25 3c 01 00 10       ; s004.r13: mov [0x1000013c], eax
+0834: 41 5f                      ; pop r15
+0836: 41 5e                      ; pop r14
+0838: 41 5d                      ; pop r13
+083a: 41 5c                      ; pop r12
+083c: 5d                         ; pop rbp
+083d: 5b                         ; pop rbx
+083e: e9 bd c7 ff ff             ; jmp HUB
+0843: bf 08 22 01 10             ; s004.tx_baddir: mov edi, 0x10012208   ("R_InitTextures: bad texture directory")
+0848: be d8 22 01 10             ; mov esi, 0x100122d8
+084d: 31 d2                      ; xor edx, edx
+084f: eb 0a                      ; jmp s004.tx_fatal
+0851: bf d8 21 01 10             ; s004.tx_missing: mov edi, 0x100121d8   ("... Missing patch in texture ", rsi = name)
+0856: ba 08 00 00 00             ; mov edx, 8
+085b: b9 d8 22 01 10             ; s004.tx_fatal: mov ecx, 0x100122d8
+0860: e9 f5 e7 ff ff             ; jmp W_Fatal3

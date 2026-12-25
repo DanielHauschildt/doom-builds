@@ -1,0 +1,43 @@
+; s012 — module 1: P_MobjThinker, P_XYMovement, P_ZMovement, P_NightmareRespawn (spec 04 §4, §8.1)
+0000: e9 00 00 00 00             ; jmp s012.ret
+0005: 41 80 fb 01                ; s012.ret: cmp r11b, 1
+0009: 0f 84 14 02 00 00          ; je s012.r1
+000f: 41 80 fb 02                ; cmp r11b, 2
+0013: 0f 84 31 02 00 00          ; je s012.r2
+0019: 41 80 fb 03                ; cmp r11b, 3
+001d: 0f 84 51 02 00 00          ; je s012.r3
+0023: 41 80 fb 04                ; cmp r11b, 4
+0027: 0f 84 9e 02 00 00          ; je s012.r4
+002d: 41 80 fb 05                ; cmp r11b, 5
+0031: 0f 84 0d 04 00 00          ; je s012.r5
+0037: 41 80 fb 06                ; cmp r11b, 6
+003b: 0f 84 97 04 00 00          ; je s012.r6
+0041: 41 80 fb 07                ; cmp r11b, 7
+0045: 0f 84 a9 04 00 00          ; je s012.r7
+004b: 41 80 fb 08                ; cmp r11b, 8
+004f: 0f 84 d4 04 00 00          ; je s012.r8
+0055: 41 80 fb 09                ; cmp r11b, 9
+0059: 0f 84 de 04 00 00          ; je s012.r9
+005f: 41 80 fb 0a                ; cmp r11b, 10
+0063: 0f 84 aa 05 00 00          ; je s012.r10
+0069: 41 80 fb 0b                ; cmp r11b, 11
+006d: 0f 84 66 08 00 00          ; je s012.r11
+0073: 41 80 fb 0c                ; cmp r11b, 12
+0077: 0f 84 9c 08 00 00          ; je s012.r12
+007d: 41 80 fb 0d                ; cmp r11b, 13
+0081: 0f 84 fb 08 00 00          ; je s012.r13
+0087: 41 80 fb 0e                ; cmp r11b, 14
+008b: 0f 84 a4 0a 00 00          ; je s012.r14
+0091: 41 80 fb 0f                ; cmp r11b, 15
+0095: 0f 84 c1 0a 00 00          ; je s012.r15
+009b: 41 80 fb 10                ; cmp r11b, 16
+009f: 0f 84 cb 0a 00 00          ; je s012.r16
+00a5: 41 80 fb 11                ; cmp r11b, 17
+00a9: 0f 84 e8 0a 00 00          ; je s012.r17
+00af: 41 80 fb 12                ; cmp r11b, 18
+00b3: 0f 84 f2 0a 00 00          ; je s012.r18
+00b9: 41 80 fb 13                ; cmp r11b, 19
+00bd: 0f 84 11 0b 00 00          ; je s012.r19
+00c3: 41 80 fb 14                ; cmp r11b, 20
+00c7: 0f 84 67 0b 00 00          ; je s012.r20
+00cd: e9 85 57 ff ff             ; jmp BADTOKEN

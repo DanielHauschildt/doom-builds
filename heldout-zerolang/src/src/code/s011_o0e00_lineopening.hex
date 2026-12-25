@@ -1,0 +1,24 @@
+; s011.P_LineOpening — rdi line: opentop/openbottom/openrange/lowfloor (S+0x3C..0x48), spec 05 §1.5
+0000: 83 7f 20 ff                ; s011.P_LineOpening: cmp dword [rdi+32], -1
+0004: 75 10                      ; jne s011.lo_has
+0006: c7 04 25 44 40 00 10 00 00 00 00 ; mov dword [0x10004044], 0
+0011: e9 ea 51 ff ff             ; jmp HUB
+0016: 8b 47 38                   ; s011.lo_has: mov eax, [rdi+56]
+0019: 8b 4f 3c                   ; mov ecx, [rdi+60]
+001c: 8b 50 04                   ; mov edx, [rax+4]
+001f: 8b 71 04                   ; mov esi, [rcx+4]
+0022: 39 f2                      ; cmp edx, esi
+0024: 0f 4f d6                   ; cmovg edx, esi
+0027: 89 14 25 3c 40 00 10       ; mov [0x1000403c], edx
+002e: 8b 30                      ; mov esi, [rax]
+0030: 8b 39                      ; mov edi, [rcx]
+0032: 39 fe                      ; cmp esi, edi
+0034: 7e 10                      ; jle s011.lo_else
+0036: 89 34 25 40 40 00 10       ; mov [0x10004040], esi
+003d: 89 3c 25 48 40 00 10       ; mov [0x10004048], edi
+0044: eb 0e                      ; jmp s011.lo_c
+0046: 89 3c 25 40 40 00 10       ; s011.lo_else: mov [0x10004040], edi
+004d: 89 34 25 48 40 00 10       ; mov [0x10004048], esi
+0054: 2b 14 25 40 40 00 10       ; s011.lo_c: sub edx, [0x10004040]
+005b: 89 14 25 44 40 00 10       ; mov [0x10004044], edx
+0062: e9 99 51 ff ff             ; jmp HUB

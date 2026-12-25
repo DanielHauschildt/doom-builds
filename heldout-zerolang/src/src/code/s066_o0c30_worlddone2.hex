@@ -1,0 +1,31 @@
+; G_WorldDone — the intermission ended (spec 01 §6.4)
+0000: c7 04 25 0c 00 00 10 08 00 00 00 ; s066.G_WorldDone: mov dword [0x1000000c], 8   (ga_worlddone)
+000b: 83 3c 25 0c 08 05 10 00      ; cmp dword [0x1005080c], 0   (secretexit)
+0013: 74 14                        ; je s066.wd1
+0015: 8b 04 25 2c 00 00 10         ; mov eax, [0x1000002c]
+001c: c1 e0 09                     ; shl eax, 9
+001f: c7 80 14 05 00 10 01 00 00 00 ; mov dword [rax+0x10000514], 1   (didsecret)
+; s066.wd1:
+0029: 83 3c 25 1c 00 00 10 02      ; cmp dword [0x1000001c], 2
+0031: 75 36                        ; jne s066.wdx
+0033: 8b 04 25 18 00 00 10         ; mov eax, [0x10000018]
+003a: 83 f8 0f                     ; cmp eax, 15
+003d: 74 1b                        ; je s066.wd2
+003f: 83 f8 1f                     ; cmp eax, 31
+0042: 74 16                        ; je s066.wd2
+0044: 83 f8 06                     ; cmp eax, 6
+0047: 74 1b                        ; je s066.wd3
+0049: 83 f8 0b                     ; cmp eax, 11
+004c: 74 16                        ; je s066.wd3
+004e: 83 f8 14                     ; cmp eax, 20
+0051: 74 11                        ; je s066.wd3
+0053: 83 f8 1e                     ; cmp eax, 30
+0056: 74 0c                        ; je s066.wd3
+0058: eb 0f                        ; jmp s066.wdx
+; s066.wd2:
+005a: 83 3c 25 0c 08 05 10 00      ; cmp dword [0x1005080c], 0
+0062: 74 05                        ; je s066.wdx
+; s066.wd3:
+0064: e9 6c 43 00 00               ; jmp F_StartFinale
+; s066.wdx:
+0069: e9 62 e3 fb ff               ; jmp HUB

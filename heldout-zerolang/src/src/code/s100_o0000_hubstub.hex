@@ -1,0 +1,2 @@
+; s100 offset 0x000 — the hub may jump to slot base 0x67000, so offset 0 is not a leaf: jmp BADTOKEN.
+0000: e9 52 d8 f9 ff             ; jmp BADTOKEN

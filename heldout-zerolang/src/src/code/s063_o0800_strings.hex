@@ -1,0 +1,44 @@
+; s063.strings — fatal messages at 0x10040a00 + 32·k (the heap is zero, so the NUL is there)
+0000: c7 04 25 00 0a 04 10 62 61 64 20 ; s063.strings: mov dword [0x10040a00], 0x20646162   ("bad sector special")
+000b: c7 04 25 04 0a 04 10 73 65 63 74 ; mov dword [0x10040a04], 0x74636573
+0016: c7 04 25 08 0a 04 10 6f 72 20 73 ; mov dword [0x10040a08], 0x7320726f
+0021: c7 04 25 0c 0a 04 10 70 65 63 69 ; mov dword [0x10040a0c], 0x69636570
+002c: c7 04 25 10 0a 04 10 61 6c 00 00 ; mov dword [0x10040a10], 0x00006c61
+0037: c7 04 25 20 0a 04 10 6e 65 78 74 ; mov dword [0x10040a20], 0x7478656e   ("next floor overflow")
+0042: c7 04 25 24 0a 04 10 20 66 6c 6f ; mov dword [0x10040a24], 0x6f6c6620
+004d: c7 04 25 28 0a 04 10 6f 72 20 6f ; mov dword [0x10040a28], 0x6f20726f
+0058: c7 04 25 2c 0a 04 10 76 65 72 66 ; mov dword [0x10040a2c], 0x66726576
+0063: c7 04 25 30 0a 04 10 6c 6f 77 00 ; mov dword [0x10040a30], 0x00776f6c
+006e: c7 04 25 40 0a 04 10 6e 6f 20 6d ; mov dword [0x10040a40], 0x6d206f6e   ("no more plats!")
+0079: c7 04 25 44 0a 04 10 6f 72 65 20 ; mov dword [0x10040a44], 0x2065726f
+0084: c7 04 25 48 0a 04 10 70 6c 61 74 ; mov dword [0x10040a48], 0x74616c70
+008f: c7 04 25 4c 0a 04 10 73 21 00 00 ; mov dword [0x10040a4c], 0x00002173
+009a: c7 04 25 60 0a 04 10 63 61 6e 27 ; mov dword [0x10040a60], 0x276e6163   ("can't find plat!")
+00a5: c7 04 25 64 0a 04 10 74 20 66 69 ; mov dword [0x10040a64], 0x69662074
+00b0: c7 04 25 68 0a 04 10 6e 64 20 70 ; mov dword [0x10040a68], 0x7020646e
+00bb: c7 04 25 6c 0a 04 10 6c 61 74 21 ; mov dword [0x10040a6c], 0x2174616c
+00c6: c7 04 25 80 0a 04 10 6e 6f 20 62 ; mov dword [0x10040a80], 0x62206f6e   ("no button slots left!")
+00d1: c7 04 25 84 0a 04 10 75 74 74 6f ; mov dword [0x10040a84], 0x6f747475
+00dc: c7 04 25 88 0a 04 10 6e 20 73 6c ; mov dword [0x10040a88], 0x6c73206e
+00e7: c7 04 25 8c 0a 04 10 6f 74 73 20 ; mov dword [0x10040a8c], 0x2073746f
+00f2: c7 04 25 90 0a 04 10 6c 65 66 74 ; mov dword [0x10040a90], 0x7466656c
+00fd: c7 04 25 94 0a 04 10 21 00 00 00 ; mov dword [0x10040a94], 0x00000021
+0108: c7 04 25 a0 0a 04 10 74 6f 6f 20 ; mov dword [0x10040aa0], 0x206f6f74   ("too many scrollers")
+0113: c7 04 25 a4 0a 04 10 6d 61 6e 79 ; mov dword [0x10040aa4], 0x796e616d
+011e: c7 04 25 a8 0a 04 10 20 73 63 72 ; mov dword [0x10040aa8], 0x72637320
+0129: c7 04 25 ac 0a 04 10 6f 6c 6c 65 ; mov dword [0x10040aac], 0x656c6c6f
+0134: c7 04 25 b0 0a 04 10 72 73 00 00 ; mov dword [0x10040ab0], 0x00007372
+013f: c7 04 25 c0 0a 04 10 62 61 64 20 ; mov dword [0x10040ac0], 0x20646162   ("bad anim cycle")
+014a: c7 04 25 c4 0a 04 10 61 6e 69 6d ; mov dword [0x10040ac4], 0x6d696e61
+0155: c7 04 25 c8 0a 04 10 20 63 79 63 ; mov dword [0x10040ac8], 0x63796320
+0160: c7 04 25 cc 0a 04 10 6c 65 00 00 ; mov dword [0x10040acc], 0x0000656c
+016b: c7 04 25 e0 0a 04 10 64 6f 6f 72 ; mov dword [0x10040ae0], 0x726f6f64   ("door with no back side")
+0176: c7 04 25 e4 0a 04 10 20 77 69 74 ; mov dword [0x10040ae4], 0x74697720
+0181: c7 04 25 e8 0a 04 10 68 20 6e 6f ; mov dword [0x10040ae8], 0x6f6e2068
+018c: c7 04 25 ec 0a 04 10 20 62 61 63 ; mov dword [0x10040aec], 0x63616220
+0197: c7 04 25 f0 0a 04 10 6b 20 73 69 ; mov dword [0x10040af0], 0x6973206b
+01a2: c7 04 25 f4 0a 04 10 64 65 00 00 ; mov dword [0x10040af4], 0x00006564
+01ad: c7 04 25 00 0b 04 10 2d 74 69 6d ; mov dword [0x10040b00], 0x6d69742d   ("-tim")
+01b8: c7 04 25 04 0b 04 10 65 72 00 00 ; mov dword [0x10040b04], 0x00007265   ("er")
+01c3: c7 04 25 10 0b 04 10 2d 61 76 67 ; mov dword [0x10040b10], 0x6776612d   ("-avg")
+01ce: e9 2d 16 fc ff             ; jmp HUB

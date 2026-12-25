@@ -1,0 +1,235 @@
+; s073 — module 4: command line helpers, game version identification (slot base VA 0x4c000)
+0000: e9 6f 02 00 00               ; jmp s073.ret
+0005: e9 14 00 00 00               ; M4_ArgValue: jmp s073.M4_ArgValue
+000a: e9 3e 00 00 00               ; M4_FlagParm: jmp s073.M4_FlagParm
+000f: e9 59 00 00 00               ; M4_Atoi: jmp s073.M4_Atoi
+0014: e9 89 00 00 00               ; M4_FindDemo: jmp s073.M4_FindDemo
+0019: e9 fc 00 00 00               ; M4_IdentifyVersion: jmp s073.M4_IdentifyVersion
+; M4_ArgValue — rdi = option -> eax = the word after it, or 0
+001e: 41 bb 01 49 00 00            ; s073.M4_ArgValue: mov r11d, 0x4901
+0024: 41 53                        ; push r11
+0026: e9 52 90 fb ff               ; jmp M_CheckParm
+; s073.r1:
+002b: 85 c0                        ; test eax, eax
+002d: 74 19                        ; je s073.av1
+002f: ff c0                        ; inc eax
+0031: 3b 04 25 d0 01 00 10         ; cmp eax, [0x100001d0]
+0038: 7d 0c                        ; jge s073.av0
+003a: 8b 04 85 00 0c 00 10         ; mov eax, [rax*4+0x10000c00]
+0041: e9 ba 7f fb ff               ; jmp HUB
+; s073.av0:
+0046: 31 c0                        ; xor eax, eax
+; s073.av1:
+0048: e9 b3 7f fb ff               ; jmp HUB
+; M4_FlagParm — rdi = option, rsi = address: stores 1 if the option is given, else 0
+004d: 53                           ; s073.M4_FlagParm: push rbx
+004e: 89 f3                        ; mov ebx, esi
+0050: 41 bb 02 49 00 00            ; mov r11d, 0x4902
+0056: 41 53                        ; push r11
+0058: e9 20 90 fb ff               ; jmp M_CheckParm
+; s073.r2:
+005d: 85 c0                        ; test eax, eax
+005f: 0f 95 c0                     ; setne al
+0062: 0f b6 c0                     ; movzx eax, al
+0065: 89 03                        ; mov [rbx], eax
+0067: 5b                           ; pop rbx
+0068: e9 93 7f fb ff               ; jmp HUB
+; M4_Atoi — rdi = text: optional sign and digits -> eax value, edx = address after the digits
+006d: 31 c0                        ; s073.M4_Atoi: xor eax, eax
+006f: 31 c9                        ; xor ecx, ecx
+0071: 80 3f 2b                     ; cmp byte [rdi], 0x2b
+0074: 74 07                        ; je s073.at1
+0076: 80 3f 2d                     ; cmp byte [rdi], 0x2d
+0079: 75 05                        ; jne s073.at2
+007b: ff c1                        ; inc ecx
+; s073.at1:
+007d: 48 ff c7                     ; inc rdi
+; s073.at2:
+0080: 0f b6 17                     ; movzx edx, byte [rdi]
+0083: 83 ea 30                     ; sub edx, 0x30
+0086: 83 fa 09                     ; cmp edx, 9
+0089: 77 0a                        ; ja s073.at3
+008b: 6b c0 0a                     ; imul eax, eax, 10
+008e: 01 d0                        ; add eax, edx
+0090: 48 ff c7                     ; inc rdi
+0093: eb eb                        ; jmp s073.at2
+; s073.at3:
+0095: 85 c9                        ; test ecx, ecx
+0097: 74 02                        ; je s073.at4
+0099: f7 d8                        ; neg eax
+; s073.at4:
+009b: 89 fa                        ; mov edx, edi
+009d: e9 5e 7f fb ff               ; jmp HUB
+; M4_FindDemo — rdi = name -> eax lump: the file name(.lmp) if it exists, else the lump name (spec 12 §3.1)
+00a2: 53                           ; s073.M4_FindDemo: push rbx
+00a3: 55                           ; push rbp
+00a4: 48 89 fb                     ; mov rbx, rdi
+00a7: bf 00 1e 05 10               ; mov edi, 0x10051e00
+00ac: 48 89 de                     ; mov rsi, rbx
+00af: 41 bb 03 49 00 00            ; mov r11d, 0x4903
+00b5: 41 53                        ; push r11
+00b7: e9 d5 8f fb ff               ; jmp M_StrCpy
+; s073.r3:
+00bc: 89 c5                        ; mov ebp, eax
+00be: 8d 48 fc                     ; lea ecx, [rax-4]
+00c1: 81 f9 00 1e 05 10            ; cmp ecx, 0x10051e00
+00c7: 72 0e                        ; jb s073.fd1
+00c9: 8b 01                        ; mov eax, [rcx]
+00cb: 0d 00 20 20 20               ; or eax, 0x20202000
+00d0: 3d 2e 6c 6d 70               ; cmp eax, 0x706d6c2e   (".lmp")
+00d5: 74 0b                        ; je s073.fd2
+; s073.fd1:
+00d7: c7 45 00 2e 6c 6d 70         ; mov dword [rbp+0x0], 0x706d6c2e
+00de: c6 45 04 00                  ; mov byte [rbp+0x4], 0
+; s073.fd2:
+00e2: bf 00 1e 05 10               ; mov edi, 0x10051e00
+00e7: 41 bb 04 49 00 00            ; mov r11d, 0x4904
+00ed: 41 53                        ; push r11
+00ef: e9 2f 9f fb ff               ; jmp W_AddFile
+; s073.r4:
+00f4: 85 c0                        ; test eax, eax
+00f6: 74 0b                        ; je s073.fd3
+00f8: 8b 04 25 2c 01 00 10         ; mov eax, [0x1000012c]   (numlumps)
+00ff: ff c8                        ; dec eax
+0101: eb 10                        ; jmp s073.fdx
+; s073.fd3:
+0103: 48 89 df                     ; mov rdi, rbx
+0106: 41 bb 05 49 00 00            ; mov r11d, 0x4905
+010c: 41 53                        ; push r11
+010e: e9 fc 9e fb ff               ; jmp W_GetNumForName
+; s073.r5:
+; s073.fdx:
+0113: 5d                           ; pop rbp
+0114: 5b                           ; pop rbx
+0115: e9 e6 7e fb ff               ; jmp HUB
+; M4_IdentifyVersion — game, edition, version (spec 16 §16.2); FREEDOOM lump
+011a: 53                           ; s073.M4_IdentifyVersion: push rbx
+011b: bf f8 00 05 10               ; mov edi, 0x100500f8   ("MAP01")
+0120: 41 bb 06 49 00 00            ; mov r11d, 0x4906
+0126: 41 53                        ; push r11
+0128: e9 dd 9e fb ff               ; jmp W_CheckNumForName
+; s073.r6:
+012d: 89 c3                        ; mov ebx, eax
+012f: bf 00 01 05 10               ; mov edi, 0x10050100   ("E1M1")
+0134: 41 bb 07 49 00 00            ; mov r11d, 0x4907
+013a: 41 53                        ; push r11
+013c: e9 c9 9e fb ff               ; jmp W_CheckNumForName
+; s073.r7:
+0141: 85 db                        ; test ebx, ebx
+0143: 78 08                        ; js s073.iv1
+0145: 85 c0                        ; test eax, eax
+0147: 78 65                        ; js s073.iv3
+0149: 39 c3                        ; cmp ebx, eax
+014b: 7c 61                        ; jl s073.iv3
+; s073.iv1:
+014d: 85 c0                        ; test eax, eax
+014f: 79 0a                        ; jns s073.iv2
+0151: bf e0 02 05 10               ; mov edi, 0x100502e0   ("Unknown or invalid IWAD file.")
+0156: e9 aa 8e fb ff               ; jmp I_Fatal
+; s073.iv2:
+015b: bf 08 01 05 10               ; mov edi, 0x10050108   ("E4M1")
+0160: 41 bb 08 49 00 00            ; mov r11d, 0x4908
+0166: 41 53                        ; push r11
+0168: e9 9d 9e fb ff               ; jmp W_CheckNumForName
+; s073.r8:
+016d: 85 c0                        ; test eax, eax
+016f: 7e 1b                        ; jle s073.iv2b
+0171: c7 04 25 1c 00 00 10 03 00 00 00 ; mov dword [0x1000001c], 3   (retail)
+017c: c7 04 25 20 00 00 10 08 00 00 00 ; mov dword [0x10000020], 8   (The Ultimate Doom)
+0187: e9 c4 00 00 00               ; jmp s073.iv9
+; s073.iv2b:
+018c: bf 10 01 05 10               ; mov edi, 0x10050110   ("E3M1")
+0191: 41 bb 09 49 00 00            ; mov r11d, 0x4909
+0197: 41 53                        ; push r11
+0199: e9 6c 9e fb ff               ; jmp W_CheckNumForName
+; s073.r9:
+019e: 31 c9                        ; xor ecx, ecx
+01a0: 85 c0                        ; test eax, eax
+01a2: 0f 9f c1                     ; setg cl
+01a5: 89 0c 25 1c 00 00 10         ; mov [0x1000001c], ecx   (registered or shareware)
+01ac: eb 0b                        ; jmp s073.iv4
+; s073.iv3:
+01ae: c7 04 25 1c 00 00 10 02 00 00 00 ; mov dword [0x1000001c], 2   (Doom II)
+; s073.iv4: version by the recordings DEMO1..DEMO3
+01b9: c7 04 25 20 00 00 10 06 00 00 00 ; mov dword [0x10000020], 6
+01c4: bb 31 00 00 00               ; mov ebx, 0x31
+; s073.iv5:
+01c9: 88 1c 25 1c 01 05 10         ; mov [0x1005011c], bl   ("DEMOn")
+01d0: bf 18 01 05 10               ; mov edi, 0x10050118
+01d5: 41 bb 0a 49 00 00            ; mov r11d, 0x490a
+01db: 41 53                        ; push r11
+01dd: e9 28 9e fb ff               ; jmp W_CheckNumForName
+; s073.r10:
+01e2: 85 c0                        ; test eax, eax
+01e4: 7e 44                        ; jle s073.iv7
+01e6: 89 c7                        ; mov edi, eax
+01e8: 41 bb 0b 49 00 00            ; mov r11d, 0x490b
+01ee: 41 53                        ; push r11
+01f0: e9 24 9e fb ff               ; jmp W_CacheLumpNum
+; s073.r11:
+01f5: 0f b6 00                     ; movzx eax, byte [rax]
+01f8: b9 01 00 00 00               ; mov ecx, 1
+01fd: 83 f8 04                     ; cmp eax, 4
+0200: 76 1f                        ; jbe s073.iv6
+0202: b9 03 00 00 00               ; mov ecx, 3
+0207: 83 f8 6a                     ; cmp eax, 106
+020a: 74 15                        ; je s073.iv6
+020c: ff c1                        ; inc ecx
+020e: 83 f8 6b                     ; cmp eax, 107
+0211: 74 0e                        ; je s073.iv6
+0213: ff c1                        ; inc ecx
+0215: 83 f8 6c                     ; cmp eax, 108
+0218: 74 07                        ; je s073.iv6
+021a: ff c1                        ; inc ecx
+021c: 83 f8 6d                     ; cmp eax, 109
+021f: 75 09                        ; jne s073.iv7
+; s073.iv6:
+0221: 89 0c 25 20 00 00 10         ; mov [0x10000020], ecx
+0228: eb 07                        ; jmp s073.iv8
+; s073.iv7:
+022a: ff c3                        ; inc ebx
+022c: 83 fb 33                     ; cmp ebx, 0x33
+022f: 7e 98                        ; jle s073.iv5
+; s073.iv8:
+0231: 83 3c 25 1c 00 00 10 03      ; cmp dword [0x1000001c], 3
+0239: 75 15                        ; jne s073.iv9
+023b: 83 3c 25 20 00 00 10 08      ; cmp dword [0x10000020], 8
+0243: 7d 0b                        ; jge s073.iv9
+0245: c7 04 25 1c 00 00 10 01 00 00 00 ; mov dword [0x1000001c], 1   (retail becomes registered before Ultimate Doom)
+; s073.iv9:
+0250: bf d8 00 05 10               ; mov edi, 0x100500d8   ("FREEDOOM")
+0255: 41 bb 0c 49 00 00            ; mov r11d, 0x490c
+025b: 41 53                        ; push r11
+025d: e9 a8 9d fb ff               ; jmp W_CheckNumForName
+; s073.r12:
+0262: f7 d0                        ; not eax
+0264: c1 e8 1f                     ; shr eax, 31
+0267: 89 04 25 cc 01 00 10         ; mov [0x100001cc], eax   (iwad_is_freedoom)
+026e: 5b                           ; pop rbx
+026f: e9 8c 7d fb ff               ; jmp HUB
+; s073 return dispatcher
+0274: 41 80 fb 01                  ; s073.ret: cmp r11b, 1
+0278: 0f 84 ad fd ff ff            ; je s073.r1
+027e: 41 80 fb 02                  ; cmp r11b, 2
+0282: 0f 84 d5 fd ff ff            ; je s073.r2
+0288: 41 80 fb 03                  ; cmp r11b, 3
+028c: 0f 84 2a fe ff ff            ; je s073.r3
+0292: 41 80 fb 04                  ; cmp r11b, 4
+0296: 0f 84 58 fe ff ff            ; je s073.r4
+029c: 41 80 fb 05                  ; cmp r11b, 5
+02a0: 0f 84 6d fe ff ff            ; je s073.r5
+02a6: 41 80 fb 06                  ; cmp r11b, 6
+02aa: 0f 84 7d fe ff ff            ; je s073.r6
+02b0: 41 80 fb 07                  ; cmp r11b, 7
+02b4: 0f 84 87 fe ff ff            ; je s073.r7
+02ba: 41 80 fb 08                  ; cmp r11b, 8
+02be: 0f 84 a9 fe ff ff            ; je s073.r8
+02c4: 41 80 fb 09                  ; cmp r11b, 9
+02c8: 0f 84 d0 fe ff ff            ; je s073.r9
+02ce: 41 80 fb 0a                  ; cmp r11b, 10
+02d2: 0f 84 0a ff ff ff            ; je s073.r10
+02d8: 41 80 fb 0b                  ; cmp r11b, 11
+02dc: 0f 84 13 ff ff ff            ; je s073.r11
+02e2: 41 80 fb 0c                  ; cmp r11b, 12
+02e6: 0f 84 76 ff ff ff            ; je s073.r12
+02ec: e9 66 85 fb ff               ; jmp BADTOKEN

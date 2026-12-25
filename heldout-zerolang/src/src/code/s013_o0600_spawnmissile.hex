@@ -1,0 +1,92 @@
+; s013.P_SpawnMissile — rdi source, rsi dest, edx type -> eax missile (spec 04 §6.2)
+0000: 53                         ; s013.P_SpawnMissile: push rbx
+0001: 55                         ; push rbp
+0002: 41 54                      ; push r12
+0004: 41 55                      ; push r13
+0006: 41 89 fc                   ; mov r12d, edi
+0009: 41 89 f5                   ; mov r13d, esi
+000c: 41 8b 7c 24 0c             ; mov edi, [r12+12]
+0011: 41 8b 74 24 10             ; mov esi, [r12+16]
+0016: 89 d1                      ; mov ecx, edx
+0018: 41 8b 54 24 14             ; mov edx, [r12+20]
+001d: 81 c2 00 00 20 00          ; add edx, 0x200000
+0023: 41 bb 09 0d 00 00          ; mov r11d, 0xd09
+0029: 41 53                      ; push r11
+002b: e9 da c9 ff ff             ; jmp P_SpawnMobj
+0030: 89 c3                      ; s013.r9: mov ebx, eax
+0032: 8b 43 5c                   ; mov eax, [rbx+92]
+0035: 8b 70 10                   ; mov esi, [rax+16] (seesound)
+0038: 85 f6                      ; test esi, esi
+003a: 74 0f                      ; jz s013.sp_ns
+003c: 89 df                      ; mov edi, ebx
+003e: 41 bb 0a 0d 00 00          ; mov r11d, 0xd0a
+0044: 41 53                      ; push r11
+0046: e9 e7 09 06 00             ; jmp S_StartSound
+; s013.sp_ns:
+004b: 44 89 63 78                ; s013.r10: mov [rbx+120], r12d
+004f: 41 8b 7d 0c                ; mov edi, [r13+12]
+0053: 41 2b 7c 24 0c             ; sub edi, [r12+12]
+0058: 41 8b 75 10                ; mov esi, [r13+16]
+005c: 41 2b 74 24 10             ; sub esi, [r12+16]
+0061: e8 9a 7a ff ff             ; call PointToAngle
+0066: 89 c5                      ; mov ebp, eax
+0068: 41 f6 45 6a 04             ; test byte [r13+106], 4 (shadow)
+006d: 74 39                      ; jz s013.sp_nosh
+006f: 0f b6 04 25 80 00 00 10    ; movzx eax, byte [0x10000080] (P_Random)
+0077: fe c0                      ; inc al
+0079: 88 04 25 80 00 00 10       ; mov [0x10000080], al
+0080: 0f b6 80 10 00 21 10       ; movzx eax, byte [rax+0x10210010]
+0087: 89 c1                      ; mov ecx, eax
+0089: 0f b6 04 25 80 00 00 10    ; movzx eax, byte [0x10000080] (P_Random)
+0091: fe c0                      ; inc al
+0093: 88 04 25 80 00 00 10       ; mov [0x10000080], al
+009a: 0f b6 80 10 00 21 10       ; movzx eax, byte [rax+0x10210010]
+00a1: 29 c1                      ; sub ecx, eax
+00a3: c1 e1 14                   ; shl ecx, 20
+00a6: 01 cd                      ; add ebp, ecx
+00a8: 89 6b 20                   ; s013.sp_nosh: mov [rbx+32], ebp
+00ab: c1 ed 13                   ; shr ebp, 19
+00ae: 8b 43 5c                   ; mov eax, [rbx+92]
+00b1: 8b 40 3c                   ; mov eax, [rax+60] (speed)
+00b4: 8b 0c ad 00 60 20 10       ; mov ecx, [rbp*4+0x10206000] (finecosine)
+00bb: f7 e9                      ; imul ecx
+00bd: c1 e8 10                   ; shr eax, 16
+00c0: c1 e2 10                   ; shl edx, 16
+00c3: 09 d0                      ; or eax, edx
+00c5: 89 43 48                   ; mov [rbx+72], eax
+00c8: 8b 43 5c                   ; mov eax, [rbx+92]
+00cb: 8b 40 3c                   ; mov eax, [rax+60]
+00ce: 8b 0c ad 00 40 20 10       ; mov ecx, [rbp*4+0x10204000] (finesine)
+00d5: f7 e9                      ; imul ecx
+00d7: c1 e8 10                   ; shr eax, 16
+00da: c1 e2 10                   ; shl edx, 16
+00dd: 09 d0                      ; or eax, edx
+00df: 89 43 4c                   ; mov [rbx+76], eax
+00e2: 41 8b 7d 0c                ; mov edi, [r13+12]
+00e6: 41 2b 7c 24 0c             ; sub edi, [r12+12]
+00eb: 41 8b 75 10                ; mov esi, [r13+16]
+00ef: 41 2b 74 24 10             ; sub esi, [r12+16]
+00f4: e8 07 7b ff ff             ; call P_AproxDistance
+00f9: 8b 4b 5c                   ; mov ecx, [rbx+92]
+00fc: 8b 49 3c                   ; mov ecx, [rcx+60]
+00ff: 99                         ; cdq
+0100: f7 f9                      ; idiv ecx
+0102: 83 f8 01                   ; cmp eax, 1
+0105: 7d 05                      ; jge s013.sp_d1
+0107: b8 01 00 00 00             ; mov eax, 1
+010c: 89 c1                      ; s013.sp_d1: mov ecx, eax
+010e: 41 8b 45 14                ; mov eax, [r13+20]
+0112: 41 2b 44 24 14             ; sub eax, [r12+20]
+0117: 99                         ; cdq
+0118: f7 f9                      ; idiv ecx
+011a: 89 43 50                   ; mov [rbx+80], eax
+011d: 89 df                      ; mov edi, ebx
+011f: 41 bb 0b 0d 00 00          ; mov r11d, 0xd0b
+0125: 41 53                      ; push r11
+0127: e9 01 c9 ff ff             ; jmp P_CheckMissileSpawn
+012c: 89 d8                      ; s013.r11: mov eax, ebx
+012e: 41 5d                      ; pop r13
+0130: 41 5c                      ; pop r12
+0132: 5d                         ; pop rbp
+0133: 5b                         ; pop rbx
+0134: e9 c7 38 ff ff             ; jmp HUB

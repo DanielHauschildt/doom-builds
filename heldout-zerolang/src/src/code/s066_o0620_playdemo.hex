@@ -1,0 +1,91 @@
+; G_DoPlayDemo — start the playback of the recording whose lump number is at 0x1005082c (spec 12 §3.1)
+0000: 53                           ; s066.G_DoPlayDemo: push rbx
+0001: 55                           ; push rbp
+0002: c7 04 25 0c 00 00 10 00 00 00 00 ; mov dword [0x1000000c], 0
+000d: 8b 3c 25 2c 08 05 10         ; mov edi, [0x1005082c]
+0014: 41 bb 19 42 00 00            ; mov r11d, 0x4219
+001a: 41 53                        ; push r11
+001c: e9 d8 09 fc ff               ; jmp W_CacheLumpNum
+; s066.r25:
+0021: 89 c3                        ; mov ebx, eax
+0023: 8b 3c 25 2c 08 05 10         ; mov edi, [0x1005082c]
+002a: 41 bb 1a 42 00 00            ; mov r11d, 0x421a
+0030: 41 53                        ; push r11
+0032: e9 bd 09 fc ff               ; jmp W_LumpLength
+; s066.r26:
+0037: 01 d8                        ; add eax, ebx
+0039: 89 04 25 04 08 05 10         ; mov [0x10050804], eax   (end of the recording)
+0040: 0f b6 03                     ; movzx eax, byte [rbx]
+0043: 83 f8 6d                     ; cmp eax, 109
+0046: 0f 85 d1 00 00 00            ; jne s066.pdbad
+004c: 0f b6 43 04                  ; movzx eax, byte [rbx+4]
+0050: 89 04 25 28 00 00 10         ; mov [0x10000028], eax   (deathmatch)
+0057: 0f b6 43 05                  ; movzx eax, byte [rbx+5]
+005b: 89 04 25 98 00 00 10         ; mov [0x10000098], eax   (respawnparm)
+0062: 0f b6 43 06                  ; movzx eax, byte [rbx+6]
+0066: 89 04 25 48 00 00 10         ; mov [0x10000048], eax   (fastparm)
+006d: 0f b6 43 07                  ; movzx eax, byte [rbx+7]
+0071: 89 04 25 4c 00 00 10         ; mov [0x1000004c], eax   (nomonsters)
+0078: 0f b6 43 08                  ; movzx eax, byte [rbx+8]
+007c: 89 04 25 2c 00 00 10         ; mov [0x1000002c], eax   (consoleplayer)
+0083: 0f b6 43 09                  ; movzx eax, byte [rbx+9]
+0087: 89 04 25 34 00 00 10         ; mov [0x10000034], eax
+008e: 0f b6 43 0a                  ; movzx eax, byte [rbx+10]
+0092: 89 04 25 38 00 00 10         ; mov [0x10000038], eax
+0099: 85 c0                        ; test eax, eax
+009b: 74 16                        ; je s066.pd1
+009d: c7 04 25 24 00 00 10 01 00 00 00 ; mov dword [0x10000024], 1   (netgame)
+00a8: c7 04 25 40 08 05 10 01 00 00 00 ; mov dword [0x10050840], 1   (netdemo)
+; s066.pd1:
+00b3: 0f b6 43 0b                  ; movzx eax, byte [rbx+11]
+00b7: 89 04 25 3c 00 00 10         ; mov [0x1000003c], eax
+00be: 0f b6 43 0c                  ; movzx eax, byte [rbx+12]
+00c2: 89 04 25 40 00 00 10         ; mov [0x10000040], eax
+00c9: 8d 43 0d                     ; lea eax, [rbx+13]
+00cc: 89 04 25 00 08 05 10         ; mov [0x10050800], eax   (demo_p)
+00d3: 0f b6 7b 01                  ; movzx edi, byte [rbx+1]
+00d7: 0f b6 73 02                  ; movzx esi, byte [rbx+2]
+00db: 0f b6 53 03                  ; movzx edx, byte [rbx+3]
+00df: 41 bb 1b 42 00 00            ; mov r11d, 0x421b
+00e5: 41 53                        ; push r11
+00e7: e9 03 f9 ff ff               ; jmp G_InitNew
+; s066.r27:
+00ec: c7 04 25 68 00 00 10 00 00 00 00 ; mov dword [0x10000068], 0   (usergame)
+00f7: c7 04 25 50 00 00 10 01 00 00 00 ; mov dword [0x10000050], 1   (demoplayback)
+0102: 41 bb 1c 42 00 00            ; mov r11d, 0x421c
+0108: 41 53                        ; push r11
+010a: e9 08 19 00 00               ; jmp M4_GetTics
+; s066.r28:
+010f: 89 04 25 10 08 05 10         ; mov [0x10050810], eax   (starttime)
+0116: 5d                           ; pop rbp
+0117: 5b                           ; pop rbx
+0118: e9 c3 e8 fb ff               ; jmp HUB
+; s066.pdbad: "Demo is from a different game version! found N expected 109"
+011d: 89 c5                        ; mov ebp, eax
+011f: bf 00 1f 05 10               ; mov edi, 0x10051f00
+0124: be 58 01 05 10               ; mov esi, 0x10050158
+0129: 41 bb 1d 42 00 00            ; mov r11d, 0x421d
+012f: 41 53                        ; push r11
+0131: e9 3b f9 fb ff               ; jmp M_StrCpy
+; s066.r29:
+0136: 89 c7                        ; mov edi, eax
+0138: be a0 02 05 10               ; mov esi, 0x100502a0   (" found ")
+013d: 41 bb 1e 42 00 00            ; mov r11d, 0x421e
+0143: 41 53                        ; push r11
+0145: e9 27 f9 fb ff               ; jmp M_StrCpy
+; s066.r30:
+014a: 89 c3                        ; mov ebx, eax
+014c: 89 c7                        ; mov edi, eax
+014e: 89 ee                        ; mov esi, ebp
+0150: 41 bb 1f 42 00 00            ; mov r11d, 0x421f
+0156: 41 53                        ; push r11
+0158: e9 0a f9 fb ff               ; jmp M_ItoA
+; s066.r31:
+015d: 8d 3c 03                     ; lea edi, [rbx+rax]
+0160: be a8 02 05 10               ; mov esi, 0x100502a8   (" expected 109")
+0165: 41 bb 20 42 00 00            ; mov r11d, 0x4220
+016b: 41 53                        ; push r11
+016d: e9 ff f8 fb ff               ; jmp M_StrCpy
+; s066.r32:
+0172: bf 00 1f 05 10               ; mov edi, 0x10051f00
+0177: e9 69 f8 fb ff               ; jmp I_Fatal

@@ -1,0 +1,27 @@
+; s055.EV_StartLightStrobing — rdi = line (17): slow strobe in every tagged sector without an attached mover
+0000: 53                         ; s055.EV_StartLightStrobing: push rbx
+0001: 41 54                      ; push r12
+0003: 44 8b 67 18                ; mov r12d, [rdi+0x18]
+0007: bb ff ff ff ff             ; mov ebx, -1
+000c: 44 89 e7                   ; s055.ls_loop: mov edi, r12d
+000f: 89 de                      ; mov esi, ebx
+0011: 41 bb 09 37 00 00          ; mov r11d, 0x3709
+0017: 41 53                      ; push r11
+0019: e9 e7 86 00 00             ; jmp FindSectorFromTag
+001e: 85 c0                      ; s055.r9: test eax, eax
+0020: 78 2a                      ; js s055.ls_out
+0022: 89 c3                      ; mov ebx, eax
+0024: c1 e0 07                   ; shl eax, 7
+0027: 03 04 25 ac 00 00 10       ; add eax, [0x100000ac]
+002e: 83 78 48 00                ; cmp dword [rax+0x48], 0
+0032: 75 d8                      ; jne s055.ls_loop
+0034: 89 c7                      ; mov edi, eax
+0036: be 23 00 00 00             ; mov esi, 35
+003b: 31 d2                      ; xor edx, edx
+003d: 41 bb 0a 37 00 00          ; mov r11d, 0x370a
+0043: 41 53                      ; push r11
+0045: e9 c0 f6 ff ff             ; jmp P_SpawnStrobeFlash
+004a: eb c0                      ; s055.r10: jmp s055.ls_loop
+004c: 41 5c                      ; s055.ls_out: pop r12
+004e: 5b                         ; pop rbx
+004f: e9 ac 96 fc ff             ; jmp HUB

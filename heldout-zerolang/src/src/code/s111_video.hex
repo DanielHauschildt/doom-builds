@@ -1,0 +1,191 @@
+; s111 — module 6: video primitives V_* and module string init (base VA 0x72000). Called via the slot 110 API.
+0000: e9 4b 00 00 00             ; jmp s111.ret
+0005: e9 f6 00 00 00             ; s111.E_Init: jmp s111.Init
+000a: e9 b1 01 00 00             ; s111.E_DrawPatch: jmp s111.DrawPatch
+000f: e9 b1 01 00 00             ; s111.E_DrawPatchFlipped: jmp s111.DrawPatchFlipped
+0014: e9 77 02 00 00             ; s111.E_CopyRect: jmp s111.CopyRect
+0019: e9 e2 02 00 00             ; s111.E_FullscreenRaw: jmp s111.FullscreenRaw
+001e: e9 fd 02 00 00             ; s111.E_FillRect: jmp s111.FillRect
+0023: e9 38 03 00 00             ; s111.E_DrawPatchName: jmp s111.DrawPatchName
+0028: 90 90 90 90 90 90 90 90    ; nop (spare entries)
+0030: 90 90 90 90 90 90 90 90    ; nop
+0038: 90 90 90 90 90 90 90 90    ; nop
+0040: 90 90 90 90 90 90 90 90    ; nop
+0048: 90 90 90 90 90 90 90 90    ; nop
+; return dispatcher
+0050: 41 80 fb 01                ; s111.ret: cmp r11b, 1
+0054: 0f 84 18 03 00 00          ; je s111.r1
+005a: e9 f8 27 f9 ff             ; jmp BADTOKEN
+005f: 90                         ; nop
+0060: 90 90 90 90 90 90 90 90    ; nop
+0068: 90 90 90 90 90 90 90 90    ; nop
+0070: 90 90 90 90 90 90 90 90    ; nop
+0078: 90 90 90 90 90 90 90 90    ; nop
+0080: 90 90 90 90 90 90 90 90    ; nop
+0088: 90 90 90 90 90 90 90 90    ; nop
+0090: 90 90 90 90 90 90 90 90    ; nop
+0098: 90 90 90 90 90 90 90 90    ; nop
+00a0: 90 90 90 90 90 90 90 90    ; nop
+00a8: 90 90 90 90 90 90 90 90    ; nop
+00b0: 90 90 90 90 90 90 90 90    ; nop
+00b8: 90 90 90 90 90 90 90 90    ; nop
+00c0: 90 90 90 90 90 90 90 90    ; nop
+00c8: 90 90 90 90 90 90 90 90    ; nop
+00d0: 90 90 90 90 90 90 90 90    ; nop
+00d8: 90 90 90 90 90 90 90 90    ; nop
+00e0: 90 90 90 90 90 90 90 90    ; nop
+00e8: 90 90 90 90 90 90 90 90    ; nop
+00f0: 90 90 90 90 90 90 90 90    ; nop
+00f8: 90 90 90 90 90 90 90 90    ; nop
+; V_Init — store the constant strings of s111/s112 (0x10071000..)
+0100: 48 b8 42 61 64 20 56 5f 44 72 ; s111.Init: mov rax, "Bad V_Dr"
+010a: 48 89 04 25 00 10 07 10    ; mov [0x10071000], rax
+0112: 48 b8 61 77 50 61 74 63 68 00 ; mov rax, "awPatch"
+011c: 48 89 04 25 08 10 07 10    ; mov [0x10071008], rax
+0124: 48 b8 2d 74 65 72 6d 00 00 00 ; mov rax, "-term"
+012e: 48 89 04 25 10 10 07 10    ; mov [0x10071010], rax
+0136: 48 b8 2d 78 31 31 00 00 00 00 ; mov rax, "-x11"
+0140: 48 89 04 25 20 10 07 10    ; mov [0x10071020], rax
+0148: 48 b8 2f 64 65 76 2f 74 74 79 ; mov rax, "/dev/tty"
+0152: 48 89 04 25 30 10 07 10    ; mov [0x10071030], rax
+015a: 48 b8 50 36 0a 33 32 30 20 32 ; mov rax, "P6 320 2"
+0164: 48 89 04 25 40 10 07 10    ; mov [0x10071040], rax
+016c: 48 b8 30 30 0a 32 35 35 0a 00 ; mov rax, "00 255"
+0176: 48 89 04 25 48 10 07 10    ; mov [0x10071048], rax
+017e: 48 b8 2f 73 68 6f 74 5f 00 00 ; mov rax, "/shot_"
+0188: 48 89 04 25 50 10 07 10    ; mov [0x10071050], rax
+0190: 48 b8 2e 70 70 6d 00 00 00 00 ; mov rax, ".ppm"
+019a: 48 89 04 25 60 10 07 10    ; mov [0x10071060], rax
+01a2: e9 59 1e f9 ff             ; jmp HUB
+01a7: bf 00 10 07 10             ; s111.dpbad: mov edi, 0x10071000
+01ac: e9 54 2e f9 ff             ; jmp I_Fatal
+01b1: 90 90 90 90 90 90 90       ; nop
+01b8: 90 90 90 90 90 90 90 90    ; nop
+; V_DrawPatch — edi = x, esi = y, edx = screen, rcx = patch (flipped: column w-1-c at c). r11d = flip flag.
+01c0: 45 31 db                   ; s111.DrawPatch: xor r11d, r11d
+01c3: eb 06                      ; jmp s111.dpgo
+01c5: 41 bb 01 00 00 00          ; s111.DrawPatchFlipped: mov r11d, 1
+01cb: 0f bf 41 04                ; s111.dpgo: movsx eax, word [rcx+4]
+01cf: 29 c7                      ; sub edi, eax
+01d1: 0f bf 41 06                ; movsx eax, word [rcx+6]
+01d5: 29 c6                      ; sub esi, eax
+01d7: 85 ff                      ; test edi, edi
+01d9: 78 cc                      ; js s111.dpbad
+01db: 85 f6                      ; test esi, esi
+01dd: 78 c8                      ; js s111.dpbad
+01df: 0f bf 01                   ; movsx eax, word [rcx]
+01e2: 44 8d 04 07                ; lea r8d, [rdi+rax]
+01e6: 41 81 f8 40 01 00 00       ; cmp r8d, 320
+01ed: 7f b8                      ; jg s111.dpbad
+01ef: 0f bf 41 02                ; movsx eax, word [rcx+2]
+01f3: 44 8d 04 06                ; lea r8d, [rsi+rax]
+01f7: 41 81 f8 c8 00 00 00       ; cmp r8d, 200
+01fe: 7f a7                      ; jg s111.dpbad
+0200: c1 e2 10                   ; shl edx, 16
+0203: 69 f6 40 01 00 00          ; imul esi, esi, 320
+0209: 01 f2                      ; add edx, esi
+020b: 01 fa                      ; add edx, edi
+020d: 81 c2 00 00 30 10          ; add edx, 0x10300000
+0213: 44 0f bf 01                ; movsx r8d, word [rcx]
+0217: 45 31 c9                   ; xor r9d, r9d
+021a: 45 39 c1                   ; s111.dpcol: cmp r9d, r8d
+021d: 7d 5a                      ; jge s111.dpdone
+021f: 44 89 c8                   ; mov eax, r9d
+0222: 45 85 db                   ; test r11d, r11d
+0225: 74 08                      ; je s111.dpnf
+0227: 44 89 c0                   ; mov eax, r8d
+022a: 44 29 c8                   ; sub eax, r9d
+022d: ff c8                      ; dec eax
+022f: 8b 44 81 08                ; s111.dpnf: mov eax, [rcx+rax*4+8]
+0233: 48 8d 34 01                ; lea rsi, [rcx+rax]
+0237: 0f b6 06                   ; s111.dppost: movzx eax, byte [rsi]
+023a: 3d ff 00 00 00             ; cmp eax, 255
+023f: 74 33                      ; je s111.dpnext
+0241: 69 c0 40 01 00 00          ; imul eax, eax, 320
+0247: 48 8d 3c 02                ; lea rdi, [rdx+rax]
+024b: 4c 01 cf                   ; add rdi, r9
+024e: 44 0f b6 56 01             ; movzx r10d, byte [rsi+1]
+0253: 48 83 c6 03                ; add rsi, 3
+0257: 45 85 d2                   ; s111.dpcopy: test r10d, r10d
+025a: 74 13                      ; je s111.dpend
+025c: 8a 06                      ; mov al, [rsi]
+025e: 88 07                      ; mov [rdi], al
+0260: 48 ff c6                   ; inc rsi
+0263: 48 81 c7 40 01 00 00       ; add rdi, 320
+026a: 41 ff ca                   ; dec r10d
+026d: eb e8                      ; jmp s111.dpcopy
+026f: 48 ff c6                   ; s111.dpend: inc rsi
+0272: eb c3                      ; jmp s111.dppost
+0274: 41 ff c1                   ; s111.dpnext: inc r9d
+0277: eb a1                      ; jmp s111.dpcol
+0279: e9 82 1d f9 ff             ; s111.dpdone: jmp HUB
+027e: 90 90                      ; nop
+0280: 90 90 90 90 90 90 90 90    ; nop
+0288: 90 90 90 90 90 90 90 90    ; nop
+; V_CopyRect — edi = srcx, esi = srcy, dl = src screen, dh = dest screen, ecx = w, r8d = h, r9d = destx, r10d = desty
+0290: 0f b6 c2                   ; s111.CopyRect: movzx eax, dl
+0293: c1 e0 10                   ; shl eax, 16
+0296: 69 f6 40 01 00 00          ; imul esi, esi, 320
+029c: 01 f0                      ; add eax, esi
+029e: 01 f8                      ; add eax, edi
+02a0: 05 00 00 30 10             ; add eax, 0x10300000
+02a5: 0f b6 f6                   ; movzx esi, dh
+02a8: c1 e6 10                   ; shl esi, 16
+02ab: 45 69 d2 40 01 00 00       ; imul r10d, r10d, 320
+02b2: 44 01 d6                   ; add esi, r10d
+02b5: 44 01 ce                   ; add esi, r9d
+02b8: 81 c6 00 00 30 10          ; add esi, 0x10300000
+02be: 45 85 c0                   ; s111.crrow: test r8d, r8d
+02c1: 7e 24                      ; jle s111.crdone
+02c3: 31 d2                      ; xor edx, edx
+02c5: 39 ca                      ; s111.crcol: cmp edx, ecx
+02c7: 7d 0c                      ; jge s111.crnext
+02c9: 44 8a 0c 10                ; mov r9b, [rax+rdx]
+02cd: 44 88 0c 16                ; mov [rsi+rdx], r9b
+02d1: ff c2                      ; inc edx
+02d3: eb f0                      ; jmp s111.crcol
+02d5: 48 05 40 01 00 00          ; s111.crnext: add rax, 320
+02db: 48 81 c6 40 01 00 00       ; add rsi, 320
+02e2: 41 ff c8                   ; dec r8d
+02e5: eb d7                      ; jmp s111.crrow
+02e7: e9 14 1d f9 ff             ; s111.crdone: jmp HUB
+02ec: 90 90 90 90                ; nop
+02f0: 90 90 90 90 90 90 90 90    ; nop
+02f8: 90 90 90 90 90 90 90 90    ; nop
+; V_DrawFullscreenRaw — rdi = 64000 raw bytes -> screen 0
+0300: 48 89 fe                   ; s111.FullscreenRaw: mov rsi, rdi
+0303: bf 00 00 30 10             ; mov edi, 0x10300000
+0308: ba 00 fa 00 00             ; mov edx, 64000
+030d: e9 5c 2d f9 ff             ; jmp M_Memcpy
+0312: 90 90 90 90 90 90          ; nop
+0318: 90 90 90 90 90 90 90 90    ; nop
+; V_FillRect — edi = x, esi = y, edx = w, ecx = h, r8b = colour (screen 0)
+0320: 69 f6 40 01 00 00          ; s111.FillRect: imul esi, esi, 320
+0326: 01 fe                      ; add esi, edi
+0328: 81 c6 00 00 30 10          ; add esi, 0x10300000
+032e: 85 c9                      ; s111.frrow: test ecx, ecx
+0330: 7e 19                      ; jle s111.frdone
+0332: 31 c0                      ; xor eax, eax
+0334: 39 d0                      ; s111.frcol: cmp eax, edx
+0336: 7d 08                      ; jge s111.frnext
+0338: 44 88 04 06                ; mov [rsi+rax], r8b
+033c: ff c0                      ; inc eax
+033e: eb f4                      ; jmp s111.frcol
+0340: 48 81 c6 40 01 00 00       ; s111.frnext: add rsi, 320
+0347: ff c9                      ; dec ecx
+0349: eb e3                      ; jmp s111.frrow
+034b: e9 b0 1c f9 ff             ; s111.frdone: jmp HUB
+0350: 90 90 90 90 90 90 90 90    ; nop
+0358: 90 90 90 90 90 90 90 90    ; nop
+; V_DrawPatchName — edi = x, esi = y, rdx = lump name -> drawn on screen 0
+0360: 57                         ; s111.DrawPatchName: push rdi
+0361: 56                         ; push rsi
+0362: 48 89 d7                   ; mov rdi, rdx
+0365: 41 bb 01 6f 00 00          ; mov r11d, 0x6f01
+036b: 41 53                      ; push r11
+036d: e9 ac 3c f9 ff             ; jmp W_CacheLumpName
+0372: 48 89 c1                   ; s111.r1: mov rcx, rax
+0375: 5e                         ; pop rsi
+0376: 5f                         ; pop rdi
+0377: 31 d2                      ; xor edx, edx
+0379: e9 42 fe ff ff             ; jmp s111.DrawPatch

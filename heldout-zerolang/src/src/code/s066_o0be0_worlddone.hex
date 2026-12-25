@@ -1,0 +1,12 @@
+; G_DoWorldDone — go to the next level (spec 01 §6.4)
+0000: c7 04 25 08 00 00 10 00 00 00 00 ; s066.G_DoWorldDone: mov dword [0x10000008], 0
+000b: 8b 04 25 0c 10 05 10         ; mov eax, [0x1005100c]
+0012: ff c0                        ; inc eax
+0014: 89 04 25 18 00 00 10         ; mov [0x10000018], eax
+001b: 41 bb 2b 42 00 00            ; mov r11d, 0x422b
+0021: 41 53                        ; push r11
+0023: e9 02 f4 ff ff               ; jmp G_DoLoadLevel
+; s066.r43:
+0028: c7 04 25 0c 00 00 10 00 00 00 00 ; mov dword [0x1000000c], 0
+0033: c7 04 25 6c 00 00 10 01 00 00 00 ; mov dword [0x1000006c], 1
+003e: e9 dd e3 fb ff               ; jmp HUB

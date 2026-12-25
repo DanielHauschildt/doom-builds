@@ -1,0 +1,84 @@
+; m6 test driver (slot 65): S_StartSound display draws — prints rndindex after 5 sounds (expect 3), then after map-8 far sound (expect 4)
+0000: e9 2b 00 00 00             ; jmp u65.ret
+0005: e9 f6 00 00 00             ; D_DoomMain: jmp u65.main
+000a: e9 44 02 00 00             ; G_FatalHook: jmp u65.fh
+000f: e9 3f 02 00 00             ; jmp u65.fh
+0014: e9 3a 02 00 00             ; jmp u65.fh
+0019: e9 35 02 00 00             ; jmp u65.fh
+001e: e9 30 02 00 00             ; jmp u65.fh
+0023: e9 2b 02 00 00             ; D_PostEvent: jmp u65.fh
+0028: 90 90 90 90 90 90 90 90    ; nop
+0030: 41 80 fb 01                ; u65.ret: cmp r11b, 1
+0034: 0f 84 6c 01 00 00          ; je u65.r1
+003a: 41 80 fb 02                ; cmp r11b, 2
+003e: 0f 84 79 01 00 00          ; je u65.r2
+0044: 41 80 fb 03                ; cmp r11b, 3
+0048: 0f 84 86 01 00 00          ; je u65.r3
+004e: 41 80 fb 04                ; cmp r11b, 4
+0052: 0f 84 93 01 00 00          ; je u65.r4
+0058: 41 80 fb 05                ; cmp r11b, 5
+005c: 0f 84 a0 01 00 00          ; je u65.r5
+0062: 41 80 fb 06                ; cmp r11b, 6
+0066: 0f 84 aa 01 00 00          ; je u65.r6
+006c: 41 80 fb 07                ; cmp r11b, 7
+0070: 0f 84 c2 01 00 00          ; je u65.r7
+0076: 41 80 fb 08                ; cmp r11b, 8
+007a: 0f 84 cc 01 00 00          ; je u65.r8
+0080: e9 d2 07 fc ff             ; jmp BADTOKEN
+0085: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+0100: c7 04 25 d8 01 00 10 08 00 00 00 ; u65.main: mov dword [0x100001d8], 8
+010b: c7 04 25 18 00 00 10 01 00 00 00 ; mov dword [0x10000018], 1
+0116: c7 04 25 2c 00 00 10 00 00 00 00 ; mov dword [0x1000002c], 0
+0121: c7 04 25 00 04 00 10 00 00 c0 11 ; mov dword [0x10000400], 0x11c00000
+012c: c7 04 25 0c 00 c0 11 00 00 00 00 ; mov dword [0x11c0000c], 0
+0137: c7 04 25 10 00 c0 11 00 00 00 00 ; mov dword [0x11c00010], 0
+0142: c7 04 25 0c 01 c0 11 00 00 e8 03 ; mov dword [0x11c0010c], 0x3e80000
+014d: c7 04 25 10 01 c0 11 00 00 00 00 ; mov dword [0x11c00110], 0
+0158: c7 04 25 0c 02 c0 11 00 00 a6 04 ; mov dword [0x11c0020c], 0x4a60000
+0163: c7 04 25 10 02 c0 11 00 00 00 00 ; mov dword [0x11c00210], 0
+016e: c7 04 25 00 00 c0 10 00 00 64 00 ; mov dword [0x10c00000], 0x640000
+0179: c7 04 25 04 00 c0 10 00 00 00 00 ; mov dword [0x10c00004], 0
+0184: c7 04 25 84 00 00 10 00 00 00 00 ; mov dword [0x10000084], 0
+018f: bf 00 01 c0 11             ; mov edi, 0x11c00100   (1000 units: audible)
+0194: be 01 00 00 00             ; mov esi, 1
+0199: 41 bb 01 41 00 00          ; mov r11d, 0x4101
+019f: 41 53                      ; push r11
+01a1: e9 8c ce 02 00             ; jmp S_StartSound
+01a6: bf 00 02 c0 11             ; u65.r1: mov edi, 0x11c00200   (1190 units: volume 0)
+01ab: be 01 00 00 00             ; mov esi, 1
+01b0: 41 bb 02 41 00 00          ; mov r11d, 0x4102
+01b6: 41 53                      ; push r11
+01b8: e9 75 ce 02 00             ; jmp S_StartSound
+01bd: bf 00 00 00 00             ; u65.r2: mov edi, 0
+01c2: be 20 00 00 00             ; mov esi, 32   (itemup: no draw)
+01c7: 41 bb 03 41 00 00          ; mov r11d, 0x4103
+01cd: 41 53                      ; push r11
+01cf: e9 5e ce 02 00             ; jmp S_StartSound
+01d4: bf 00 00 00 00             ; u65.r3: mov edi, 0
+01d9: be 02 00 00 00             ; mov esi, 2
+01de: 41 bb 04 41 00 00          ; mov r11d, 0x4104
+01e4: 41 53                      ; push r11
+01e6: e9 47 ce 02 00             ; jmp S_StartSound
+01eb: bf 00 00 c0 10             ; u65.r4: mov edi, 0x10c00000   (soundorg ptr)
+01f0: be 01 00 00 00             ; mov esi, 1
+01f5: 41 bb 05 41 00 00          ; mov r11d, 0x4105
+01fb: 41 53                      ; push r11
+01fd: e9 30 ce 02 00             ; jmp S_StartSound
+0202: 8b 3c 25 84 00 00 10       ; u65.r5: mov edi, [0x10000084]
+0209: 41 bb 06 41 00 00          ; mov r11d, 0x4106
+020f: 41 53                      ; push r11
+0211: e9 f9 0d fc ff             ; jmp I_PrintHex
+0216: c7 04 25 18 00 00 10 08 00 00 00 ; u65.r6: mov dword [0x10000018], 8
+0221: bf 00 02 c0 11             ; mov edi, 0x11c00200
+0226: be 01 00 00 00             ; mov esi, 1
+022b: 41 bb 07 41 00 00          ; mov r11d, 0x4107
+0231: 41 53                      ; push r11
+0233: e9 fa cd 02 00             ; jmp S_StartSound
+0238: 8b 3c 25 84 00 00 10       ; u65.r7: mov edi, [0x10000084]
+023f: 41 bb 08 41 00 00          ; mov r11d, 0x4108
+0245: 41 53                      ; push r11
+0247: e9 c3 0d fc ff             ; jmp I_PrintHex
+024c: 31 ff                      ; u65.r8: xor edi, edi
+024e: e9 cb 0d fc ff             ; jmp I_Exit
+0253: bf 01 00 00 00             ; u65.fh: mov edi, 1
+0258: e9 c1 0d fc ff             ; jmp I_Exit

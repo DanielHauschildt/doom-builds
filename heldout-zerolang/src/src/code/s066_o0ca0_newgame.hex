@@ -1,0 +1,22 @@
+; G_DoNewGame — new game from the menu or a cheat (spec 01 §4.3); skill, episode, map at 0x10050884..
+0000: 31 c0                        ; s066.G_DoNewGame: xor eax, eax
+0002: 89 04 25 50 00 00 10         ; mov [0x10000050], eax
+0009: 89 04 25 40 08 05 10         ; mov [0x10050840], eax
+0010: 89 04 25 24 00 00 10         ; mov [0x10000024], eax
+0017: 89 04 25 28 00 00 10         ; mov [0x10000028], eax
+001e: 89 04 25 38 00 00 10         ; mov [0x10000038], eax
+0025: 89 04 25 3c 00 00 10         ; mov [0x1000003c], eax
+002c: 89 04 25 40 00 00 10         ; mov [0x10000040], eax
+0033: 89 04 25 98 00 00 10         ; mov [0x10000098], eax
+003a: 89 04 25 48 00 00 10         ; mov [0x10000048], eax
+0041: 89 04 25 4c 00 00 10         ; mov [0x1000004c], eax
+0048: 89 04 25 2c 00 00 10         ; mov [0x1000002c], eax
+004f: 8b 3c 25 84 08 05 10         ; mov edi, [0x10050884]
+0056: 8b 34 25 88 08 05 10         ; mov esi, [0x10050888]
+005d: 8b 14 25 8c 08 05 10         ; mov edx, [0x1005088c]
+0064: 41 bb 2c 42 00 00            ; mov r11d, 0x422c
+006a: 41 53                        ; push r11
+006c: e9 fe f2 ff ff               ; jmp G_InitNew
+; s066.r44:
+0071: c7 04 25 0c 00 00 10 00 00 00 00 ; mov dword [0x1000000c], 0
+007c: e9 df e2 fb ff               ; jmp HUB

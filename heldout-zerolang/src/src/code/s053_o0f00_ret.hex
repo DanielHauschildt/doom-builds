@@ -1,0 +1,22 @@
+; s053.ret — return dispatcher of slot 53
+0000: 41 80 fb 01                ; s053.ret: cmp r11b, 1
+0004: 0f 84 57 f2 ff ff          ; je s053.r1
+000a: 41 80 fb 02                ; cmp r11b, 2
+000e: 0f 84 82 f2 ff ff          ; je s053.r2
+0014: 41 80 fb 03                ; cmp r11b, 3
+0018: 0f 84 ef f2 ff ff          ; je s053.r3
+001e: 41 80 fb 04                ; cmp r11b, 4
+0022: 0f 84 1e f4 ff ff          ; je s053.r4
+0028: 41 80 fb 05                ; cmp r11b, 5
+002c: 0f 84 3e f4 ff ff          ; je s053.r5
+0032: 41 80 fb 06                ; cmp r11b, 6
+0036: 0f 84 96 f4 ff ff          ; je s053.mc_dspd
+003c: 41 80 fb 07                ; cmp r11b, 7
+0040: 0f 84 af f4 ff ff          ; je s053.r7
+0046: 41 80 fb 08                ; cmp r11b, 8
+004a: 0f 84 ce f4 ff ff          ; je s053.r8
+0050: 41 80 fb 09                ; cmp r11b, 9
+0054: 0f 84 ee f4 ff ff          ; je s053.r9
+005a: 41 80 fb 0a                ; cmp r11b, 10
+005e: 0f 84 1a f5 ff ff          ; je s053.r10
+0064: e9 ee b8 fc ff             ; jmp BADTOKEN

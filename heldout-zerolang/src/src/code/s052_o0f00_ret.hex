@@ -1,0 +1,38 @@
+; s052.ret — return dispatcher of slot 52
+0000: 41 80 fb 01                ; s052.ret: cmp r11b, 1
+0004: 0f 84 2a f2 ff ff          ; je s052.r1
+000a: 41 80 fb 02                ; cmp r11b, 2
+000e: 0f 84 55 f2 ff ff          ; je s052.r2
+0014: 41 80 fb 03                ; cmp r11b, 3
+0018: 0f 84 94 f2 ff ff          ; je s052.r3
+001e: 41 80 fb 04                ; cmp r11b, 4
+0022: 0f 84 be f2 ff ff          ; je s052.r4
+0028: 41 80 fb 05                ; cmp r11b, 5
+002c: 0f 84 a1 f3 ff ff          ; je s052.r5
+0032: 41 80 fb 06                ; cmp r11b, 6
+0036: 0f 84 63 f3 ff ff          ; je s052.r6
+003c: 41 80 fb 07                ; cmp r11b, 7
+0040: 0f 84 3a f3 ff ff          ; je s052.r7
+0046: 41 80 fb 08                ; cmp r11b, 8
+004a: 0f 84 bb f3 ff ff          ; je s052.r8
+0050: 41 80 fb 09                ; cmp r11b, 9
+0054: 0f 84 c5 f3 ff ff          ; je s052.r9
+005a: 41 80 fb 0a                ; cmp r11b, 10
+005e: 0f 84 c6 f4 ff ff          ; je s052.r10
+0064: 41 80 fb 0b                ; cmp r11b, 11
+0068: 0f 84 de f4 ff ff          ; je s052.r11
+006e: 41 80 fb 0c                ; cmp r11b, 12
+0072: 0f 84 18 f5 ff ff          ; je s052.r12
+0078: 41 80 fb 0d                ; cmp r11b, 13
+007c: 0f 84 25 f5 ff ff          ; je s052.r13
+0082: 41 80 fb 0e                ; cmp r11b, 14
+0086: 0f 84 c4 f5 ff ff          ; je s052.r14
+008c: 41 80 fb 13                ; cmp r11b, 19
+0090: 0f 84 fc f5 ff ff          ; je s052.r19
+0096: 41 80 fb 10                ; cmp r11b, 16
+009a: 0f 84 8a f7 ff ff          ; je s052.r16
+00a0: 41 80 fb 11                ; cmp r11b, 17
+00a4: 0f 84 08 f8 ff ff          ; je s052.r17
+00aa: 41 80 fb 12                ; cmp r11b, 18
+00ae: 0f 84 3a f8 ff ff          ; je s052.r18
+00b4: e9 9e c8 fc ff             ; jmp BADTOKEN

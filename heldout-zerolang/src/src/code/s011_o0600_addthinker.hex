@@ -1,0 +1,7 @@
+; s011.P_AddThinker — rdi thinker, appended before thinkercap
+0000: 8b 04 25 04 01 00 10       ; s011.P_AddThinker: mov eax, [0x10000104]
+0007: 89 78 04                   ; mov [rax+4], edi
+000a: c7 47 04 04 01 00 10       ; mov dword [rdi+4], 0x10000104
+0011: 89 07                      ; mov [rdi], eax
+0013: 89 3c 25 04 01 00 10       ; mov [0x10000104], edi
+001a: e9 e1 59 ff ff             ; jmp HUB

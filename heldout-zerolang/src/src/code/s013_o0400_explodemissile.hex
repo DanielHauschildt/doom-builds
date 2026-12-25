@@ -1,0 +1,35 @@
+; s013.P_ExplodeMissile — rdi missile (spec 04 §6.1)
+0000: 53                         ; s013.P_ExplodeMissile: push rbx
+0001: 89 fb                      ; mov ebx, edi
+0003: 31 c0                      ; xor eax, eax
+0005: 89 43 48                   ; mov [rbx+72], eax
+0008: 89 43 4c                   ; mov [rbx+76], eax
+000b: 89 43 50                   ; mov [rbx+80], eax
+000e: 8b 43 58                   ; mov eax, [rbx+88]
+0011: 6b c0 60                   ; imul eax, eax, 96
+0014: 8b b0 20 7a 21 10          ; mov esi, [rax+0x10217a20] (deathstate)
+001a: 89 df                      ; mov edi, ebx
+001c: 41 bb 05 0d 00 00          ; mov r11d, 0xd05
+0022: 41 53                      ; push r11
+0024: e9 eb cb ff ff             ; jmp P_SetMobjState
+0029: 0f b6 04 25 80 00 00 10    ; s013.r5: movzx eax, byte [0x10000080] (P_Random)
+0031: fe c0                      ; inc al
+0033: 88 04 25 80 00 00 10       ; mov [0x10000080], al
+003a: 0f b6 80 10 00 21 10       ; movzx eax, byte [rax+0x10210010]
+0041: 83 e0 03                   ; and eax, 3
+0044: 29 43 60                   ; sub [rbx+96], eax
+0047: 83 7b 60 01                ; cmp dword [rbx+96], 1
+004b: 7d 07                      ; jge s013.ex_ok
+004d: c7 43 60 01 00 00 00       ; mov dword [rbx+96], 1
+0054: 81 63 68 ff ff fe ff       ; s013.ex_ok: and dword [rbx+104], 0xfffeffff
+005b: 8b 43 5c                   ; mov eax, [rbx+92]
+005e: 8b 70 38                   ; mov esi, [rax+56] (deathsound)
+0061: 85 f6                      ; test esi, esi
+0063: 74 0f                      ; jz s013.ex_out
+0065: 89 df                      ; mov edi, ebx
+0067: 41 bb 06 0d 00 00          ; mov r11d, 0xd06
+006d: 41 53                      ; push r11
+006f: e9 be 0b 06 00             ; jmp S_StartSound
+; s013.ex_out:
+0074: 5b                         ; s013.r6: pop rbx
+0075: e9 86 3b ff ff             ; jmp HUB

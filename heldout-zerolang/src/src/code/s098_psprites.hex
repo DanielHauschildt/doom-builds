@@ -1,0 +1,156 @@
+; s098 — module 5 renderer: R_DrawPlayerSprites with R_DrawPSprite inline. Base VA 0x65000. Site 01 R_DrawVisSprite.
+; Registers — rbx = player, r12 = psp ptr, r13 = lump, r14 = flip, r15 = vis (VISSPRITES + 128*64 = 0x1043A000),
+; ebp = tx. Scratch: vis+56 = width, vis+60 = unclipped x1.
+0000: e9 3b 02 00 00             ; jmp s098.ret
+; s098.R_DrawPlayerSprites:
+0005: 53                         ; push rbx
+0006: 55                         ; push rbp
+0007: 41 54                      ; push r12
+0009: 41 55                      ; push r13
+000b: 41 56                      ; push r14
+000d: 41 57                      ; push r15
+000f: 8b 1c 25 18 00 06 10       ; mov ebx, dword [0x10060018]   (VIEWPLAYER)
+0016: 8b 03                      ; mov eax, dword [rbx]   (mo)
+0018: 8b 40 34                   ; mov eax, dword [rax+0x34]   (subsector)
+001b: 8b 00                      ; mov eax, dword [rax]   (sector)
+001d: 8b 40 10                   ; mov eax, dword [rax+0x10]   (lightlevel)
+0020: c1 f8 04                   ; sar eax, 0x4
+0023: 03 04 25 1c 00 06 10       ; add eax, dword [0x1006001c]   (EXTRALIGHT)
+002a: 31 c9                      ; xor ecx, ecx
+002c: 85 c0                      ; test eax, eax
+002e: 0f 4c c1                   ; cmovl eax, ecx
+0031: b9 0f 00 00 00             ; mov ecx, 0xf
+0036: 39 c8                      ; cmp eax, ecx
+0038: 0f 4f c1                   ; cmovg eax, ecx
+003b: 69 c0 c0 00 00 00          ; imul eax, eax, 0xc0
+0041: 05 00 a0 06 10             ; add eax, 0x1006a000   (SCALELIGHT)
+0046: 89 04 25 e8 00 06 10       ; mov dword [0x100600e8], eax   (SPRITELIGHTS)
+004d: c7 04 25 f8 00 06 10 00 44 06 10 ; mov dword [0x100600f8], 0x10064400   (MFLOORCLIP = SCREENHEIGHTARRAY)
+0058: c7 04 25 fc 00 06 10 00 40 06 10 ; mov dword [0x100600fc], 0x10064000   (MCEILINGCLIP = NEGONEARRAY)
+0063: 44 8d a3 f4 00 00 00       ; lea r12d, [rbx+0xf4]   (psprites[0])
+; s098.pl_loop:
+006a: 41 83 3c 24 00             ; cmp dword [r12], 0x0   (state)
+006f: 0f 84 95 01 00 00          ; je s098.pl_next
+0075: 41 8b 0c 24                ; mov ecx, dword [r12]
+0079: 8b 01                      ; mov eax, dword [rcx]   (sprite)
+007b: 8b 51 04                   ; mov edx, dword [rcx+0x4]   (frame)
+007e: 81 e2 ff 7f 00 00          ; and edx, 0x7fff
+0084: 3b 14 85 00 02 06 10       ; cmp edx, dword [rax*4+0x10060200]   (NUMFRAMES)
+008b: 0f 8d 9b 01 00 00          ; jge s098.pl_fatal
+0091: 6b c0 1d                   ; imul eax, eax, 0x1d
+0094: 01 d0                      ; add eax, edx
+0096: c1 e0 06                   ; shl eax, 0x6
+0099: 05 00 00 44 10             ; add eax, 0x10440000   (SPRFRAMES)
+009e: 44 8b 68 04                ; mov r13d, dword [rax+0x4]   (lump[0])
+00a2: 44 0f b6 70 24             ; movzx r14d, byte [rax+0x24]   (flip[0])
+00a7: 8b 04 25 24 01 00 10       ; mov eax, dword [0x10000124]   (firstspritelump)
+00ae: 44 01 e8                   ; add eax, r13d
+00b1: 8b 34 85 00 00 48 10       ; mov esi, dword [rax*4+0x10480000]   (LUMPPTR: patch)
+00b8: 41 bf 00 a0 43 10          ; mov r15d, 0x1043a000
+00be: 0f bf 06                   ; movsx eax, word [rsi]   (width)
+00c1: c1 e0 10                   ; shl eax, 0x10
+00c4: 41 89 47 38                ; mov dword [r15+0x38], eax   (scratch width)
+00c8: 0f bf 46 06                ; movsx eax, word [rsi+0x6]   (topoffset)
+00cc: c1 e0 10                   ; shl eax, 0x10
+00cf: ba 00 80 64 00             ; mov edx, 0x648000
+00d4: 41 2b 54 24 0c             ; sub edx, dword [r12+0xc]   (sy)
+00d9: 01 c2                      ; add edx, eax
+00db: 41 89 57 24                ; mov dword [r15+0x24], edx   (texturemid)
+00df: 0f bf 46 04                ; movsx eax, word [rsi+0x4]   (leftoffset)
+00e3: c1 e0 10                   ; shl eax, 0x10
+00e6: 41 8b 6c 24 08             ; mov ebp, dword [r12+0x8]   (sx)
+00eb: 81 ed 00 00 a0 00          ; sub ebp, 0xa00000
+00f1: 29 c5                      ; sub ebp, eax
+00f3: 48 63 c5                   ; movsxd rax, ebp
+00f6: 48 63 0c 25 64 00 06 10    ; movsxd rcx, dword [0x10060064]   (PSPRITESCALE)
+00fe: 48 0f af c1                ; imul rax, rcx
+0102: 48 c1 f8 10                ; sar rax, 0x10
+0106: 03 04 25 30 00 06 10       ; add eax, dword [0x10060030]   (CENTERXFRAC)
+010d: c1 f8 10                   ; sar eax, 0x10
+0110: 3b 04 25 10 c0 00 10       ; cmp eax, dword [0x1000c010]   (VIEWWIDTH)
+0117: 0f 8f ed 00 00 00          ; jg s098.pl_next
+011d: 41 89 47 3c                ; mov dword [r15+0x3c], eax   (scratch x1)
+0121: 41 03 6f 38                ; add ebp, dword [r15+0x38]
+0125: 48 63 c5                   ; movsxd rax, ebp
+0128: 48 0f af c1                ; imul rax, rcx
+012c: 48 c1 f8 10                ; sar rax, 0x10
+0130: 03 04 25 30 00 06 10       ; add eax, dword [0x10060030]   (CENTERXFRAC)
+0137: c1 f8 10                   ; sar eax, 0x10
+013a: ff c8                      ; dec eax   (x2)
+013c: 0f 88 c8 00 00 00          ; js s098.pl_next
+0142: 8b 0c 25 10 c0 00 10       ; mov ecx, dword [0x1000c010]   (VIEWWIDTH)
+0149: ff c9                      ; dec ecx
+014b: 39 c8                      ; cmp eax, ecx
+014d: 0f 4f c1                   ; cmovg eax, ecx
+0150: 41 89 47 04                ; mov dword [r15+0x4], eax   (x2)
+0154: 41 c7 47 30 00 00 00 00    ; mov dword [r15+0x30], 0x0   (mobjflags)
+015c: 41 8b 47 3c                ; mov eax, dword [r15+0x3c]
+0160: 31 c9                      ; xor ecx, ecx
+0162: 85 c0                      ; test eax, eax
+0164: 0f 4c c1                   ; cmovl eax, ecx
+0167: 41 89 07                   ; mov dword [r15], eax   (x1)
+016a: 8b 04 25 64 00 06 10       ; mov eax, dword [0x10060064]   (PSPRITESCALE)
+0171: 8b 0c 25 14 c0 00 10       ; mov ecx, dword [0x1000c014]   (DETAILSHIFT)
+0178: d3 e0                      ; shl eax, cl
+017a: 41 89 47 1c                ; mov dword [r15+0x1c], eax   (scale)
+017e: 8b 04 25 68 00 06 10       ; mov eax, dword [0x10060068]   (PSPRITEISCALE)
+0185: 45 85 f6                   ; test r14d, r14d
+0188: 74 0e                      ; je s098.pl_noflip
+018a: f7 d8                      ; neg eax
+018c: 41 8b 4f 38                ; mov ecx, dword [r15+0x38]
+0190: ff c9                      ; dec ecx
+0192: 41 89 4f 18                ; mov dword [r15+0x18], ecx   (startfrac = width-1)
+0196: eb 08                      ; jmp s098.pl_flipdone
+; s098.pl_noflip:
+0198: 41 c7 47 18 00 00 00 00    ; mov dword [r15+0x18], 0x0
+; s098.pl_flipdone:
+01a0: 41 89 47 20                ; mov dword [r15+0x20], eax   (xiscale)
+01a4: 41 8b 0f                   ; mov ecx, dword [r15]
+01a7: 41 2b 4f 3c                ; sub ecx, dword [r15+0x3c]
+01ab: 7e 07                      ; jle s098.pl_nostep
+01ad: 0f af c8                   ; imul ecx, eax
+01b0: 41 01 4f 18                ; add dword [r15+0x18], ecx
+; s098.pl_nostep:
+01b4: 45 89 6f 28                ; mov dword [r15+0x28], r13d   (patch = lump)
+01b8: 31 c0                      ; xor eax, eax
+01ba: 8b 4b 34                   ; mov ecx, dword [rbx+0x34]   (powers[pw_invisibility])
+01bd: 81 f9 80 00 00 00          ; cmp ecx, 0x80
+01c3: 7f 31                      ; jg s098.pl_cset
+01c5: f6 c1 08                   ; test cl, 0x8
+01c8: 75 2c                      ; jne s098.pl_cset
+01ca: 8b 04 25 20 00 06 10       ; mov eax, dword [0x10060020]   (FIXEDCOLORMAP)
+01d1: 85 c0                      ; test eax, eax
+01d3: 75 21                      ; jne s098.pl_cset
+01d5: 8b 04 25 6c 00 06 10       ; mov eax, dword [0x1006006c]   (COLORMAPS)
+01dc: 41 8b 0c 24                ; mov ecx, dword [r12]
+01e0: f7 41 04 00 80 00 00       ; test dword [rcx+0x4], 0x8000   (full bright)
+01e7: 75 0d                      ; jne s098.pl_cset
+01e9: 8b 04 25 e8 00 06 10       ; mov eax, dword [0x100600e8]   (SPRITELIGHTS)
+01f0: 8b 80 bc 00 00 00          ; mov eax, dword [rax+0xbc]   (SPRITELIGHTS[47])
+; s098.pl_cset:
+01f6: 41 89 47 2c                ; mov dword [r15+0x2c], eax   (colormap)
+01fa: 44 89 ff                   ; mov edi, r15d
+01fd: 41 bb 01 62 00 00          ; mov r11d, 0x6201
+0203: 41 53                      ; push r11
+0205: e9 7d 2e ff ff             ; jmp R_DrawVisSprite
+; s098.r01:
+; s098.pl_next:
+020a: 41 83 c4 10                ; add r12d, 0x10
+020e: 8d 83 14 01 00 00          ; lea eax, [rbx+0x114]
+0214: 41 39 c4                   ; cmp r12d, eax
+0217: 0f 82 4d fe ff ff          ; jb s098.pl_loop
+021d: 41 5f                      ; pop r15
+021f: 41 5e                      ; pop r14
+0221: 41 5d                      ; pop r13
+0223: 41 5c                      ; pop r12
+0225: 5d                         ; pop rbp
+0226: 5b                         ; pop rbx
+0227: e9 d4 ed f9 ff             ; jmp HUB
+; s098.pl_fatal:
+022c: bf c0 10 06 10             ; mov edi, 0x100610c0   (MSG_FRAME)
+0231: e9 cf fd f9 ff             ; jmp I_Fatal
+0236: 90 90 90 90 90 90 90 90 90 90 ; nop
+; s098.ret:
+0240: 41 80 fb 01                ; cmp r11b, 0x1
+0244: 0f 84 c0 ff ff ff          ; je s098.r01
+024a: e9 08 f6 f9 ff             ; jmp BADTOKEN

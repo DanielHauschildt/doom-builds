@@ -1,0 +1,136 @@
+; core test driver (replaces slot 65): leaf vectors. argv[1] = input file of 64-byte records, argv[2] = output file.
+; record: id, a, b, ldx, ldy, v1x, v1y, slopetype, box[4] ; result dword per record
+0000: e9 0a 00 00 00             ; jmp s065.ret
+0005: e9 55 00 00 00             ; D_DoomMain: jmp s065.main
+000a: e9 4b 00 00 00             ; G_FatalHook: jmp s065.fh
+000f: 41 80 fb 01                ; s065.ret: cmp r11b, 1
+0013: 0f 84 58 00 00 00          ; je s065.r1
+0019: 41 80 fb 02                ; cmp r11b, 2
+001d: 0f 84 5e 00 00 00          ; je s065.r2
+0023: 41 80 fb 03                ; cmp r11b, 3
+0027: 0f 84 6f 00 00 00          ; je s065.r3
+002d: 41 80 fb 04                ; cmp r11b, 4
+0031: 0f 84 7b 00 00 00          ; je s065.r4
+0037: 41 80 fb 05                ; cmp r11b, 5
+003b: 0f 84 c7 01 00 00          ; je s065.r5
+0041: 41 80 fb 06                ; cmp r11b, 6
+0045: 0f 84 cd 01 00 00          ; je s065.r6
+004b: 41 80 fb 07                ; cmp r11b, 7
+004f: 0f 84 dd 01 00 00          ; je s065.r7
+0055: e9 fd 07 fc ff             ; jmp BADTOKEN
+005a: e9 a1 ff fb ff             ; s065.fh: jmp HUB
+005f: bf 01 00 00 00             ; s065.main: mov edi, 1
+0064: 41 bb 01 41 00 00          ; mov r11d, 0x4101
+006a: 41 53                      ; push r11
+006c: e9 11 10 fc ff             ; jmp M_Argv
+0071: 48 89 c7                   ; s065.r1: mov rdi, rax
+0074: 41 bb 02 41 00 00          ; mov r11d, 0x4102
+007a: 41 53                      ; push r11
+007c: e9 a2 0f fc ff             ; jmp I_Open
+0081: 89 c3                      ; s065.r2: mov ebx, eax
+0083: 89 df                      ; mov edi, ebx
+0085: be 00 00 80 18             ; mov esi, 0x18800000
+008a: ba 00 00 40 00             ; mov edx, 0x400000
+008f: 41 bb 03 41 00 00          ; mov r11d, 0x4103
+0095: 41 53                      ; push r11
+0097: e9 91 0f fc ff             ; jmp I_Read
+009c: 41 89 c4                   ; s065.r3: mov r12d, eax
+009f: 41 c1 ec 06                ; shr r12d, 6
+00a3: 89 df                      ; mov edi, ebx
+00a5: 41 bb 04 41 00 00          ; mov r11d, 0x4104
+00ab: 41 53                      ; push r11
+00ad: e9 85 0f fc ff             ; jmp I_Close
+00b2: 31 ed                      ; s065.r4: xor ebp, ebp
+00b4: c7 04 25 00 01 70 18 00 00 70 18 ; mov dword [0x18700100], 0x18700000
+00bf: 44 39 e5                   ; s065.loop: cmp ebp, r12d
+00c2: 0f 83 2e 01 00 00          ; jae s065.done
+00c8: 41 89 ed                   ; mov r13d, ebp
+00cb: 41 c1 e5 06                ; shl r13d, 6
+00cf: 41 81 c5 00 00 80 18       ; add r13d, 0x18800000
+00d6: 41 8b 45 14                ; mov eax, [r13+20]
+00da: 89 04 25 00 00 70 18       ; mov [0x18700000], eax
+00e1: 89 04 25 00 02 70 18       ; mov [0x18700200], eax
+00e8: 41 8b 45 18                ; mov eax, [r13+24]
+00ec: 89 04 25 04 00 70 18       ; mov [0x18700004], eax
+00f3: 89 04 25 04 02 70 18       ; mov [0x18700204], eax
+00fa: 41 8b 45 0c                ; mov eax, [r13+12]
+00fe: 89 04 25 08 01 70 18       ; mov [0x18700108], eax
+0105: 89 04 25 08 02 70 18       ; mov [0x18700208], eax
+010c: 41 8b 45 10                ; mov eax, [r13+16]
+0110: 89 04 25 0c 01 70 18       ; mov [0x1870010c], eax
+0117: 89 04 25 0c 02 70 18       ; mov [0x1870020c], eax
+011e: 41 8b 45 1c                ; mov eax, [r13+28]
+0122: 89 04 25 34 01 70 18       ; mov [0x18700134], eax
+0129: 41 8b 45 20                ; mov eax, [r13+32]
+012d: 89 04 25 00 03 70 18       ; mov [0x18700300], eax
+0134: 41 8b 45 24                ; mov eax, [r13+36]
+0138: 89 04 25 04 03 70 18       ; mov [0x18700304], eax
+013f: 41 8b 45 28                ; mov eax, [r13+40]
+0143: 89 04 25 08 03 70 18       ; mov [0x18700308], eax
+014a: 41 8b 45 2c                ; mov eax, [r13+44]
+014e: 89 04 25 0c 03 70 18       ; mov [0x1870030c], eax
+0155: 41 8b 7d 04                ; mov edi, [r13+4]
+0159: 41 8b 75 08                ; mov esi, [r13+8]
+015d: 41 8b 45 00                ; mov eax, [r13+0]
+0161: 83 f8 00                   ; cmp eax, 0
+0164: 74 2c                      ; je s065.t0
+0166: 83 f8 01                   ; cmp eax, 1
+0169: 74 2e                      ; je s065.t1
+016b: 83 f8 02                   ; cmp eax, 2
+016e: 74 30                      ; je s065.t2
+0170: 83 f8 03                   ; cmp eax, 3
+0173: 74 32                      ; je s065.t3
+0175: 83 f8 04                   ; cmp eax, 4
+0178: 74 39                      ; je s065.t4
+017a: 83 f8 05                   ; cmp eax, 5
+017d: 74 45                      ; je s065.t5
+017f: 83 f8 06                   ; cmp eax, 6
+0182: 74 4c                      ; je s065.t6
+0184: 83 f8 07                   ; cmp eax, 7
+0187: 74 53                      ; je s065.t7
+0189: 83 f8 08                   ; cmp eax, 8
+018c: 74 55                      ; je s065.t8
+018e: 31 c0                      ; xor eax, eax
+0190: eb 56                      ; jmp s065.st
+0192: e8 69 49 fc ff             ; s065.t0: call FixedDiv
+0197: eb 4f                      ; jmp s065.st
+0199: e8 62 3f fc ff             ; s065.t1: call PointToAngle
+019e: eb 48                      ; jmp s065.st
+01a0: e8 5b 40 fc ff             ; s065.t2: call P_AproxDistance
+01a5: eb 41                      ; jmp s065.st
+01a7: ba 00 01 70 18             ; s065.t3: mov edx, 0x18700100
+01ac: e8 4f 41 fc ff             ; call P_PointOnLineSide
+01b1: eb 35                      ; jmp s065.st
+01b3: bf 00 03 70 18             ; s065.t4: mov edi, 0x18700300
+01b8: be 00 01 70 18             ; mov esi, 0x18700100
+01bd: e8 3e 42 fc ff             ; call P_BoxOnLineSide
+01c2: eb 24                      ; jmp s065.st
+01c4: ba 00 02 70 18             ; s065.t5: mov edx, 0x18700200
+01c9: e8 32 43 fc ff             ; call P_PointOnDivlineSide
+01ce: eb 18                      ; jmp s065.st
+01d0: ba 00 02 70 18             ; s065.t6: mov edx, 0x18700200
+01d5: e8 26 44 fc ff             ; call R_PointOnSide
+01da: eb 0c                      ; jmp s065.st
+01dc: e8 1f 46 fc ff             ; s065.t7: call FixedMul
+01e1: eb 05                      ; jmp s065.st
+01e3: e8 18 47 fc ff             ; s065.t8: call R_PointToDist
+01e8: 89 04 ad 00 00 40 18       ; s065.st: mov [rbp*4+0x18400000], eax
+01ef: ff c5                      ; inc ebp
+01f1: e9 c9 fe ff ff             ; jmp s065.loop
+01f6: bf 02 00 00 00             ; s065.done: mov edi, 2
+01fb: 41 bb 05 41 00 00          ; mov r11d, 0x4105
+0201: 41 53                      ; push r11
+0203: e9 7a 0e fc ff             ; jmp M_Argv
+0208: 48 89 c7                   ; s065.r5: mov rdi, rax
+020b: 41 bb 06 41 00 00          ; mov r11d, 0x4106
+0211: 41 53                      ; push r11
+0213: e9 10 0e fc ff             ; jmp I_Create
+0218: 89 c7                      ; s065.r6: mov edi, eax
+021a: be 00 00 40 18             ; mov esi, 0x18400000
+021f: 44 89 e2                   ; mov edx, r12d
+0222: c1 e2 02                   ; shl edx, 2
+0225: 41 bb 07 41 00 00          ; mov r11d, 0x4107
+022b: 41 53                      ; push r11
+022d: e9 00 0e fc ff             ; jmp I_Write
+0232: 31 ff                      ; s065.r7: xor edi, edi
+0234: e9 e5 0d fc ff             ; jmp I_Exit

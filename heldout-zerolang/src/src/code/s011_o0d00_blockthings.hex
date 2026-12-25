@@ -1,0 +1,40 @@
+; s011.P_BlockThingsIterator — edi bx, esi by, edx id (1 CheckThing 2 StompThing 3 AddThingIntercepts 4 RadiusAttack 5 ChangeSector)
+0000: 53                         ; s011.P_BlockThingsIterator: push rbx
+0001: 41 54                      ; push r12
+0003: 85 ff                      ; test edi, edi
+0005: 78 75                      ; js s011.bt_true
+0007: 3b 3c 25 e0 00 00 10       ; cmp edi, [0x100000e0]
+000e: 7d 6c                      ; jge s011.bt_true
+0010: 85 f6                      ; test esi, esi
+0012: 78 68                      ; js s011.bt_true
+0014: 3b 34 25 e4 00 00 10       ; cmp esi, [0x100000e4]
+001b: 7d 5f                      ; jge s011.bt_true
+001d: 41 89 d4                   ; mov r12d, edx
+0020: 0f af 34 25 e0 00 00 10    ; imul esi, [0x100000e0]
+0028: 01 fe                      ; add esi, edi
+002a: 8b 04 25 f0 00 00 10       ; mov eax, [0x100000f0]
+0031: 8b 1c b0                   ; mov ebx, [rax+rsi*4]
+0034: 85 db                      ; s011.bt_loop: test ebx, ebx
+0036: 74 44                      ; jz s011.bt_true
+0038: 89 df                      ; mov edi, ebx
+003a: 41 bb 0c 0b 00 00          ; mov r11d, 0xb0c
+0040: 41 53                      ; push r11
+0042: 41 83 fc 01                ; cmp r12d, 1
+0046: 0f 84 63 e3 ff ff          ; je PIT_CheckThing
+004c: 41 83 fc 02                ; cmp r12d, 2
+0050: 0f 84 5e e3 ff ff          ; je PIT_StompThing
+0056: 41 83 fc 03                ; cmp r12d, 3
+005a: 0f 84 59 e3 ff ff          ; je PIT_AddThingIntercepts
+0060: 41 83 fc 04                ; cmp r12d, 4
+0064: 0f 84 54 e3 ff ff          ; je PIT_RadiusAttack
+006a: e9 54 e3 ff ff             ; jmp PIT_ChangeSector
+006f: 85 c0                      ; s011.r12: test eax, eax
+0071: 74 05                      ; jz s011.bt_false
+0073: 8b 5b 2c                   ; mov ebx, [rbx+44]
+0076: eb bc                      ; jmp s011.bt_loop
+0078: 31 c0                      ; s011.bt_false: xor eax, eax
+007a: eb 05                      ; jmp s011.bt_out
+007c: b8 01 00 00 00             ; s011.bt_true: mov eax, 1
+0081: 41 5c                      ; s011.bt_out: pop r12
+0083: 5b                         ; pop rbx
+0084: e9 77 52 ff ff             ; jmp HUB

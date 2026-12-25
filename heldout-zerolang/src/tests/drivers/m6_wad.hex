@@ -1,0 +1,109 @@
+; m6 TEST stand-in for slot 3 (only while core's W_* are placeholders): minimal WAD reader. G+0x130 = raw WAD directory here.
+0000: e9 55 00 00 00             ; jmp t3.ret
+0005: e9 f6 00 00 00             ; W_InitFile: jmp t3.InitFile
+000a: e9 71 01 00 00             ; W_CheckNumForName: jmp t3.Check
+000f: e9 6c 01 00 00             ; W_GetNumForName: jmp t3.Check
+0014: e9 b7 01 00 00             ; W_LumpLength: jmp t3.LumpLength
+0019: e9 d2 01 00 00             ; W_CacheLumpNum: jmp t3.CacheNum
+001e: e9 62 01 00 00             ; W_CacheLumpName: jmp t3.CacheName
+0023: e9 e8 01 00 00             ; jmp t3.zero
+0028: e9 e3 01 00 00             ; jmp t3.zero
+002d: e9 de 01 00 00             ; jmp t3.zero
+0032: e9 d9 01 00 00             ; jmp t3.zero
+0037: e9 d4 01 00 00             ; jmp t3.zero
+003c: e9 cf 01 00 00             ; jmp t3.zero
+0041: e9 ca 01 00 00             ; jmp t3.zero
+0046: e9 c5 01 00 00             ; jmp t3.zero
+004b: e9 c0 01 00 00             ; jmp t3.zero
+0050: e9 bb 01 00 00             ; jmp t3.zero
+0055: e9 b6 01 00 00             ; jmp t3.zero
+005a: 41 80 fb 01                ; t3.ret: cmp r11b, 1
+005e: 0f 84 aa 00 00 00          ; je t3.r1
+0064: 41 80 fb 02                ; cmp r11b, 2
+0068: 0f 84 b1 00 00 00          ; je t3.r2
+006e: 41 80 fb 03                ; cmp r11b, 3
+0072: 0f 84 bd 00 00 00          ; je t3.r3
+0078: 41 80 fb 04                ; cmp r11b, 4
+007c: 0f 84 c2 00 00 00          ; je t3.r4
+0082: e9 d0 e7 ff ff             ; jmp BADTOKEN
+0087: 90                         ; nop
+0088: 90 90 90 90 90 90 90 90    ; nop
+0090: 90 90 90 90 90 90 90 90    ; nop
+0098: 90 90 90 90 90 90 90 90    ; nop
+00a0: 90 90 90 90 90 90 90 90    ; nop
+00a8: 90 90 90 90 90 90 90 90    ; nop
+00b0: 90 90 90 90 90 90 90 90    ; nop
+00b8: 90 90 90 90 90 90 90 90    ; nop
+00c0: 90 90 90 90 90 90 90 90    ; nop
+00c8: 90 90 90 90 90 90 90 90    ; nop
+00d0: 90 90 90 90 90 90 90 90    ; nop
+00d8: 90 90 90 90 90 90 90 90    ; nop
+00e0: 90 90 90 90 90 90 90 90    ; nop
+00e8: 90 90 90 90 90 90 90 90    ; nop
+00f0: 90 90 90 90 90 90 90 90    ; nop
+00f8: 90 90 90 90 90 90 90 90    ; nop
+0100: 53                         ; t3.InitFile: push rbx
+0101: 41 bb 01 03 00 00          ; mov r11d, 0x301
+0107: 41 53                      ; push r11
+0109: e9 15 ef ff ff             ; jmp I_Open
+010e: 89 c3                      ; t3.r1: mov ebx, eax
+0110: 89 c7                      ; mov edi, eax
+0112: 41 bb 02 03 00 00          ; mov r11d, 0x302
+0118: 41 53                      ; push r11
+011a: e9 1d ef ff ff             ; jmp I_FileSize
+011f: 89 c2                      ; t3.r2: mov edx, eax
+0121: 89 df                      ; mov edi, ebx
+0123: be 00 00 00 12             ; mov esi, 0x12000000
+0128: 41 bb 03 03 00 00          ; mov r11d, 0x303
+012e: 41 53                      ; push r11
+0130: e9 f8 ee ff ff             ; jmp I_Read
+0135: 89 df                      ; t3.r3: mov edi, ebx
+0137: 41 bb 04 03 00 00          ; mov r11d, 0x304
+013d: 41 53                      ; push r11
+013f: e9 f3 ee ff ff             ; jmp I_Close
+0144: c7 04 25 34 01 00 10 00 00 00 12 ; t3.r4: mov dword [0x10000134], 0x12000000
+014f: 8b 04 25 04 00 00 12       ; mov eax, [0x12000004]
+0156: 89 04 25 2c 01 00 10       ; mov [0x1000012c], eax
+015d: 8b 04 25 08 00 00 12       ; mov eax, [0x12000008]
+0164: 05 00 00 00 12             ; add eax, 0x12000000
+0169: 89 04 25 30 01 00 10       ; mov [0x10000130], eax
+0170: 5b                         ; pop rbx
+0171: e9 8a de ff ff             ; jmp HUB
+0176: 90 90                      ; nop
+0178: 90 90 90 90 90 90 90 90    ; nop
+0180: 45 31 c0                   ; t3.Check: xor r8d, r8d
+0183: eb 06                      ; jmp t3.go
+0185: 41 b8 01 00 00 00          ; t3.CacheName: mov r8d, 1
+018b: 48 8b 07                   ; t3.go: mov rax, [rdi]
+018e: 8b 0c 25 2c 01 00 10       ; mov ecx, [0x1000012c]
+0195: 8b 14 25 30 01 00 10       ; mov edx, [0x10000130]
+019c: ff c9                      ; t3.loop: dec ecx
+019e: 78 23                      ; js t3.notfound
+01a0: 41 89 c9                   ; mov r9d, ecx
+01a3: 41 c1 e1 04                ; shl r9d, 4
+01a7: 4a 3b 44 0a 08             ; cmp rax, [rdx+r9+8]
+01ac: 75 ee                      ; jne t3.loop
+01ae: 89 c8                      ; mov eax, ecx
+01b0: 45 85 c0                   ; test r8d, r8d
+01b3: 74 09                      ; je t3.cnret
+01b5: 42 8b 04 0a                ; mov eax, [rdx+r9]
+01b9: 05 00 00 00 12             ; add eax, 0x12000000
+01be: e9 3d de ff ff             ; t3.cnret: jmp HUB
+01c3: b8 ff ff ff ff             ; t3.notfound: mov eax, -1
+01c8: e9 33 de ff ff             ; jmp HUB
+01cd: 90 90 90                   ; nop
+01d0: 89 f8                      ; t3.LumpLength: mov eax, edi
+01d2: c1 e0 04                   ; shl eax, 4
+01d5: 03 04 25 30 01 00 10       ; add eax, [0x10000130]
+01dc: 8b 40 04                   ; mov eax, [rax+4]
+01df: e9 1c de ff ff             ; jmp HUB
+01e4: 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+01f0: 89 f8                      ; t3.CacheNum: mov eax, edi
+01f2: c1 e0 04                   ; shl eax, 4
+01f5: 03 04 25 30 01 00 10       ; add eax, [0x10000130]
+01fc: 8b 00                      ; mov eax, [rax]
+01fe: 05 00 00 00 12             ; add eax, 0x12000000
+0203: e9 f8 dd ff ff             ; jmp HUB
+0208: 90 90 90 90 90 90 90 90    ; nop
+0210: 31 c0                      ; t3.zero: xor eax, eax
+0212: e9 e9 dd ff ff             ; jmp HUB

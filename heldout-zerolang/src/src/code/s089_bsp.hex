@@ -1,0 +1,443 @@
+; s089 — module 5 renderer: R_RenderPlayerView (SetupFrame, clears), R_RenderBSPNode (CheckBBox inline),
+; R_Subsector, R_FindPlane, R_CheckPlane. Base VA 0x5C000. Token sites 0x59kk. No globals beyond m5.md.
+0000: e9 1b 06 00 00             ; jmp s089.ret
+0005: 90 90 90 90 90 90 90 90    ; nop
+000d: 90 90 90                   ; nop
+; R_RenderPlayerView — rdi = player
+0010: 53                         ; s089.R_RenderPlayerView: push rbx
+0011: 89 fb                      ; mov ebx, edi
+0013: 41 bb 01 59 00 00          ; mov r11d, 0x5901
+0019: 41 53                      ; push r11
+001b: e9 03 c0 ff ff             ; jmp R_ExecuteSetViewSize
+; s089.r1:
+0020: 8b 03                      ; mov eax, dword [rbx]
+0022: 8b 48 0c                   ; mov ecx, dword [rax+0xc]
+0025: 89 0c 25 00 00 06 10       ; mov dword [0x10060000], ecx  (VIEWX)
+002c: 8b 48 10                   ; mov ecx, dword [rax+0x10]
+002f: 89 0c 25 04 00 06 10       ; mov dword [0x10060004], ecx  (VIEWY)
+0036: 8b 48 20                   ; mov ecx, dword [rax+0x20]
+0039: 89 0c 25 0c 00 06 10       ; mov dword [0x1006000c], ecx  (VIEWANGLE)
+0040: 8b 8b e8 00 00 00          ; mov ecx, dword [rbx+0xe8]
+0046: 89 0c 25 1c 00 06 10       ; mov dword [0x1006001c], ecx  (EXTRALIGHT)
+004d: 8b 4b 10                   ; mov ecx, dword [rbx+0x10]
+0050: 89 0c 25 08 00 06 10       ; mov dword [0x10060008], ecx  (VIEWZ)
+0057: 8b 04 25 0c 00 06 10       ; mov eax, dword [0x1006000c]
+005e: c1 e8 13                   ; shr eax, 0x13
+0061: 8b 0c 85 00 40 20 10       ; mov ecx, dword [rax*4+0x10204000]
+0068: 89 0c 25 10 00 06 10       ; mov dword [0x10060010], ecx  (VIEWSIN)
+006f: 8b 0c 85 00 60 20 10       ; mov ecx, dword [rax*4+0x10206000]
+0076: 89 0c 25 14 00 06 10       ; mov dword [0x10060014], ecx  (VIEWCOS)
+007d: 89 1c 25 18 00 06 10       ; mov dword [0x10060018], ebx  (VIEWPLAYER)
+0084: 8b 83 ec 00 00 00          ; mov eax, dword [rbx+0xec]
+008a: 85 c0                      ; test eax, eax
+008c: 74 2e                      ; je s089.nofix
+008e: c1 e0 08                   ; shl eax, 0x8
+0091: 03 04 25 6c 00 06 10       ; add eax, dword [0x1006006c]
+0098: 89 04 25 20 00 06 10       ; mov dword [0x10060020], eax  (FIXEDCOLORMAP)
+009f: c7 04 25 ec 00 06 10 00 70 06 10 ; mov dword [0x100600ec], 0x10067000
+00aa: 31 c9                      ; xor ecx, ecx
+; s089.fixl:
+00ac: 89 04 8d 00 70 06 10       ; mov dword [rcx*4+0x10067000], eax
+00b3: ff c1                      ; inc ecx
+00b5: 83 f9 30                   ; cmp ecx, 0x30
+00b8: 7c f2                      ; jl s089.fixl
+00ba: eb 0b                      ; jmp s089.fixd
+; s089.nofix:
+00bc: c7 04 25 20 00 06 10 00 00 00 00 ; mov dword [0x10060020], 0x0
+; s089.fixd:
+00c7: ff 04 25 24 00 06 10       ; inc dword [0x10060024]  (RVALID)
+00ce: c7 04 25 00 60 06 10 01 00 00 80 ; mov dword [0x10066000], 0x80000001
+00d9: c7 04 25 04 60 06 10 ff ff ff ff ; mov dword [0x10066004], 0xffffffff
+00e4: 8b 04 25 10 c0 00 10       ; mov eax, dword [0x1000c010]  (VIEWWIDTH)
+00eb: 89 04 25 08 60 06 10       ; mov dword [0x10066008], eax
+00f2: c7 04 25 0c 60 06 10 ff ff ff 7f ; mov dword [0x1006600c], 0x7fffffff
+00fd: c7 04 25 7c 00 06 10 10 60 06 10 ; mov dword [0x1006007c], 0x10066010  (NEWEND)
+0108: c7 04 25 e0 00 06 10 00 00 43 10 ; mov dword [0x100600e0], 0x10430000  (DS_P)
+0113: c7 04 25 e4 00 06 10 00 80 43 10 ; mov dword [0x100600e4], 0x10438000  (VISSPRITE_P)
+011e: 8b 14 25 0c c0 00 10       ; mov edx, dword [0x1000c00c]  (VIEWHEIGHT)
+0125: 31 c9                      ; xor ecx, ecx
+0127: eb 14                      ; jmp s089.cpt
+; s089.cpl:
+0129: 66 89 14 4d 00 50 06 10    ; mov word [rcx*2+0x10065000], dx
+0131: 66 c7 04 4d 00 54 06 10 ff ff ; mov word [rcx*2+0x10065400], 0xffff
+013b: ff c1                      ; inc ecx
+; s089.cpt:
+013d: 39 c1                      ; cmp ecx, eax
+013f: 7c e8                      ; jl s089.cpl
+0141: c7 04 25 c8 00 06 10 00 00 41 10 ; mov dword [0x100600c8], 0x10410000  (LASTVISPLANE)
+014c: c7 04 25 d4 00 06 10 00 00 80 10 ; mov dword [0x100600d4], 0x10800000  (LASTOPENING)
+0157: 8b 1c 25 0c 00 06 10       ; mov ebx, dword [0x1006000c]
+015e: 81 eb 00 00 00 40          ; sub ebx, 0x40000000
+0164: c1 eb 13                   ; shr ebx, 0x13
+0167: 8b 3c 9d 00 60 20 10       ; mov edi, dword [rbx*4+0x10206000]
+016e: 8b 34 25 30 00 06 10       ; mov esi, dword [0x10060030]
+0175: e8 86 c9 fa ff             ; call FixedDiv
+017a: 89 04 25 74 00 06 10       ; mov dword [0x10060074], eax  (BASEXSCALE)
+0181: 8b 3c 9d 00 40 20 10       ; mov edi, dword [rbx*4+0x10204000]
+0188: 8b 34 25 30 00 06 10       ; mov esi, dword [0x10060030]
+018f: e8 6c c9 fa ff             ; call FixedDiv
+0194: f7 d8                      ; neg eax
+0196: 89 04 25 78 00 06 10       ; mov dword [0x10060078], eax  (BASEYSCALE)
+019d: b8 00 80 00 00             ; mov eax, 0x8000
+01a2: 8b 3c 25 d0 00 00 10       ; mov edi, dword [0x100000d0]  (numnodes)
+01a9: ff cf                      ; dec edi
+01ab: 0f 48 f8                   ; cmovs edi, eax
+01ae: 41 bb 02 59 00 00          ; mov r11d, 0x5902
+01b4: 41 53                      ; push r11
+01b6: e9 81 be ff ff             ; jmp R_RenderBSPNode
+; s089.r2:
+01bb: 81 3c 25 e0 00 06 10 00 40 43 10 ; cmp dword [0x100600e0], 0x10434000
+01c6: 77 33                      ; ja s089.fds
+01c8: 8b 04 25 d4 00 06 10       ; mov eax, dword [0x100600d4]
+01cf: 2d 00 00 80 10             ; sub eax, 0x10800000
+01d4: 3d 00 a0 00 00             ; cmp eax, 0xa000
+01d9: 7f 2a                      ; jg s089.fop
+01db: 41 bb 03 59 00 00          ; mov r11d, 0x5903
+01e1: 41 53                      ; push r11
+01e3: e9 86 be ff ff             ; jmp R_DrawPlanes
+; s089.r3:
+01e8: 41 bb 04 59 00 00          ; mov r11d, 0x5904
+01ee: 41 53                      ; push r11
+01f0: e9 88 be ff ff             ; jmp R_DrawMasked
+; s089.r4:
+01f5: 5b                         ; pop rbx
+01f6: e9 05 7e fa ff             ; jmp HUB
+; s089.fds:
+01fb: bf 80 11 06 10             ; mov edi, 0x10061180
+0200: e9 00 8e fa ff             ; jmp I_Fatal
+; s089.fop:
+0205: bf 40 10 06 10             ; mov edi, 0x10061040
+020a: e9 f6 8d fa ff             ; jmp I_Fatal
+020f: 90 90 90 90 90 90 90 90    ; nop
+0217: 90 90 90 90 90 90 90 90 90 ; nop
+; R_RenderBSPNode — edi = bspnum (u16); CheckBBox inline; rbx node, ebp side, r12 box, r13 angle2, r14 code
+0220: f7 c7 00 80 00 00          ; s089.R_RenderBSPNode: test edi, 0x8000
+0226: 0f 85 bb 01 00 00          ; jne s089.bsub
+022c: 53                         ; push rbx
+022d: 55                         ; push rbp
+022e: 41 54                      ; push r12
+0230: 41 55                      ; push r13
+0232: 41 56                      ; push r14
+0234: 89 fb                      ; mov ebx, edi
+0236: c1 e3 06                   ; shl ebx, 0x6
+0239: 03 1c 25 d4 00 00 10       ; add ebx, dword [0x100000d4]  (nodes)
+0240: 8b 3c 25 00 00 06 10       ; mov edi, dword [0x10060000]
+0247: 8b 34 25 04 00 06 10       ; mov esi, dword [0x10060004]
+024e: 89 da                      ; mov edx, ebx
+0250: e8 ab c3 fa ff             ; call R_PointOnSide
+0255: 89 c5                      ; mov ebp, eax
+0257: 0f b7 7c ab 30             ; movzx edi, word [rbx+rbp*4+0x30]
+025c: 41 bb 05 59 00 00          ; mov r11d, 0x5905
+0262: 41 53                      ; push r11
+0264: e9 d3 bd ff ff             ; jmp R_RenderBSPNode
+; s089.r5:
+0269: 83 f5 01                   ; xor ebp, 0x1
+026c: 41 89 ec                   ; mov r12d, ebp
+026f: 41 c1 e4 04                ; shl r12d, 0x4
+0273: 41 01 dc                   ; add r12d, ebx
+0276: 41 83 c4 10                ; add r12d, 0x10
+027a: 8b 04 25 00 00 06 10       ; mov eax, dword [0x10060000]
+0281: 31 c9                      ; xor ecx, ecx
+0283: 41 3b 44 24 08             ; cmp eax, dword [r12+0x8]
+0288: 7e 0b                      ; jle s089.bxd
+028a: ff c1                      ; inc ecx
+028c: 41 3b 44 24 0c             ; cmp eax, dword [r12+0xc]
+0291: 7c 02                      ; jl s089.bxd
+0293: ff c1                      ; inc ecx
+; s089.bxd:
+0295: 8b 04 25 04 00 06 10       ; mov eax, dword [0x10060004]
+029c: 31 d2                      ; xor edx, edx
+029e: 41 3b 04 24                ; cmp eax, dword [r12]
+02a2: 7d 0b                      ; jge s089.byd
+02a4: ff c2                      ; inc edx
+02a6: 41 3b 44 24 04             ; cmp eax, dword [r12+0x4]
+02ab: 7f 02                      ; jg s089.byd
+02ad: ff c2                      ; inc edx
+; s089.byd:
+02af: 8d 0c 91                   ; lea ecx, [rcx+rdx*4]
+02b2: 83 f9 05                   ; cmp ecx, 0x5
+02b5: 0f 84 0d 01 00 00          ; je s089.vis
+; checkcoord bytes a|b<<2|c<<4|d<<6 for boxpos 0..7 (low qword), 8..11 in the mov eax below
+02bb: 48 b8 63 23 27 00 62 00 37 00 ; mov rax, 0x37006200272363
+02c5: 83 f9 08                   ; cmp ecx, 0x8
+02c8: 7c 08                      ; jl s089.blo
+02ca: b8 72 76 36 00             ; mov eax, 0x367672  (boxpos 8..11)
+02cf: 83 e9 08                   ; sub ecx, 0x8
+; s089.blo:
+02d2: c1 e1 03                   ; shl ecx, 0x3
+02d5: 48 d3 e8                   ; shr rax, cl
+02d8: 41 89 c6                   ; mov r14d, eax
+02db: 89 c1                      ; mov ecx, eax
+02dd: c1 e9 04                   ; shr ecx, 0x4
+02e0: 83 e1 03                   ; and ecx, 0x3
+02e3: 41 8b 3c 8c                ; mov edi, dword [r12+rcx*4]
+02e7: 2b 3c 25 00 00 06 10       ; sub edi, dword [0x10060000]
+02ee: 89 c1                      ; mov ecx, eax
+02f0: c1 e9 06                   ; shr ecx, 0x6
+02f3: 83 e1 03                   ; and ecx, 0x3
+02f6: 41 8b 34 8c                ; mov esi, dword [r12+rcx*4]
+02fa: 2b 34 25 04 00 06 10       ; sub esi, dword [0x10060004]
+0301: e8 fa bd fa ff             ; call PointToAngle
+0306: 2b 04 25 0c 00 06 10       ; sub eax, dword [0x1006000c]
+030d: 41 89 c5                   ; mov r13d, eax  (angle2)
+0310: 44 89 f1                   ; mov ecx, r14d
+0313: 83 e1 03                   ; and ecx, 0x3
+0316: 41 8b 3c 8c                ; mov edi, dword [r12+rcx*4]
+031a: 2b 3c 25 00 00 06 10       ; sub edi, dword [0x10060000]
+0321: 44 89 f1                   ; mov ecx, r14d
+0324: c1 e9 02                   ; shr ecx, 0x2
+0327: 83 e1 03                   ; and ecx, 0x3
+032a: 41 8b 34 8c                ; mov esi, dword [r12+rcx*4]
+032e: 2b 34 25 04 00 06 10       ; sub esi, dword [0x10060004]
+0335: e8 c6 bd fa ff             ; call PointToAngle
+033a: 2b 04 25 0c 00 06 10       ; sub eax, dword [0x1006000c]  (angle1)
+0341: 89 c1                      ; mov ecx, eax
+0343: 44 29 e9                   ; sub ecx, r13d  (span)
+0346: 0f 88 7c 00 00 00          ; js s089.vis
+034c: 8b 14 25 60 00 06 10       ; mov edx, dword [0x10060060]  (CLIPANGLE)
+0353: 44 8d 04 12                ; lea r8d, [rdx+rdx*1]
+0357: 89 c6                      ; mov esi, eax
+0359: 01 d6                      ; add esi, edx
+035b: 44 39 c6                   ; cmp esi, r8d
+035e: 76 0d                      ; jbe s089.c1ok
+0360: 44 29 c6                   ; sub esi, r8d
+0363: 39 ce                      ; cmp esi, ecx
+0365: 0f 83 6f 00 00 00          ; jae s089.inv
+036b: 89 d0                      ; mov eax, edx
+; s089.c1ok:
+036d: 89 d6                      ; mov esi, edx
+036f: 44 29 ee                   ; sub esi, r13d
+0372: 44 39 c6                   ; cmp esi, r8d
+0375: 76 11                      ; jbe s089.c2ok
+0377: 44 29 c6                   ; sub esi, r8d
+037a: 39 ce                      ; cmp esi, ecx
+037c: 0f 83 58 00 00 00          ; jae s089.inv
+0382: 41 89 d5                   ; mov r13d, edx
+0385: 41 f7 dd                   ; neg r13d
+; s089.c2ok:
+0388: 05 00 00 00 40             ; add eax, 0x40000000
+038d: c1 e8 13                   ; shr eax, 0x13
+0390: 8b 04 85 00 00 40 10       ; mov eax, dword [rax*4+0x10400000]  (sx1)
+0397: 41 81 c5 00 00 00 40       ; add r13d, 0x40000000
+039e: 41 c1 ed 13                ; shr r13d, 0x13
+03a2: 42 8b 0c ad 00 00 40 10    ; mov ecx, dword [r13*4+0x10400000]  (sx2)
+03aa: 39 c8                      ; cmp eax, ecx
+03ac: 74 2c                      ; je s089.inv
+03ae: ff c9                      ; dec ecx
+03b0: ba 00 60 06 10             ; mov edx, 0x10066000
+; s089.ss:
+03b5: 39 4a 04                   ; cmp dword [rdx+0x4], ecx
+03b8: 7d 05                      ; jge s089.ssd
+03ba: 83 c2 08                   ; add edx, 0x8
+03bd: eb f6                      ; jmp s089.ss
+; s089.ssd:
+03bf: 3b 02                      ; cmp eax, dword [rdx]
+03c1: 7c 05                      ; jl s089.vis
+03c3: 3b 4a 04                   ; cmp ecx, dword [rdx+0x4]
+03c6: 7e 12                      ; jle s089.inv
+; s089.vis:
+03c8: 0f b7 7c ab 30             ; movzx edi, word [rbx+rbp*4+0x30]
+03cd: 41 5e                      ; pop r14
+03cf: 41 5d                      ; pop r13
+03d1: 41 5c                      ; pop r12
+03d3: 5d                         ; pop rbp
+03d4: 5b                         ; pop rbx
+03d5: e9 62 bc ff ff             ; jmp R_RenderBSPNode
+; s089.inv:
+03da: 41 5e                      ; pop r14
+03dc: 41 5d                      ; pop r13
+03de: 41 5c                      ; pop r12
+03e0: 5d                         ; pop rbp
+03e1: 5b                         ; pop rbx
+03e2: e9 19 7c fa ff             ; jmp HUB
+; s089.bsub:
+03e7: 81 e7 ff 7f 00 00          ; and edi, 0x7fff
+03ed: e9 4f bc ff ff             ; jmp R_Subsector
+03f2: 90 90 90 90 90 90 90       ; nop
+03f9: 90 90 90 90 90 90 90       ; nop
+; R_Subsector — edi = subsector number; rbx count, rbp seg ptr, r12 sector
+0400: 53                         ; s089.R_Subsector: push rbx
+0401: 55                         ; push rbp
+0402: 41 54                      ; push r12
+0404: 89 fb                      ; mov ebx, edi
+0406: c1 e3 04                   ; shl ebx, 0x4
+0409: 03 1c 25 cc 00 00 10       ; add ebx, dword [0x100000cc]  (subsectors)
+0410: 44 8b 23                   ; mov r12d, dword [rbx]
+0413: 44 89 24 25 04 01 06 10    ; mov dword [0x10060104], r12d  (FRONTSECTOR)
+041b: 8b 6b 08                   ; mov ebp, dword [rbx+0x8]
+041e: c1 e5 05                   ; shl ebp, 0x5
+0421: 03 2c 25 c4 00 00 10       ; add ebp, dword [0x100000c4]  (segs)
+0428: 8b 5b 04                   ; mov ebx, dword [rbx+0x4]
+042b: 41 8b 3c 24                ; mov edi, dword [r12]
+042f: 31 c0                      ; xor eax, eax
+0431: 3b 3c 25 08 00 06 10       ; cmp edi, dword [0x10060008]
+0438: 7d 17                      ; jge s089.nofl
+043a: 41 8b 74 24 08             ; mov esi, dword [r12+0x8]
+043f: 41 8b 54 24 10             ; mov edx, dword [r12+0x10]
+0444: 41 bb 06 59 00 00          ; mov r11d, 0x5906
+044a: 41 53                      ; push r11
+044c: e9 f5 bb ff ff             ; jmp R_FindPlane
+; s089.r6:
+; s089.nofl:
+0451: 89 04 25 cc 00 06 10       ; mov dword [0x100600cc], eax  (FLOORPLANE)
+0458: 41 8b 7c 24 04             ; mov edi, dword [r12+0x4]
+045d: 41 8b 74 24 0c             ; mov esi, dword [r12+0xc]
+0462: 3b 3c 25 08 00 06 10       ; cmp edi, dword [0x10060008]
+0469: 7f 0d                      ; jg s089.doc
+046b: 3b 34 25 8c 00 00 10       ; cmp esi, dword [0x1000008c]
+0472: 74 04                      ; je s089.doc
+0474: 31 c0                      ; xor eax, eax
+0476: eb 12                      ; jmp s089.cd
+; s089.doc:
+0478: 41 8b 54 24 10             ; mov edx, dword [r12+0x10]
+047d: 41 bb 07 59 00 00          ; mov r11d, 0x5907
+0483: 41 53                      ; push r11
+0485: e9 bc bb ff ff             ; jmp R_FindPlane
+; s089.r7:
+; s089.cd:
+048a: 89 04 25 d0 00 06 10       ; mov dword [0x100600d0], eax  (CEILINGPLANE)
+0491: 44 89 e7                   ; mov edi, r12d
+0494: 41 bb 08 59 00 00          ; mov r11d, 0x5908
+049a: 41 53                      ; push r11
+049c: e9 d7 bb ff ff             ; jmp R_AddSprites
+; s089.r8:
+; s089.sl:
+04a1: 85 db                      ; test ebx, ebx
+04a3: 74 16                      ; je s089.sld
+04a5: ff cb                      ; dec ebx
+04a7: 89 ef                      ; mov edi, ebp
+04a9: 41 bb 09 59 00 00          ; mov r11d, 0x5909
+04af: 41 53                      ; push r11
+04b1: e9 9a bb ff ff             ; jmp R_AddLine
+; s089.r9:
+04b6: 83 c5 20                   ; add ebp, 0x20
+04b9: eb e6                      ; jmp s089.sl
+; s089.sld:
+04bb: 8b 04 25 7c 00 06 10       ; mov eax, dword [0x1006007c]
+04c2: 2d 00 60 06 10             ; sub eax, 0x10066000
+04c7: 3d 00 01 00 00             ; cmp eax, 0x100
+04cc: 7f 09                      ; jg s089.fss
+04ce: 41 5c                      ; pop r12
+04d0: 5d                         ; pop rbp
+04d1: 5b                         ; pop rbx
+04d2: e9 29 7b fa ff             ; jmp HUB
+; s089.fss:
+04d7: bf 80 10 06 10             ; mov edi, 0x10061080
+04dc: e9 24 8b fa ff             ; jmp I_Fatal
+04e1: 90 90 90 90 90 90 90 90    ; nop
+04e9: 90 90 90 90 90 90 90       ; nop
+; R_FindPlane — edi = height, esi = picnum, edx = lightlevel -> eax plane
+04f0: 3b 34 25 8c 00 00 10       ; s089.R_FindPlane: cmp esi, dword [0x1000008c]
+04f7: 75 04                      ; jne s089.fp1
+04f9: 31 ff                      ; xor edi, edi
+04fb: 31 d2                      ; xor edx, edx
+; s089.fp1:
+04fd: b8 00 00 41 10             ; mov eax, 0x10410000
+; s089.fpl:
+0502: 3b 04 25 c8 00 06 10       ; cmp eax, dword [0x100600c8]
+0509: 73 15                      ; jae s089.fpn
+050b: 39 38                      ; cmp dword [rax], edi
+050d: 75 0a                      ; jne s089.fpx
+050f: 39 70 04                   ; cmp dword [rax+0x4], esi
+0512: 75 05                      ; jne s089.fpx
+0514: 39 50 08                   ; cmp dword [rax+0x8], edx
+0517: 74 4c                      ; je s089.fpr
+; s089.fpx:
+0519: 05 00 04 00 00             ; add eax, 0x400
+051e: eb e2                      ; jmp s089.fpl
+; s089.fpn:
+0520: 8b 04 25 c8 00 06 10       ; mov eax, dword [0x100600c8]
+0527: 3d 00 00 43 10             ; cmp eax, 0x10430000
+052c: 74 3c                      ; je s089.fvp
+052e: 8d 88 00 04 00 00          ; lea ecx, [rax+0x400]
+0534: 89 0c 25 c8 00 06 10       ; mov dword [0x100600c8], ecx
+053b: 89 38                      ; mov dword [rax], edi
+053d: 89 70 04                   ; mov dword [rax+0x4], esi
+0540: 89 50 08                   ; mov dword [rax+0x8], edx
+0543: c7 40 0c 40 01 00 00       ; mov dword [rax+0xc], 0x140
+054a: c7 40 10 ff ff ff ff       ; mov dword [rax+0x10], 0xffffffff
+; s089.fpclr: (rax = plane) top[-1..320] = 0xff (dwords at +0x100..+0x243)
+0551: 31 c9                      ; xor ecx, ecx
+; s089.fpcl:
+0553: c7 84 88 00 01 00 00 ff ff ff ff ; mov dword [rax+rcx*4+0x100], 0xffffffff
+055e: ff c1                      ; inc ecx
+0560: 83 f9 51                   ; cmp ecx, 0x51
+0563: 7c ee                      ; jl s089.fpcl
+; s089.fpr:
+0565: e9 96 7a fa ff             ; jmp HUB
+; s089.fvp:
+056a: bf 00 10 06 10             ; mov edi, 0x10061000
+056f: e9 91 8a fa ff             ; jmp I_Fatal
+0574: 90 90 90 90 90 90 90 90    ; nop
+057c: 90 90 90 90                ; nop
+; R_CheckPlane — edi = plane, esi = start, edx = stop -> eax plane; r8 intrl, r9 unionl, r10 intrh, r11 unionh
+0580: 89 f8                      ; s089.R_CheckPlane: mov eax, edi
+0582: 8b 48 0c                   ; mov ecx, dword [rax+0xc]
+0585: 39 ce                      ; cmp esi, ecx
+0587: 7d 08                      ; jge s089.cp1
+0589: 41 89 c8                   ; mov r8d, ecx
+058c: 41 89 f1                   ; mov r9d, esi
+058f: eb 06                      ; jmp s089.cp2
+; s089.cp1:
+0591: 41 89 c9                   ; mov r9d, ecx
+0594: 41 89 f0                   ; mov r8d, esi
+; s089.cp2:
+0597: 8b 48 10                   ; mov ecx, dword [rax+0x10]
+059a: 39 ca                      ; cmp edx, ecx
+059c: 7e 08                      ; jle s089.cp3
+059e: 41 89 ca                   ; mov r10d, ecx
+05a1: 41 89 d3                   ; mov r11d, edx
+05a4: eb 06                      ; jmp s089.cpx
+; s089.cp3:
+05a6: 41 89 cb                   ; mov r11d, ecx
+05a9: 41 89 d2                   ; mov r10d, edx
+; s089.cpx:
+05ac: 45 39 d0                   ; cmp r8d, r10d
+05af: 7f 12                      ; jg s089.cpu
+05b1: 49 63 c8                   ; movsxd rcx, r8d
+05b4: 80 bc 08 01 01 00 00 ff    ; cmp byte [rax+rcx+0x101], 0xff
+05bc: 75 12                      ; jne s089.cpn
+05be: 41 ff c0                   ; inc r8d
+05c1: eb e9                      ; jmp s089.cpx
+; s089.cpu:
+05c3: 44 89 48 0c                ; mov dword [rax+0xc], r9d
+05c7: 44 89 58 10                ; mov dword [rax+0x10], r11d
+05cb: e9 30 7a fa ff             ; jmp HUB
+; s089.cpn:
+05d0: 8b 0c 25 c8 00 06 10       ; mov ecx, dword [0x100600c8]
+05d7: 81 f9 00 00 43 10          ; cmp ecx, 0x10430000
+05dd: 74 8b                      ; je s089.fvp
+05df: 44 8d 81 00 04 00 00       ; lea r8d, [rcx+0x400]
+05e6: 44 89 04 25 c8 00 06 10    ; mov dword [0x100600c8], r8d
+05ee: 44 8b 00                   ; mov r8d, dword [rax]
+05f1: 44 89 01                   ; mov dword [rcx], r8d
+05f4: 44 8b 40 04                ; mov r8d, dword [rax+0x4]
+05f8: 44 89 41 04                ; mov dword [rcx+0x4], r8d
+05fc: 44 8b 40 08                ; mov r8d, dword [rax+0x8]
+0600: 44 89 41 08                ; mov dword [rcx+0x8], r8d
+0604: 89 71 0c                   ; mov dword [rcx+0xc], esi
+0607: 89 51 10                   ; mov dword [rcx+0x10], edx
+060a: 89 c8                      ; mov eax, ecx
+060c: e9 40 ff ff ff             ; jmp s089.fpclr
+0611: 90 90 90 90 90 90 90 90    ; nop
+0619: 90 90 90 90 90 90 90       ; nop
+; s089 return dispatcher
+0620: 41 80 fb 01                ; s089.ret: cmp r11b, 0x1
+0624: 0f 84 f6 f9 ff ff          ; je s089.r1
+062a: 41 80 fb 02                ; cmp r11b, 0x2
+062e: 0f 84 87 fb ff ff          ; je s089.r2
+0634: 41 80 fb 03                ; cmp r11b, 0x3
+0638: 0f 84 aa fb ff ff          ; je s089.r3
+063e: 41 80 fb 04                ; cmp r11b, 0x4
+0642: 0f 84 ad fb ff ff          ; je s089.r4
+0648: 41 80 fb 05                ; cmp r11b, 0x5
+064c: 0f 84 17 fc ff ff          ; je s089.r5
+0652: 41 80 fb 06                ; cmp r11b, 0x6
+0656: 0f 84 f5 fd ff ff          ; je s089.r6
+065c: 41 80 fb 07                ; cmp r11b, 0x7
+0660: 0f 84 24 fe ff ff          ; je s089.r7
+0666: 41 80 fb 08                ; cmp r11b, 0x8
+066a: 0f 84 31 fe ff ff          ; je s089.r8
+0670: 41 80 fb 09                ; cmp r11b, 0x9
+0674: 0f 84 3c fe ff ff          ; je s089.r9
+067a: e9 d8 81 fa ff             ; jmp BADTOKEN

@@ -1,0 +1,44 @@
+; s029 offset 0x100 — P_DivlineSide (pure leaf, VA 0x20100): edi x, esi y, rdx divline -> eax 0 front, 1 back, 2 on (spec 05 §13.3)
+; clobbers rax rcx rsi rdi r8
+0000: 8b 4a 08                   ; s029.DivlineSide: mov ecx, [rdx+8]
+0003: 44 8b 42 0c                ; mov r8d, [rdx+12]
+0007: 31 c0                      ; xor eax, eax
+0009: 85 c9                      ; test ecx, ecx
+000b: 75 14                      ; jnz s029.dv_h
+000d: 3b 3a                      ; cmp edi, [rdx]
+000f: 74 4e                      ; je s029.dv_on
+0011: 7f 07                      ; jg s029.dv_vgt
+0013: 45 85 c0                   ; test r8d, r8d
+0016: 0f 9f c0                   ; setg al
+0019: c3                         ; ret
+001a: 45 85 c0                   ; s029.dv_vgt: test r8d, r8d
+001d: 0f 9c c0                   ; setl al
+0020: c3                         ; ret
+0021: 45 85 c0                   ; s029.dv_h: test r8d, r8d
+0024: 75 16                      ; jnz s029.dv_d
+0026: 3b 7a 04                   ; cmp edi, [rdx+4] (x against y: original mistake)
+0029: 74 34                      ; je s029.dv_on
+002b: 3b 72 04                   ; cmp esi, [rdx+4]
+002e: 7f 06                      ; jg s029.dv_hgt
+0030: 85 c9                      ; test ecx, ecx
+0032: 0f 9c c0                   ; setl al
+0035: c3                         ; ret
+0036: 85 c9                      ; s029.dv_hgt: test ecx, ecx
+0038: 0f 9f c0                   ; setg al
+003b: c3                         ; ret
+003c: 2b 3a                      ; s029.dv_d: sub edi, [rdx]
+003e: c1 ff 10                   ; sar edi, 16
+0041: 2b 72 04                   ; sub esi, [rdx+4]
+0044: c1 fe 10                   ; sar esi, 16
+0047: 41 c1 f8 10                ; sar r8d, 16
+004b: 44 0f af c7                ; imul r8d, edi (A)
+004f: c1 f9 10                   ; sar ecx, 16
+0052: 0f af ce                   ; imul ecx, esi (B)
+0055: 44 39 c1                   ; cmp ecx, r8d
+0058: 7c 08                      ; jl s029.dv_ret
+005a: 74 03                      ; je s029.dv_on
+005c: b0 01                      ; mov al, 1
+005e: c3                         ; ret
+005f: b0 02                      ; s029.dv_on: mov al, 2
+0061: c3                         ; ret
+0062: c3                         ; s029.dv_ret: ret

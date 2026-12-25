@@ -1,0 +1,39 @@
+; s011.P_SetMobjState — rdi mobj, esi state -> eax 1 if it still exists (spec 04 §2)
+0000: 53                         ; s011.P_SetMobjState: push rbx
+0001: 55                         ; push rbp
+0002: 89 fb                      ; mov ebx, edi
+0004: 89 f5                      ; mov ebp, esi
+0006: 85 ed                      ; s011.ss_loop: test ebp, ebp
+0008: 75 1a                      ; jnz s011.ss_have
+000a: c7 43 64 00 00 00 00       ; mov dword [rbx+100], 0
+0011: 89 df                      ; mov edi, ebx
+0013: 41 bb 06 0b 00 00          ; mov r11d, 0xb06
+0019: 41 53                      ; push r11
+001b: e9 ef ea ff ff             ; jmp P_RemoveMobj
+0020: 31 c0                      ; s011.r6: xor eax, eax
+0022: eb 42                      ; jmp s011.ss_out
+0024: 89 e8                      ; s011.ss_have: mov eax, ebp
+0026: c1 e0 05                   ; shl eax, 5
+0029: 05 10 01 21 10             ; add eax, 0x10210110
+002e: 89 43 64                   ; mov [rbx+100], eax
+0031: 8b 48 08                   ; mov ecx, [rax+8]
+0034: 89 4b 60                   ; mov [rbx+96], ecx
+0037: 8b 08                      ; mov ecx, [rax]
+0039: 89 4b 24                   ; mov [rbx+36], ecx
+003c: 8b 48 04                   ; mov ecx, [rax+4]
+003f: 89 4b 28                   ; mov [rbx+40], ecx
+0042: 8b 68 10                   ; mov ebp, [rax+16] (nextstate)
+0045: 8b 70 0c                   ; mov esi, [rax+12] (action)
+0048: 85 f6                      ; test esi, esi
+004a: 74 0f                      ; jz s011.ss_noact
+004c: 89 df                      ; mov edi, ebx
+004e: 41 bb 07 0b 00 00          ; mov r11d, 0xb07
+0054: 41 53                      ; push r11
+0056: e9 c3 2a 01 00             ; jmp P_ActionMobj
+; s011.ss_noact:
+005b: 83 7b 60 00                ; s011.r7: cmp dword [rbx+96], 0
+005f: 74 a5                      ; je s011.ss_loop
+0061: b8 01 00 00 00             ; mov eax, 1
+0066: 5d                         ; s011.ss_out: pop rbp
+0067: 5b                         ; pop rbx
+0068: e9 93 5a ff ff             ; jmp HUB

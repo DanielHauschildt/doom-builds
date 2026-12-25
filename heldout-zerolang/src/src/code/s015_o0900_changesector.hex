@@ -1,0 +1,28 @@
+; s015.P_ChangeSector — rdi sector, esi crunch -> eax nofit (spec 05 §12)
+0000: 53                         ; s015.P_ChangeSector: push rbx
+0001: 55                         ; push rbp
+0002: 41 54                      ; push r12
+0004: 41 89 fc                   ; mov r12d, edi
+0007: c7 04 25 38 40 00 10 00 00 00 00 ; mov dword [0x10004038], 0
+0012: 89 34 25 34 40 00 10       ; mov [0x10004034], esi
+0019: 41 8b 5c 24 2c             ; mov ebx, [r12+44] (blockbox left)
+001e: 41 3b 5c 24 30             ; s015.chs_x: cmp ebx, [r12+48]
+0023: 7f 2a                      ; jg s015.chs_done
+0025: 41 8b 6c 24 28             ; mov ebp, [r12+40] (bottom)
+002a: 41 3b 6c 24 24             ; s015.chs_y: cmp ebp, [r12+36]
+002f: 7f 1a                      ; jg s015.chs_xn
+0031: 89 df                      ; mov edi, ebx
+0033: 89 ee                      ; mov esi, ebp
+0035: ba 05 00 00 00             ; mov edx, 5 (PIT_ChangeSector)
+003a: 41 bb 0b 0f 00 00          ; mov r11d, 0xf0b
+0040: 41 53                      ; push r11
+0042: e9 59 a7 ff ff             ; jmp P_BlockThingsIterator
+0047: ff c5                      ; s015.r11: inc ebp
+0049: eb df                      ; jmp s015.chs_y
+004b: ff c3                      ; s015.chs_xn: inc ebx
+004d: eb cf                      ; jmp s015.chs_x
+004f: 8b 04 25 38 40 00 10       ; s015.chs_done: mov eax, [0x10004038]
+0056: 41 5c                      ; pop r12
+0058: 5d                         ; pop rbp
+0059: 5b                         ; pop rbx
+005a: e9 a1 16 ff ff             ; jmp HUB

@@ -1,0 +1,36 @@
+; s013.P_CheckMissileSpawn — rdi missile (spec 04 §6.2 launch check)
+0000: 53                         ; s013.P_CheckMissileSpawn: push rbx
+0001: 89 fb                      ; mov ebx, edi
+0003: 0f b6 04 25 80 00 00 10    ; movzx eax, byte [0x10000080] (P_Random)
+000b: fe c0                      ; inc al
+000d: 88 04 25 80 00 00 10       ; mov [0x10000080], al
+0014: 0f b6 80 10 00 21 10       ; movzx eax, byte [rax+0x10210010]
+001b: 83 e0 03                   ; and eax, 3
+001e: 29 43 60                   ; sub [rbx+96], eax
+0021: 83 7b 60 01                ; cmp dword [rbx+96], 1
+0025: 7d 07                      ; jge s013.cm_ok
+0027: c7 43 60 01 00 00 00       ; mov dword [rbx+96], 1
+002e: 8b 43 48                   ; s013.cm_ok: mov eax, [rbx+72]
+0031: d1 f8                      ; sar eax, 1
+0033: 01 43 0c                   ; add [rbx+12], eax
+0036: 8b 43 4c                   ; mov eax, [rbx+76]
+0039: d1 f8                      ; sar eax, 1
+003b: 01 43 10                   ; add [rbx+16], eax
+003e: 8b 43 50                   ; mov eax, [rbx+80]
+0041: d1 f8                      ; sar eax, 1
+0043: 01 43 14                   ; add [rbx+20], eax
+0046: 89 df                      ; mov edi, ebx
+0048: 8b 73 0c                   ; mov esi, [rbx+12]
+004b: 8b 53 10                   ; mov edx, [rbx+16]
+004e: 41 bb 07 0d 00 00          ; mov r11d, 0xd07
+0054: 41 53                      ; push r11
+0056: e9 dc ca ff ff             ; jmp P_TryMove
+005b: 85 c0                      ; s013.r7: test eax, eax
+005d: 75 0f                      ; jnz s013.cm_out
+005f: 89 df                      ; mov edi, ebx
+0061: 41 bb 08 0d 00 00          ; mov r11d, 0xd08
+0067: 41 53                      ; push r11
+0069: e9 c4 ca ff ff             ; jmp P_ExplodeMissile
+; s013.cm_out:
+006e: 5b                         ; s013.r8: pop rbx
+006f: e9 8c 3a ff ff             ; jmp HUB

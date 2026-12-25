@@ -1,0 +1,308 @@
+; s099 — module 5: R_FillBackScreen, R_DrawViewBorder (base VA 0x66000). Lump name buffer 0x100601F0..0x100601FB.
+0000: e9 cb 03 00 00             ; jmp s099.ret
+0005: 90                         ; nop
+0006: 90                         ; nop
+0007: 90                         ; nop
+0008: 90                         ; nop
+0009: 90                         ; nop
+000a: 90                         ; nop
+000b: 90                         ; nop
+000c: 90                         ; nop
+000d: 90                         ; nop
+000e: 90                         ; nop
+000f: 90                         ; nop
+; s099.R_FillBackScreen — flat tile + border patches into screen 1 (unless full width)
+; s099.R_FillBackScreen:
+0010: 81 3c 25 08 c0 00 10 40 01 00 00 ; cmp dword [0x1000c008], 0x140
+001b: 75 05                      ; jne s099.fbgo
+001d: e9 de df f9 ff             ; jmp HUB
+; s099.fbgo:
+0022: 53                         ; push rbx
+0023: 55                         ; push rbp
+0024: c7 04 25 f8 01 06 10 00 00 00 00 ; mov dword [0x100601f8], 0x0
+002f: 83 3c 25 1c 00 00 10 02    ; cmp dword [0x1000001c], 0x2  (gamemode commercial)
+0037: 75 18                      ; jne s099.fbd1
+0039: c7 04 25 f0 01 06 10 47 52 4e 52 ; mov dword [0x100601f0], 0x524e5247  (GRNR)
+0044: c7 04 25 f4 01 06 10 4f 43 4b 00 ; mov dword [0x100601f4], 0x4b434f  (OCK)
+004f: eb 16                      ; jmp s099.fbload
+; s099.fbd1:
+0051: c7 04 25 f0 01 06 10 46 4c 4f 4f ; mov dword [0x100601f0], 0x4f4f4c46  (FLOO)
+005c: c7 04 25 f4 01 06 10 52 37 5f 32 ; mov dword [0x100601f4], 0x325f3752  (R7_2)
+; s099.fbload:
+0067: bf f0 01 06 10             ; mov edi, 0x100601f0
+006c: 41 bb 01 63 00 00          ; mov r11d, 0x6301
+0072: 41 53                      ; push r11
+0074: e9 a5 ff f9 ff             ; jmp W_CacheLumpName
+; s099.r01:
+0079: 31 c9                      ; xor ecx, ecx
+007b: 41 b8 00 00 31 10          ; mov r8d, 0x10310000
+; s099.fby:
+0081: 31 d2                      ; xor edx, edx
+0083: 89 ce                      ; mov esi, ecx
+0085: 83 e6 3f                   ; and esi, 0x3f
+0088: c1 e6 06                   ; shl esi, 0x6
+008b: 01 c6                      ; add esi, eax
+; s099.fbx:
+008d: 89 d7                      ; mov edi, edx
+008f: 83 e7 3f                   ; and edi, 0x3f
+0092: 44 0f b6 0c 3e             ; movzx r9d, byte [rsi+rdi*1]
+0097: 45 88 08                   ; mov byte [r8], r9b
+009a: 49 ff c0                   ; inc r8
+009d: ff c2                      ; inc edx
+009f: 81 fa 40 01 00 00          ; cmp edx, 0x140
+00a5: 7c e6                      ; jl s099.fbx
+00a7: ff c1                      ; inc ecx
+00a9: 81 f9 a8 00 00 00          ; cmp ecx, 0xa8
+00af: 7c d0                      ; jl s099.fby
+; BRDR_T along the top
+00b1: c7 04 25 f0 01 06 10 42 52 44 52 ; mov dword [0x100601f0], 0x52445242  (BRDR)
+00bc: c7 04 25 f4 01 06 10 5f 54 00 00 ; mov dword [0x100601f4], 0x545f  (_T)
+00c7: bf f0 01 06 10             ; mov edi, 0x100601f0
+00cc: 41 bb 02 63 00 00          ; mov r11d, 0x6302
+00d2: 41 53                      ; push r11
+00d4: e9 45 ff f9 ff             ; jmp W_CacheLumpName
+; s099.r02:
+00d9: 89 c5                      ; mov ebp, eax
+00db: 31 db                      ; xor ebx, ebx
+; s099.tloop:
+00dd: 3b 1c 25 08 c0 00 10       ; cmp ebx, dword [0x1000c008]
+00e4: 7d 2c                      ; jge s099.tdone
+00e6: 8b 3c 25 00 c0 00 10       ; mov edi, dword [0x1000c000]
+00ed: 01 df                      ; add edi, ebx
+00ef: 8b 34 25 04 c0 00 10       ; mov esi, dword [0x1000c004]
+00f6: 83 ee 08                   ; sub esi, 0x8
+00f9: ba 01 00 00 00             ; mov edx, 0x1
+00fe: 89 e9                      ; mov ecx, ebp
+0100: 41 bb 03 63 00 00          ; mov r11d, 0x6303
+0106: 41 53                      ; push r11
+0108: e9 fd ae 00 00             ; jmp V_DrawPatch
+; s099.r03:
+010d: 83 c3 08                   ; add ebx, 0x8
+0110: eb cb                      ; jmp s099.tloop
+; s099.tdone: BRDR_B along the bottom
+0112: c7 04 25 f4 01 06 10 5f 42 00 00 ; mov dword [0x100601f4], 0x425f  (_B)
+011d: bf f0 01 06 10             ; mov edi, 0x100601f0
+0122: 41 bb 04 63 00 00          ; mov r11d, 0x6304
+0128: 41 53                      ; push r11
+012a: e9 ef fe f9 ff             ; jmp W_CacheLumpName
+; s099.r04:
+012f: 89 c5                      ; mov ebp, eax
+0131: 31 db                      ; xor ebx, ebx
+; s099.bloop:
+0133: 3b 1c 25 08 c0 00 10       ; cmp ebx, dword [0x1000c008]
+013a: 7d 30                      ; jge s099.bdone
+013c: 8b 3c 25 00 c0 00 10       ; mov edi, dword [0x1000c000]
+0143: 01 df                      ; add edi, ebx
+0145: 8b 34 25 04 c0 00 10       ; mov esi, dword [0x1000c004]
+014c: 03 34 25 0c c0 00 10       ; add esi, dword [0x1000c00c]
+0153: ba 01 00 00 00             ; mov edx, 0x1
+0158: 89 e9                      ; mov ecx, ebp
+015a: 41 bb 05 63 00 00          ; mov r11d, 0x6305
+0160: 41 53                      ; push r11
+0162: e9 a3 ae 00 00             ; jmp V_DrawPatch
+; s099.r05:
+0167: 83 c3 08                   ; add ebx, 0x8
+016a: eb c7                      ; jmp s099.bloop
+; s099.bdone: BRDR_L down the left side
+016c: c7 04 25 f4 01 06 10 5f 4c 00 00 ; mov dword [0x100601f4], 0x4c5f  (_L)
+0177: bf f0 01 06 10             ; mov edi, 0x100601f0
+017c: 41 bb 06 63 00 00          ; mov r11d, 0x6306
+0182: 41 53                      ; push r11
+0184: e9 95 fe f9 ff             ; jmp W_CacheLumpName
+; s099.r06:
+0189: 89 c5                      ; mov ebp, eax
+018b: 31 db                      ; xor ebx, ebx
+; s099.lloop:
+018d: 3b 1c 25 0c c0 00 10       ; cmp ebx, dword [0x1000c00c]
+0194: 7d 2c                      ; jge s099.ldone
+0196: 8b 3c 25 00 c0 00 10       ; mov edi, dword [0x1000c000]
+019d: 83 ef 08                   ; sub edi, 0x8
+01a0: 8b 34 25 04 c0 00 10       ; mov esi, dword [0x1000c004]
+01a7: 01 de                      ; add esi, ebx
+01a9: ba 01 00 00 00             ; mov edx, 0x1
+01ae: 89 e9                      ; mov ecx, ebp
+01b0: 41 bb 07 63 00 00          ; mov r11d, 0x6307
+01b6: 41 53                      ; push r11
+01b8: e9 4d ae 00 00             ; jmp V_DrawPatch
+; s099.r07:
+01bd: 83 c3 08                   ; add ebx, 0x8
+01c0: eb cb                      ; jmp s099.lloop
+; s099.ldone: BRDR_R down the right side
+01c2: c7 04 25 f4 01 06 10 5f 52 00 00 ; mov dword [0x100601f4], 0x525f  (_R)
+01cd: bf f0 01 06 10             ; mov edi, 0x100601f0
+01d2: 41 bb 08 63 00 00          ; mov r11d, 0x6308
+01d8: 41 53                      ; push r11
+01da: e9 3f fe f9 ff             ; jmp W_CacheLumpName
+; s099.r08:
+01df: 89 c5                      ; mov ebp, eax
+01e1: 31 db                      ; xor ebx, ebx
+; s099.rloop:
+01e3: 3b 1c 25 0c c0 00 10       ; cmp ebx, dword [0x1000c00c]
+01ea: 7d 30                      ; jge s099.rdone
+01ec: 8b 3c 25 00 c0 00 10       ; mov edi, dword [0x1000c000]
+01f3: 03 3c 25 08 c0 00 10       ; add edi, dword [0x1000c008]
+01fa: 8b 34 25 04 c0 00 10       ; mov esi, dword [0x1000c004]
+0201: 01 de                      ; add esi, ebx
+0203: ba 01 00 00 00             ; mov edx, 0x1
+0208: 89 e9                      ; mov ecx, ebp
+020a: 41 bb 09 63 00 00          ; mov r11d, 0x6309
+0210: 41 53                      ; push r11
+0212: e9 f3 ad 00 00             ; jmp V_DrawPatch
+; s099.r09:
+0217: 83 c3 08                   ; add ebx, 0x8
+021a: eb c7                      ; jmp s099.rloop
+; s099.rdone: corners BRDR_TL
+021c: c7 04 25 f4 01 06 10 5f 54 4c 00 ; mov dword [0x100601f4], 0x4c545f  (_TL)
+0227: bf f0 01 06 10             ; mov edi, 0x100601f0
+022c: 41 bb 0a 63 00 00          ; mov r11d, 0x630a
+0232: 41 53                      ; push r11
+0234: e9 e5 fd f9 ff             ; jmp W_CacheLumpName
+; s099.r0a:
+0239: 89 c1                      ; mov ecx, eax
+023b: 8b 3c 25 00 c0 00 10       ; mov edi, dword [0x1000c000]
+0242: 83 ef 08                   ; sub edi, 0x8
+0245: 8b 34 25 04 c0 00 10       ; mov esi, dword [0x1000c004]
+024c: 83 ee 08                   ; sub esi, 0x8
+024f: ba 01 00 00 00             ; mov edx, 0x1
+0254: 41 bb 0b 63 00 00          ; mov r11d, 0x630b
+025a: 41 53                      ; push r11
+025c: e9 a9 ad 00 00             ; jmp V_DrawPatch
+; s099.r0b: BRDR_TR
+0261: c7 04 25 f4 01 06 10 5f 54 52 00 ; mov dword [0x100601f4], 0x52545f  (_TR)
+026c: bf f0 01 06 10             ; mov edi, 0x100601f0
+0271: 41 bb 0c 63 00 00          ; mov r11d, 0x630c
+0277: 41 53                      ; push r11
+0279: e9 a0 fd f9 ff             ; jmp W_CacheLumpName
+; s099.r0c:
+027e: 89 c1                      ; mov ecx, eax
+0280: 8b 3c 25 00 c0 00 10       ; mov edi, dword [0x1000c000]
+0287: 03 3c 25 08 c0 00 10       ; add edi, dword [0x1000c008]
+028e: 8b 34 25 04 c0 00 10       ; mov esi, dword [0x1000c004]
+0295: 83 ee 08                   ; sub esi, 0x8
+0298: ba 01 00 00 00             ; mov edx, 0x1
+029d: 41 bb 0d 63 00 00          ; mov r11d, 0x630d
+02a3: 41 53                      ; push r11
+02a5: e9 60 ad 00 00             ; jmp V_DrawPatch
+; s099.r0d: BRDR_BL
+02aa: c7 04 25 f4 01 06 10 5f 42 4c 00 ; mov dword [0x100601f4], 0x4c425f  (_BL)
+02b5: bf f0 01 06 10             ; mov edi, 0x100601f0
+02ba: 41 bb 0e 63 00 00          ; mov r11d, 0x630e
+02c0: 41 53                      ; push r11
+02c2: e9 57 fd f9 ff             ; jmp W_CacheLumpName
+; s099.r0e:
+02c7: 89 c1                      ; mov ecx, eax
+02c9: 8b 3c 25 00 c0 00 10       ; mov edi, dword [0x1000c000]
+02d0: 83 ef 08                   ; sub edi, 0x8
+02d3: 8b 34 25 04 c0 00 10       ; mov esi, dword [0x1000c004]
+02da: 03 34 25 0c c0 00 10       ; add esi, dword [0x1000c00c]
+02e1: ba 01 00 00 00             ; mov edx, 0x1
+02e6: 41 bb 0f 63 00 00          ; mov r11d, 0x630f
+02ec: 41 53                      ; push r11
+02ee: e9 17 ad 00 00             ; jmp V_DrawPatch
+; s099.r0f: BRDR_BR
+02f3: c7 04 25 f4 01 06 10 5f 42 52 00 ; mov dword [0x100601f4], 0x52425f  (_BR)
+02fe: bf f0 01 06 10             ; mov edi, 0x100601f0
+0303: 41 bb 10 63 00 00          ; mov r11d, 0x6310
+0309: 41 53                      ; push r11
+030b: e9 0e fd f9 ff             ; jmp W_CacheLumpName
+; s099.r10:
+0310: 89 c1                      ; mov ecx, eax
+0312: 8b 3c 25 00 c0 00 10       ; mov edi, dword [0x1000c000]
+0319: 03 3c 25 08 c0 00 10       ; add edi, dword [0x1000c008]
+0320: 8b 34 25 04 c0 00 10       ; mov esi, dword [0x1000c004]
+0327: 03 34 25 0c c0 00 10       ; add esi, dword [0x1000c00c]
+032e: ba 01 00 00 00             ; mov edx, 0x1
+0333: 41 bb 11 63 00 00          ; mov r11d, 0x6311
+0339: 41 53                      ; push r11
+033b: e9 ca ac 00 00             ; jmp V_DrawPatch
+; s099.r11:
+0340: 5d                         ; pop rbp
+0341: 5b                         ; pop rbx
+0342: e9 b9 dc f9 ff             ; jmp HUB
+0347: 90                         ; nop
+0348: 90                         ; nop
+0349: 90                         ; nop
+034a: 90                         ; nop
+034b: 90                         ; nop
+034c: 90                         ; nop
+034d: 90                         ; nop
+034e: 90                         ; nop
+034f: 90                         ; nop
+; s099.R_DrawViewBorder — copy screen 1 to screen 0 outside the view window (rows 0..167)
+; s099.R_DrawViewBorder:
+0350: 81 3c 25 08 c0 00 10 40 01 00 00 ; cmp dword [0x1000c008], 0x140
+035b: 75 05                      ; jne s099.vbgo
+035d: e9 9e dc f9 ff             ; jmp HUB
+; s099.vbgo:
+0362: 44 8b 04 25 00 c0 00 10    ; mov r8d, dword [0x1000c000]
+036a: 45 89 c1                   ; mov r9d, r8d
+036d: 44 03 0c 25 08 c0 00 10    ; add r9d, dword [0x1000c008]
+0375: 44 8b 14 25 04 c0 00 10    ; mov r10d, dword [0x1000c004]
+037d: 45 89 d3                   ; mov r11d, r10d
+0380: 44 03 1c 25 0c c0 00 10    ; add r11d, dword [0x1000c00c]
+0388: 31 c9                      ; xor ecx, ecx
+038a: 31 c0                      ; xor eax, eax
+; s099.vby:
+038c: 31 d2                      ; xor edx, edx
+; s099.vbx:
+038e: 44 39 d1                   ; cmp ecx, r10d
+0391: 7c 0f                      ; jl s099.vbcopy
+0393: 44 39 d9                   ; cmp ecx, r11d
+0396: 7d 0a                      ; jge s099.vbcopy
+0398: 44 39 c2                   ; cmp edx, r8d
+039b: 7c 05                      ; jl s099.vbcopy
+039d: 44 39 ca                   ; cmp edx, r9d
+03a0: 7c 0e                      ; jl s099.vbskip
+; s099.vbcopy:
+03a2: 0f b6 b0 00 00 31 10       ; movzx esi, byte [rax+0x10310000]
+03a9: 40 88 b0 00 00 30 10       ; mov byte [rax+0x10300000], sil
+; s099.vbskip:
+03b0: ff c0                      ; inc eax
+03b2: ff c2                      ; inc edx
+03b4: 81 fa 40 01 00 00          ; cmp edx, 0x140
+03ba: 7c d2                      ; jl s099.vbx
+03bc: ff c1                      ; inc ecx
+03be: 81 f9 a8 00 00 00          ; cmp ecx, 0xa8
+03c4: 7c c6                      ; jl s099.vby
+03c6: e9 35 dc f9 ff             ; jmp HUB
+03cb: 90                         ; nop
+03cc: 90                         ; nop
+03cd: 90                         ; nop
+03ce: 90                         ; nop
+03cf: 90                         ; nop
+; s099.ret:
+03d0: 41 80 fb 01                ; cmp r11b, 0x1
+03d4: 0f 84 9f fc ff ff          ; je s099.r01
+03da: 41 80 fb 02                ; cmp r11b, 0x2
+03de: 0f 84 f5 fc ff ff          ; je s099.r02
+03e4: 41 80 fb 03                ; cmp r11b, 0x3
+03e8: 0f 84 1f fd ff ff          ; je s099.r03
+03ee: 41 80 fb 04                ; cmp r11b, 0x4
+03f2: 0f 84 37 fd ff ff          ; je s099.r04
+03f8: 41 80 fb 05                ; cmp r11b, 0x5
+03fc: 0f 84 65 fd ff ff          ; je s099.r05
+0402: 41 80 fb 06                ; cmp r11b, 0x6
+0406: 0f 84 7d fd ff ff          ; je s099.r06
+040c: 41 80 fb 07                ; cmp r11b, 0x7
+0410: 0f 84 a7 fd ff ff          ; je s099.r07
+0416: 41 80 fb 08                ; cmp r11b, 0x8
+041a: 0f 84 bf fd ff ff          ; je s099.r08
+0420: 41 80 fb 09                ; cmp r11b, 0x9
+0424: 0f 84 ed fd ff ff          ; je s099.r09
+042a: 41 80 fb 0a                ; cmp r11b, 0xa
+042e: 0f 84 05 fe ff ff          ; je s099.r0a
+0434: 41 80 fb 0b                ; cmp r11b, 0xb
+0438: 0f 84 23 fe ff ff          ; je s099.r0b
+043e: 41 80 fb 0c                ; cmp r11b, 0xc
+0442: 0f 84 36 fe ff ff          ; je s099.r0c
+0448: 41 80 fb 0d                ; cmp r11b, 0xd
+044c: 0f 84 58 fe ff ff          ; je s099.r0d
+0452: 41 80 fb 0e                ; cmp r11b, 0xe
+0456: 0f 84 6b fe ff ff          ; je s099.r0e
+045c: 41 80 fb 0f                ; cmp r11b, 0xf
+0460: 0f 84 8d fe ff ff          ; je s099.r0f
+0466: 41 80 fb 10                ; cmp r11b, 0x10
+046a: 0f 84 a0 fe ff ff          ; je s099.r10
+0470: 41 80 fb 11                ; cmp r11b, 0x11
+0474: 0f 84 c6 fe ff ff          ; je s099.r11
+047a: e9 d8 e3 f9 ff             ; jmp BADTOKEN

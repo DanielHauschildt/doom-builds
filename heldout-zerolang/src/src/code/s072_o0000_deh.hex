@@ -1,0 +1,738 @@
+; s072 — module 4: DEHACKED patch of the game file (spec 15): Frame blocks and [STRINGS] (slot base VA 0x4b000)
+0000: e9 bc 07 00 00               ; jmp s072.ret
+0005: e9 37 00 00 00               ; DEH_Apply: jmp s072.DEH_Apply
+000a: e9 76 03 00 00               ; DEH_ReadLine: jmp s072.DEH_ReadLine
+000f: e9 0d 04 00 00               ; DEH_Split: jmp s072.DEH_Split
+0014: e9 98 04 00 00               ; DEH_Frame: jmp s072.DEH_Frame
+0019: e9 2f 05 00 00               ; DEH_String: jmp s072.DEH_String
+001e: e9 d7 05 00 00               ; DEH_ReplaceWording: jmp s072.DEH_ReplaceWording
+0023: e9 47 06 00 00               ; DEH_Cheat: jmp s072.DEH_Cheat
+0028: e9 bb 06 00 00               ; DEH_StrEq: jmp s072.streq
+002d: e9 dd 06 00 00               ; DEH_StrEqI: jmp s072.streqi
+0032: e9 04 07 00 00               ; DEH_Prefix: jmp s072.prefix
+0037: e9 12 07 00 00               ; DEH_PrefixW: jmp s072.prefixw
+003c: e9 51 07 00 00               ; DEH_PctOk: jmp s072.pctok
+; DEH_Apply — state: 0x10051500 read pointer, 0x1504 end, 0x1508 block (0 none, 1 frame, 2 texts, 3 cheat, 4 skip),
+; 0x150c state number or -1, 0x1510 texts allowed, 0x1514 text heap. Line buffer 0x10054000. Original texts 0x10056000.
+0041: 53                           ; s072.DEH_Apply: push rbx
+0042: 41 54                        ; push r12
+0044: bf f0 04 05 10               ; mov edi, 0x100504f0   ("-nocheats")
+0049: be 18 15 05 10               ; mov esi, 0x10051518
+004e: 41 bb 11 48 00 00            ; mov r11d, 0x4811
+0054: 41 53                        ; push r11
+0056: e9 af 0f 00 00               ; jmp M4_FlagParm
+; s072.r17:
+005b: bf e8 00 05 10               ; mov edi, 0x100500e8   ("DEHACKED")
+0060: 41 bb 01 48 00 00            ; mov r11d, 0x4801
+0066: 41 53                        ; push r11
+0068: e9 9d af fb ff               ; jmp W_CheckNumForName
+; s072.r1:
+006d: 85 c0                        ; test eax, eax
+006f: 0f 88 08 03 00 00            ; js s072.ax
+0075: 89 c3                        ; mov ebx, eax
+0077: 89 c7                        ; mov edi, eax
+0079: 41 bb 02 48 00 00            ; mov r11d, 0x4802
+007f: 41 53                        ; push r11
+0081: e9 93 af fb ff               ; jmp W_CacheLumpNum
+; s072.r2:
+0086: 89 04 25 00 15 05 10         ; mov [0x10051500], eax
+008d: 89 df                        ; mov edi, ebx
+008f: 41 bb 03 48 00 00            ; mov r11d, 0x4803
+0095: 41 53                        ; push r11
+0097: e9 78 af fb ff               ; jmp W_LumpLength
+; s072.r3:
+009c: 03 04 25 00 15 05 10         ; add eax, [0x10051500]
+00a3: 89 04 25 04 15 05 10         ; mov [0x10051504], eax
+00aa: 31 c0                        ; xor eax, eax
+00ac: 89 04 25 08 15 05 10         ; mov [0x10051508], eax
+00b3: 89 04 25 10 15 05 10         ; mov [0x10051510], eax
+00ba: c7 04 25 14 15 05 10 00 00 40 1a ; mov dword [0x10051514], 0x1a400000
+00c5: bf 00 60 05 10               ; mov edi, 0x10056000
+00ca: be 60 d1 21 10               ; mov esi, 0x1021d160   (TEXTPTR)
+00cf: ba a8 04 00 00               ; mov edx, 1192
+00d4: 41 bb 04 48 00 00            ; mov r11d, 0x4804
+00da: 41 53                        ; push r11
+00dc: e9 8d 9f fb ff               ; jmp M_Memcpy
+; s072.r4:
+00e1: 41 bb 05 48 00 00            ; mov r11d, 0x4805
+00e7: 41 53                        ; push r11
+00e9: e9 1c ff ff ff               ; jmp DEH_ReadLine
+; s072.r5:
+00ee: 85 c0                        ; test eax, eax
+00f0: 0f 84 87 02 00 00            ; je s072.ax
+00f6: bf 00 40 05 10               ; mov edi, 0x10054000
+00fb: be 40 03 05 10               ; mov esi, 0x10050340   ("Patch File for DeHackEd v3.0")
+0100: 41 bb 12 48 00 00            ; mov r11d, 0x4812
+0106: 41 53                        ; push r11
+0108: e9 1b ff ff ff               ; jmp DEH_StrEq
+; s072.r18:
+010d: 85 c0                        ; test eax, eax
+010f: 75 31                        ; jne s072.a1
+0111: 66 c7 04 25 59 03 05 10 32 2e ; mov word [0x10050359], 0x2e32   ("2.")
+011b: c6 04 25 5b 03 05 10 33      ; mov byte [0x1005035b], 0x33
+0123: bf 00 40 05 10               ; mov edi, 0x10054000
+0128: be 40 03 05 10               ; mov esi, 0x10050340
+012d: 41 bb 13 48 00 00            ; mov r11d, 0x4813
+0133: 41 53                        ; push r11
+0135: e9 ee fe ff ff               ; jmp DEH_StrEq
+; s072.r19:
+013a: 85 c0                        ; test eax, eax
+013c: 0f 84 3b 02 00 00            ; je s072.ax
+; s072.a1:
+0142: 41 bb 06 48 00 00            ; mov r11d, 0x4806
+0148: 41 53                        ; push r11
+014a: e9 bb fe ff ff               ; jmp DEH_ReadLine
+; s072.r6:
+014f: 85 c0                        ; test eax, eax
+0151: 0f 84 26 02 00 00            ; je s072.ax
+0157: bb 00 40 05 10               ; mov ebx, 0x10054000
+; s072.a2:
+015c: 0f b6 03                     ; movzx eax, byte [rbx]
+015f: 3c 20                        ; cmp al, 0x20
+0161: 74 04                        ; je s072.a3
+0163: 3c 09                        ; cmp al, 9
+0165: 75 04                        ; jne s072.a4
+; s072.a3:
+0167: ff c3                        ; inc ebx
+0169: eb f1                        ; jmp s072.a2
+; s072.a4:
+016b: 84 c0                        ; test al, al
+016d: 75 0d                        ; jne s072.a5
+016f: c7 04 25 08 15 05 10 00 00 00 00 ; mov dword [0x10051508], 0   (an empty line ends the block)
+017a: eb c6                        ; jmp s072.a1
+; s072.a5:
+017c: 3c 23                        ; cmp al, 0x23   ("#")
+017e: 75 2f                        ; jne s072.a7
+; s072.a6:
+0180: 48 89 df                     ; mov rdi, rbx
+0183: be 60 03 05 10               ; mov esi, 0x10050360   ("*allow-extended-strings*")
+0188: 41 bb 14 48 00 00            ; mov r11d, 0x4814
+018e: 41 53                        ; push r11
+0190: e9 9d fe ff ff               ; jmp DEH_Prefix
+; s072.r20:
+0195: 85 c0                        ; test eax, eax
+0197: 75 09                        ; jne s072.a6b
+0199: ff c3                        ; inc ebx
+019b: 80 3b 00                     ; cmp byte [rbx], 0
+019e: 75 e0                        ; jne s072.a6
+01a0: eb a0                        ; jmp s072.a1
+; s072.a6b:
+01a2: c7 04 25 10 15 05 10 01 00 00 00 ; mov dword [0x10051510], 1
+01ad: eb 93                        ; jmp s072.a1
+; s072.a7:
+01af: 8b 04 25 08 15 05 10         ; mov eax, [0x10051508]
+01b6: 85 c0                        ; test eax, eax
+01b8: 0f 84 9d 00 00 00            ; je s072.a10
+01be: 83 f8 01                     ; cmp eax, 1
+01c1: 75 2e                        ; jne s072.a8
+01c3: 48 89 df                     ; mov rdi, rbx
+01c6: 41 bb 07 48 00 00            ; mov r11d, 0x4807
+01cc: 41 53                        ; push r11
+01ce: e9 3c fe ff ff               ; jmp DEH_Split
+; s072.r7:
+01d3: 85 c0                        ; test eax, eax
+01d5: 0f 84 67 ff ff ff            ; je s072.a1
+01db: 89 c7                        ; mov edi, eax
+01dd: 89 d6                        ; mov esi, edx
+01df: 41 bb 08 48 00 00            ; mov r11d, 0x4808
+01e5: 41 53                        ; push r11
+01e7: e9 28 fe ff ff               ; jmp DEH_Frame
+; s072.r8:
+01ec: e9 51 ff ff ff               ; jmp s072.a1
+; s072.a8:
+01f1: 83 f8 03                     ; cmp eax, 3
+01f4: 74 37                        ; je s072.a9
+01f6: 83 f8 02                     ; cmp eax, 2
+01f9: 0f 85 43 ff ff ff            ; jne s072.a1
+01ff: 48 89 df                     ; mov rdi, rbx
+0202: 41 bb 09 48 00 00            ; mov r11d, 0x4809
+0208: 41 53                        ; push r11
+020a: e9 00 fe ff ff               ; jmp DEH_Split
+; s072.r9:
+020f: 85 c0                        ; test eax, eax
+0211: 0f 84 2b ff ff ff            ; je s072.a1
+0217: 89 c7                        ; mov edi, eax
+0219: 89 d6                        ; mov esi, edx
+021b: 41 bb 0a 48 00 00            ; mov r11d, 0x480a
+0221: 41 53                        ; push r11
+0223: e9 f1 fd ff ff               ; jmp DEH_String
+; s072.r10:
+0228: e9 15 ff ff ff               ; jmp s072.a1
+; s072.a9:
+022d: 48 89 df                     ; mov rdi, rbx
+0230: 41 bb 0f 48 00 00            ; mov r11d, 0x480f
+0236: 41 53                        ; push r11
+0238: e9 d2 fd ff ff               ; jmp DEH_Split
+; s072.r15:
+023d: 85 c0                        ; test eax, eax
+023f: 0f 84 fd fe ff ff            ; je s072.a1
+0245: 89 c7                        ; mov edi, eax
+0247: 89 d6                        ; mov esi, edx
+0249: 41 bb 10 48 00 00            ; mov r11d, 0x4810
+024f: 41 53                        ; push r11
+0251: e9 cd fd ff ff               ; jmp DEH_Cheat
+; s072.r16:
+0256: e9 e7 fe ff ff               ; jmp s072.a1
+; s072.a10: outside a block: a heading?
+025b: 48 89 df                     ; mov rdi, rbx
+025e: be 80 03 05 10               ; mov esi, 0x10050380   ("frame")
+0263: 41 bb 15 48 00 00            ; mov r11d, 0x4815
+0269: 41 53                        ; push r11
+026b: e9 c7 fd ff ff               ; jmp DEH_PrefixW
+; s072.r21:
+0270: 85 c0                        ; test eax, eax
+0272: 74 6e                        ; je s072.a12
+0274: c7 04 25 08 15 05 10 01 00 00 00 ; mov dword [0x10051508], 1
+027f: c7 04 25 0c 15 05 10 ff ff ff ff ; mov dword [0x1005150c], -1
+028a: 81 3b 46 72 61 6d            ; cmp dword [rbx], 0x6d617246   ("Fram", exactly)
+0290: 0f 85 ac fe ff ff            ; jne s072.a1
+0296: 80 7b 04 65                  ; cmp byte [rbx+4], 0x65
+029a: 0f 85 a2 fe ff ff            ; jne s072.a1
+02a0: 48 89 d7                     ; mov rdi, rdx
+; s072.a11:
+02a3: 80 3f 20                     ; cmp byte [rdi], 0x20
+02a6: 74 05                        ; je s072.a11b
+02a8: 80 3f 09                     ; cmp byte [rdi], 9
+02ab: 75 05                        ; jne s072.a11c
+; s072.a11b:
+02ad: 48 ff c7                     ; inc rdi
+02b0: eb f1                        ; jmp s072.a11
+; s072.a11c:
+02b2: 49 89 fc                     ; mov r12, rdi
+02b5: 41 bb 0b 48 00 00            ; mov r11d, 0x480b
+02bb: 41 53                        ; push r11
+02bd: e9 4d 0d 00 00               ; jmp M4_Atoi
+; s072.r11:
+02c2: 44 39 e2                     ; cmp edx, r12d
+02c5: 0f 84 77 fe ff ff            ; je s072.a1
+02cb: 3d c6 03 00 00               ; cmp eax, 966
+02d0: 0f 87 6c fe ff ff            ; ja s072.a1
+02d6: 89 04 25 0c 15 05 10         ; mov [0x1005150c], eax
+02dd: e9 60 fe ff ff               ; jmp s072.a1
+; s072.a12:
+02e2: 83 3c 25 10 15 05 10 00      ; cmp dword [0x10051510], 0
+02ea: 74 29                        ; je s072.a13
+02ec: 48 89 df                     ; mov rdi, rbx
+02ef: be 88 03 05 10               ; mov esi, 0x10050388   ("[strings]")
+02f4: 41 bb 16 48 00 00            ; mov r11d, 0x4816
+02fa: 41 53                        ; push r11
+02fc: e9 36 fd ff ff               ; jmp DEH_PrefixW
+; s072.r22:
+0301: 85 c0                        ; test eax, eax
+0303: 74 10                        ; je s072.a13
+0305: c7 04 25 08 15 05 10 02 00 00 00 ; mov dword [0x10051508], 2
+0310: e9 2d fe ff ff               ; jmp s072.a1
+; s072.a13:
+0315: 48 89 df                     ; mov rdi, rbx
+0318: be 98 03 05 10               ; mov esi, 0x10050398   ("cheat")
+031d: 41 bb 17 48 00 00            ; mov r11d, 0x4817
+0323: 41 53                        ; push r11
+0325: e9 0d fd ff ff               ; jmp DEH_PrefixW
+; s072.r23:
+032a: 85 c0                        ; test eax, eax
+032c: 74 10                        ; je s072.a14
+032e: c7 04 25 08 15 05 10 03 00 00 00 ; mov dword [0x10051508], 3
+0339: e9 04 fe ff ff               ; jmp s072.a1
+; s072.a14: Thing, Weapon, Ammo, Misc, Sound, Text, Pointer: skipped up to the next empty line
+033e: 41 bc a0 03 05 10            ; mov r12d, 0x100503a0
+; s072.a15:
+0344: 48 89 df                     ; mov rdi, rbx
+0347: 44 89 e6                     ; mov esi, r12d
+034a: 41 bb 18 48 00 00            ; mov r11d, 0x4818
+0350: 41 53                        ; push r11
+0352: e9 e0 fc ff ff               ; jmp DEH_PrefixW
+; s072.r24:
+0357: 85 c0                        ; test eax, eax
+0359: 75 12                        ; jne s072.a16
+035b: 41 83 c4 08                  ; add r12d, 8
+035f: 41 81 fc d8 03 05 10         ; cmp r12d, 0x100503d8
+0366: 72 dc                        ; jb s072.a15
+0368: e9 d5 fd ff ff               ; jmp s072.a1
+; s072.a16:
+036d: c7 04 25 08 15 05 10 04 00 00 00 ; mov dword [0x10051508], 4
+0378: e9 c5 fd ff ff               ; jmp s072.a1
+; s072.ax:
+037d: 41 5c                        ; pop r12
+037f: 5b                           ; pop rbx
+0380: e9 7b 8c fb ff               ; jmp HUB
+; DEH_ReadLine — next line into 0x10054000 (NUL bytes and carriage returns dropped; backslashes in text blocks) -> eax 1, or 0 at the end
+0385: 8b 34 25 00 15 05 10         ; s072.DEH_ReadLine: mov esi, [0x10051500]
+038c: 3b 34 25 04 15 05 10         ; cmp esi, [0x10051504]
+0393: 0f 83 81 00 00 00            ; jae s072.rl9
+0399: bf 00 40 05 10               ; mov edi, 0x10054000
+; s072.rl1:
+039e: 3b 34 25 04 15 05 10         ; cmp esi, [0x10051504]
+03a5: 73 5f                        ; jae s072.rl8
+03a7: 0f b6 06                     ; movzx eax, byte [rsi]
+03aa: ff c6                        ; inc esi
+03ac: 3c 0a                        ; cmp al, 10
+03ae: 74 56                        ; je s072.rl8
+03b0: 84 c0                        ; test al, al
+03b2: 74 ea                        ; je s072.rl1
+03b4: 3c 0d                        ; cmp al, 13
+03b6: 74 e6                        ; je s072.rl1
+03b8: 83 3c 25 08 15 05 10 02      ; cmp dword [0x10051508], 2
+03c0: 75 36                        ; jne s072.rl7
+03c2: 3c 5c                        ; cmp al, 0x5c   (backslash)
+03c4: 75 32                        ; jne s072.rl7
+03c6: 3b 34 25 04 15 05 10         ; cmp esi, [0x10051504]
+03cd: 73 37                        ; jae s072.rl8
+03cf: 0f b6 06                     ; movzx eax, byte [rsi]
+03d2: ff c6                        ; inc esi
+03d4: 3c 6e                        ; cmp al, 0x6e   ("n": line break)
+03d6: 75 04                        ; jne s072.rl2
+03d8: b0 0a                        ; mov al, 10
+03da: eb 1c                        ; jmp s072.rl7
+; s072.rl2:
+03dc: 3c 0a                        ; cmp al, 10   (at the end of the line: join the next one)
+03de: 75 18                        ; jne s072.rl7
+; s072.rl3:
+03e0: 3b 34 25 04 15 05 10         ; cmp esi, [0x10051504]
+03e7: 73 1d                        ; jae s072.rl8
+03e9: 0f b6 06                     ; movzx eax, byte [rsi]
+03ec: 3c 20                        ; cmp al, 0x20
+03ee: 74 04                        ; je s072.rl4
+03f0: 3c 09                        ; cmp al, 9
+03f2: 75 aa                        ; jne s072.rl1
+; s072.rl4:
+03f4: ff c6                        ; inc esi
+03f6: eb e8                        ; jmp s072.rl3
+; s072.rl7:
+03f8: 81 ff ff 4f 05 10            ; cmp edi, 0x10054fff
+03fe: 73 9e                        ; jae s072.rl1
+0400: 88 07                        ; mov [rdi], al
+0402: ff c7                        ; inc edi
+0404: eb 98                        ; jmp s072.rl1
+; s072.rl8:
+0406: c6 07 00                     ; mov byte [rdi], 0
+0409: 89 34 25 00 15 05 10         ; mov [0x10051500], esi
+0410: b8 01 00 00 00               ; mov eax, 1
+0415: e9 e6 8b fb ff               ; jmp HUB
+; s072.rl9:
+041a: 31 c0                        ; xor eax, eax
+041c: e9 df 8b fb ff               ; jmp HUB
+; DEH_Split — rdi = line: "name = value" -> eax = name, edx = value (both trimmed), or eax = 0 without "="
+0421: 48 89 f8                     ; s072.DEH_Split: mov rax, rdi
+; s072.sp1:
+0424: 0f b6 0f                     ; movzx ecx, byte [rdi]
+0427: 85 c9                        ; test ecx, ecx
+0429: 74 0a                        ; je s072.sp2
+042b: 80 f9 3d                     ; cmp cl, 0x3d
+042e: 74 0c                        ; je s072.sp3
+0430: 48 ff c7                     ; inc rdi
+0433: eb ef                        ; jmp s072.sp1
+; s072.sp2:
+0435: 31 c0                        ; xor eax, eax
+0437: e9 c4 8b fb ff               ; jmp HUB
+; s072.sp3:
+043c: c6 07 00                     ; mov byte [rdi], 0
+043f: 48 8d 57 01                  ; lea rdx, [rdi+1]
+0443: 48 8d 4f ff                  ; lea rcx, [rdi-1]
+; s072.sp4:
+0447: 48 39 c1                     ; cmp rcx, rax
+044a: 72 17                        ; jb s072.sp6
+044c: 0f b6 31                     ; movzx esi, byte [rcx]
+044f: 40 80 fe 20                  ; cmp sil, 0x20
+0453: 74 06                        ; je s072.sp5
+0455: 40 80 fe 09                  ; cmp sil, 9
+0459: 75 08                        ; jne s072.sp6
+; s072.sp5:
+045b: c6 01 00                     ; mov byte [rcx], 0
+045e: 48 ff c9                     ; dec rcx
+0461: eb e4                        ; jmp s072.sp4
+; s072.sp6:
+0463: 0f b6 32                     ; movzx esi, byte [rdx]
+0466: 40 80 fe 20                  ; cmp sil, 0x20
+046a: 74 0c                        ; je s072.sp7
+046c: 40 80 fe 09                  ; cmp sil, 9
+0470: 74 06                        ; je s072.sp7
+0472: 40 80 fe 0a                  ; cmp sil, 10
+0476: 75 05                        ; jne s072.sp8
+; s072.sp7:
+0478: 48 ff c2                     ; inc rdx
+047b: eb e6                        ; jmp s072.sp6
+; s072.sp8:
+047d: 48 89 d1                     ; mov rcx, rdx
+; s072.sp9:
+0480: 80 39 00                     ; cmp byte [rcx], 0
+0483: 74 05                        ; je s072.sp10
+0485: 48 ff c1                     ; inc rcx
+0488: eb f6                        ; jmp s072.sp9
+; s072.sp10:
+048a: 48 ff c9                     ; dec rcx
+048d: 48 39 d1                     ; cmp rcx, rdx
+0490: 72 1a                        ; jb s072.sp12
+0492: 0f b6 31                     ; movzx esi, byte [rcx]
+0495: 40 80 fe 20                  ; cmp sil, 0x20
+0499: 74 0c                        ; je s072.sp11
+049b: 40 80 fe 09                  ; cmp sil, 9
+049f: 74 06                        ; je s072.sp11
+04a1: 40 80 fe 0a                  ; cmp sil, 10
+04a5: 75 05                        ; jne s072.sp12
+; s072.sp11:
+04a7: c6 01 00                     ; mov byte [rcx], 0
+04aa: eb de                        ; jmp s072.sp10
+; s072.sp12:
+04ac: e9 4f 8b fb ff               ; jmp HUB
+; DEH_Frame — rdi = name, rsi = value: one line of a Frame block (spec 15 §3)
+04b1: 53                           ; s072.DEH_Frame: push rbx
+04b2: 55                           ; push rbp
+04b3: 41 54                        ; push r12
+04b5: 48 89 fb                     ; mov rbx, rdi
+04b8: 8b 04 25 0c 15 05 10         ; mov eax, [0x1005150c]
+04bf: 85 c0                        ; test eax, eax
+04c1: 0f 88 7d 00 00 00            ; js s072.fr9
+04c7: 3d c6 03 00 00               ; cmp eax, 966   (the last state changes the fist instead: not needed by the Freedoom files)
+04cc: 0f 84 72 00 00 00            ; je s072.fr9
+04d2: 48 89 f7                     ; mov rdi, rsi
+04d5: 41 bb 0c 48 00 00            ; mov r11d, 0x480c
+04db: 41 53                        ; push r11
+04dd: e9 2d 0b 00 00               ; jmp M4_Atoi
+; s072.r12:
+04e2: 89 c5                        ; mov ebp, eax
+04e4: 45 31 e4                     ; xor r12d, r12d
+; s072.fr1: names at 0x10050720 + 32 i (lower case), any case in the patch
+04e7: 48 89 df                     ; mov rdi, rbx
+04ea: 44 89 e6                     ; mov esi, r12d
+04ed: c1 e6 05                     ; shl esi, 5
+04f0: 81 c6 20 07 05 10            ; add esi, 0x10050720
+; s072.fr2:
+04f6: 0f b6 07                     ; movzx eax, byte [rdi]
+04f9: 0f b6 0e                     ; movzx ecx, byte [rsi]
+04fc: 8d 50 bf                     ; lea edx, [rax-0x41]
+04ff: 83 fa 19                     ; cmp edx, 25
+0502: 77 03                        ; ja s072.fr3
+0504: 83 c0 20                     ; add eax, 0x20
+; s072.fr3:
+0507: 39 c8                        ; cmp eax, ecx
+0509: 75 0c                        ; jne s072.fr5
+050b: 85 c0                        ; test eax, eax
+050d: 74 13                        ; je s072.fr6
+050f: 48 ff c7                     ; inc rdi
+0512: 48 ff c6                     ; inc rsi
+0515: eb df                        ; jmp s072.fr2
+; s072.fr5:
+0517: 41 ff c4                     ; inc r12d
+051a: 41 83 fc 06                  ; cmp r12d, 6
+051e: 7c c7                        ; jl s072.fr1
+0520: eb 22                        ; jmp s072.fr9
+; s072.fr6: field offsets 0, 4, 8, 16, 20, 24
+0522: 42 8d 14 a5 00 00 00 00      ; lea edx, [r12*4+0x0]
+052a: 41 83 fc 03                  ; cmp r12d, 3
+052e: 72 03                        ; jb s072.fr7
+0530: 83 c2 04                     ; add edx, 4
+; s072.fr7:
+0533: 8b 04 25 0c 15 05 10         ; mov eax, [0x1005150c]
+053a: c1 e0 05                     ; shl eax, 5
+053d: 89 ac 10 10 01 21 10         ; mov [rax+rdx+0x10210110], ebp   (STATES)
+; s072.fr9:
+0544: 41 5c                        ; pop r12
+0546: 5d                           ; pop rbp
+0547: 5b                           ; pop rbx
+0548: e9 b3 8a fb ff               ; jmp HUB
+; DEH_String — rdi = name, rsi = value: one line of the texts block (spec 15 §4)
+054d: 53                           ; s072.DEH_String: push rbx
+054e: 55                           ; push rbp
+054f: 41 54                        ; push r12
+0551: 41 55                        ; push r13
+0553: 48 89 fb                     ; mov rbx, rdi
+0556: 44 8b 24 25 14 15 05 10      ; mov r12d, [0x10051514]   (copy of the value)
+055e: 44 89 e7                     ; mov edi, r12d
+0561: 41 bb 0d 48 00 00            ; mov r11d, 0x480d
+0567: 41 53                        ; push r11
+0569: e9 23 9b fb ff               ; jmp M_StrCpy
+; s072.r13:
+056e: ff c0                        ; inc eax
+0570: 89 04 25 14 15 05 10         ; mov [0x10051514], eax
+0577: 45 31 ed                     ; xor r13d, r13d
+; s072.ds1: backgrounds of the finale
+057a: 48 89 df                     ; mov rdi, rbx
+057d: 44 89 ee                     ; mov esi, r13d
+0580: c1 e6 04                     ; shl esi, 4
+0583: 81 c6 40 04 05 10            ; add esi, 0x10050440   ("BGFLATE1" ...)
+0589: 41 bb 19 48 00 00            ; mov r11d, 0x4819
+058f: 41 53                        ; push r11
+0591: e9 92 fa ff ff               ; jmp DEH_StrEq
+; s072.r25:
+0596: 85 c0                        ; test eax, eax
+0598: 74 0a                        ; je s072.ds2
+059a: 46 89 24 ad 40 14 05 10      ; mov [r13*4+0x10051440], r12d
+05a2: eb 4b                        ; jmp s072.ds5
+; s072.ds2:
+05a4: 41 ff c5                     ; inc r13d
+05a7: 41 83 fd 0b                  ; cmp r13d, 11
+05ab: 7c cd                        ; jl s072.ds1
+05ad: 45 31 ed                     ; xor r13d, r13d
+; s072.ds3:
+05b0: 42 8b 3c ad 08 d6 21 10      ; mov edi, [r13*4+0x1021d608]   (TEXTPATCH)
+05b8: 85 ff                        ; test edi, edi
+05ba: 74 27                        ; je s072.ds4
+05bc: 48 89 de                     ; mov rsi, rbx
+05bf: 41 bb 1a 48 00 00            ; mov r11d, 0x481a
+05c5: 41 53                        ; push r11
+05c7: e9 5c fa ff ff               ; jmp DEH_StrEq
+; s072.r26:
+05cc: 85 c0                        ; test eax, eax
+05ce: 74 13                        ; je s072.ds4
+05d0: 44 89 ef                     ; mov edi, r13d
+05d3: 44 89 e6                     ; mov esi, r12d
+05d6: 41 bb 0e 48 00 00            ; mov r11d, 0x480e
+05dc: 41 53                        ; push r11
+05de: e9 3b fa ff ff               ; jmp DEH_ReplaceWording
+; s072.r14:
+; s072.ds4:
+05e3: 41 ff c5                     ; inc r13d
+05e6: 41 81 fd 2a 01 00 00         ; cmp r13d, 298
+05ed: 7c c1                        ; jl s072.ds3
+; s072.ds5:
+05ef: 41 5d                        ; pop r13
+05f1: 41 5c                        ; pop r12
+05f3: 5d                           ; pop rbp
+05f4: 5b                           ; pop rbx
+05f5: e9 06 8a fb ff               ; jmp HUB
+; DEH_ReplaceWording — edi = text index, esi = new text: every text with the English wording of this one
+05fa: 53                           ; s072.DEH_ReplaceWording: push rbx
+05fb: 55                           ; push rbp
+05fc: 41 54                        ; push r12
+05fe: 89 f5                        ; mov ebp, esi
+0600: 44 8b 24 bd 00 60 05 10      ; mov r12d, [rdi*4+0x10056000]
+0608: 31 db                        ; xor ebx, ebx
+; s072.rw1:
+060a: 83 fb 56                     ; cmp ebx, 86   (empty slot: stays)
+060d: 74 4d                        ; je s072.rw3
+060f: 81 fb 29 01 00 00            ; cmp ebx, 297   (startup CD-ROM: stays)
+0615: 74 45                        ; je s072.rw3
+0617: 8d 43 8e                     ; lea eax, [rbx-114]
+061a: 83 f8 09                     ; cmp eax, 9   (chat macros: stay)
+061d: 76 3d                        ; jbe s072.rw3
+061f: 8d 43 b1                     ; lea eax, [rbx-79]
+0622: 83 f8 01                     ; cmp eax, 1   (ask quicksave, ask quickload: one %s at most)
+0625: 77 13                        ; ja s072.rw2
+0627: 89 ef                        ; mov edi, ebp
+0629: 41 bb 1b 48 00 00            ; mov r11d, 0x481b
+062f: 41 53                        ; push r11
+0631: e9 06 fa ff ff               ; jmp DEH_PctOk
+; s072.r27:
+0636: 85 c0                        ; test eax, eax
+0638: 74 22                        ; je s072.rw3
+; s072.rw2:
+063a: 8b 3c 9d 00 60 05 10         ; mov edi, [rbx*4+0x10056000]
+0641: 44 89 e6                     ; mov esi, r12d
+0644: 41 bb 1c 48 00 00            ; mov r11d, 0x481c
+064a: 41 53                        ; push r11
+064c: e9 d7 f9 ff ff               ; jmp DEH_StrEq
+; s072.r28:
+0651: 85 c0                        ; test eax, eax
+0653: 74 07                        ; je s072.rw3
+0655: 89 2c 9d 60 d1 21 10         ; mov [rbx*4+0x1021d160], ebp
+; s072.rw3:
+065c: ff c3                        ; inc ebx
+065e: 81 fb 2a 01 00 00            ; cmp ebx, 298
+0664: 7c a4                        ; jl s072.rw1
+0666: 41 5c                        ; pop r12
+0668: 5d                           ; pop rbp
+0669: 5b                           ; pop rbx
+066a: e9 91 89 fb ff               ; jmp HUB
+; DEH_Cheat — rdi = name, rsi = value: new key sequence of a cheat (spec 15 §5); codes at 0x10051c00 + 16 i, byte 15 = original length
+066f: 53                           ; s072.DEH_Cheat: push rbx
+0670: 55                           ; push rbp
+0671: 41 54                        ; push r12
+0673: 83 3c 25 18 15 05 10 00      ; cmp dword [0x10051518], 0
+067b: 75 62                        ; jne s072.ch9
+067d: 48 89 fb                     ; mov rbx, rdi
+0680: 48 89 f5                     ; mov rbp, rsi
+0683: 45 31 e4                     ; xor r12d, r12d
+; s072.ch1:
+0686: 48 89 df                     ; mov rdi, rbx
+0689: 44 89 e6                     ; mov esi, r12d
+068c: c1 e6 05                     ; shl esi, 5
+068f: 81 c6 00 05 05 10            ; add esi, 0x10050500   ("change music" ...)
+0695: 41 bb 1d 48 00 00            ; mov r11d, 0x481d
+069b: 41 53                        ; push r11
+069d: e9 8b f9 ff ff               ; jmp DEH_StrEqI
+; s072.r29:
+06a2: 85 c0                        ; test eax, eax
+06a4: 75 0b                        ; jne s072.ch2
+06a6: 41 ff c4                     ; inc r12d
+06a9: 41 83 fc 11                  ; cmp r12d, 17
+06ad: 7c d7                        ; jl s072.ch1
+06af: eb 2e                        ; jmp s072.ch9
+; s072.ch2:
+06b1: 44 89 e7                     ; mov edi, r12d
+06b4: c1 e7 04                     ; shl edi, 4
+06b7: 81 c7 00 1c 05 10            ; add edi, 0x10051c00
+06bd: 0f b6 4f 0f                  ; movzx ecx, byte [rdi+15]
+06c1: 31 d2                        ; xor edx, edx
+; s072.ch3:
+06c3: 39 ca                        ; cmp edx, ecx
+06c5: 73 14                        ; jae s072.ch4
+06c7: 0f b6 44 15 00               ; movzx eax, byte [rbp+rdx*1+0x0]
+06cc: 84 c0                        ; test al, al
+06ce: 74 0b                        ; je s072.ch4
+06d0: 3c ff                        ; cmp al, 0xff
+06d2: 74 07                        ; je s072.ch4
+06d4: 88 04 17                     ; mov [rdi+rdx*1], al
+06d7: ff c2                        ; inc edx
+06d9: eb e8                        ; jmp s072.ch3
+; s072.ch4:
+06db: c6 04 17 00                  ; mov byte [rdi+rdx*1], 0
+; s072.ch9:
+06df: 41 5c                        ; pop r12
+06e1: 5d                           ; pop rbp
+06e2: 5b                           ; pop rbx
+06e3: e9 18 89 fb ff               ; jmp HUB
+; string helpers (entries, return through HUB). streq — rdi, rsi -> eax 1 when equal
+06e8: 0f b6 07                     ; s072.streq: movzx eax, byte [rdi]
+06eb: 0f b6 0e                     ; movzx ecx, byte [rsi]
+06ee: 39 c8                        ; cmp eax, ecx
+06f0: 75 16                        ; jne s072.se2
+06f2: 85 c0                        ; test eax, eax
+06f4: 74 08                        ; je s072.se1
+06f6: 48 ff c7                     ; inc rdi
+06f9: 48 ff c6                     ; inc rsi
+06fc: eb ea                        ; jmp s072.streq
+; s072.se1:
+06fe: b8 01 00 00 00               ; mov eax, 1
+0703: e9 f8 88 fb ff               ; jmp HUB
+; s072.se2:
+0708: 31 c0                        ; xor eax, eax
+070a: e9 f1 88 fb ff               ; jmp HUB
+; helper streqi — the same without regard to upper and lower case
+070f: 0f b6 07                     ; s072.streqi: movzx eax, byte [rdi]
+0712: 0f b6 0e                     ; movzx ecx, byte [rsi]
+0715: 8d 50 bf                     ; lea edx, [rax-0x41]
+0718: 83 fa 19                     ; cmp edx, 25
+071b: 77 03                        ; ja s072.si1
+071d: 83 c0 20                     ; add eax, 0x20
+; s072.si1:
+0720: 8d 51 bf                     ; lea edx, [rcx-0x41]
+0723: 83 fa 19                     ; cmp edx, 25
+0726: 77 03                        ; ja s072.si2
+0728: 83 c1 20                     ; add ecx, 0x20
+; s072.si2:
+072b: 39 c8                        ; cmp eax, ecx
+072d: 75 d9                        ; jne s072.se2
+072f: 85 c0                        ; test eax, eax
+0731: 74 cb                        ; je s072.se1
+0733: 48 ff c7                     ; inc rdi
+0736: 48 ff c6                     ; inc rsi
+0739: eb d4                        ; jmp s072.streqi
+; helper prefix — rdi starts with rsi -> eax 1
+073b: 0f b6 0e                     ; s072.prefix: movzx ecx, byte [rsi]
+073e: 85 c9                        ; test ecx, ecx
+0740: 74 bc                        ; je s072.se1
+0742: 3a 0f                        ; cmp cl, [rdi]
+0744: 75 c2                        ; jne s072.se2
+0746: 48 ff c7                     ; inc rdi
+0749: 48 ff c6                     ; inc rsi
+074c: eb ed                        ; jmp s072.prefix
+; helper prefixw — first word of rdi is rsi (rsi lower case) in any case -> eax 1, rdx = after the word
+074e: 0f b6 0e                     ; s072.prefixw: movzx ecx, byte [rsi]
+0751: 85 c9                        ; test ecx, ecx
+0753: 74 1a                        ; je s072.pw2
+0755: 0f b6 07                     ; movzx eax, byte [rdi]
+0758: 8d 50 bf                     ; lea edx, [rax-0x41]
+075b: 83 fa 19                     ; cmp edx, 25
+075e: 77 03                        ; ja s072.pw1
+0760: 83 c0 20                     ; add eax, 0x20
+; s072.pw1:
+0763: 39 c8                        ; cmp eax, ecx
+0765: 75 a1                        ; jne s072.se2
+0767: 48 ff c7                     ; inc rdi
+076a: 48 ff c6                     ; inc rsi
+076d: eb df                        ; jmp s072.prefixw
+; s072.pw2:
+076f: 48 89 fa                     ; mov rdx, rdi
+0772: 0f b6 07                     ; movzx eax, byte [rdi]
+0775: 84 c0                        ; test al, al
+0777: 74 0f                        ; je s072.pw8
+0779: 3c 20                        ; cmp al, 0x20
+077b: 74 0b                        ; je s072.pw8
+077d: 3c 09                        ; cmp al, 9
+077f: 74 07                        ; je s072.pw8
+0781: 31 c0                        ; xor eax, eax
+0783: e9 78 88 fb ff               ; jmp HUB
+; s072.pw8:
+0788: b8 01 00 00 00               ; mov eax, 1
+078d: e9 6e 88 fb ff               ; jmp HUB
+; helper pctok — rdi = text -> eax 1 when its only place marker is at most one %s
+0792: 31 d2                        ; s072.pctok: xor edx, edx
+; s072.pc1:
+0794: 0f b6 07                     ; movzx eax, byte [rdi]
+0797: 84 c0                        ; test al, al
+0799: 74 10                        ; je s072.pc3
+079b: 48 ff c7                     ; inc rdi
+079e: 3c 25                        ; cmp al, 0x25
+07a0: 75 f2                        ; jne s072.pc1
+07a2: 80 3f 73                     ; cmp byte [rdi], 0x73
+07a5: 75 13                        ; jne s072.pc9
+07a7: ff c2                        ; inc edx
+07a9: eb e9                        ; jmp s072.pc1
+; s072.pc3:
+07ab: 83 fa 01                     ; cmp edx, 1
+07ae: 77 0a                        ; ja s072.pc9
+07b0: b8 01 00 00 00               ; mov eax, 1
+07b5: e9 46 88 fb ff               ; jmp HUB
+; s072.pc9:
+07ba: 31 c0                        ; xor eax, eax
+07bc: e9 3f 88 fb ff               ; jmp HUB
+; s072 return dispatcher
+07c1: 41 80 fb 01                  ; s072.ret: cmp r11b, 1
+07c5: 0f 84 a2 f8 ff ff            ; je s072.r1
+07cb: 41 80 fb 02                  ; cmp r11b, 2
+07cf: 0f 84 b1 f8 ff ff            ; je s072.r2
+07d5: 41 80 fb 03                  ; cmp r11b, 3
+07d9: 0f 84 bd f8 ff ff            ; je s072.r3
+07df: 41 80 fb 04                  ; cmp r11b, 4
+07e3: 0f 84 f8 f8 ff ff            ; je s072.r4
+07e9: 41 80 fb 05                  ; cmp r11b, 5
+07ed: 0f 84 fb f8 ff ff            ; je s072.r5
+07f3: 41 80 fb 06                  ; cmp r11b, 6
+07f7: 0f 84 52 f9 ff ff            ; je s072.r6
+07fd: 41 80 fb 07                  ; cmp r11b, 7
+0801: 0f 84 cc f9 ff ff            ; je s072.r7
+0807: 41 80 fb 08                  ; cmp r11b, 8
+080b: 0f 84 db f9 ff ff            ; je s072.r8
+0811: 41 80 fb 09                  ; cmp r11b, 9
+0815: 0f 84 f4 f9 ff ff            ; je s072.r9
+081b: 41 80 fb 0a                  ; cmp r11b, 10
+081f: 0f 84 03 fa ff ff            ; je s072.r10
+0825: 41 80 fb 0b                  ; cmp r11b, 11
+0829: 0f 84 93 fa ff ff            ; je s072.r11
+082f: 41 80 fb 0c                  ; cmp r11b, 12
+0833: 0f 84 a9 fc ff ff            ; je s072.r12
+0839: 41 80 fb 0d                  ; cmp r11b, 13
+083d: 0f 84 2b fd ff ff            ; je s072.r13
+0843: 41 80 fb 0e                  ; cmp r11b, 14
+0847: 0f 84 96 fd ff ff            ; je s072.r14
+084d: 41 80 fb 0f                  ; cmp r11b, 15
+0851: 0f 84 e6 f9 ff ff            ; je s072.r15
+0857: 41 80 fb 10                  ; cmp r11b, 16
+085b: 0f 84 f5 f9 ff ff            ; je s072.r16
+0861: 41 80 fb 11                  ; cmp r11b, 17
+0865: 0f 84 f0 f7 ff ff            ; je s072.r17
+086b: 41 80 fb 12                  ; cmp r11b, 18
+086f: 0f 84 98 f8 ff ff            ; je s072.r18
+0875: 41 80 fb 13                  ; cmp r11b, 19
+0879: 0f 84 bb f8 ff ff            ; je s072.r19
+087f: 41 80 fb 14                  ; cmp r11b, 20
+0883: 0f 84 0c f9 ff ff            ; je s072.r20
+0889: 41 80 fb 15                  ; cmp r11b, 21
+088d: 0f 84 dd f9 ff ff            ; je s072.r21
+0893: 41 80 fb 16                  ; cmp r11b, 22
+0897: 0f 84 64 fa ff ff            ; je s072.r22
+089d: 41 80 fb 17                  ; cmp r11b, 23
+08a1: 0f 84 83 fa ff ff            ; je s072.r23
+08a7: 41 80 fb 18                  ; cmp r11b, 24
+08ab: 0f 84 a6 fa ff ff            ; je s072.r24
+08b1: 41 80 fb 19                  ; cmp r11b, 25
+08b5: 0f 84 db fc ff ff            ; je s072.r25
+08bb: 41 80 fb 1a                  ; cmp r11b, 26
+08bf: 0f 84 07 fd ff ff            ; je s072.r26
+08c5: 41 80 fb 1b                  ; cmp r11b, 27
+08c9: 0f 84 67 fd ff ff            ; je s072.r27
+08cf: 41 80 fb 1c                  ; cmp r11b, 28
+08d3: 0f 84 78 fd ff ff            ; je s072.r28
+08d9: 41 80 fb 1d                  ; cmp r11b, 29
+08dd: 0f 84 bf fd ff ff            ; je s072.r29
+08e3: e9 6f 8f fb ff               ; jmp BADTOKEN

@@ -1,0 +1,21 @@
+; G_ReadDemoTiccmd — rdi = command; reads 4 bytes or ends the playback (spec 12 §1.2, §1.3)
+0000: 8b 04 25 00 08 05 10         ; s066.G_ReadDemoTiccmd: mov eax, [0x10050800]
+0007: 8d 48 04                     ; lea ecx, [rax+4]
+000a: 3b 0c 25 04 08 05 10         ; cmp ecx, [0x10050804]
+0011: 77 2e                        ; ja s066.rdend
+0013: 0f b6 08                     ; movzx ecx, byte [rax]
+0016: 80 f9 80                     ; cmp cl, 0x80
+0019: 74 26                        ; je s066.rdend
+001b: 88 0f                        ; mov [rdi], cl
+001d: 8a 48 01                     ; mov cl, [rax+1]
+0020: 88 4f 01                     ; mov [rdi+1], cl
+0023: 8a 68 02                     ; mov ch, [rax+2]
+0026: b1 00                        ; mov cl, 0
+0028: 66 89 4f 02                  ; mov [rdi+2], cx
+002c: 8a 48 03                     ; mov cl, [rax+3]
+002f: 88 4f 07                     ; mov [rdi+7], cl
+0032: 83 c0 04                     ; add eax, 4
+0035: 89 04 25 00 08 05 10         ; mov [0x10050800], eax
+003c: e9 1f e8 fb ff               ; jmp HUB
+; s066.rdend:
+0041: e9 38 f8 ff ff               ; jmp G_CheckDemoStatus

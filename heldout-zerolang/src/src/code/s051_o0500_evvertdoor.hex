@@ -1,0 +1,101 @@
+; s051.EV_VerticalDoor — rdi = line, esi = card + 1 (0 no key), edx = message index, rcx = thing (direct doors, spec 08 §5.4)
+; rbx = line, rbp = thing, r12 = sector behind, r13d = special, r14 = new door
+0000: 53                         ; s051.EV_VerticalDoor: push rbx
+0001: 55                         ; push rbp
+0002: 41 54                      ; push r12
+0004: 41 55                      ; push r13
+0006: 41 56                      ; push r14
+0008: 48 89 fb                   ; mov rbx, rdi
+000b: 48 89 cd                   ; mov rbp, rcx
+000e: 44 8b 6f 14                ; mov r13d, [rdi+0x14]
+0012: 85 f6                      ; test esi, esi
+0014: 74 1a                      ; jz s051.ev_nokey
+0016: ff ce                      ; dec esi
+0018: 48 89 cf                   ; mov rdi, rcx
+001b: 41 bb 09 33 00 00          ; mov r11d, 0x3309
+0021: 41 53                      ; push r11
+0023: e9 fb fa ff ff             ; jmp P_CheckKey
+0028: 85 c0                      ; s051.r9: test eax, eax
+002a: 0f 84 41 01 00 00          ; jz s051.ev_out
+0030: 8b 43 20                   ; s051.ev_nokey: mov eax, [rbx+0x20]
+0033: 83 f8 ff                   ; cmp eax, -1
+0036: 75 0a                      ; jne s051.ev_ok
+0038: bf e0 0a 04 10             ; mov edi, 0x10040ae0
+003d: e9 c3 ea fc ff             ; jmp I_Fatal
+0042: c1 e0 05                   ; s051.ev_ok: shl eax, 5
+0045: 03 04 25 b4 00 00 10       ; add eax, [0x100000b4]
+004c: 44 8b 60 14                ; mov r12d, [rax+0x14]
+0050: 41 8b 44 24 48             ; mov eax, [r12+0x48]
+0055: 85 c0                      ; test eax, eax
+0057: 74 4b                      ; jz s051.ev_new
+0059: 41 83 fd 01                ; cmp r13d, 1
+005d: 74 1a                      ; je s051.ev_re
+005f: 41 83 fd 1a                ; cmp r13d, 26
+0063: 74 14                      ; je s051.ev_re
+0065: 41 83 fd 1b                ; cmp r13d, 27
+0069: 74 0e                      ; je s051.ev_re
+006b: 41 83 fd 1c                ; cmp r13d, 28
+006f: 74 08                      ; je s051.ev_re
+0071: 41 83 fd 75                ; cmp r13d, 117
+0075: 74 02                      ; je s051.ev_re
+0077: eb 2b                      ; jmp s051.ev_new
+0079: 83 78 1c ff                ; s051.ev_re: cmp dword [rax+0x1c], -1
+007d: 75 0c                      ; jne s051.ev_cl
+007f: c7 40 1c 01 00 00 00       ; mov dword [rax+0x1c], 1
+0086: e9 e6 00 00 00             ; jmp s051.ev_out
+008b: 83 bd 84 00 00 00 00       ; s051.ev_cl: cmp dword [rbp+0x84], 0
+0092: 0f 84 d9 00 00 00          ; je s051.ev_out
+0098: c7 40 1c ff ff ff ff       ; mov dword [rax+0x1c], -1
+009f: e9 cd 00 00 00             ; jmp s051.ev_out
+00a4: be 14 00 00 00             ; s051.ev_new: mov esi, 20
+00a9: 41 83 fd 75                ; cmp r13d, 117
+00ad: 74 06                      ; je s051.ev_bs
+00af: 41 83 fd 76                ; cmp r13d, 118
+00b3: 75 05                      ; jne s051.ev_snd
+00b5: be 58 00 00 00             ; s051.ev_bs: mov esi, 88
+00ba: 41 8d 7c 24 34             ; s051.ev_snd: lea edi, [r12+0x34]
+00bf: 41 bb 0a 33 00 00          ; mov r11d, 0x330a
+00c5: 41 53                      ; push r11
+00c7: e9 66 aa 03 00             ; jmp S_StartSound
+00cc: bf 02 00 00 00             ; s051.r10: mov edi, 2
+00d1: 41 bb 0b 33 00 00          ; mov r11d, 0x330b
+00d7: 41 53                      ; push r11
+00d9: e9 2c 4a 00 00             ; jmp P_NewThinker
+00de: 49 89 c6                   ; s051.r11: mov r14, rax
+00e1: 41 89 44 24 48             ; mov [r12+0x48], eax
+00e6: 44 89 60 10                ; mov [rax+0x10], r12d
+00ea: c7 40 1c 01 00 00 00       ; mov dword [rax+0x1c], 1
+00f1: c7 40 18 00 00 02 00       ; mov dword [rax+0x18], 0x20000
+00f8: c7 40 20 96 00 00 00       ; mov dword [rax+0x20], 150
+00ff: 41 83 fd 75                ; cmp r13d, 117
+0103: 74 22                      ; je s051.ev_t117
+0105: 41 83 fd 76                ; cmp r13d, 118
+0109: 74 2c                      ; je s051.ev_t118
+010b: 41 83 fd 1f                ; cmp r13d, 31
+010f: 7c 3b                      ; jl s051.ev_top
+0111: 41 83 fd 22                ; cmp r13d, 34
+0115: 7f 35                      ; jg s051.ev_top
+0117: c7 40 0c 03 00 00 00       ; mov dword [rax+0xc], 3
+011e: c7 43 14 00 00 00 00       ; mov dword [rbx+0x14], 0
+0125: eb 25                      ; jmp s051.ev_top
+0127: c7 40 0c 05 00 00 00       ; s051.ev_t117: mov dword [rax+0xc], 5
+012e: c7 40 18 00 00 08 00       ; mov dword [rax+0x18], 0x80000
+0135: eb 15                      ; jmp s051.ev_top
+0137: c7 40 0c 06 00 00 00       ; s051.ev_t118: mov dword [rax+0xc], 6
+013e: c7 40 18 00 00 08 00       ; mov dword [rax+0x18], 0x80000
+0145: c7 43 14 00 00 00 00       ; mov dword [rbx+0x14], 0
+014c: 44 89 e7                   ; s051.ev_top: mov edi, r12d
+014f: be 04 00 00 00             ; mov esi, 4
+0154: ba ff ff ff 7f             ; mov edx, 0x7fffffff
+0159: 31 c9                      ; xor ecx, ecx
+015b: 41 bb 0c 33 00 00          ; mov r11d, 0x330c
+0161: 41 53                      ; push r11
+0163: e9 a2 c9 00 00             ; jmp FindSurrounding
+0168: 2d 00 00 04 00             ; s051.r12: sub eax, 0x40000
+016d: 41 89 46 14                ; mov [r14+0x14], eax
+0171: 41 5e                      ; s051.ev_out: pop r14
+0173: 41 5d                      ; pop r13
+0175: 41 5c                      ; pop r12
+0177: 5d                         ; pop rbp
+0178: 5b                         ; pop rbx
+0179: e9 82 d9 fc ff             ; jmp HUB

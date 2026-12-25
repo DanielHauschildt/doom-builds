@@ -1,0 +1,50 @@
+; PLACEHOLDER for API slot 110: every entry returns 0. Replaced by the module's own s110 file.
+0000: e9 e8 00 00 00             ; jmp s110.ret
+0005: e9 dc 00 00 00             ; V_Init: jmp s110.zero
+000a: e9 d7 00 00 00             ; V_DrawPatch: jmp s110.zero
+000f: e9 d2 00 00 00             ; V_DrawPatchFlipped: jmp s110.zero
+0014: e9 cd 00 00 00             ; V_CopyRect: jmp s110.zero
+0019: e9 c8 00 00 00             ; V_DrawFullscreenRaw: jmp s110.zero
+001e: e9 c3 00 00 00             ; I_FinishUpdate: jmp s110.zero
+0023: e9 be 00 00 00             ; I_SetPalette: jmp s110.zero
+0028: e9 b9 00 00 00             ; S_Init: jmp s110.zero
+002d: e9 b4 00 00 00             ; S_Start: jmp s110.zero
+0032: e9 af 00 00 00             ; S_StartSound: jmp s110.zero
+0037: e9 aa 00 00 00             ; S_StopSound: jmp s110.zero
+003c: e9 a5 00 00 00             ; S_ChangeMusic: jmp s110.zero
+0041: e9 a0 00 00 00             ; S_UpdateSounds: jmp s110.zero
+0046: e9 9b 00 00 00             ; S_PauseSound: jmp s110.zero
+004b: e9 96 00 00 00             ; S_ResumeSound: jmp s110.zero
+0050: e9 91 00 00 00             ; ST_Init: jmp s110.zero
+0055: e9 8c 00 00 00             ; ST_Start: jmp s110.zero
+005a: e9 87 00 00 00             ; ST_Ticker: jmp s110.zero
+005f: e9 82 00 00 00             ; ST_Drawer: jmp s110.zero
+0064: e9 7d 00 00 00             ; HU_Init: jmp s110.zero
+0069: e9 78 00 00 00             ; HU_Start: jmp s110.zero
+006e: e9 73 00 00 00             ; HU_Ticker: jmp s110.zero
+0073: e9 6e 00 00 00             ; HU_Drawer: jmp s110.zero
+0078: e9 69 00 00 00             ; HU_Responder: jmp s110.zero
+007d: e9 64 00 00 00             ; HU_Erase: jmp s110.zero
+0082: e9 5f 00 00 00             ; AM_Start: jmp s110.zero
+0087: e9 5a 00 00 00             ; AM_Stop: jmp s110.zero
+008c: e9 55 00 00 00             ; AM_Ticker: jmp s110.zero
+0091: e9 50 00 00 00             ; AM_Drawer: jmp s110.zero
+0096: e9 4b 00 00 00             ; AM_Responder: jmp s110.zero
+009b: e9 46 00 00 00             ; M_Init: jmp s110.zero
+00a0: e9 41 00 00 00             ; M_Ticker: jmp s110.zero
+00a5: e9 3c 00 00 00             ; M_Drawer: jmp s110.zero
+00aa: e9 37 00 00 00             ; M_Responder: jmp s110.zero
+00af: e9 32 00 00 00             ; M_StartControlPanel: jmp s110.zero
+00b4: e9 2d 00 00 00             ; wipe_StartScreen: jmp s110.zero
+00b9: e9 28 00 00 00             ; wipe_EndScreen: jmp s110.zero
+00be: e9 23 00 00 00             ; wipe_ScreenWipe: jmp s110.zero
+00c3: e9 1e 00 00 00             ; I_StartTic: jmp s110.zero
+00c8: e9 19 00 00 00             ; I_InitGraphics: jmp s110.zero
+00cd: e9 14 00 00 00             ; I_ShutdownGraphics: jmp s110.zero
+00d2: e9 0f 00 00 00             ; M_WriteText: jmp s110.zero
+00d7: e9 0a 00 00 00             ; M_StringWidth: jmp s110.zero
+00dc: e9 05 00 00 00             ; I_ScreenShot: jmp s110.zero
+00e1: e9 00 00 00 00             ; S_StartSoundAtVolume: jmp s110.zero
+00e6: 31 c0                      ; s110.zero: xor eax, eax
+00e8: e9 13 2f f9 ff             ; jmp HUB
+00ed: e9 65 37 f9 ff             ; s110.ret: jmp BADTOKEN

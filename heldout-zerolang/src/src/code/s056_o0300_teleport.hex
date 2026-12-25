@@ -1,0 +1,107 @@
+; s056.EV_Teleport — rdi = line, esi = side, rdx = thing → eax 1 if teleported (spec 08 §9)
+; rbx = thing, r12d = tag, r13d = sector index (later old z), r14 = destination mobj, ebp/r15d = old x/y
+0000: 53                         ; s056.EV_Teleport: push rbx
+0001: 55                         ; push rbp
+0002: 41 54                      ; push r12
+0004: 41 55                      ; push r13
+0006: 41 56                      ; push r14
+0008: 41 57                      ; push r15
+000a: 31 c0                      ; xor eax, eax
+000c: f6 42 6a 01                ; test byte [rdx+0x6a], 1   (flag missile 0x10000)
+0010: 0f 85 50 01 00 00          ; jnz s056.tp_out
+0016: 85 f6                      ; test esi, esi
+0018: 0f 85 48 01 00 00          ; jnz s056.tp_out
+001e: 48 89 d3                   ; mov rbx, rdx
+0021: 44 8b 67 18                ; mov r12d, [rdi+0x18]
+0025: 41 bd ff ff ff ff          ; mov r13d, -1
+002b: 44 89 e7                   ; s056.tp_sec: mov edi, r12d
+002e: 44 89 ee                   ; mov esi, r13d
+0031: 41 bb 07 38 00 00          ; mov r11d, 0x3807
+0037: 41 53                      ; push r11
+0039: e9 c7 7c 00 00             ; jmp FindSectorFromTag
+003e: 85 c0                      ; s056.r7: test eax, eax
+0040: 0f 88 1e 01 00 00          ; js s056.tp_zero
+0046: 41 89 c5                   ; mov r13d, eax
+0049: 44 8b 34 25 08 01 00 10    ; mov r14d, [0x10000108]   (thinkercap.next)
+0051: 41 81 fe 04 01 00 10       ; s056.tp_th: cmp r14d, 0x10000104
+0058: 74 d1                      ; je s056.tp_sec
+005a: 41 83 7e 08 01             ; cmp dword [r14+8], 1   (mobj)
+005f: 75 15                      ; jne s056.tp_next
+0061: 41 83 7e 58 29             ; cmp dword [r14+0x58], 41   (teleport destination)
+0066: 75 0e                      ; jne s056.tp_next
+0068: 41 8b 46 34                ; mov eax, [r14+0x34]
+006c: 8b 00                      ; mov eax, [rax]
+006e: 8b 40 54                   ; mov eax, [rax+0x54]
+0071: 44 39 e8                   ; cmp eax, r13d
+0074: 74 06                      ; je s056.tp_found
+0076: 45 8b 76 04                ; s056.tp_next: mov r14d, [r14+4]
+007a: eb d5                      ; jmp s056.tp_th
+007c: 8b 6b 0c                   ; s056.tp_found: mov ebp, [rbx+0xc]
+007f: 44 8b 7b 10                ; mov r15d, [rbx+0x10]
+0083: 44 8b 6b 14                ; mov r13d, [rbx+0x14]
+0087: 48 89 df                   ; mov rdi, rbx
+008a: 41 8b 76 0c                ; mov esi, [r14+0xc]
+008e: 41 8b 56 10                ; mov edx, [r14+0x10]
+0092: 41 bb 08 38 00 00          ; mov r11d, 0x3808
+0098: 41 53                      ; push r11
+009a: e9 a2 1c fd ff             ; jmp P_TeleportMove
+009f: 85 c0                      ; s056.r8: test eax, eax
+00a1: 0f 84 bf 00 00 00          ; jz s056.tp_out
+00a7: 8b 43 38                   ; mov eax, [rbx+0x38]
+00aa: 89 43 14                   ; mov [rbx+0x14], eax
+00ad: 8b 8b 84 00 00 00          ; mov ecx, [rbx+0x84]
+00b3: 85 c9                      ; test ecx, ecx
+00b5: 74 06                      ; jz s056.tp_np
+00b7: 03 41 14                   ; add eax, [rcx+0x14]
+00ba: 89 41 10                   ; mov [rcx+0x10], eax
+00bd: 89 ef                      ; s056.tp_np: mov edi, ebp
+00bf: 44 89 fe                   ; mov esi, r15d
+00c2: 44 89 ea                   ; mov edx, r13d
+00c5: b9 27 00 00 00             ; mov ecx, 39
+00ca: 41 bb 09 38 00 00          ; mov r11d, 0x3809
+00d0: 41 53                      ; push r11
+00d2: e9 33 1c fd ff             ; jmp P_SpawnMobj
+00d7: 89 c7                      ; s056.r9: mov edi, eax
+00d9: be 23 00 00 00             ; mov esi, 35
+00de: 41 bb 0a 38 00 00          ; mov r11d, 0x380a
+00e4: 41 53                      ; push r11
+00e6: e9 47 5c 03 00             ; jmp S_StartSound
+00eb: 41 8b 46 20                ; s056.r10: mov eax, [r14+0x20]
+00ef: c1 e8 13                   ; shr eax, 19
+00f2: 8b 0c 85 00 60 20 10       ; mov ecx, [rax*4+0x10206000]
+00f9: 6b c9 14                   ; imul ecx, ecx, 20
+00fc: 41 03 4e 0c                ; add ecx, [r14+0xc]
+0100: 89 cf                      ; mov edi, ecx
+0102: 8b 0c 85 00 40 20 10       ; mov ecx, [rax*4+0x10204000]
+0109: 6b c9 14                   ; imul ecx, ecx, 20
+010c: 41 03 4e 10                ; add ecx, [r14+0x10]
+0110: 89 ce                      ; mov esi, ecx
+0112: 8b 53 14                   ; mov edx, [rbx+0x14]
+0115: b9 27 00 00 00             ; mov ecx, 39
+011a: 41 bb 0b 38 00 00          ; mov r11d, 0x380b
+0120: 41 53                      ; push r11
+0122: e9 e3 1b fd ff             ; jmp P_SpawnMobj
+0127: 89 c7                      ; s056.r11: mov edi, eax
+0129: be 23 00 00 00             ; mov esi, 35
+012e: 41 bb 0c 38 00 00          ; mov r11d, 0x380c
+0134: 41 53                      ; push r11
+0136: e9 f7 5b 03 00             ; jmp S_StartSound
+013b: 83 bb 84 00 00 00 00       ; s056.r12: cmp dword [rbx+0x84], 0
+0142: 74 07                      ; je s056.tp_nr
+0144: c7 43 7c 12 00 00 00       ; mov dword [rbx+0x7c], 18
+014b: 41 8b 46 20                ; s056.tp_nr: mov eax, [r14+0x20]
+014f: 89 43 20                   ; mov [rbx+0x20], eax
+0152: 31 c0                      ; xor eax, eax
+0154: 89 43 48                   ; mov [rbx+0x48], eax
+0157: 89 43 4c                   ; mov [rbx+0x4c], eax
+015a: 89 43 50                   ; mov [rbx+0x50], eax
+015d: b8 01 00 00 00             ; mov eax, 1
+0162: eb 02                      ; jmp s056.tp_out
+0164: 31 c0                      ; s056.tp_zero: xor eax, eax
+0166: 41 5f                      ; s056.tp_out: pop r15
+0168: 41 5e                      ; pop r14
+016a: 41 5d                      ; pop r13
+016c: 41 5c                      ; pop r12
+016e: 5d                         ; pop rbp
+016f: 5b                         ; pop rbx
+0170: e9 8b 8b fc ff             ; jmp HUB

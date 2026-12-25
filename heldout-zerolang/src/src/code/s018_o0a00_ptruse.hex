@@ -1,0 +1,31 @@
+; s018.PTR_UseTraverse — rdi crossing -> eax (spec 05 §10)
+0000: 53                         ; s018.PTR_UseTraverse: push rbx
+0001: 8b 5f 08                   ; mov ebx, [rdi+8]
+0004: 83 7b 14 00                ; cmp dword [rbx+20], 0
+0008: 75 37                      ; jne s018.pu_sp
+000a: 89 df                      ; mov edi, ebx
+000c: 41 bb 09 12 00 00          ; mov r11d, 0x1209
+0012: 41 53                      ; push r11
+0014: e9 cd 76 ff ff             ; jmp P_LineOpening
+0019: b8 01 00 00 00             ; s018.r9: mov eax, 1
+001e: 83 3c 25 44 40 00 10 00    ; cmp dword [0x10004044], 0
+0026: 7f 47                      ; jg s018.pu_out
+0028: 8b 3c 25 74 40 00 10       ; mov edi, [0x10004074]
+002f: be 51 00 00 00             ; mov esi, 81 (noway)
+0034: 41 bb 0a 12 00 00          ; mov r11d, 0x120a
+003a: 41 53                      ; push r11
+003c: e9 f1 b5 05 00             ; jmp S_StartSound
+0041: 8b 0c 25 74 40 00 10       ; s018.pu_sp: mov ecx, [0x10004074]
+0048: 8b 79 0c                   ; mov edi, [rcx+12]
+004b: 8b 71 10                   ; mov esi, [rcx+16]
+004e: 89 da                      ; mov edx, ebx
+0050: e8 ab 28 ff ff             ; call P_PointOnLineSide
+0055: 89 c2                      ; mov edx, eax
+0057: 8b 3c 25 74 40 00 10       ; mov edi, [0x10004074]
+005e: 89 de                      ; mov esi, ebx
+0060: 41 bb 0a 12 00 00          ; mov r11d, 0x120a
+0066: 41 53                      ; push r11
+0068: e9 b6 f5 01 00             ; jmp P_UseSpecialLine
+006d: 31 c0                      ; s018.r10: xor eax, eax
+006f: 5b                         ; s018.pu_out: pop rbx
+0070: e9 8b e5 fe ff             ; jmp HUB

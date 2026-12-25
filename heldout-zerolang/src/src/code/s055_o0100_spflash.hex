@@ -1,0 +1,33 @@
+; s055.P_SpawnLightFlash — rdi = sector (broken light, spec 08 §4.1). One draw.
+0000: 53                         ; s055.P_SpawnLightFlash: push rbx
+0001: 41 54                      ; push r12
+0003: 48 89 fb                   ; mov rbx, rdi
+0006: c7 47 14 00 00 00 00       ; mov dword [rdi+0x14], 0
+000d: bf 06 00 00 00             ; mov edi, 6
+0012: 41 bb 01 37 00 00          ; mov r11d, 0x3701
+0018: 41 53                      ; push r11
+001a: e9 eb 0e 00 00             ; jmp P_NewThinker
+001f: 49 89 c4                   ; s055.r1: mov r12, rax
+0022: 89 58 0c                   ; mov [rax+0xc], ebx
+0025: 8b 4b 10                   ; mov ecx, [rbx+0x10]
+0028: 89 48 14                   ; mov [rax+0x14], ecx
+002b: c7 40 1c 40 00 00 00       ; mov dword [rax+0x1c], 64
+0032: c7 40 20 07 00 00 00       ; mov dword [rax+0x20], 7
+0039: 89 df                      ; mov edi, ebx
+003b: be 10 00 00 00             ; mov esi, 16
+0040: 89 ca                      ; mov edx, ecx
+0042: 31 c9                      ; xor ecx, ecx
+0044: 41 bb 02 37 00 00          ; mov r11d, 0x3702
+004a: 41 53                      ; push r11
+004c: e9 b9 8e 00 00             ; jmp FindSurrounding
+0051: 41 89 44 24 18             ; s055.r2: mov [r12+0x18], eax
+0056: 0f b6 04 25 80 00 00 10    ; movzx eax, byte [0x10000080]
+005e: fe c0                      ; inc al
+0060: 88 04 25 80 00 00 10       ; mov byte [0x10000080], al
+0067: 0f b6 80 10 00 21 10       ; movzx eax, byte [rax+0x10210010]
+006e: 83 e0 40                   ; and eax, 64
+0071: ff c0                      ; inc eax
+0073: 41 89 44 24 10             ; mov [r12+0x10], eax
+0078: 41 5c                      ; pop r12
+007a: 5b                         ; pop rbx
+007b: e9 80 9e fc ff             ; jmp HUB

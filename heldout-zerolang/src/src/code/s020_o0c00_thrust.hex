@@ -1,0 +1,17 @@
+; s020.P_Thrust — rdi player, esi angle, edx move: body momentum += move along angle
+0000: 8b 3f                      ; s020.P_Thrust: mov edi, [rdi]
+0002: c1 ee 13                   ; shr esi, 19
+0005: 89 d1                      ; mov ecx, edx
+0007: 8b 04 b5 00 60 20 10       ; mov eax, [rsi*4+0x10206000]
+000e: f7 e9                      ; imul ecx
+0010: c1 e8 10                   ; shr eax, 16
+0013: c1 e2 10                   ; shl edx, 16
+0016: 09 d0                      ; or eax, edx
+0018: 01 47 48                   ; add [rdi+72], eax
+001b: 8b 04 b5 00 40 20 10       ; mov eax, [rsi*4+0x10204000]
+0022: f7 e9                      ; imul ecx
+0024: c1 e8 10                   ; shr eax, 16
+0027: c1 e2 10                   ; shl edx, 16
+002a: 09 d0                      ; or eax, edx
+002c: 01 47 4c                   ; add [rdi+76], eax
+002f: e9 cc c3 fe ff             ; jmp HUB

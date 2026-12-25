@@ -1,0 +1,88 @@
+; core test driver (replaces slot 65): R_PointInSubsector on E1M1/MAP01. argv[1] = IWAD, argv[2] = points (x,y int32
+; pairs), argv[3] = output (subsector number per point)
+0000: e9 0a 00 00 00             ; jmp s065.ret
+0005: e9 76 00 00 00             ; D_DoomMain: jmp s065.main
+000a: e9 69 00 00 00             ; G_FatalHook: jmp s065.fh
+000f: 41 80 fb 01                ; s065.ret: cmp r11b, 1
+0013: 0f 84 79 00 00 00          ; je s065.r1
+0019: 41 80 fb 02                ; cmp r11b, 2
+001d: 0f 84 7f 00 00 00          ; je s065.r2
+0023: 41 80 fb 03                ; cmp r11b, 3
+0027: 0f 84 82 00 00 00          ; je s065.r3
+002d: 41 80 fb 04                ; cmp r11b, 4
+0031: 0f 84 8f 00 00 00          ; je s065.r4
+0037: 41 80 fb 05                ; cmp r11b, 5
+003b: 0f 84 97 00 00 00          ; je s065.r5
+0041: 41 80 fb 06                ; cmp r11b, 6
+0045: 0f 84 9d 00 00 00          ; je s065.r6
+004b: 41 80 fb 07                ; cmp r11b, 7
+004f: 0f 84 ac 00 00 00          ; je s065.r7
+0055: 41 80 fb 08                ; cmp r11b, 8
+0059: 0f 84 ea 00 00 00          ; je s065.r8
+005f: 41 80 fb 09                ; cmp r11b, 9
+0063: 0f 84 f0 00 00 00          ; je s065.r9
+0069: 41 80 fb 0a                ; cmp r11b, 10
+006d: 0f 84 00 01 00 00          ; je s065.r10
+0073: e9 df 07 fc ff             ; jmp BADTOKEN
+0078: e9 83 ff fb ff             ; s065.fh: jmp HUB
+007d: 90 90 90                   ; nop
+0080: bf 01 00 00 00             ; s065.main: mov edi, 1
+0085: 41 bb 01 41 00 00          ; mov r11d, 0x4101
+008b: 41 53                      ; push r11
+008d: e9 f0 0f fc ff             ; jmp M_Argv
+0092: 48 89 c7                   ; s065.r1: mov rdi, rax
+0095: 41 bb 02 41 00 00          ; mov r11d, 0x4102
+009b: 41 53                      ; push r11
+009d: e9 63 1f fc ff             ; jmp W_InitFile
+00a2: 41 bb 03 41 00 00          ; s065.r2: mov r11d, 0x4103
+00a8: 41 53                      ; push r11
+00aa: e9 79 1f fc ff             ; jmp R_InitData
+00af: bf 01 00 00 00             ; s065.r3: mov edi, 1
+00b4: be 01 00 00 00             ; mov esi, 1
+00b9: 41 bb 04 41 00 00          ; mov r11d, 0x4104
+00bf: 41 53                      ; push r11
+00c1: e9 76 1f fc ff             ; jmp P_LoadLevelData
+00c6: bf 02 00 00 00             ; s065.r4: mov edi, 2
+00cb: 41 bb 05 41 00 00          ; mov r11d, 0x4105
+00d1: 41 53                      ; push r11
+00d3: e9 aa 0f fc ff             ; jmp M_Argv
+00d8: 48 89 c7                   ; s065.r5: mov rdi, rax
+00db: 41 bb 06 41 00 00          ; mov r11d, 0x4106
+00e1: 41 53                      ; push r11
+00e3: e9 3b 0f fc ff             ; jmp I_Open
+00e8: 89 c7                      ; s065.r6: mov edi, eax
+00ea: be 00 00 80 18             ; mov esi, 0x18800000
+00ef: ba 00 00 40 00             ; mov edx, 0x400000
+00f4: 41 bb 07 41 00 00          ; mov r11d, 0x4107
+00fa: 41 53                      ; push r11
+00fc: e9 2c 0f fc ff             ; jmp I_Read
+0101: 41 89 c4                   ; s065.r7: mov r12d, eax
+0104: 41 c1 ec 03                ; shr r12d, 3
+0108: 31 db                      ; xor ebx, ebx
+010a: 44 39 e3                   ; s065.pl: cmp ebx, r12d
+010d: 73 28                      ; jae s065.pd
+010f: 8b 3c dd 00 00 80 18       ; mov edi, [rbx*8+0x18800000]
+0116: 8b 34 dd 04 00 80 18       ; mov esi, [rbx*8+0x18800004]
+011d: e8 de 45 fc ff             ; call R_PointInSubsector
+0122: 2b 04 25 cc 00 00 10       ; sub eax, [0x100000cc]
+0129: c1 e8 04                   ; shr eax, 4
+012c: 89 04 9d 00 00 40 18       ; mov [rbx*4+0x18400000], eax
+0133: ff c3                      ; inc ebx
+0135: eb d3                      ; jmp s065.pl
+0137: bf 03 00 00 00             ; s065.pd: mov edi, 3
+013c: 41 bb 08 41 00 00          ; mov r11d, 0x4108
+0142: 41 53                      ; push r11
+0144: e9 39 0f fc ff             ; jmp M_Argv
+0149: 48 89 c7                   ; s065.r8: mov rdi, rax
+014c: 41 bb 09 41 00 00          ; mov r11d, 0x4109
+0152: 41 53                      ; push r11
+0154: e9 cf 0e fc ff             ; jmp I_Create
+0159: 89 c7                      ; s065.r9: mov edi, eax
+015b: be 00 00 40 18             ; mov esi, 0x18400000
+0160: 44 89 e2                   ; mov edx, r12d
+0163: c1 e2 02                   ; shl edx, 2
+0166: 41 bb 0a 41 00 00          ; mov r11d, 0x410a
+016c: 41 53                      ; push r11
+016e: e9 bf 0e fc ff             ; jmp I_Write
+0173: 31 ff                      ; s065.r10: xor edi, edi
+0175: e9 a4 0e fc ff             ; jmp I_Exit

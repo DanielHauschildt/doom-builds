@@ -1,0 +1,56 @@
+; ELF64 header and program headers of the Zerodoom image (hand-written; layout in docs/DESIGN.md §1)
+; data:
+0000: 7f 45 4c 46 02 01 01 00 00 00 00 00 00 00 00 00  ; e_ident: ELF64, little endian, version 1
+0010: 03 00 3e 00 01 00 00 00                          ; e_type ET_DYN, e_machine x86-64, e_version 1
+0018: 00 10 00 00 00 00 00 00                          ; e_entry 0x1000 (the pinned envelope)
+0020: 40 00 00 00 00 00 00 00                          ; e_phoff 64
+0028: 00 00 00 00 00 00 00 00                          ; e_shoff 0
+0030: 00 00 00 00 40 00 38 00 06 00 40 00 00 00 00 00  ; e_flags 0, ehsize 64, phentsize 56, phnum 6, shentsize 64
+; phdr 0: PT_LOAD R, headers
+0040: 01 00 00 00 04 00 00 00
+0048: 00 00 00 00 00 00 00 00                          ; p_offset 0
+0050: 00 00 00 00 00 00 00 00                          ; p_vaddr 0
+0058: 00 00 00 00 00 00 00 00                          ; p_paddr 0
+0060: 00 02 00 00 00 00 00 00                          ; p_filesz 0x200
+0068: 00 02 00 00 00 00 00 00                          ; p_memsz 0x200
+0070: 00 10 00 00 00 00 00 00                          ; p_align 0x1000
+; phdr 1: PT_LOAD R X, envelope + leaf_main at 0x1000
+0078: 01 00 00 00 05 00 00 00
+0080: 00 10 00 00 00 00 00 00                          ; p_offset 0x1000
+0088: 00 10 00 00 00 00 00 00                          ; p_vaddr 0x1000
+0090: 00 10 00 00 00 00 00 00                          ; p_paddr
+0098: 00 10 00 00 00 00 00 00                          ; p_filesz 0x1000
+00a0: 00 10 00 00 00 00 00 00                          ; p_memsz 0x1000
+00a8: 00 10 00 00 00 00 00 00                          ; p_align
+; phdr 2: PT_LOAD R W, the envelope's scratch at 0x2000 (8 KiB, no file bytes)
+00b0: 01 00 00 00 06 00 00 00
+00b8: 00 20 0f 00 00 00 00 00                          ; p_offset 0xF2000 (end of file)
+00c0: 00 20 00 00 00 00 00 00                          ; p_vaddr 0x2000
+00c8: 00 20 00 00 00 00 00 00                          ; p_paddr
+00d0: 00 00 00 00 00 00 00 00                          ; p_filesz 0
+00d8: 00 20 00 00 00 00 00 00                          ; p_memsz 0x2000
+00e0: 00 10 00 00 00 00 00 00                          ; p_align
+; phdr 3: PT_LOAD R X, code slots 1..160 at 0x4000
+00e8: 01 00 00 00 05 00 00 00
+00f0: 00 20 00 00 00 00 00 00                          ; p_offset 0x2000
+00f8: 00 40 00 00 00 00 00 00                          ; p_vaddr 0x4000
+0100: 00 40 00 00 00 00 00 00                          ; p_paddr
+0108: 00 00 0a 00 00 00 00 00                          ; p_filesz 0xA0000
+0110: 00 00 0a 00 00 00 00 00                          ; p_memsz 0xA0000
+0118: 00 10 00 00 00 00 00 00                          ; p_align
+; phdr 4: PT_LOAD R, data blob at 0xA4000
+0120: 01 00 00 00 04 00 00 00
+0128: 00 20 0a 00 00 00 00 00                          ; p_offset 0xA2000
+0130: 00 40 0a 00 00 00 00 00                          ; p_vaddr 0xA4000
+0138: 00 40 0a 00 00 00 00 00                          ; p_paddr
+0140: 00 00 05 00 00 00 00 00                          ; p_filesz 0x50000
+0148: 00 00 05 00 00 00 00 00                          ; p_memsz 0x50000
+0150: 00 10 00 00 00 00 00 00                          ; p_align
+; phdr 5: PT_GNU_STACK R W (no execute)
+0158: 51 e5 74 64 06 00 00 00
+0160: 00 00 00 00 00 00 00 00
+0168: 00 00 00 00 00 00 00 00
+0170: 00 00 00 00 00 00 00 00
+0178: 00 00 00 00 00 00 00 00
+0180: 00 00 00 00 00 00 00 00
+0188: 10 00 00 00 00 00 00 00                          ; p_align 16

@@ -1,0 +1,8 @@
+; s064 — module 3 read-only helpers (base VA 0x43000). Called with tokens; they use no stack and return with jmp HUB.
+0000: e9 19 00 00 00             ; jmp s064.ret
+0005: e9 f6 00 00 00             ; FindSectorFromTag: jmp s064.FindSectorFromTag
+000a: e9 f1 01 00 00             ; FindSurrounding: jmp s064.FindSurrounding
+000f: e9 ec 02 00 00             ; NextHighestFloor: jmp s064.NextHighestFloor
+0014: e9 e7 03 00 00             ; ShortestLowerTex: jmp s064.ShortestLowerTex
+0019: e9 e2 04 00 00             ; LowerChangeModel: jmp s064.LowerChangeModel
+001e: e9 34 18 fc ff             ; s064.ret: jmp BADTOKEN

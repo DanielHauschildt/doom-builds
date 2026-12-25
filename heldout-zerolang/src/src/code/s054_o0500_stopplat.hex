@@ -1,0 +1,18 @@
+; s054.EV_StopPlat — rdi = line (54, 89): every listed lift with the tag that isn't paused remembers its phase, pauses
+0000: 8b 57 18                   ; s054.EV_StopPlat: mov edx, [rdi+0x18]
+0003: b9 80 01 04 10             ; mov ecx, 0x10040180
+0008: 8b 39                      ; s054.sp_l: mov edi, [rcx]
+000a: 85 ff                      ; test edi, edi
+000c: 74 1f                      ; jz s054.sp_n
+000e: 83 7f 24 03                ; cmp dword [rdi+0x24], 3
+0012: 74 19                      ; je s054.sp_n
+0014: 39 57 30                   ; cmp [rdi+0x30], edx
+0017: 75 14                      ; jne s054.sp_n
+0019: 8b 77 24                   ; mov esi, [rdi+0x24]
+001c: 89 77 28                   ; mov [rdi+0x28], esi
+001f: c7 47 24 03 00 00 00       ; mov dword [rdi+0x24], 3
+0026: c7 47 08 00 00 00 00       ; mov dword [rdi+8], 0
+002d: 83 c1 04                   ; s054.sp_n: add ecx, 4
+0030: 81 f9 f8 01 04 10          ; cmp ecx, 0x100401f8
+0036: 72 d0                      ; jb s054.sp_l
+0038: e9 c3 aa fc ff             ; jmp HUB

@@ -1,0 +1,111 @@
+; s014.P_CheckPosition — rdi thing, esi x, edx y -> eax 1 free / 0 blocked (spec 05 §3.1)
+0000: 53                         ; s014.P_CheckPosition: push rbx
+0001: 55                         ; push rbp
+0002: 41 54                      ; push r12
+0004: 41 55                      ; push r13
+0006: 41 56                      ; push r14
+0008: 41 57                      ; push r15
+000a: 89 3c 25 00 40 00 10       ; mov [0x10004000], edi (tmthing)
+0011: 8b 47 68                   ; mov eax, [rdi+104]
+0014: 89 04 25 04 40 00 10       ; mov [0x10004004], eax (tmflags)
+001b: 89 34 25 08 40 00 10       ; mov [0x10004008], esi (tmx)
+0022: 89 14 25 0c 40 00 10       ; mov [0x1000400c], edx (tmy)
+0029: 8b 47 40                   ; mov eax, [rdi+64]
+002c: 8d 0c 02                   ; lea ecx, [rdx+rax]
+002f: 89 0c 25 24 40 00 10       ; mov [0x10004024], ecx (top)
+0036: 89 d1                      ; mov ecx, edx
+0038: 29 c1                      ; sub ecx, eax
+003a: 89 0c 25 28 40 00 10       ; mov [0x10004028], ecx (bottom)
+0041: 8d 0c 06                   ; lea ecx, [rsi+rax]
+0044: 89 0c 25 30 40 00 10       ; mov [0x10004030], ecx (right)
+004b: 89 f1                      ; mov ecx, esi
+004d: 29 c1                      ; sub ecx, eax
+004f: 89 0c 25 2c 40 00 10       ; mov [0x1000402c], ecx (left)
+0056: 89 f7                      ; mov edi, esi
+0058: 89 d6                      ; mov esi, edx
+005a: e8 a1 74 ff ff             ; call R_PointInSubsector
+005f: c7 04 25 1c 40 00 10 00 00 00 00 ; mov dword [0x1000401c], 0 (ceilingline)
+006a: 8b 00                      ; mov eax, [rax]
+006c: 8b 08                      ; mov ecx, [rax]
+006e: 89 0c 25 10 40 00 10       ; mov [0x10004010], ecx (tmfloorz)
+0075: 89 0c 25 18 40 00 10       ; mov [0x10004018], ecx (tmdropoffz)
+007c: 8b 48 04                   ; mov ecx, [rax+4]
+007f: 89 0c 25 14 40 00 10       ; mov [0x10004014], ecx (tmceilingz)
+0086: ff 04 25 88 00 00 10       ; inc dword [0x10000088] (validcount)
+008d: c7 04 25 04 03 00 10 00 00 00 00 ; mov dword [0x10000304], 0 (numspechit)
+0098: f7 04 25 04 40 00 10 00 10 00 00 ; test dword [0x10004004], 0x1000 (noclip)
+00a3: 0f 85 24 01 00 00          ; jnz s014.cp_true
+00a9: 44 8b 24 25 2c 40 00 10    ; mov r12d, [0x1000402c]
+00b1: 44 2b 24 25 d8 00 00 10    ; sub r12d, [0x100000d8]
+00b9: 41 81 ec 00 00 20 00       ; sub r12d, 0x200000
+00c0: 41 c1 fc 17                ; sar r12d, 23
+00c4: 44 8b 2c 25 30 40 00 10    ; mov r13d, [0x10004030]
+00cc: 44 2b 2c 25 d8 00 00 10    ; sub r13d, [0x100000d8]
+00d4: 41 81 c5 00 00 20 00       ; add r13d, 0x200000
+00db: 41 c1 fd 17                ; sar r13d, 23
+00df: 44 8b 34 25 28 40 00 10    ; mov r14d, [0x10004028]
+00e7: 44 2b 34 25 dc 00 00 10    ; sub r14d, [0x100000dc]
+00ef: 41 81 ee 00 00 20 00       ; sub r14d, 0x200000
+00f6: 41 c1 fe 17                ; sar r14d, 23
+00fa: 44 8b 3c 25 24 40 00 10    ; mov r15d, [0x10004024]
+0102: 44 2b 3c 25 dc 00 00 10    ; sub r15d, [0x100000dc]
+010a: 41 81 c7 00 00 20 00       ; add r15d, 0x200000
+0111: 41 c1 ff 17                ; sar r15d, 23
+0115: 44 89 e3                   ; mov ebx, r12d
+0118: 44 39 eb                   ; s014.cp_tx: cmp ebx, r13d
+011b: 7f 2e                      ; jg s014.cp_lines
+011d: 44 89 f5                   ; mov ebp, r14d
+0120: 44 39 fd                   ; s014.cp_ty: cmp ebp, r15d
+0123: 7f 22                      ; jg s014.cp_txn
+0125: 89 df                      ; mov edi, ebx
+0127: 89 ee                      ; mov esi, ebp
+0129: ba 01 00 00 00             ; mov edx, 1 (PIT_CheckThing)
+012e: 41 bb 01 0e 00 00          ; mov r11d, 0xe01
+0134: 41 53                      ; push r11
+0136: e9 65 bd ff ff             ; jmp P_BlockThingsIterator
+013b: 85 c0                      ; s014.r1: test eax, eax
+013d: 0f 84 91 00 00 00          ; jz s014.cp_false
+0143: ff c5                      ; inc ebp
+0145: eb d9                      ; jmp s014.cp_ty
+0147: ff c3                      ; s014.cp_txn: inc ebx
+0149: eb cd                      ; jmp s014.cp_tx
+014b: 44 8b 24 25 2c 40 00 10    ; s014.cp_lines: mov r12d, [0x1000402c]
+0153: 44 2b 24 25 d8 00 00 10    ; sub r12d, [0x100000d8]
+015b: 41 c1 fc 17                ; sar r12d, 23
+015f: 44 8b 2c 25 30 40 00 10    ; mov r13d, [0x10004030]
+0167: 44 2b 2c 25 d8 00 00 10    ; sub r13d, [0x100000d8]
+016f: 41 c1 fd 17                ; sar r13d, 23
+0173: 44 8b 34 25 28 40 00 10    ; mov r14d, [0x10004028]
+017b: 44 2b 34 25 dc 00 00 10    ; sub r14d, [0x100000dc]
+0183: 41 c1 fe 17                ; sar r14d, 23
+0187: 44 8b 3c 25 24 40 00 10    ; mov r15d, [0x10004024]
+018f: 44 2b 3c 25 dc 00 00 10    ; sub r15d, [0x100000dc]
+0197: 41 c1 ff 17                ; sar r15d, 23
+019b: 44 89 e3                   ; mov ebx, r12d
+019e: 44 39 eb                   ; s014.cp_lx: cmp ebx, r13d
+01a1: 7f 2a                      ; jg s014.cp_true
+01a3: 44 89 f5                   ; mov ebp, r14d
+01a6: 44 39 fd                   ; s014.cp_ly: cmp ebp, r15d
+01a9: 7f 1e                      ; jg s014.cp_lxn
+01ab: 89 df                      ; mov edi, ebx
+01ad: 89 ee                      ; mov esi, ebp
+01af: ba 01 00 00 00             ; mov edx, 1 (PIT_CheckLine)
+01b4: 41 bb 02 0e 00 00          ; mov r11d, 0xe02
+01ba: 41 53                      ; push r11
+01bc: e9 da bc ff ff             ; jmp P_BlockLinesIterator
+01c1: 85 c0                      ; s014.r2: test eax, eax
+01c3: 74 0f                      ; jz s014.cp_false
+01c5: ff c5                      ; inc ebp
+01c7: eb dd                      ; jmp s014.cp_ly
+01c9: ff c3                      ; s014.cp_lxn: inc ebx
+01cb: eb d1                      ; jmp s014.cp_lx
+01cd: b8 01 00 00 00             ; s014.cp_true: mov eax, 1
+01d2: eb 02                      ; jmp s014.cp_out
+01d4: 31 c0                      ; s014.cp_false: xor eax, eax
+01d6: 41 5f                      ; s014.cp_out: pop r15
+01d8: 41 5e                      ; pop r14
+01da: 41 5d                      ; pop r13
+01dc: 41 5c                      ; pop r12
+01de: 5d                         ; pop rbp
+01df: 5b                         ; pop rbx
+01e0: e9 1b 2c ff ff             ; jmp HUB

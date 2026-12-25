@@ -1,0 +1,28 @@
+; s056.ret — return dispatcher of slot 56
+0000: 41 80 fb 01                ; s056.ret: cmp r11b, 1
+0004: 0f 84 41 f2 ff ff          ; je s056.r1
+000a: 41 80 fb 02                ; cmp r11b, 2
+000e: 0f 84 62 f2 ff ff          ; je s056.r2
+0014: 41 80 fb 03                ; cmp r11b, 3
+0018: 0f 84 78 f2 ff ff          ; je s056.r3
+001e: 41 80 fb 04                ; cmp r11b, 4
+0022: 0f 84 88 f2 ff ff          ; je s056.r4
+0028: 41 80 fb 05                ; cmp r11b, 5
+002c: 0f 84 de f2 ff ff          ; je s056.r5
+0032: 41 80 fb 06                ; cmp r11b, 6
+0036: 0f 84 e8 f2 ff ff          ; je s056.r6
+003c: 41 80 fb 07                ; cmp r11b, 7
+0040: 0f 84 f8 f3 ff ff          ; je s056.r7
+0046: 41 80 fb 08                ; cmp r11b, 8
+004a: 0f 84 4f f4 ff ff          ; je s056.r8
+0050: 41 80 fb 09                ; cmp r11b, 9
+0054: 0f 84 7d f4 ff ff          ; je s056.r9
+005a: 41 80 fb 0a                ; cmp r11b, 10
+005e: 0f 84 87 f4 ff ff          ; je s056.r10
+0064: 41 80 fb 0b                ; cmp r11b, 11
+0068: 0f 84 b9 f4 ff ff          ; je s056.r11
+006e: 41 80 fb 0c                ; cmp r11b, 12
+0072: 0f 84 c3 f4 ff ff          ; je s056.r12
+0078: 41 80 fb 0d                ; cmp r11b, 13
+007c: 0f 84 05 f6 ff ff          ; je s056.r13
+0082: e9 d0 88 fc ff             ; jmp BADTOKEN

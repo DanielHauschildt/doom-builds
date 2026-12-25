@@ -1,0 +1,342 @@
+; s125 — module 6: automap AM_Start / AM_Stop / AM_Ticker / AM_Responder (base VA 0x80000)
+; globals 0x10079000: +4 follow off, +8 grid, +C level key, +10/14/18/1C min x/y max x/y, +20/24 min/max scale,
+;   +28 scale_mtof, +2C scale_ftom, +30/34 window x/y, +38/3C window w/h, +40/44 pan, +48/4C zoom mtof/ftom,
+;   +50/54 old player position, +60 continuation (2 = opened by Tab)
+0000: e9 1b 00 00 00             ; jmp s125.ret
+0005: e9 26 00 00 00             ; s125.E_Start: jmp s125.Start
+000a: e9 07 02 00 00             ; s125.E_Stop: jmp s125.Stop
+000f: e9 12 02 00 00             ; s125.E_Ticker: jmp s125.Ticker
+0014: e9 a6 04 00 00             ; s125.E_Responder: jmp s125.Resp
+0019: 90 90 90 90 90 90 90       ; nop
+0020: e9 32 48 f8 ff             ; s125.ret: jmp BADTOKEN
+0025: 90 90 90 90 90 90 90 90 90 90 90 ; nop
+0030: c7 04 25 60 90 07 10 00 00 00 00 ; s125.Start: mov dword [0x10079060], 0
+003b: 8b 04 25 14 00 00 10       ; s125.startc: mov eax, [0x10000014]
+0042: c1 e0 08                   ; shl eax, 8
+0045: 03 04 25 18 00 00 10       ; add eax, [0x10000018]
+004c: ff c0                      ; inc eax
+004e: 3b 04 25 0c 90 07 10       ; cmp eax, [0x1007900c]
+0055: 0f 84 0e 01 00 00          ; je s125.initv
+005b: 89 04 25 0c 90 07 10       ; mov [0x1007900c], eax
+0062: 41 b8 ff ff ff 7f          ; mov r8d, 0x7fffffff
+0068: 41 b9 ff ff ff 7f          ; mov r9d, 0x7fffffff
+006e: 41 ba 01 00 00 80          ; mov r10d, 0x80000001
+0074: 41 bb 01 00 00 80          ; mov r11d, 0x80000001
+007a: 8b 0c 25 a0 00 00 10       ; mov ecx, [0x100000a0]
+0081: 8b 34 25 a4 00 00 10       ; mov esi, [0x100000a4]
+0088: 85 c9                      ; s125.vl: test ecx, ecx
+008a: 74 31                      ; jz s125.vd
+008c: 8b 06                      ; mov eax, [rsi]
+008e: 44 39 c0                   ; cmp eax, r8d
+0091: 7d 05                      ; jge s125.vx1
+0093: 41 89 c0                   ; mov r8d, eax
+0096: eb 08                      ; jmp s125.vx2
+0098: 44 39 d0                   ; s125.vx1: cmp eax, r10d
+009b: 7e 03                      ; jle s125.vx2
+009d: 41 89 c2                   ; mov r10d, eax
+00a0: 8b 46 04                   ; s125.vx2: mov eax, [rsi+4]
+00a3: 44 39 c8                   ; cmp eax, r9d
+00a6: 7d 05                      ; jge s125.vy1
+00a8: 41 89 c1                   ; mov r9d, eax
+00ab: eb 08                      ; jmp s125.vy2
+00ad: 44 39 d8                   ; s125.vy1: cmp eax, r11d
+00b0: 7e 03                      ; jle s125.vy2
+00b2: 41 89 c3                   ; mov r11d, eax
+00b5: 48 83 c6 08                ; s125.vy2: add rsi, 8
+00b9: ff c9                      ; dec ecx
+00bb: eb cb                      ; jmp s125.vl
+00bd: 44 89 04 25 10 90 07 10    ; s125.vd: mov [0x10079010], r8d
+00c5: 44 89 0c 25 14 90 07 10    ; mov [0x10079014], r9d
+00cd: 44 89 14 25 18 90 07 10    ; mov [0x10079018], r10d
+00d5: 44 89 1c 25 1c 90 07 10    ; mov [0x1007901c], r11d
+00dd: 44 89 d1                   ; mov ecx, r10d
+00e0: 44 29 c1                   ; sub ecx, r8d
+00e3: 48 63 c9                   ; movsxd rcx, ecx
+00e6: 48 b8 00 00 00 00 40 01 00 00 ; mov rax, 0x14000000000
+00f0: 48 99                      ; cqo
+00f2: 48 f7 f9                   ; idiv rcx
+00f5: 41 89 c0                   ; mov r8d, eax
+00f8: 44 89 d9                   ; mov ecx, r11d
+00fb: 44 29 c9                   ; sub ecx, r9d
+00fe: 48 63 c9                   ; movsxd rcx, ecx
+0101: 48 b8 00 00 00 00 a8 00 00 00 ; mov rax, 0xa800000000
+010b: 48 99                      ; cqo
+010d: 48 f7 f9                   ; idiv rcx
+0110: 44 39 c0                   ; cmp eax, r8d
+0113: 7c 03                      ; jl s125.mn
+0115: 44 89 c0                   ; mov eax, r8d
+0118: 89 04 25 20 90 07 10       ; s125.mn: mov [0x10079020], eax
+011f: c7 04 25 24 90 07 10 00 40 05 00 ; mov dword [0x10079024], 0x54000
+012a: 48 63 c0                   ; movsxd rax, eax
+012d: 48 c1 e0 10                ; shl rax, 16
+0131: 48 99                      ; cqo
+0133: b9 33 b3 00 00             ; mov ecx, 0xb333
+0138: 48 f7 f9                   ; idiv rcx
+013b: 3d 00 40 05 00             ; cmp eax, 0x54000
+0140: 7e 07                      ; jle s125.sk
+0142: 8b 04 25 20 90 07 10       ; mov eax, [0x10079020]
+0149: 89 04 25 28 90 07 10       ; s125.sk: mov [0x10079028], eax
+0150: 48 63 c8                   ; movsxd rcx, eax
+0153: 48 b8 00 00 00 00 01 00 00 00 ; mov rax, 0x100000000
+015d: 48 99                      ; cqo
+015f: 48 f7 f9                   ; idiv rcx
+0162: 89 04 25 2c 90 07 10       ; mov [0x1007902c], eax
+0169: c7 04 25 40 90 07 10 00 00 00 00 ; s125.initv: mov dword [0x10079040], 0
+0174: c7 04 25 44 90 07 10 00 00 00 00 ; mov dword [0x10079044], 0
+017f: c7 04 25 48 90 07 10 00 00 01 00 ; mov dword [0x10079048], 0x10000
+018a: c7 04 25 4c 90 07 10 00 00 01 00 ; mov dword [0x1007904c], 0x10000
+0195: 8b 04 25 2c 90 07 10       ; mov eax, [0x1007902c]
+019c: 69 c8 40 01 00 00          ; imul ecx, eax, 320
+01a2: 89 0c 25 38 90 07 10       ; mov [0x10079038], ecx
+01a9: 69 c8 a8 00 00 00          ; imul ecx, eax, 168
+01af: 89 0c 25 3c 90 07 10       ; mov [0x1007903c], ecx
+01b6: 8b 04 25 2c 00 00 10       ; mov eax, [0x1000002c]
+01bd: c1 e0 09                   ; shl eax, 9
+01c0: 8b b0 00 04 00 10          ; mov esi, [rax+0x10000400]
+01c6: 8b 46 0c                   ; mov eax, [rsi+0xc]
+01c9: 8b 0c 25 38 90 07 10       ; mov ecx, [0x10079038]
+01d0: d1 f9                      ; sar ecx, 1
+01d2: 29 c8                      ; sub eax, ecx
+01d4: 89 04 25 30 90 07 10       ; mov [0x10079030], eax
+01db: 8b 46 10                   ; mov eax, [rsi+0x10]
+01de: 8b 0c 25 3c 90 07 10       ; mov ecx, [0x1007903c]
+01e5: d1 f9                      ; sar ecx, 1
+01e7: 29 c8                      ; sub eax, ecx
+01e9: 89 04 25 34 90 07 10       ; mov [0x10079034], eax
+01f0: c7 04 25 50 90 07 10 ff ff ff 7f ; mov dword [0x10079050], 0x7fffffff
+01fb: c7 04 25 70 00 00 10 01 00 00 00 ; mov dword [0x10000070], 1
+0206: c7 04 25 00 22 07 10 01 00 00 00 ; mov dword [0x10072200], 1   (status bar firsttime)
+0211: e9 b8 01 00 00             ; jmp s125.cwl
+0216: c7 04 25 70 00 00 10 00 00 00 00 ; s125.Stop: mov dword [0x10000070], 0
+0221: e9 da 3d f8 ff             ; jmp HUB
+0226: 83 3c 25 70 00 00 10 00    ; s125.Ticker: cmp dword [0x10000070], 0
+022e: 0f 84 95 01 00 00          ; je s125.tret
+0234: c7 04 25 60 90 07 10 00 00 00 00 ; mov dword [0x10079060], 0
+023f: 83 3c 25 04 90 07 10 00    ; cmp dword [0x10079004], 0
+0247: 0f 85 9e 00 00 00          ; jne s125.tz
+024d: 8b 04 25 2c 00 00 10       ; mov eax, [0x1000002c]
+0254: c1 e0 09                   ; shl eax, 9
+0257: 8b b0 00 04 00 10          ; mov esi, [rax+0x10000400]
+025d: 8b 46 0c                   ; mov eax, [rsi+0xc]
+0260: 3b 04 25 50 90 07 10       ; cmp eax, [0x10079050]
+0267: 75 0c                      ; jne s125.tf
+0269: 8b 46 10                   ; mov eax, [rsi+0x10]
+026c: 3b 04 25 54 90 07 10       ; cmp eax, [0x10079054]
+0273: 74 76                      ; je s125.tz
+0275: 8b 46 0c                   ; s125.tf: mov eax, [rsi+0xc]
+0278: 89 04 25 50 90 07 10       ; mov [0x10079050], eax
+027f: 8b 46 10                   ; mov eax, [rsi+0x10]
+0282: 89 04 25 54 90 07 10       ; mov [0x10079054], eax
+0289: 48 63 46 0c                ; movsxd rax, dword [rsi+0xc]
+028d: 48 63 0c 25 28 90 07 10    ; movsxd rcx, dword [0x10079028]
+0295: 48 0f af c1                ; imul rax, rcx
+0299: 48 c1 f8 10                ; sar rax, 16
+029d: c1 f8 10                   ; sar eax, 16
+02a0: 0f af 04 25 2c 90 07 10    ; imul eax, [0x1007902c]
+02a8: 8b 0c 25 38 90 07 10       ; mov ecx, [0x10079038]
+02af: d1 f9                      ; sar ecx, 1
+02b1: 29 c8                      ; sub eax, ecx
+02b3: 89 04 25 30 90 07 10       ; mov [0x10079030], eax
+02ba: 48 63 46 10                ; movsxd rax, dword [rsi+0x10]
+02be: 48 63 0c 25 28 90 07 10    ; movsxd rcx, dword [0x10079028]
+02c6: 48 0f af c1                ; imul rax, rcx
+02ca: 48 c1 f8 10                ; sar rax, 16
+02ce: c1 f8 10                   ; sar eax, 16
+02d1: 0f af 04 25 2c 90 07 10    ; imul eax, [0x1007902c]
+02d9: 8b 0c 25 3c 90 07 10       ; mov ecx, [0x1007903c]
+02e0: d1 f9                      ; sar ecx, 1
+02e2: 29 c8                      ; sub eax, ecx
+02e4: 89 04 25 34 90 07 10       ; mov [0x10079034], eax
+02eb: 81 3c 25 48 90 07 10 00 00 01 00 ; s125.tz: cmp dword [0x10079048], 0x10000
+02f6: 0f 84 b4 00 00 00          ; je s125.tp
+02fc: 48 63 04 25 28 90 07 10    ; movsxd rax, dword [0x10079028]
+0304: 48 63 0c 25 48 90 07 10    ; movsxd rcx, dword [0x10079048]
+030c: 48 0f af c1                ; imul rax, rcx
+0310: 48 c1 f8 10                ; sar rax, 16
+0314: 3b 04 25 20 90 07 10       ; cmp eax, [0x10079020]
+031b: 7d 09                      ; jge s125.z1
+031d: 8b 04 25 20 90 07 10       ; mov eax, [0x10079020]
+0324: eb 10                      ; jmp s125.z2
+0326: 3b 04 25 24 90 07 10       ; s125.z1: cmp eax, [0x10079024]
+032d: 7e 07                      ; jle s125.z2
+032f: 8b 04 25 24 90 07 10       ; mov eax, [0x10079024]
+0336: 89 04 25 28 90 07 10       ; s125.z2: mov [0x10079028], eax
+033d: 48 63 c8                   ; movsxd rcx, eax
+0340: 48 b8 00 00 00 00 01 00 00 00 ; mov rax, 0x100000000
+034a: 48 99                      ; cqo
+034c: 48 f7 f9                   ; idiv rcx
+034f: 89 04 25 2c 90 07 10       ; mov [0x1007902c], eax
+0356: 8b 0c 25 38 90 07 10       ; mov ecx, [0x10079038]
+035d: d1 f9                      ; sar ecx, 1
+035f: 01 0c 25 30 90 07 10       ; add [0x10079030], ecx
+0366: 8b 0c 25 3c 90 07 10       ; mov ecx, [0x1007903c]
+036d: d1 f9                      ; sar ecx, 1
+036f: 01 0c 25 34 90 07 10       ; add [0x10079034], ecx
+0376: 69 c8 40 01 00 00          ; imul ecx, eax, 320
+037c: 89 0c 25 38 90 07 10       ; mov [0x10079038], ecx
+0383: 69 c8 a8 00 00 00          ; imul ecx, eax, 168
+0389: 89 0c 25 3c 90 07 10       ; mov [0x1007903c], ecx
+0390: 8b 0c 25 38 90 07 10       ; mov ecx, [0x10079038]
+0397: d1 f9                      ; sar ecx, 1
+0399: 29 0c 25 30 90 07 10       ; sub [0x10079030], ecx
+03a0: 8b 0c 25 3c 90 07 10       ; mov ecx, [0x1007903c]
+03a7: d1 f9                      ; sar ecx, 1
+03a9: 29 0c 25 34 90 07 10       ; sub [0x10079034], ecx
+03b0: 8b 04 25 40 90 07 10       ; s125.tp: mov eax, [0x10079040]
+03b7: 0b 04 25 44 90 07 10       ; or eax, [0x10079044]
+03be: 0f 84 05 00 00 00          ; je s125.tret
+03c4: e9 05 00 00 00             ; jmp s125.cwl
+03c9: e9 32 3c f8 ff             ; s125.tret: jmp HUB
+03ce: 8b 04 25 40 90 07 10       ; s125.cwl: mov eax, [0x10079040]
+03d5: 0b 04 25 44 90 07 10       ; or eax, [0x10079044]
+03dc: 74 16                      ; jz s125.cw1
+03de: c7 04 25 04 90 07 10 01 00 00 00 ; mov dword [0x10079004], 1
+03e9: c7 04 25 50 90 07 10 ff ff ff 7f ; mov dword [0x10079050], 0x7fffffff
+03f4: 8b 04 25 40 90 07 10       ; s125.cw1: mov eax, [0x10079040]
+03fb: 01 04 25 30 90 07 10       ; add [0x10079030], eax
+0402: 8b 04 25 44 90 07 10       ; mov eax, [0x10079044]
+0409: 01 04 25 34 90 07 10       ; add [0x10079034], eax
+0410: 8b 0c 25 38 90 07 10       ; mov ecx, [0x10079038]
+0417: d1 f9                      ; sar ecx, 1
+0419: 8b 04 25 30 90 07 10       ; mov eax, [0x10079030]
+0420: 01 c8                      ; add eax, ecx
+0422: 3b 04 25 18 90 07 10       ; cmp eax, [0x10079018]
+0429: 7e 12                      ; jle s125.cx1
+042b: 8b 04 25 18 90 07 10       ; mov eax, [0x10079018]
+0432: 29 c8                      ; sub eax, ecx
+0434: 89 04 25 30 90 07 10       ; mov [0x10079030], eax
+043b: eb 19                      ; jmp s125.cx2
+043d: 3b 04 25 10 90 07 10       ; s125.cx1: cmp eax, [0x10079010]
+0444: 7d 10                      ; jge s125.cx2
+0446: 8b 04 25 10 90 07 10       ; mov eax, [0x10079010]
+044d: 29 c8                      ; sub eax, ecx
+044f: 89 04 25 30 90 07 10       ; mov [0x10079030], eax
+0456: 8b 0c 25 3c 90 07 10       ; s125.cx2: mov ecx, [0x1007903c]
+045d: d1 f9                      ; sar ecx, 1
+045f: 8b 04 25 34 90 07 10       ; mov eax, [0x10079034]
+0466: 01 c8                      ; add eax, ecx
+0468: 3b 04 25 1c 90 07 10       ; cmp eax, [0x1007901c]
+046f: 7e 12                      ; jle s125.cy1
+0471: 8b 04 25 1c 90 07 10       ; mov eax, [0x1007901c]
+0478: 29 c8                      ; sub eax, ecx
+047a: 89 04 25 34 90 07 10       ; mov [0x10079034], eax
+0481: eb 19                      ; jmp s125.cy2
+0483: 3b 04 25 14 90 07 10       ; s125.cy1: cmp eax, [0x10079014]
+048a: 7d 10                      ; jge s125.cy2
+048c: 8b 04 25 14 90 07 10       ; mov eax, [0x10079014]
+0493: 29 c8                      ; sub eax, ecx
+0495: 89 04 25 34 90 07 10       ; mov [0x10079034], eax
+049c: 83 3c 25 60 90 07 10 02    ; s125.cy2: cmp dword [0x10079060], 2
+04a4: 0f 85 1f ff ff ff          ; jne s125.tret
+04aa: c7 04 25 6c 00 00 10 00 00 00 00 ; mov dword [0x1000006c], 0
+04b5: b8 01 00 00 00             ; mov eax, 1
+04ba: e9 41 3b f8 ff             ; jmp HUB
+04bf: 8b 47 04                   ; s125.Resp: mov eax, [rdi+4]
+04c2: 8b 17                      ; mov edx, [rdi]
+04c4: 83 3c 25 70 00 00 10 00    ; cmp dword [0x10000070], 0
+04cc: 75 21                      ; jne s125.ropen
+04ce: 85 d2                      ; test edx, edx
+04d0: 0f 85 7f 00 00 00          ; jne s125.rpass
+04d6: 83 f8 09                   ; cmp eax, 9
+04d9: 0f 85 76 00 00 00          ; jne s125.rpass
+04df: c7 04 25 60 90 07 10 02 00 00 00 ; mov dword [0x10079060], 2
+04ea: e9 4c fb ff ff             ; jmp s125.startc
+04ef: 83 fa 01                   ; s125.ropen: cmp edx, 1
+04f2: 0f 84 8b 01 00 00          ; je s125.rup
+04f8: 85 d2                      ; test edx, edx
+04fa: 75 59                      ; jne s125.rpass
+04fc: 3d ae 00 00 00             ; cmp eax, 0xae
+0501: 0f 84 5f 00 00 00          ; je s125.kr
+0507: 3d ac 00 00 00             ; cmp eax, 0xac
+050c: 0f 84 71 00 00 00          ; je s125.kl
+0512: 3d ad 00 00 00             ; cmp eax, 0xad
+0517: 0f 84 85 00 00 00          ; je s125.ku
+051d: 3d af 00 00 00             ; cmp eax, 0xaf
+0522: 0f 84 97 00 00 00          ; je s125.kd
+0528: 83 f8 2d                   ; cmp eax, 0x2d
+052b: 0f 84 b0 00 00 00          ; je s125.kzo
+0531: 83 f8 3d                   ; cmp eax, 0x3d
+0534: 0f 84 c2 00 00 00          ; je s125.kzi
+053a: 83 f8 09                   ; cmp eax, 9
+053d: 0f 84 d4 00 00 00          ; je s125.ktab
+0543: 83 f8 66                   ; cmp eax, 0x66
+0546: 0f 84 e6 00 00 00          ; je s125.kf
+054c: 83 f8 67                   ; cmp eax, 0x67
+054f: 0f 84 00 01 00 00          ; je s125.kg
+0555: 31 c0                      ; s125.rpass: xor eax, eax
+0557: e9 a4 3a f8 ff             ; jmp HUB
+055c: b8 01 00 00 00             ; s125.reat: mov eax, 1
+0561: e9 9a 3a f8 ff             ; jmp HUB
+0566: 83 3c 25 04 90 07 10 00    ; s125.kr: cmp dword [0x10079004], 0
+056e: 74 e5                      ; je s125.rpass
+0570: 8b 04 25 2c 90 07 10       ; mov eax, [0x1007902c]
+0577: c1 e0 02                   ; shl eax, 2
+057a: 89 04 25 40 90 07 10       ; mov [0x10079040], eax
+0581: eb d9                      ; jmp s125.reat
+0583: 83 3c 25 04 90 07 10 00    ; s125.kl: cmp dword [0x10079004], 0
+058b: 74 c8                      ; je s125.rpass
+058d: 8b 04 25 2c 90 07 10       ; mov eax, [0x1007902c]
+0594: c1 e0 02                   ; shl eax, 2
+0597: f7 d8                      ; neg eax
+0599: 89 04 25 40 90 07 10       ; mov [0x10079040], eax
+05a0: eb ba                      ; jmp s125.reat
+05a2: 83 3c 25 04 90 07 10 00    ; s125.ku: cmp dword [0x10079004], 0
+05aa: 74 a9                      ; je s125.rpass
+05ac: 8b 04 25 2c 90 07 10       ; mov eax, [0x1007902c]
+05b3: c1 e0 02                   ; shl eax, 2
+05b6: 89 04 25 44 90 07 10       ; mov [0x10079044], eax
+05bd: eb 9d                      ; jmp s125.reat
+05bf: 83 3c 25 04 90 07 10 00    ; s125.kd: cmp dword [0x10079004], 0
+05c7: 74 8c                      ; je s125.rpass
+05c9: 8b 04 25 2c 90 07 10       ; mov eax, [0x1007902c]
+05d0: c1 e0 02                   ; shl eax, 2
+05d3: f7 d8                      ; neg eax
+05d5: 89 04 25 44 90 07 10       ; mov [0x10079044], eax
+05dc: e9 7b ff ff ff             ; jmp s125.reat
+05e1: c7 04 25 48 90 07 10 fa fa 00 00 ; s125.kzo: mov dword [0x10079048], 64250
+05ec: c7 04 25 4c 90 07 10 1e 05 01 00 ; mov dword [0x1007904c], 66846
+05f7: e9 60 ff ff ff             ; jmp s125.reat
+05fc: c7 04 25 48 90 07 10 1e 05 01 00 ; s125.kzi: mov dword [0x10079048], 66846
+0607: c7 04 25 4c 90 07 10 fa fa 00 00 ; mov dword [0x1007904c], 64250
+0612: e9 45 ff ff ff             ; jmp s125.reat
+0617: c7 04 25 6c 00 00 10 01 00 00 00 ; s125.ktab: mov dword [0x1000006c], 1
+0622: c7 04 25 70 00 00 10 00 00 00 00 ; mov dword [0x10000070], 0
+062d: e9 2a ff ff ff             ; jmp s125.reat
+0632: 83 34 25 04 90 07 10 01    ; s125.kf: xor dword [0x10079004], 1
+063a: c7 04 25 50 90 07 10 ff ff ff 7f ; mov dword [0x10079050], 0x7fffffff
+0645: 8b 04 25 04 90 07 10       ; mov eax, [0x10079004]
+064c: 8b 04 85 20 d2 21 10       ; mov eax, [rax*4+0x1021d220]
+0653: eb 19                      ; jmp s125.rmsg
+0655: 83 34 25 08 90 07 10 01    ; s125.kg: xor dword [0x10079008], 1
+065d: 8b 04 25 08 90 07 10       ; mov eax, [0x10079008]
+0664: 83 f0 01                   ; xor eax, 1
+0667: 8b 04 85 28 d2 21 10       ; mov eax, [rax*4+0x1021d228]
+066e: 8b 0c 25 2c 00 00 10       ; s125.rmsg: mov ecx, [0x1000002c]
+0675: c1 e1 09                   ; shl ecx, 9
+0678: 89 81 d8 04 00 10          ; mov [rcx+0x100004d8], eax
+067e: e9 d9 fe ff ff             ; jmp s125.reat
+0683: 3d ae 00 00 00             ; s125.rup: cmp eax, 0xae
+0688: 74 26                      ; je s125.ux
+068a: 3d ac 00 00 00             ; cmp eax, 0xac
+068f: 74 1f                      ; je s125.ux
+0691: 3d ad 00 00 00             ; cmp eax, 0xad
+0696: 74 2f                      ; je s125.uy
+0698: 3d af 00 00 00             ; cmp eax, 0xaf
+069d: 74 28                      ; je s125.uy
+069f: 83 f8 2d                   ; cmp eax, 0x2d
+06a2: 74 3a                      ; je s125.uz
+06a4: 83 f8 3d                   ; cmp eax, 0x3d
+06a7: 74 35                      ; je s125.uz
+06a9: 31 c0                      ; s125.upass: xor eax, eax
+06ab: e9 50 39 f8 ff             ; jmp HUB
+06b0: 83 3c 25 04 90 07 10 00    ; s125.ux: cmp dword [0x10079004], 0
+06b8: 74 ef                      ; je s125.upass
+06ba: c7 04 25 40 90 07 10 00 00 00 00 ; mov dword [0x10079040], 0
+06c5: eb e2                      ; jmp s125.upass
+06c7: 83 3c 25 04 90 07 10 00    ; s125.uy: cmp dword [0x10079004], 0
+06cf: 74 d8                      ; je s125.upass
+06d1: c7 04 25 44 90 07 10 00 00 00 00 ; mov dword [0x10079044], 0
+06dc: eb cb                      ; jmp s125.upass
+06de: c7 04 25 48 90 07 10 00 00 01 00 ; s125.uz: mov dword [0x10079048], 0x10000
+06e9: c7 04 25 4c 90 07 10 00 00 01 00 ; mov dword [0x1007904c], 0x10000
+06f4: eb b3                      ; jmp s125.upass

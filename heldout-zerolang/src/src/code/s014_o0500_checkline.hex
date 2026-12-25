@@ -1,0 +1,71 @@
+; s014.PIT_CheckLine — rdi line -> eax (spec 05 §3.3, §14.1 overflow)
+0000: 53                         ; s014.PIT_CheckLine: push rbx
+0001: 89 fb                      ; mov ebx, edi
+0003: 8b 04 25 30 40 00 10       ; mov eax, [0x10004030]
+000a: 3b 43 2c                   ; cmp eax, [rbx+44]
+000d: 0f 8e 23 01 00 00          ; jle s014.cl_true
+0013: 8b 04 25 2c 40 00 10       ; mov eax, [0x1000402c]
+001a: 3b 43 30                   ; cmp eax, [rbx+48]
+001d: 0f 8d 13 01 00 00          ; jge s014.cl_true
+0023: 8b 04 25 24 40 00 10       ; mov eax, [0x10004024]
+002a: 3b 43 28                   ; cmp eax, [rbx+40]
+002d: 0f 8e 03 01 00 00          ; jle s014.cl_true
+0033: 8b 04 25 28 40 00 10       ; mov eax, [0x10004028]
+003a: 3b 43 24                   ; cmp eax, [rbx+36]
+003d: 0f 8d f3 00 00 00          ; jge s014.cl_true
+0043: bf 24 40 00 10             ; mov edi, 0x10004024 (tmbbox)
+0048: 89 de                      ; mov esi, ebx
+004a: e8 b1 6e ff ff             ; call P_BoxOnLineSide
+004f: 83 f8 ff                   ; cmp eax, -1
+0052: 0f 85 de 00 00 00          ; jne s014.cl_true
+0058: 83 7b 3c 00                ; cmp dword [rbx+60], 0
+005c: 0f 84 db 00 00 00          ; je s014.cl_false
+0062: 8b 04 25 00 40 00 10       ; mov eax, [0x10004000]
+0069: f6 40 6a 01                ; test byte [rax+106], 1 (missile)
+006d: 75 1d                      ; jnz s014.cl_ok
+006f: f6 43 10 01                ; test byte [rbx+16], 1 (blocking)
+0073: 0f 85 c4 00 00 00          ; jnz s014.cl_false
+0079: 83 b8 84 00 00 00 00       ; cmp dword [rax+132], 0
+0080: 75 0a                      ; jne s014.cl_ok
+0082: f6 43 10 02                ; test byte [rbx+16], 2 (block monsters)
+0086: 0f 85 b1 00 00 00          ; jnz s014.cl_false
+008c: 89 df                      ; s014.cl_ok: mov edi, ebx
+008e: 41 bb 03 0e 00 00          ; mov r11d, 0xe03
+0094: 41 53                      ; push r11
+0096: e9 4b bb ff ff             ; jmp P_LineOpening
+009b: 8b 04 25 3c 40 00 10       ; s014.r3: mov eax, [0x1000403c]
+00a2: 3b 04 25 14 40 00 10       ; cmp eax, [0x10004014]
+00a9: 7d 0e                      ; jge s014.cl_a
+00ab: 89 04 25 14 40 00 10       ; mov [0x10004014], eax
+00b2: 89 1c 25 1c 40 00 10       ; mov [0x1000401c], ebx
+00b9: 8b 04 25 40 40 00 10       ; s014.cl_a: mov eax, [0x10004040]
+00c0: 3b 04 25 10 40 00 10       ; cmp eax, [0x10004010]
+00c7: 7e 07                      ; jle s014.cl_b
+00c9: 89 04 25 10 40 00 10       ; mov [0x10004010], eax
+00d0: 8b 04 25 48 40 00 10       ; s014.cl_b: mov eax, [0x10004048]
+00d7: 3b 04 25 18 40 00 10       ; cmp eax, [0x10004018]
+00de: 7d 07                      ; jge s014.cl_c
+00e0: 89 04 25 18 40 00 10       ; mov [0x10004018], eax
+00e7: 83 7b 14 00                ; s014.cl_c: cmp dword [rbx+20], 0
+00eb: 74 49                      ; je s014.cl_true
+00ed: 8b 0c 25 04 03 00 10       ; mov ecx, [0x10000304]
+00f4: 81 f9 00 04 00 00          ; cmp ecx, 1024
+00fa: 73 07                      ; jae s014.cl_nost
+00fc: 89 1c 8d 00 50 00 10       ; mov [rcx*4+0x10005000], ebx (spechit)
+0103: 83 f9 08                   ; s014.cl_nost: cmp ecx, 8
+0106: 7c 27                      ; jl s014.cl_inc
+0108: 83 f9 0d                   ; cmp ecx, 13
+010b: 7f 22                      ; jg s014.cl_inc
+010d: 6b 43 48 3e                ; imul eax, [rbx+72], 62
+0111: 05 98 9c c0 01             ; add eax, 0x1c09c98
+0116: 83 f9 0c                   ; cmp ecx, 12
+0119: 7f 09                      ; jg s014.cl_14
+011b: 89 04 8d 04 40 00 10       ; mov [rcx*4+0x10004004], eax (9th-13th: tmbbox[0..3], crushchange)
+0122: eb 0b                      ; jmp s014.cl_inc
+0124: c7 04 25 38 40 00 10 00 00 00 00 ; s014.cl_14: mov dword [0x10004038], 0 (nofit forgotten)
+012f: ff 04 25 04 03 00 10       ; s014.cl_inc: inc dword [0x10000304]
+0136: b8 01 00 00 00             ; s014.cl_true: mov eax, 1
+013b: eb 02                      ; jmp s014.cl_out
+013d: 31 c0                      ; s014.cl_false: xor eax, eax
+013f: 5b                         ; s014.cl_out: pop rbx
+0140: e9 bb 29 ff ff             ; jmp HUB

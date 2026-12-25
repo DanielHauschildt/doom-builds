@@ -1,0 +1,17 @@
+; s055.T_StrobeFlash — rdi = thinker
+0000: ff 4f 10                   ; s055.T_StrobeFlash: dec dword [rdi+0x10]
+0003: 75 25                      ; jnz s055.sf_out
+0005: 8b 57 0c                   ; mov edx, [rdi+0xc]
+0008: 8b 4a 10                   ; mov ecx, [rdx+0x10]
+000b: 3b 4f 14                   ; cmp ecx, [rdi+0x14]
+000e: 75 0e                      ; jne s055.sf_dark
+0010: 8b 4f 18                   ; mov ecx, [rdi+0x18]
+0013: 89 4a 10                   ; mov [rdx+0x10], ecx
+0016: 8b 47 20                   ; mov eax, [rdi+0x20]
+0019: 89 47 10                   ; mov [rdi+0x10], eax
+001c: eb 0c                      ; jmp s055.sf_out
+001e: 8b 4f 14                   ; s055.sf_dark: mov ecx, [rdi+0x14]
+0021: 89 4a 10                   ; mov [rdx+0x10], ecx
+0024: 8b 47 1c                   ; mov eax, [rdi+0x1c]
+0027: 89 47 10                   ; mov [rdi+0x10], eax
+002a: e9 d1 99 fc ff             ; s055.sf_out: jmp HUB

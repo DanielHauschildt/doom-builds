@@ -1,0 +1,18 @@
+; s050.P_ThinkerSpecial — rdi = thinker, esi = func id 2..9 → tail jump to the mover's turn
+0000: 83 fe 02                   ; s050.P_ThinkerSpecial: cmp esi, 2
+0003: 0f 84 01 0a 00 00          ; je T_VerticalDoor
+0009: 83 fe 03                   ; cmp esi, 3
+000c: 0f 84 f8 19 00 00          ; je T_MoveFloor
+0012: 83 fe 04                   ; cmp esi, 4
+0015: 0f 84 ef 29 00 00          ; je T_MoveCeiling
+001b: 83 fe 05                   ; cmp esi, 5
+001e: 0f 84 e6 39 00 00          ; je T_PlatRaise
+0024: 83 fe 06                   ; cmp esi, 6
+0027: 0f 84 ec 49 00 00          ; je T_LightFlash
+002d: 83 fe 07                   ; cmp esi, 7
+0030: 0f 84 e8 49 00 00          ; je T_StrobeFlash
+0036: 83 fe 08                   ; cmp esi, 8
+0039: 0f 84 e4 49 00 00          ; je T_Glow
+003f: 83 fe 09                   ; cmp esi, 9
+0042: 0f 84 e0 49 00 00          ; je T_FireFlicker
+0048: e9 b3 e9 fc ff             ; jmp HUB

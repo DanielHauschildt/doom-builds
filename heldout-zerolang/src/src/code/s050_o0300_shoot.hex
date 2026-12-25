@@ -1,0 +1,39 @@
+; s050.P_ShootSpecialLine — rdi = thing, rsi = line (spec 08 §1.3): effect, then the switch texture in any case
+0000: 53                         ; s050.P_ShootSpecialLine: push rbx
+0001: 55                         ; push rbp
+0002: 41 55                      ; push r13
+0004: 48 89 f3                   ; mov rbx, rsi
+0007: 48 89 fd                   ; mov rbp, rdi
+000a: 8b 46 14                   ; mov eax, [rsi+0x14]
+000d: 3d ff 00 00 00             ; cmp eax, 255
+0012: 77 65                      ; ja s050.r4
+0014: 44 8b 2c 85 00 10 04 10    ; mov r13d, [rax*4+0x10041000]
+001c: 41 f7 c5 00 00 40 00       ; test r13d, 0x400000   (shooting special)
+0023: 74 54                      ; jz s050.r4
+0025: 83 bd 84 00 00 00 00       ; cmp dword [rbp+0x84], 0
+002c: 75 09                      ; jne s050.sh_go
+002e: 41 f7 c5 00 00 02 00       ; test r13d, 0x20000
+0035: 74 42                      ; jz s050.r4
+0037: 48 89 df                   ; s050.sh_go: mov rdi, rbx
+003a: 44 89 e8                   ; mov eax, r13d
+003d: 0f b6 f4                   ; movzx esi, ah
+0040: 44 89 ea                   ; mov edx, r13d
+0043: c1 ea 18                   ; shr edx, 24
+0046: 48 89 e9                   ; mov rcx, rbp
+0049: 45 31 c0                   ; xor r8d, r8d
+004c: 45 0f b6 cd                ; movzx r9d, r13b
+0050: 41 bb 03 32 00 00          ; mov r11d, 0x3203
+0056: 41 53                      ; push r11
+0058: e9 a3 01 00 00             ; jmp s050.DoAction
+005d: 44 89 ee                   ; s050.r3: mov esi, r13d
+0060: c1 ee 10                   ; shr esi, 16
+0063: 83 e6 01                   ; and esi, 1
+0066: 83 f6 01                   ; xor esi, 1
+0069: 48 89 df                   ; mov rdi, rbx
+006c: 41 bb 04 32 00 00          ; mov r11d, 0x3204
+0072: 41 53                      ; push r11
+0074: e9 9b 5c 00 00             ; jmp P_ChangeSwitchTexture
+0079: 41 5d                      ; s050.r4: pop r13
+007b: 5d                         ; pop rbp
+007c: 5b                         ; pop rbx
+007d: e9 7e ec fc ff             ; jmp HUB

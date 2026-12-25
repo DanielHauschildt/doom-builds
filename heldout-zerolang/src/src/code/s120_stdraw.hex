@@ -1,0 +1,515 @@
+; s120 — module 6: ST_Drawer (decision 31: only changed parts), STlib number/icon widgets, palette choice (base VA 0x7b000)
+0000: e9 1b 00 00 00             ; jmp s120.ret
+0005: e9 06 03 00 00             ; s120.E_Drawer: jmp s120.Drawer
+000a: e9 31 01 00 00             ; s120.E_DrawNum: jmp s120.DrawNum
+000f: e9 61 02 00 00             ; s120.E_MultIcon: jmp s120.MultIcon
+0014: e9 17 07 00 00             ; s120.E_DoPalette: jmp s120.DoPalette
+0019: 90 90 90 90 90 90 90       ; nop
+0020: 41 80 fb 01                ; s120.ret: cmp r11b, 1
+0024: 0f 84 98 01 00 00          ; je s120.r1
+002a: 41 80 fb 02                ; cmp r11b, 2
+002e: 0f 84 b8 01 00 00          ; je s120.r2
+0034: 41 80 fb 03                ; cmp r11b, 3
+0038: 0f 84 e2 01 00 00          ; je s120.r3
+003e: 41 80 fb 04                ; cmp r11b, 4
+0042: 0f 84 02 02 00 00          ; je s120.r4
+0048: 41 80 fb 05                ; cmp r11b, 5
+004c: 0f 84 8c 02 00 00          ; je s120.r5
+0052: 41 80 fb 06                ; cmp r11b, 6
+0056: 0f 84 9b 02 00 00          ; je s120.r6
+005c: 41 80 fb 07                ; cmp r11b, 7
+0060: 0f 84 ff 02 00 00          ; je s120.r7
+0066: 41 80 fb 08                ; cmp r11b, 8
+006a: 0f 84 40 03 00 00          ; je s120.r8
+0070: 41 80 fb 09                ; cmp r11b, 9
+0074: 0f 84 55 03 00 00          ; je s120.r9
+007a: 41 80 fb 0a                ; cmp r11b, 10
+007e: 0f 84 6b 03 00 00          ; je s120.r10
+0084: 41 80 fb 0b                ; cmp r11b, 11
+0088: 0f 84 8f 03 00 00          ; je s120.r11
+008e: 41 80 fb 0c                ; cmp r11b, 12
+0092: 0f 84 af 03 00 00          ; je s120.r12
+0098: 41 80 fb 0d                ; cmp r11b, 13
+009c: 0f 84 ed 03 00 00          ; je s120.r13
+00a2: 41 80 fb 0e                ; cmp r11b, 14
+00a6: 0f 84 1c 04 00 00          ; je s120.r14
+00ac: 41 80 fb 0f                ; cmp r11b, 15
+00b0: 0f 84 48 04 00 00          ; je s120.r15
+00b6: 41 80 fb 10                ; cmp r11b, 16
+00ba: 0f 84 6c 04 00 00          ; je s120.r16
+00c0: 41 80 fb 11                ; cmp r11b, 17
+00c4: 0f 84 87 04 00 00          ; je s120.r17
+00ca: 41 80 fb 12                ; cmp r11b, 18
+00ce: 0f 84 a2 04 00 00          ; je s120.r18
+00d4: 41 80 fb 13                ; cmp r11b, 19
+00d8: 0f 84 bd 04 00 00          ; je s120.r19
+00de: 41 80 fb 14                ; cmp r11b, 20
+00e2: 0f 84 f9 04 00 00          ; je s120.r20
+00e8: 41 80 fb 15                ; cmp r11b, 21
+00ec: 0f 84 34 05 00 00          ; je s120.r21
+00f2: 41 80 fb 16                ; cmp r11b, 22
+00f6: 0f 84 77 05 00 00          ; je s120.r22
+00fc: 41 80 fb 17                ; cmp r11b, 23
+0100: 0f 84 a2 05 00 00          ; je s120.r23
+0106: 41 80 fb 18                ; cmp r11b, 24
+010a: 0f 84 d0 05 00 00          ; je s120.r24
+0110: 41 80 fb 19                ; cmp r11b, 25
+0114: 0f 84 02 06 00 00          ; je s120.r25
+011a: e9 38 97 f8 ff             ; jmp BADTOKEN
+011f: 90                         ; nop
+0120: 90 90 90 90 90 90 90 90    ; nop
+0128: 90 90 90 90 90 90 90 90    ; nop
+0130: 90 90 90 90 90 90 90 90    ; nop
+0138: 90 90 90 90 90 90 90 90    ; nop
+; DrawNum — edi = x (right end), esi = y, edx = digits, ecx = value, r8 = 10 digit patches (STlib_drawNum)
+0140: 53                         ; s120.DrawNum: push rbx
+0141: 55                         ; push rbp
+0142: 41 54                      ; push r12
+0144: 41 55                      ; push r13
+0146: 41 56                      ; push r14
+0148: 41 57                      ; push r15
+014a: 41 89 fc                   ; mov r12d, edi
+014d: 41 89 f5                   ; mov r13d, esi
+0150: 41 89 d6                   ; mov r14d, edx
+0153: 89 cb                      ; mov ebx, ecx
+0155: 4d 89 c7                   ; mov r15, r8
+0158: 41 8b 07                   ; mov eax, [r15]
+015b: 0f bf 28                   ; movsx ebp, word [rax]
+015e: 31 c0                      ; xor eax, eax
+0160: 85 db                      ; test ebx, ebx
+0162: 0f 98 c0                   ; sets al
+0165: 50                         ; push rax
+0166: 85 c0                      ; test eax, eax
+0168: 74 24                      ; je s120.dnpos
+016a: 41 83 fe 02                ; cmp r14d, 2
+016e: 75 0c                      ; jne s120.dnc3
+0170: 83 fb f7                   ; cmp ebx, -9
+0173: 7d 17                      ; jge s120.dnneg
+0175: bb f7 ff ff ff             ; mov ebx, -9
+017a: eb 10                      ; jmp s120.dnneg
+017c: 41 83 fe 03                ; s120.dnc3: cmp r14d, 3
+0180: 75 0a                      ; jne s120.dnneg
+0182: 83 fb 9d                   ; cmp ebx, -99
+0185: 7d 05                      ; jge s120.dnneg
+0187: bb 9d ff ff ff             ; mov ebx, -99
+018c: f7 db                      ; s120.dnneg: neg ebx
+018e: 44 89 f1                   ; s120.dnpos: mov ecx, r14d
+0191: 0f af cd                   ; imul ecx, ebp
+0194: 44 89 e7                   ; mov edi, r12d
+0197: 29 cf                      ; sub edi, ecx
+0199: 41 89 f9                   ; mov r9d, edi
+019c: 44 89 ee                   ; mov esi, r13d
+019f: 81 ee a8 00 00 00          ; sub esi, 168
+01a5: 45 89 ea                   ; mov r10d, r13d
+01a8: ba 04 00 00 00             ; mov edx, 4
+01ad: 41 8b 07                   ; mov eax, [r15]
+01b0: 44 0f bf 40 02             ; movsx r8d, word [rax+2]
+01b5: 41 bb 01 78 00 00          ; mov r11d, 0x7801
+01bb: 41 53                      ; push r11
+01bd: e9 52 5e ff ff             ; jmp V_CopyRect
+01c2: 81 fb ca 07 00 00          ; s120.r1: cmp ebx, 1994
+01c8: 0f 84 8b 00 00 00          ; je s120.dndone
+01ce: 85 db                      ; test ebx, ebx
+01d0: 75 1a                      ; jne s120.dnloop
+01d2: 44 89 e7                   ; mov edi, r12d
+01d5: 29 ef                      ; sub edi, ebp
+01d7: 44 89 ee                   ; mov esi, r13d
+01da: 31 d2                      ; xor edx, edx
+01dc: 41 8b 0f                   ; mov ecx, [r15]
+01df: 41 bb 02 78 00 00          ; mov r11d, 0x7802
+01e5: 41 53                      ; push r11
+01e7: e9 1e 5e ff ff             ; jmp V_DrawPatch
+; s120.dnloop:
+01ec: 85 db                      ; s120.r2: test ebx, ebx
+01ee: 74 32                      ; je s120.dnminus
+01f0: 45 85 f6                   ; test r14d, r14d
+01f3: 74 2d                      ; je s120.dnminus
+01f5: 41 ff ce                   ; dec r14d
+01f8: 41 29 ec                   ; sub r12d, ebp
+01fb: 89 d8                      ; mov eax, ebx
+01fd: 99                         ; cdq
+01fe: b9 0a 00 00 00             ; mov ecx, 10
+0203: f7 f9                      ; idiv ecx
+0205: 89 c3                      ; mov ebx, eax
+0207: 41 8b 0c 97                ; mov ecx, [r15+rdx*4]
+020b: 44 89 e7                   ; mov edi, r12d
+020e: 44 89 ee                   ; mov esi, r13d
+0211: 31 d2                      ; xor edx, edx
+0213: 41 bb 03 78 00 00          ; mov r11d, 0x7803
+0219: 41 53                      ; push r11
+021b: e9 ea 5d ff ff             ; jmp V_DrawPatch
+0220: eb ca                      ; s120.r3: jmp s120.dnloop
+0222: 58                         ; s120.dnminus: pop rax
+0223: 85 c0                      ; test eax, eax
+0225: 74 23                      ; je s120.dnret
+0227: 8b 0c 25 2c 20 07 10       ; mov ecx, [0x1007202c]
+022e: 85 c9                      ; test ecx, ecx
+0230: 74 18                      ; je s120.dnret
+0232: 44 89 e7                   ; mov edi, r12d
+0235: 83 ef 08                   ; sub edi, 8
+0238: 44 89 ee                   ; mov esi, r13d
+023b: 31 d2                      ; xor edx, edx
+023d: 41 bb 04 78 00 00          ; mov r11d, 0x7804
+0243: 41 53                      ; push r11
+0245: e9 c0 5d ff ff             ; jmp V_DrawPatch
+; s120.dnret:
+024a: 41 5f                      ; s120.r4: pop r15
+024c: 41 5e                      ; pop r14
+024e: 41 5d                      ; pop r13
+0250: 41 5c                      ; pop r12
+0252: 5d                         ; pop rbp
+0253: 5b                         ; pop rbx
+0254: e9 a7 8d f8 ff             ; jmp HUB
+0259: 58                         ; s120.dndone: pop rax
+025a: eb ee                      ; jmp s120.dnret
+025c: 90 90 90 90                ; nop
+0260: 90 90 90 90 90 90 90 90    ; nop
+0268: 90 90 90 90 90 90 90 90    ; nop
+; MultIcon — edi = x, esi = y, rdx = &oldinum, ecx = new index, r8 = patch array, r9d = refresh (STlib_updateMultIcon)
+0270: e9 8b 8d f8 ff             ; s120.miret0: jmp HUB
+0275: 83 f9 ff                   ; s120.MultIcon: cmp ecx, -1
+0278: 74 f6                      ; je s120.miret0
+027a: 8b 02                      ; mov eax, [rdx]
+027c: 39 c8                      ; cmp eax, ecx
+027e: 75 05                      ; jne s120.migo
+0280: 45 85 c9                   ; test r9d, r9d
+0283: 74 eb                      ; je s120.miret0
+0285: 53                         ; s120.migo: push rbx
+0286: 41 54                      ; push r12
+0288: 41 55                      ; push r13
+028a: 41 56                      ; push r14
+028c: 41 57                      ; push r15
+028e: 48 89 d3                   ; mov rbx, rdx
+0291: 41 89 fc                   ; mov r12d, edi
+0294: 41 89 f5                   ; mov r13d, esi
+0297: 41 89 ce                   ; mov r14d, ecx
+029a: 4d 89 c7                   ; mov r15, r8
+029d: 83 f8 ff                   ; cmp eax, -1
+02a0: 74 3c                      ; je s120.midraw
+02a2: 41 8b 04 87                ; mov eax, [r15+rax*4]
+02a6: 0f bf 48 04                ; movsx ecx, word [rax+4]
+02aa: 44 89 e7                   ; mov edi, r12d
+02ad: 29 cf                      ; sub edi, ecx
+02af: 0f bf 48 06                ; movsx ecx, word [rax+6]
+02b3: 44 89 ee                   ; mov esi, r13d
+02b6: 29 ce                      ; sub esi, ecx
+02b8: 41 89 f9                   ; mov r9d, edi
+02bb: 41 89 f2                   ; mov r10d, esi
+02be: 81 ee a8 00 00 00          ; sub esi, 168
+02c4: 0f bf 08                   ; movsx ecx, word [rax]
+02c7: 44 0f bf 40 02             ; movsx r8d, word [rax+2]
+02cc: ba 04 00 00 00             ; mov edx, 4
+02d1: 41 bb 05 78 00 00          ; mov r11d, 0x7805
+02d7: 41 53                      ; push r11
+02d9: e9 36 5d ff ff             ; jmp V_CopyRect
+; s120.midraw:
+02de: 44 89 e7                   ; s120.r5: mov edi, r12d
+02e1: 44 89 ee                   ; mov esi, r13d
+02e4: 31 d2                      ; xor edx, edx
+02e6: 43 8b 0c b7                ; mov ecx, [r15+r14*4]
+02ea: 41 bb 06 78 00 00          ; mov r11d, 0x7806
+02f0: 41 53                      ; push r11
+02f2: e9 13 5d ff ff             ; jmp V_DrawPatch
+02f7: 44 89 33                   ; s120.r6: mov [rbx], r14d
+02fa: 41 5f                      ; pop r15
+02fc: 41 5e                      ; pop r14
+02fe: 41 5d                      ; pop r13
+0300: 41 5c                      ; pop r12
+0302: 5b                         ; pop rbx
+0303: e9 f8 8c f8 ff             ; jmp HUB
+0308: 90 90 90 90 90 90 90 90    ; nop
+; ST_Drawer — edi = fullscreen, esi = refresh
+0310: 53                         ; s120.Drawer: push rbx
+0311: 41 54                      ; push r12
+0313: 41 55                      ; push r13
+0315: 31 c9                      ; xor ecx, ecx
+0317: 8b 04 8d 38 20 07 10       ; s120.armcp: mov eax, [rcx*4+0x10072038]
+031e: 89 04 cd 74 20 07 10       ; mov [rcx*8+0x10072074], eax
+0325: ff c1                      ; inc ecx
+0327: 83 f9 06                   ; cmp ecx, 6
+032a: 7c eb                      ; jl s120.armcp
+032c: 31 c0                      ; xor eax, eax
+032e: 85 ff                      ; test edi, edi
+0330: 0f 94 c0                   ; sete al
+0333: 0b 04 25 70 00 00 10       ; or eax, [0x10000070]
+033a: 89 04 25 04 22 07 10       ; mov [0x10072204], eax
+0341: 09 34 25 00 22 07 10       ; or [0x10072200], esi
+0348: 8b 1c 25 2c 00 00 10       ; mov ebx, [0x1000002c]
+034f: c1 e3 09                   ; shl ebx, 9
+0352: 81 c3 00 04 00 10          ; add ebx, 0x10000400
+0358: 41 bb 07 78 00 00          ; mov r11d, 0x7807
+035e: 41 53                      ; push r11
+0360: e9 af fc ff ff             ; jmp s120.E_DoPalette
+0365: 44 8b 24 25 00 22 07 10    ; s120.r7: mov r12d, [0x10072200]
+036d: 45 85 e4                   ; test r12d, r12d
+0370: 0f 84 d1 00 00 00          ; je s120.widgets
+0376: c7 04 25 00 22 07 10 00 00 00 00 ; mov dword [0x10072200], 0
+0381: 83 3c 25 04 22 07 10 00    ; cmp dword [0x10072204], 0
+0389: 0f 84 b8 00 00 00          ; je s120.widgets
+038f: 8b 0c 25 a4 20 07 10       ; mov ecx, [0x100720a4]
+0396: 85 c9                      ; test ecx, ecx
+0398: 74 18                      ; je s120.stm
+039a: 31 ff                      ; xor edi, edi
+039c: 31 f6                      ; xor esi, esi
+039e: ba 04 00 00 00             ; mov edx, 4
+03a3: 41 bb 08 78 00 00          ; mov r11d, 0x7808
+03a9: 41 53                      ; push r11
+03ab: e9 5a 5c ff ff             ; jmp V_DrawPatch
+03b0: eb 3d                      ; s120.r8: jmp s120.bgnet
+03b2: 31 ff                      ; s120.stm: xor edi, edi
+03b4: 31 f6                      ; xor esi, esi
+03b6: ba 04 00 00 00             ; mov edx, 4
+03bb: 8b 0c 25 ac 20 07 10       ; mov ecx, [0x100720ac]
+03c2: 41 bb 09 78 00 00          ; mov r11d, 0x7809
+03c8: 41 53                      ; push r11
+03ca: e9 3b 5c ff ff             ; jmp V_DrawPatch
+03cf: bf 68 00 00 00             ; s120.r9: mov edi, 104
+03d4: 31 f6                      ; xor esi, esi
+03d6: ba 04 00 00 00             ; mov edx, 4
+03db: 8b 0c 25 b0 20 07 10       ; mov ecx, [0x100720b0]
+03e2: 41 bb 0a 78 00 00          ; mov r11d, 0x780a
+03e8: 41 53                      ; push r11
+03ea: e9 1b 5c ff ff             ; jmp V_DrawPatch
+; s120.bgnet:
+03ef: 83 3c 25 24 00 00 10 00    ; s120.r10: cmp dword [0x10000024], 0
+03f7: 74 24                      ; je s120.bgcopy
+03f9: 8b 0c 25 a0 20 07 10       ; mov ecx, [0x100720a0]
+0400: 85 c9                      ; test ecx, ecx
+0402: 74 19                      ; je s120.bgcopy
+0404: bf 8f 00 00 00             ; mov edi, 143
+0409: 31 f6                      ; xor esi, esi
+040b: ba 04 00 00 00             ; mov edx, 4
+0410: 41 bb 0b 78 00 00          ; mov r11d, 0x780b
+0416: 41 53                      ; push r11
+0418: e9 ed 5b ff ff             ; jmp V_DrawPatch
+; s120.bgcopy:
+041d: 31 ff                      ; s120.r11: xor edi, edi
+041f: 31 f6                      ; xor esi, esi
+0421: ba 04 00 00 00             ; mov edx, 4
+0426: b9 40 01 00 00             ; mov ecx, 320
+042b: 41 b8 20 00 00 00          ; mov r8d, 32
+0431: 45 31 c9                   ; xor r9d, r9d
+0434: 41 ba a8 00 00 00          ; mov r10d, 168
+043a: 41 bb 0c 78 00 00          ; mov r11d, 0x780c
+0440: 41 53                      ; push r11
+0442: e9 cd 5b ff ff             ; jmp V_CopyRect
+; s120.widgets:
+0447: 83 3c 25 04 22 07 10 00    ; s120.r12: cmp dword [0x10072204], 0
+044f: 0f 84 c7 02 00 00          ; je s120.done
+0455: 8b 04 25 68 22 07 10       ; mov eax, [0x10072268]
+045c: b9 ca 07 00 00             ; mov ecx, 1994
+0461: 83 f8 04                   ; cmp eax, 4
+0464: 73 07                      ; jae s120.rd
+0466: 8b 8c 83 9c 00 00 00       ; mov ecx, [rbx+rax*4+156]
+046d: bf 2c 00 00 00             ; s120.rd: mov edi, 44
+0472: be ab 00 00 00             ; mov esi, 171
+0477: ba 03 00 00 00             ; mov edx, 3
+047c: 41 b8 00 20 07 10          ; mov r8d, 0x10072000
+0482: 41 bb 0d 78 00 00          ; mov r11d, 0x780d
+0488: 41 53                      ; push r11
+048a: e9 7b fb ff ff             ; jmp s120.E_DrawNum
+048f: 45 31 ed                   ; s120.r13: xor r13d, r13d
+0492: 44 89 e8                   ; s120.aml: mov eax, r13d
+0495: d1 e8                      ; shr eax, 1
+0497: 44 31 e8                   ; xor eax, r13d
+049a: 6b f0 06                   ; imul esi, eax, 6
+049d: 81 c6 ad 00 00 00          ; add esi, 173
+04a3: bf 20 01 00 00             ; mov edi, 288
+04a8: ba 03 00 00 00             ; mov edx, 3
+04ad: 42 8b 8c ab 9c 00 00 00    ; mov ecx, [rbx+r13*4+156]
+04b5: 41 b8 30 20 07 10          ; mov r8d, 0x10072030
+04bb: 41 bb 0e 78 00 00          ; mov r11d, 0x780e
+04c1: 41 53                      ; push r11
+04c3: e9 42 fb ff ff             ; jmp s120.E_DrawNum
+04c8: 44 89 e8                   ; s120.r14: mov eax, r13d
+04cb: d1 e8                      ; shr eax, 1
+04cd: 44 31 e8                   ; xor eax, r13d
+04d0: 6b f0 06                   ; imul esi, eax, 6
+04d3: 81 c6 ad 00 00 00          ; add esi, 173
+04d9: bf 3a 01 00 00             ; mov edi, 314
+04de: ba 03 00 00 00             ; mov edx, 3
+04e3: 42 8b 8c ab ac 00 00 00    ; mov ecx, [rbx+r13*4+172]
+04eb: 41 b8 30 20 07 10          ; mov r8d, 0x10072030
+04f1: 41 bb 0f 78 00 00          ; mov r11d, 0x780f
+04f7: 41 53                      ; push r11
+04f9: e9 0c fb ff ff             ; jmp s120.E_DrawNum
+04fe: 41 ff c5                   ; s120.r15: inc r13d
+0501: 41 83 fd 04                ; cmp r13d, 4
+0505: 7c 8b                      ; jl s120.aml
+0507: 45 85 e4                   ; test r12d, r12d
+050a: 74 20                      ; je s120.hn
+050c: bf 5a 00 00 00             ; mov edi, 90
+0511: be ab 00 00 00             ; mov esi, 171
+0516: 31 d2                      ; xor edx, edx
+0518: 8b 0c 25 28 20 07 10       ; mov ecx, [0x10072028]
+051f: 41 bb 10 78 00 00          ; mov r11d, 0x7810
+0525: 41 53                      ; push r11
+0527: e9 de 5a ff ff             ; jmp V_DrawPatch
+; s120.hn:
+052c: bf 5a 00 00 00             ; s120.r16: mov edi, 90
+0531: be ab 00 00 00             ; mov esi, 171
+0536: ba 03 00 00 00             ; mov edx, 3
+053b: 8b 4b 20                   ; mov ecx, [rbx+32]
+053e: 41 b8 00 20 07 10          ; mov r8d, 0x10072000
+0544: 41 bb 11 78 00 00          ; mov r11d, 0x7811
+054a: 41 53                      ; push r11
+054c: e9 b9 fa ff ff             ; jmp s120.E_DrawNum
+0551: 45 85 e4                   ; s120.r17: test r12d, r12d
+0554: 74 20                      ; je s120.an
+0556: bf dd 00 00 00             ; mov edi, 221
+055b: be ab 00 00 00             ; mov esi, 171
+0560: 31 d2                      ; xor edx, edx
+0562: 8b 0c 25 28 20 07 10       ; mov ecx, [0x10072028]
+0569: 41 bb 12 78 00 00          ; mov r11d, 0x7812
+056f: 41 53                      ; push r11
+0571: e9 94 5a ff ff             ; jmp V_DrawPatch
+; s120.an:
+0576: bf dd 00 00 00             ; s120.r18: mov edi, 221
+057b: be ab 00 00 00             ; mov esi, 171
+0580: ba 03 00 00 00             ; mov edx, 3
+0585: 8b 4b 24                   ; mov ecx, [rbx+36]
+0588: 41 b8 00 20 07 10          ; mov r8d, 0x10072000
+058e: 41 bb 13 78 00 00          ; mov r11d, 0x7813
+0594: 41 53                      ; push r11
+0596: e9 6f fa ff ff             ; jmp s120.E_DrawNum
+059b: 31 c0                      ; s120.r19: xor eax, eax
+059d: 83 3c 25 28 00 00 10 00    ; cmp dword [0x10000028], 0
+05a5: 0f 94 c0                   ; sete al
+05a8: 45 85 e4                   ; test r12d, r12d
+05ab: 75 09                      ; jne s120.abdo
+05ad: 3b 04 25 a8 22 07 10       ; cmp eax, [0x100722a8]
+05b4: 74 70                      ; je s120.abskip
+05b6: 89 04 25 a8 22 07 10       ; s120.abdo: mov [0x100722a8], eax
+05bd: 85 c0                      ; test eax, eax
+05bf: 74 22                      ; je s120.aberase
+05c1: bf 68 00 00 00             ; mov edi, 104
+05c6: be a8 00 00 00             ; mov esi, 168
+05cb: 31 d2                      ; xor edx, edx
+05cd: 8b 0c 25 a8 20 07 10       ; mov ecx, [0x100720a8]
+05d4: 41 bb 14 78 00 00          ; mov r11d, 0x7814
+05da: 41 53                      ; push r11
+05dc: e9 29 5a ff ff             ; jmp V_DrawPatch
+05e1: eb 43                      ; s120.r20: jmp s120.abskip
+05e3: 8b 04 25 a8 20 07 10       ; s120.aberase: mov eax, [0x100720a8]
+05ea: 0f bf 48 04                ; movsx ecx, word [rax+4]
+05ee: bf 68 00 00 00             ; mov edi, 104
+05f3: 29 cf                      ; sub edi, ecx
+05f5: 0f bf 48 06                ; movsx ecx, word [rax+6]
+05f9: be a8 00 00 00             ; mov esi, 168
+05fe: 29 ce                      ; sub esi, ecx
+0600: 41 89 f9                   ; mov r9d, edi
+0603: 41 89 f2                   ; mov r10d, esi
+0606: 81 ee a8 00 00 00          ; sub esi, 168
+060c: 0f bf 08                   ; movsx ecx, word [rax]
+060f: 44 0f bf 40 02             ; movsx r8d, word [rax+2]
+0614: ba 04 00 00 00             ; mov edx, 4
+0619: 41 bb 15 78 00 00          ; mov r11d, 0x7815
+061f: 41 53                      ; push r11
+0621: e9 ee 59 ff ff             ; jmp V_CopyRect
+; s120.abskip:
+0626: 83 3c 25 28 00 00 10 00    ; s120.r21: cmp dword [0x10000028], 0
+062e: 75 4c                      ; jne s120.armskip
+0630: 45 31 ed                   ; xor r13d, r13d
+0633: 44 89 e8                   ; s120.arl: mov eax, r13d
+0636: 31 d2                      ; xor edx, edx
+0638: b9 03 00 00 00             ; mov ecx, 3
+063d: f7 f1                      ; div ecx
+063f: 6b fa 0c                   ; imul edi, edx, 12
+0642: 83 c7 6f                   ; add edi, 111
+0645: 6b f0 0a                   ; imul esi, eax, 10
+0648: 81 c6 ac 00 00 00          ; add esi, 172
+064e: 4a 8d 14 ad 90 22 07 10    ; lea rdx, [r13*4+0x10072290]
+0656: 42 8b 4c ab 7c             ; mov ecx, [rbx+r13*4+124]
+065b: 4e 8d 04 ed 70 20 07 10    ; lea r8, [r13*8+0x10072070]
+0663: 45 89 e1                   ; mov r9d, r12d
+0666: 41 bb 16 78 00 00          ; mov r11d, 0x7816
+066c: 41 53                      ; push r11
+066e: e9 9c f9 ff ff             ; jmp s120.E_MultIcon
+0673: 41 ff c5                   ; s120.r22: inc r13d
+0676: 41 83 fd 06                ; cmp r13d, 6
+067a: 7c b7                      ; jl s120.arl
+; s120.armskip:
+067c: bf 8f 00 00 00             ; mov edi, 143
+0681: be a8 00 00 00             ; mov esi, 168
+0686: ba 80 22 07 10             ; mov edx, 0x10072280
+068b: 8b 0c 25 14 22 07 10       ; mov ecx, [0x10072214]
+0692: 41 b8 00 21 07 10          ; mov r8d, 0x10072100
+0698: 45 89 e1                   ; mov r9d, r12d
+069b: 41 bb 17 78 00 00          ; mov r11d, 0x7817
+06a1: 41 53                      ; push r11
+06a3: e9 67 f9 ff ff             ; jmp s120.E_MultIcon
+06a8: 45 31 ed                   ; s120.r23: xor r13d, r13d
+06ab: bf ef 00 00 00             ; s120.kl: mov edi, 239
+06b0: 41 6b f5 0a                ; imul esi, r13d, 10
+06b4: 81 c6 ab 00 00 00          ; add esi, 171
+06ba: 4a 8d 14 ad 84 22 07 10    ; lea rdx, [r13*4+0x10072284]
+06c2: 42 8b 0c ad 28 22 07 10    ; mov ecx, [r13*4+0x10072228]
+06ca: 41 b8 58 20 07 10          ; mov r8d, 0x10072058
+06d0: 45 89 e1                   ; mov r9d, r12d
+06d3: 41 bb 18 78 00 00          ; mov r11d, 0x7818
+06d9: 41 53                      ; push r11
+06db: e9 2f f9 ff ff             ; jmp s120.E_MultIcon
+06e0: 41 ff c5                   ; s120.r24: inc r13d
+06e3: 41 83 fd 03                ; cmp r13d, 3
+06e7: 7c c2                      ; jl s120.kl
+06e9: 83 3c 25 28 00 00 10 00    ; cmp dword [0x10000028], 0
+06f1: 74 29                      ; je s120.done
+06f3: bf 8a 00 00 00             ; mov edi, 138
+06f8: be ab 00 00 00             ; mov esi, 171
+06fd: ba 02 00 00 00             ; mov edx, 2
+0702: 8b 0c 25 34 22 07 10       ; mov ecx, [0x10072234]
+0709: 41 b8 00 20 07 10          ; mov r8d, 0x10072000
+070f: 41 bb 19 78 00 00          ; mov r11d, 0x7819
+0715: 41 53                      ; push r11
+0717: e9 ee f8 ff ff             ; jmp s120.E_DrawNum
+; s120.done:
+071c: 41 5d                      ; s120.r25: pop r13
+071e: 41 5c                      ; pop r12
+0720: 5b                         ; pop rbx
+0721: e9 da 88 f8 ff             ; jmp HUB
+0726: 90 90 90 90 90 90 90 90 90 90 ; nop
+; DoPalette — spec 10 §1.5 palette choice, set only when changed
+0730: 8b 04 25 2c 00 00 10       ; s120.DoPalette: mov eax, [0x1000002c]
+0737: c1 e0 09                   ; shl eax, 9
+073a: 05 00 04 00 10             ; add eax, 0x10000400
+073f: 8b 88 dc 00 00 00          ; mov ecx, [rax+220]
+0745: 8b 50 30                   ; mov edx, [rax+48]
+0748: 85 d2                      ; test edx, edx
+074a: 74 0d                      ; je s120.dp1
+074c: c1 fa 06                   ; sar edx, 6
+074f: f7 da                      ; neg edx
+0751: 83 c2 0c                   ; add edx, 12
+0754: 39 ca                      ; cmp edx, ecx
+0756: 0f 4f ca                   ; cmovg ecx, edx
+0759: 85 c9                      ; s120.dp1: test ecx, ecx
+075b: 74 14                      ; je s120.dp2
+075d: 83 c1 07                   ; add ecx, 7
+0760: c1 f9 03                   ; sar ecx, 3
+0763: ba 07 00 00 00             ; mov edx, 7
+0768: 39 d1                      ; cmp ecx, edx
+076a: 0f 4f ca                   ; cmovg ecx, edx
+076d: ff c1                      ; inc ecx
+076f: eb 36                      ; jmp s120.dpset
+0771: 8b 88 e0 00 00 00          ; s120.dp2: mov ecx, [rax+224]
+0777: 85 c9                      ; test ecx, ecx
+0779: 74 15                      ; je s120.dp3
+077b: 83 c1 07                   ; add ecx, 7
+077e: c1 f9 03                   ; sar ecx, 3
+0781: ba 03 00 00 00             ; mov edx, 3
+0786: 39 d1                      ; cmp ecx, edx
+0788: 0f 4f ca                   ; cmovg ecx, edx
+078b: 83 c1 09                   ; add ecx, 9
+078e: eb 17                      ; jmp s120.dpset
+0790: b9 0d 00 00 00             ; s120.dp3: mov ecx, 13
+0795: 8b 50 38                   ; mov edx, [rax+56]
+0798: 81 fa 80 00 00 00          ; cmp edx, 128
+079e: 7f 07                      ; jg s120.dpset
+07a0: f6 c2 08                   ; test dl, 8
+07a3: 75 02                      ; jne s120.dpset
+07a5: 31 c9                      ; xor ecx, ecx
+07a7: 3b 0c 25 0c 22 07 10       ; s120.dpset: cmp ecx, [0x1007220c]
+07ae: 74 0e                      ; je s120.dpret
+07b0: 89 0c 25 0c 22 07 10       ; mov [0x1007220c], ecx
+07b7: 89 cf                      ; mov edi, ecx
+07b9: e9 65 58 ff ff             ; jmp I_SetPalette
+07be: e9 3d 88 f8 ff             ; s120.dpret: jmp HUB

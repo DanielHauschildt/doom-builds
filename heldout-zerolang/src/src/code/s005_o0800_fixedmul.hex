@@ -1,0 +1,6 @@
+; s005 offset 0x800 — FixedMul (pure leaf): edi, esi -> eax = (a*b) >> 16 (prefer the inline form)
+0000: 48 63 c7                   ; FixedMul: movsxd rax, edi
+0003: 48 63 ce                   ; movsxd rcx, esi
+0006: 48 0f af c1                ; imul rax, rcx
+000a: 48 c1 f8 10                ; sar rax, 16
+000e: c3                         ; ret

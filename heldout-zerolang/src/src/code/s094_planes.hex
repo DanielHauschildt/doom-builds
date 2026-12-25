@@ -1,0 +1,209 @@
+; s094 — module 5 renderer: R_DrawPlanes (MakeSpans inline), R_MapPlane. Base VA 0x61000. Sites: 01 R_DrawColumn,
+; 02/03 R_MapPlane. R_DrawPlanes: rbx = plane, r12 = x, r13 = t1, r14 = b1, r15 = t2, ebp = b2. No scratch globals used.
+0000: e9 3b 03 00 00             ; jmp s094.ret
+; s094.R_DrawPlanes:
+0005: 53                         ; push rbx
+0006: 55                         ; push rbp
+0007: 41 54                      ; push r12
+0009: 41 55                      ; push r13
+000b: 41 56                      ; push r14
+000d: 41 57                      ; push r15
+000f: bb 00 00 41 10             ; mov ebx, 0x10410000   (VISPLANES)
+; s094.dp_loop:
+0014: 3b 1c 25 c8 00 06 10       ; cmp ebx, dword [0x100600c8]   (LASTVISPLANE)
+001b: 0f 83 0e 02 00 00          ; jae s094.dp_done
+0021: 8b 43 0c                   ; mov eax, dword [rbx+0xc]   (minx)
+0024: 3b 43 10                   ; cmp eax, dword [rbx+0x10]   (maxx)
+0027: 0f 8f f7 01 00 00          ; jg s094.dp_next
+002d: 8b 43 04                   ; mov eax, dword [rbx+0x4]   (picnum)
+0030: 3b 04 25 8c 00 00 10       ; cmp eax, dword [0x1000008c]   (skyflatnum)
+0037: 0f 85 ac 00 00 00          ; jne s094.dp_flat
+003d: 8b 04 25 68 00 06 10       ; mov eax, dword [0x10060068]   (PSPRITEISCALE)
+0044: 8b 0c 25 14 c0 00 10       ; mov ecx, dword [0x1000c014]   (DETAILSHIFT)
+004b: d3 f8                      ; sar eax, cl
+004d: 89 04 25 90 00 06 10       ; mov dword [0x10060090], eax   (DC_ISCALE)
+0054: 8b 04 25 6c 00 06 10       ; mov eax, dword [0x1006006c]   (COLORMAPS)
+005b: 89 04 25 80 00 06 10       ; mov dword [0x10060080], eax   (DC_COLORMAP)
+0062: c7 04 25 94 00 06 10 00 00 64 00 ; mov dword [0x10060094], 0x640000   (DC_TEXTUREMID)
+006d: c7 04 25 9c 00 06 10 00 00 00 00 ; mov dword [0x1006009c], 0x0   (DC_MODE)
+0078: 44 8b 63 0c                ; mov r12d, dword [rbx+0xc]
+; s094.sky_loop:
+007c: 44 3b 63 10                ; cmp r12d, dword [rbx+0x10]
+0080: 0f 8f 9e 01 00 00          ; jg s094.dp_next
+0086: 42 0f b6 84 23 01 01 00 00 ; movzx eax, byte [rbx+r12+0x101]   (top[x])
+008f: 89 04 25 88 00 06 10       ; mov dword [0x10060088], eax   (DC_YL)
+0096: 42 0f b6 8c 23 81 02 00 00 ; movzx ecx, byte [rbx+r12+0x281]   (bottom[x])
+009f: 89 0c 25 8c 00 06 10       ; mov dword [0x1006008c], ecx   (DC_YH)
+00a6: 39 c8                      ; cmp eax, ecx
+00a8: 7f 3a                      ; jg s094.sky_next
+00aa: 44 89 24 25 84 00 06 10    ; mov dword [0x10060084], r12d   (DC_X)
+00b2: 42 8b 34 a5 00 80 06 10    ; mov esi, dword [r12*4+0x10068000]   (XTOVIEWANGLE)
+00ba: 03 34 25 0c 00 06 10       ; add esi, dword [0x1006000c]   (VIEWANGLE)
+00c1: c1 ee 16                   ; shr esi, 0x16
+00c4: 8b 3c 25 90 00 00 10       ; mov edi, dword [0x10000090]   (skytexture)
+00cb: e8 30 60 00 00             ; call R_GetColumn
+00d0: 89 04 25 98 00 06 10       ; mov dword [0x10060098], eax   (DC_SOURCE)
+00d7: 41 bb 01 5e 00 00          ; mov r11d, 0x5e01
+00dd: 41 53                      ; push r11
+00df: e9 44 6f ff ff             ; jmp R_DrawColumn
+; s094.r01:
+; s094.sky_next:
+00e4: 41 ff c4                   ; inc r12d
+00e7: eb 93                      ; jmp s094.sky_loop
+; s094.dp_flat:
+00e9: 8b 43 04                   ; mov eax, dword [rbx+0x4]
+00ec: 8b 04 85 00 00 79 10       ; mov eax, dword [rax*4+0x10790000]   (FLATTRANSLATION)
+00f3: 03 04 25 1c 01 00 10       ; add eax, dword [0x1000011c]   (firstflat)
+00fa: 8b 04 85 00 00 48 10       ; mov eax, dword [rax*4+0x10480000]   (LUMPPTR)
+0101: 89 04 25 c4 00 06 10       ; mov dword [0x100600c4], eax   (DS_SOURCE)
+0108: 8b 03                      ; mov eax, dword [rbx]
+010a: 2b 04 25 08 00 06 10       ; sub eax, dword [0x10060008]   (VIEWZ)
+0111: 89 c1                      ; mov ecx, eax
+0113: f7 d9                      ; neg ecx
+0115: 0f 48 c8                   ; cmovs ecx, eax
+0118: 89 0c 25 d8 00 06 10       ; mov dword [0x100600d8], ecx   (PLANEHEIGHT)
+011f: 8b 43 08                   ; mov eax, dword [rbx+0x8]   (lightlevel)
+0122: c1 f8 04                   ; sar eax, 0x4
+0125: 03 04 25 1c 00 06 10       ; add eax, dword [0x1006001c]   (EXTRALIGHT)
+012c: 31 c9                      ; xor ecx, ecx
+012e: 85 c0                      ; test eax, eax
+0130: 0f 4c c1                   ; cmovl eax, ecx
+0133: b9 0f 00 00 00             ; mov ecx, 0xf
+0138: 39 c8                      ; cmp eax, ecx
+013a: 0f 4f c1                   ; cmovg eax, ecx
+013d: c1 e0 09                   ; shl eax, 0x9
+0140: 05 00 b0 06 10             ; add eax, 0x1006b000   (ZLIGHT)
+0145: 89 04 25 dc 00 06 10       ; mov dword [0x100600dc], eax   (PLANEZLIGHT)
+014c: 8b 43 10                   ; mov eax, dword [rbx+0x10]
+014f: c6 84 03 02 01 00 00 ff    ; mov byte [rbx+rax+0x102], 0xff   (top[maxx+1])
+0157: 8b 43 0c                   ; mov eax, dword [rbx+0xc]
+015a: c6 84 03 00 01 00 00 ff    ; mov byte [rbx+rax+0x100], 0xff   (top[minx-1])
+0162: 41 89 c4                   ; mov r12d, eax
+; s094.fl_loop:
+0165: 8b 43 10                   ; mov eax, dword [rbx+0x10]
+0168: ff c0                      ; inc eax
+016a: 41 39 c4                   ; cmp r12d, eax
+016d: 0f 8f b1 00 00 00          ; jg s094.dp_next
+0173: 46 0f b6 ac 23 00 01 00 00 ; movzx r13d, byte [rbx+r12+0x100]   (t1 = top[x-1])
+017c: 46 0f b6 b4 23 80 02 00 00 ; movzx r14d, byte [rbx+r12+0x280]   (b1 = bottom[x-1])
+0185: 46 0f b6 bc 23 01 01 00 00 ; movzx r15d, byte [rbx+r12+0x101]   (t2 = top[x])
+018e: 42 0f b6 ac 23 81 02 00 00 ; movzx ebp, byte [rbx+r12+0x281]   (b2 = bottom[x])
+; s094.ms1:
+0197: 45 39 fd                   ; cmp r13d, r15d
+019a: 7d 27                      ; jge s094.ms2
+019c: 45 39 f5                   ; cmp r13d, r14d
+019f: 7f 22                      ; jg s094.ms2
+01a1: 44 89 ef                   ; mov edi, r13d
+01a4: 42 8b 34 ad 00 20 06 10    ; mov esi, dword [r13*4+0x10062000]   (SPANSTART)
+01ac: 41 8d 54 24 ff             ; lea edx, [r12-0x1]
+01b1: 41 bb 02 5e 00 00          ; mov r11d, 0x5e02
+01b7: 41 53                      ; push r11
+01b9: e9 b5 6e ff ff             ; jmp R_MapPlane
+; s094.r02:
+01be: 41 ff c5                   ; inc r13d
+01c1: eb d4                      ; jmp s094.ms1
+; s094.ms2:
+01c3: 41 39 ee                   ; cmp r14d, ebp
+01c6: 7e 27                      ; jle s094.ms3
+01c8: 45 39 ee                   ; cmp r14d, r13d
+01cb: 7c 22                      ; jl s094.ms3
+01cd: 44 89 f7                   ; mov edi, r14d
+01d0: 42 8b 34 b5 00 20 06 10    ; mov esi, dword [r14*4+0x10062000]   (SPANSTART)
+01d8: 41 8d 54 24 ff             ; lea edx, [r12-0x1]
+01dd: 41 bb 03 5e 00 00          ; mov r11d, 0x5e03
+01e3: 41 53                      ; push r11
+01e5: e9 89 6e ff ff             ; jmp R_MapPlane
+; s094.r03:
+01ea: 41 ff ce                   ; dec r14d
+01ed: eb d4                      ; jmp s094.ms2
+; s094.ms3:
+01ef: 45 39 ef                   ; cmp r15d, r13d
+01f2: 7d 12                      ; jge s094.ms4
+01f4: 41 39 ef                   ; cmp r15d, ebp
+01f7: 7f 0d                      ; jg s094.ms4
+01f9: 46 89 24 bd 00 20 06 10    ; mov dword [r15*4+0x10062000], r12d   (SPANSTART[t2] = x)
+0201: 41 ff c7                   ; inc r15d
+0204: eb e9                      ; jmp s094.ms3
+; s094.ms4:
+0206: 44 39 f5                   ; cmp ebp, r14d
+0209: 7e 11                      ; jle s094.ms_done
+020b: 44 39 fd                   ; cmp ebp, r15d
+020e: 7c 0c                      ; jl s094.ms_done
+0210: 44 89 24 ad 00 20 06 10    ; mov dword [rbp*4+0x10062000], r12d   (SPANSTART[b2] = x)
+0218: ff cd                      ; dec ebp
+021a: eb ea                      ; jmp s094.ms4
+; s094.ms_done:
+021c: 41 ff c4                   ; inc r12d
+021f: e9 41 ff ff ff             ; jmp s094.fl_loop
+; s094.dp_next:
+0224: 81 c3 00 04 00 00          ; add ebx, 0x400
+022a: e9 e5 fd ff ff             ; jmp s094.dp_loop
+; s094.dp_done:
+022f: 41 5f                      ; pop r15
+0231: 41 5e                      ; pop r14
+0233: 41 5d                      ; pop r13
+0235: 41 5c                      ; pop r12
+0237: 5d                         ; pop rbp
+0238: 5b                         ; pop rbx
+0239: e9 c2 2d fa ff             ; jmp HUB
+023e: 90 90                      ; nop
+; s094.R_MapPlane: edi = y, esi = x1, edx = x2 (tail-jumps to R_DrawSpan)
+0240: 89 ff                      ; mov edi, edi
+0242: 89 f6                      ; mov esi, esi
+0244: 89 3c 25 a4 00 06 10       ; mov dword [0x100600a4], edi   (DS_Y)
+024b: 89 34 25 a8 00 06 10       ; mov dword [0x100600a8], esi   (DS_X1)
+0252: 89 14 25 ac 00 06 10       ; mov dword [0x100600ac], edx   (DS_X2)
+0259: 48 63 04 25 d8 00 06 10    ; movsxd rax, dword [0x100600d8]   (PLANEHEIGHT)
+0261: 48 63 0c bd 00 90 06 10    ; movsxd rcx, dword [rdi*4+0x10069000]   (YSLOPE)
+0269: 48 0f af c1                ; imul rax, rcx
+026d: 48 c1 f8 10                ; sar rax, 0x10
+0271: 4c 63 c0                   ; movsxd r8, eax   (distance)
+0274: 48 63 04 25 74 00 06 10    ; movsxd rax, dword [0x10060074]   (BASEXSCALE)
+027c: 49 0f af c0                ; imul rax, r8
+0280: 48 c1 f8 10                ; sar rax, 0x10
+0284: 89 04 25 bc 00 06 10       ; mov dword [0x100600bc], eax   (DS_XSTEP)
+028b: 48 63 04 25 78 00 06 10    ; movsxd rax, dword [0x10060078]   (BASEYSCALE)
+0293: 49 0f af c0                ; imul rax, r8
+0297: 48 c1 f8 10                ; sar rax, 0x10
+029b: 89 04 25 c0 00 06 10       ; mov dword [0x100600c0], eax   (DS_YSTEP)
+02a2: 48 63 04 b5 00 88 06 10    ; movsxd rax, dword [rsi*4+0x10068800]   (DISTSCALE)
+02aa: 49 0f af c0                ; imul rax, r8
+02ae: 48 c1 f8 10                ; sar rax, 0x10
+02b2: 4c 63 c8                   ; movsxd r9, eax   (length)
+02b5: 8b 0c b5 00 80 06 10       ; mov ecx, dword [rsi*4+0x10068000]   (XTOVIEWANGLE)
+02bc: 03 0c 25 0c 00 06 10       ; add ecx, dword [0x1006000c]   (VIEWANGLE)
+02c3: c1 e9 13                   ; shr ecx, 0x13
+02c6: 48 63 04 8d 00 60 20 10    ; movsxd rax, dword [rcx*4+0x10206000]   (finecosine)
+02ce: 49 0f af c1                ; imul rax, r9
+02d2: 48 c1 f8 10                ; sar rax, 0x10
+02d6: 03 04 25 00 00 06 10       ; add eax, dword [0x10060000]   (VIEWX)
+02dd: 89 04 25 b4 00 06 10       ; mov dword [0x100600b4], eax   (DS_XFRAC)
+02e4: 48 63 04 8d 00 40 20 10    ; movsxd rax, dword [rcx*4+0x10204000]   (FINESINE)
+02ec: 49 0f af c1                ; imul rax, r9
+02f0: 48 c1 f8 10                ; sar rax, 0x10
+02f4: 8b 14 25 04 00 06 10       ; mov edx, dword [0x10060004]   (VIEWY)
+02fb: f7 da                      ; neg edx
+02fd: 29 c2                      ; sub edx, eax
+02ff: 89 14 25 b8 00 06 10       ; mov dword [0x100600b8], edx   (DS_YFRAC)
+0306: 8b 04 25 20 00 06 10       ; mov eax, dword [0x10060020]   (FIXEDCOLORMAP)
+030d: 85 c0                      ; test eax, eax
+030f: 75 1a                      ; jne s094.mp_set
+0311: 44 89 c0                   ; mov eax, r8d
+0314: c1 e8 14                   ; shr eax, 0x14
+0317: b9 7f 00 00 00             ; mov ecx, 0x7f
+031c: 39 c8                      ; cmp eax, ecx
+031e: 0f 47 c1                   ; cmova eax, ecx
+0321: 8b 0c 25 dc 00 06 10       ; mov ecx, dword [0x100600dc]   (PLANEZLIGHT)
+0328: 8b 04 81                   ; mov eax, dword [rcx+rax*4]
+; s094.mp_set:
+032b: 89 04 25 b0 00 06 10       ; mov dword [0x100600b0], eax   (DS_COLORMAP)
+0332: e9 f6 6c ff ff             ; jmp R_DrawSpan
+0337: 90 90 90 90 90 90 90 90 90 ; nop
+; s094.ret:
+0340: 41 80 fb 01                ; cmp r11b, 0x1
+0344: 0f 84 9a fd ff ff          ; je s094.r01
+034a: 41 80 fb 02                ; cmp r11b, 0x2
+034e: 0f 84 6a fe ff ff          ; je s094.r02
+0354: 41 80 fb 03                ; cmp r11b, 0x3
+0358: 0f 84 8c fe ff ff          ; je s094.r03
+035e: e9 f4 34 fa ff             ; jmp BADTOKEN

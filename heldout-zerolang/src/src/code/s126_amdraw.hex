@@ -1,0 +1,408 @@
+; s126 — module 6: AM_Drawer (clear, grid, level lines, player arrow, center dot) (base VA 0x81000)
+; segment list at 0x18600000: 20 bytes each (ax, ay, bx, by, colour), then clip (spec 10 §3.7) and draw each
+0000: e9 1b 00 00 00             ; jmp s126.ret
+0005: e9 26 00 00 00             ; s126.E_Drawer: jmp s126.Drawer
+000a: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+0020: e9 32 38 f8 ff             ; s126.ret: jmp BADTOKEN
+0025: 90 90 90 90 90 90 90 90 90 90 90 ; nop
+0030: 53                         ; s126.Drawer: push rbx
+0031: 55                         ; push rbp
+0032: 41 54                      ; push r12
+0034: 41 55                      ; push r13
+0036: 41 56                      ; push r14
+0038: 41 57                      ; push r15
+003a: bf 00 00 30 10             ; mov edi, 0x10300000
+003f: b9 40 1a 00 00             ; mov ecx, 6720
+0044: 31 c0                      ; xor eax, eax
+0046: 48 89 07                   ; s126.clr: mov [rdi], rax
+0049: 48 83 c7 08                ; add rdi, 8
+004d: ff c9                      ; dec ecx
+004f: 75 f5                      ; jnz s126.clr
+0051: 41 bd 00 00 60 18          ; mov r13d, 0x18600000
+0057: 83 3c 25 08 90 07 10 00    ; cmp dword [0x10079008], 0
+005f: 0f 84 d6 00 00 00          ; je s126.gd
+0065: 8b 04 25 30 90 07 10       ; mov eax, [0x10079030]
+006c: 2b 04 25 d8 00 00 10       ; sub eax, [0x100000d8]
+0073: 99                         ; cdq
+0074: b9 00 00 80 00             ; mov ecx, 0x800000
+0079: f7 f9                      ; idiv ecx
+007b: 8b 04 25 30 90 07 10       ; mov eax, [0x10079030]
+0082: 85 d2                      ; test edx, edx
+0084: 74 07                      ; jz s126.g1
+0086: 05 00 00 80 00             ; add eax, 0x800000
+008b: 29 d0                      ; sub eax, edx
+008d: 8b 0c 25 30 90 07 10       ; s126.g1: mov ecx, [0x10079030]
+0094: 03 0c 25 38 90 07 10       ; add ecx, [0x10079038]
+009b: 39 c8                      ; s126.gl1: cmp eax, ecx
+009d: 7d 31                      ; jge s126.g2
+009f: 41 89 45 00                ; mov [r13+0], eax
+00a3: 8b 14 25 34 90 07 10       ; mov edx, [0x10079034]
+00aa: 41 89 55 04                ; mov [r13+4], edx
+00ae: 41 89 45 08                ; mov [r13+8], eax
+00b2: 03 14 25 3c 90 07 10       ; add edx, [0x1007903c]
+00b9: 41 89 55 0c                ; mov [r13+0xc], edx
+00bd: 41 c7 45 10 68 00 00 00    ; mov dword [r13+0x10], 104
+00c5: 49 83 c5 14                ; add r13, 20
+00c9: 05 00 00 80 00             ; add eax, 0x800000
+00ce: eb cb                      ; jmp s126.gl1
+00d0: 8b 04 25 34 90 07 10       ; s126.g2: mov eax, [0x10079034]
+00d7: 2b 04 25 dc 00 00 10       ; sub eax, [0x100000dc]
+00de: 99                         ; cdq
+00df: b9 00 00 80 00             ; mov ecx, 0x800000
+00e4: f7 f9                      ; idiv ecx
+00e6: 8b 04 25 34 90 07 10       ; mov eax, [0x10079034]
+00ed: 85 d2                      ; test edx, edx
+00ef: 74 07                      ; jz s126.g3
+00f1: 05 00 00 80 00             ; add eax, 0x800000
+00f6: 29 d0                      ; sub eax, edx
+00f8: 8b 0c 25 34 90 07 10       ; s126.g3: mov ecx, [0x10079034]
+00ff: 03 0c 25 3c 90 07 10       ; add ecx, [0x1007903c]
+0106: 39 c8                      ; s126.gl2: cmp eax, ecx
+0108: 7d 31                      ; jge s126.gd
+010a: 8b 14 25 30 90 07 10       ; mov edx, [0x10079030]
+0111: 41 89 55 00                ; mov [r13+0], edx
+0115: 41 89 45 04                ; mov [r13+4], eax
+0119: 03 14 25 38 90 07 10       ; add edx, [0x10079038]
+0120: 41 89 55 08                ; mov [r13+8], edx
+0124: 41 89 45 0c                ; mov [r13+0xc], eax
+0128: 41 c7 45 10 68 00 00 00    ; mov dword [r13+0x10], 104
+0130: 49 83 c5 14                ; add r13, 20
+0134: 05 00 00 80 00             ; add eax, 0x800000
+0139: eb cb                      ; jmp s126.gl2
+013b: 8b 0c 25 b8 00 00 10       ; s126.gd: mov ecx, [0x100000b8]
+0142: 8b 34 25 bc 00 00 10       ; mov esi, [0x100000bc]
+0149: 8b 14 25 2c 00 00 10       ; mov edx, [0x1000002c]
+0150: c1 e2 09                   ; shl edx, 9
+0153: 8b 92 40 04 00 10          ; mov edx, [rdx+0x10000440]   (computer map)
+0159: 85 c9                      ; s126.wl: test ecx, ecx
+015b: 0f 84 9c 00 00 00          ; je s126.wd
+0161: 8b 46 10                   ; mov eax, [rsi+0x10]
+0164: a8 80                      ; test al, 0x80
+0166: 0f 85 83 00 00 00          ; jne s126.wn
+016c: f6 c4 01                   ; test ah, 1
+016f: 75 0f                      ; jne s126.wm
+0171: 85 d2                      ; test edx, edx
+0173: 0f 84 76 00 00 00          ; je s126.wn
+0179: bf 63 00 00 00             ; mov edi, 99
+017e: eb 44                      ; jmp s126.wa
+0180: 8b 5e 3c                   ; s126.wm: mov ebx, [rsi+0x3c]
+0183: 85 db                      ; test ebx, ebx
+0185: 75 07                      ; jne s126.w1
+0187: bf b0 00 00 00             ; mov edi, 176
+018c: eb 36                      ; jmp s126.wa
+018e: bf b8 00 00 00             ; s126.w1: mov edi, 184
+0193: 83 7e 14 27                ; cmp dword [rsi+0x14], 39
+0197: 74 2b                      ; je s126.wa
+0199: bf b0 00 00 00             ; mov edi, 176
+019e: a8 20                      ; test al, 0x20
+01a0: 75 22                      ; jne s126.wa
+01a2: 8b 6e 38                   ; mov ebp, [rsi+0x38]
+01a5: bf 40 00 00 00             ; mov edi, 64
+01aa: 44 8b 03                   ; mov r8d, [rbx]
+01ad: 44 3b 45 00                ; cmp r8d, [rbp+0]
+01b1: 75 11                      ; jne s126.wa
+01b3: bf e7 00 00 00             ; mov edi, 231
+01b8: 44 8b 43 04                ; mov r8d, [rbx+4]
+01bc: 44 3b 45 04                ; cmp r8d, [rbp+4]
+01c0: 75 02                      ; jne s126.wa
+01c2: eb 2b                      ; jmp s126.wn
+01c4: 8b 06                      ; s126.wa: mov eax, [rsi]
+01c6: 44 8b 00                   ; mov r8d, [rax]
+01c9: 45 89 45 00                ; mov [r13+0], r8d
+01cd: 44 8b 40 04                ; mov r8d, [rax+4]
+01d1: 45 89 45 04                ; mov [r13+4], r8d
+01d5: 8b 46 04                   ; mov eax, [rsi+4]
+01d8: 44 8b 00                   ; mov r8d, [rax]
+01db: 45 89 45 08                ; mov [r13+8], r8d
+01df: 44 8b 40 04                ; mov r8d, [rax+4]
+01e3: 45 89 45 0c                ; mov [r13+0xc], r8d
+01e7: 41 89 7d 10                ; mov [r13+0x10], edi
+01eb: 49 83 c5 14                ; add r13, 20
+01ef: 48 81 c6 80 00 00 00       ; s126.wn: add rsi, 0x80
+01f6: ff c9                      ; dec ecx
+01f8: e9 5c ff ff ff             ; jmp s126.wl
+01fd: c7 04 25 00 91 07 10 00 00 f0 ff ; s126.wd: mov dword [0x10079100], 0xfff00000   (arrow shape)
+0208: c7 04 25 08 91 07 10 24 49 12 00 ; mov dword [0x10079108], 0x124924
+0213: c7 04 25 10 91 07 10 24 49 12 00 ; mov dword [0x10079110], 0x124924
+021e: c7 04 25 18 91 07 10 92 24 09 00 ; mov dword [0x10079118], 0x92492
+0229: c7 04 25 1c 91 07 10 49 92 04 00 ; mov dword [0x1007911c], 0x49249
+0234: c7 04 25 20 91 07 10 24 49 12 00 ; mov dword [0x10079120], 0x124924
+023f: c7 04 25 28 91 07 10 92 24 09 00 ; mov dword [0x10079128], 0x92492
+024a: c7 04 25 2c 91 07 10 b7 6d fb ff ; mov dword [0x1007912c], 0xfffb6db7
+0255: c7 04 25 30 91 07 10 00 00 f0 ff ; mov dword [0x10079130], 0xfff00000
+0260: c7 04 25 38 91 07 10 b8 6d eb ff ; mov dword [0x10079138], 0xffeb6db8
+026b: c7 04 25 3c 91 07 10 49 92 04 00 ; mov dword [0x1007913c], 0x49249
+0276: c7 04 25 40 91 07 10 00 00 f0 ff ; mov dword [0x10079140], 0xfff00000
+0281: c7 04 25 48 91 07 10 b8 6d eb ff ; mov dword [0x10079148], 0xffeb6db8
+028c: c7 04 25 4c 91 07 10 b7 6d fb ff ; mov dword [0x1007914c], 0xfffb6db7
+0297: c7 04 25 50 91 07 10 49 92 f4 ff ; mov dword [0x10079150], 0xfff49249
+02a2: c7 04 25 58 91 07 10 00 00 f0 ff ; mov dword [0x10079158], 0xfff00000
+02ad: c7 04 25 5c 91 07 10 49 92 04 00 ; mov dword [0x1007915c], 0x49249
+02b8: c7 04 25 60 91 07 10 49 92 f4 ff ; mov dword [0x10079160], 0xfff49249
+02c3: c7 04 25 68 91 07 10 00 00 f0 ff ; mov dword [0x10079168], 0xfff00000
+02ce: c7 04 25 6c 91 07 10 b7 6d fb ff ; mov dword [0x1007916c], 0xfffb6db7
+02d9: 8b 04 25 2c 00 00 10       ; mov eax, [0x1000002c]
+02e0: c1 e0 09                   ; shl eax, 9
+02e3: 44 8b b8 00 04 00 10       ; mov r15d, [rax+0x10000400]
+02ea: 41 8b 5f 20                ; mov ebx, [r15+0x20]
+02ee: c1 eb 13                   ; shr ebx, 19
+02f1: 44 8b 34 9d 00 60 20 10    ; mov r14d, [rbx*4+0x10206000]   (cosine)
+02f9: 8b 2c 9d 00 40 20 10       ; mov ebp, [rbx*4+0x10204000]   (sine)
+0300: be 00 91 07 10             ; mov esi, 0x10079100
+0305: bf 07 00 00 00             ; mov edi, 7
+030a: 31 d2                      ; s126.al: xor edx, edx
+030c: 44 8b 06                   ; s126.ap: mov r8d, [rsi]
+030f: 44 8b 4e 04                ; mov r9d, [rsi+4]
+0313: 41 83 7f 20 00             ; cmp dword [r15+0x20], 0
+0318: 74 4a                      ; je s126.anr
+031a: 49 63 c0                   ; movsxd rax, r8d
+031d: 49 63 ce                   ; movsxd rcx, r14d
+0320: 48 0f af c1                ; imul rax, rcx
+0324: 48 c1 f8 10                ; sar rax, 16
+0328: 41 89 c2                   ; mov r10d, eax
+032b: 49 63 c1                   ; movsxd rax, r9d
+032e: 48 63 cd                   ; movsxd rcx, ebp
+0331: 48 0f af c1                ; imul rax, rcx
+0335: 48 c1 f8 10                ; sar rax, 16
+0339: 41 29 c2                   ; sub r10d, eax
+033c: 49 63 c0                   ; movsxd rax, r8d
+033f: 48 63 cd                   ; movsxd rcx, ebp
+0342: 48 0f af c1                ; imul rax, rcx
+0346: 48 c1 f8 10                ; sar rax, 16
+034a: 41 89 c3                   ; mov r11d, eax
+034d: 49 63 c1                   ; movsxd rax, r9d
+0350: 49 63 ce                   ; movsxd rcx, r14d
+0353: 48 0f af c1                ; imul rax, rcx
+0357: 48 c1 f8 10                ; sar rax, 16
+035b: 41 01 c3                   ; add r11d, eax
+035e: 45 89 d0                   ; mov r8d, r10d
+0361: 45 89 d9                   ; mov r9d, r11d
+0364: 45 03 47 0c                ; s126.anr: add r8d, [r15+0xc]
+0368: 45 03 4f 10                ; add r9d, [r15+0x10]
+036c: 45 89 44 15 00             ; mov [r13+rdx+0], r8d
+0371: 45 89 4c 15 04             ; mov [r13+rdx+4], r9d
+0376: 48 83 c6 08                ; add rsi, 8
+037a: 83 c2 08                   ; add edx, 8
+037d: 83 fa 10                   ; cmp edx, 16
+0380: 72 8a                      ; jb s126.ap
+0382: 41 c7 45 10 d1 00 00 00    ; mov dword [r13+0x10], 209
+038a: 49 83 c5 14                ; add r13, 20
+038e: ff cf                      ; dec edi
+0390: 0f 85 74 ff ff ff          ; jne s126.al
+0396: 41 bc 00 00 60 18          ; mov r12d, 0x18600000
+039c: 4d 39 ec                   ; s126.pl: cmp r12, r13
+039f: 0f 83 9b 02 00 00          ; jae s126.pd
+03a5: 45 8b 04 24                ; mov r8d, [r12]
+03a9: 45 8b 4c 24 04             ; mov r9d, [r12+4]
+03ae: 45 8b 54 24 08             ; mov r10d, [r12+8]
+03b3: 45 8b 5c 24 0c             ; mov r11d, [r12+0xc]
+03b8: 45 8b 74 24 10             ; mov r14d, [r12+0x10]
+03bd: 49 83 c4 14                ; add r12, 20
+03c1: 8b 04 25 34 90 07 10       ; mov eax, [0x10079034]
+03c8: 89 c1                      ; mov ecx, eax
+03ca: 03 0c 25 3c 90 07 10       ; add ecx, [0x1007903c]
+03d1: 41 39 c9                   ; cmp r9d, ecx
+03d4: 7e 05                      ; jle s126.m1
+03d6: 41 39 cb                   ; cmp r11d, ecx
+03d9: 7f c1                      ; jg s126.pl
+03db: 41 39 c1                   ; s126.m1: cmp r9d, eax
+03de: 7d 05                      ; jge s126.m2
+03e0: 41 39 c3                   ; cmp r11d, eax
+03e3: 7c b7                      ; jl s126.pl
+03e5: 8b 04 25 30 90 07 10       ; s126.m2: mov eax, [0x10079030]
+03ec: 89 c1                      ; mov ecx, eax
+03ee: 03 0c 25 38 90 07 10       ; add ecx, [0x10079038]
+03f5: 41 39 c0                   ; cmp r8d, eax
+03f8: 7d 05                      ; jge s126.m3
+03fa: 41 39 c2                   ; cmp r10d, eax
+03fd: 7c 9d                      ; jl s126.pl
+03ff: 41 39 c8                   ; s126.m3: cmp r8d, ecx
+0402: 7e 05                      ; jle s126.m4
+0404: 41 39 ca                   ; cmp r10d, ecx
+0407: 7f 93                      ; jg s126.pl
+0409: 48 63 0c 25 28 90 07 10    ; s126.m4: movsxd rcx, dword [0x10079028]
+0411: 44 89 c0                   ; mov eax, r8d
+0414: 2b 04 25 30 90 07 10       ; sub eax, [0x10079030]
+041b: 48 63 c0                   ; movsxd rax, eax
+041e: 48 0f af c1                ; imul rax, rcx
+0422: 48 c1 f8 10                ; sar rax, 16
+0426: c1 f8 10                   ; sar eax, 16
+0429: 41 89 c0                   ; mov r8d, eax
+042c: 44 89 c8                   ; mov eax, r9d
+042f: 2b 04 25 34 90 07 10       ; sub eax, [0x10079034]
+0436: 48 63 c0                   ; movsxd rax, eax
+0439: 48 0f af c1                ; imul rax, rcx
+043d: 48 c1 f8 10                ; sar rax, 16
+0441: c1 f8 10                   ; sar eax, 16
+0444: 41 b9 a8 00 00 00          ; mov r9d, 168
+044a: 41 29 c1                   ; sub r9d, eax
+044d: 44 89 d0                   ; mov eax, r10d
+0450: 2b 04 25 30 90 07 10       ; sub eax, [0x10079030]
+0457: 48 63 c0                   ; movsxd rax, eax
+045a: 48 0f af c1                ; imul rax, rcx
+045e: 48 c1 f8 10                ; sar rax, 16
+0462: c1 f8 10                   ; sar eax, 16
+0465: 41 89 c2                   ; mov r10d, eax
+0468: 44 89 d8                   ; mov eax, r11d
+046b: 2b 04 25 34 90 07 10       ; sub eax, [0x10079034]
+0472: 48 63 c0                   ; movsxd rax, eax
+0475: 48 0f af c1                ; imul rax, rcx
+0479: 48 c1 f8 10                ; sar rax, 16
+047d: c1 f8 10                   ; sar eax, 16
+0480: 41 bb a8 00 00 00          ; mov r11d, 168
+0486: 41 29 c3                   ; sub r11d, eax
+0489: 31 db                      ; s126.rc: xor ebx, ebx
+048b: 45 85 c9                   ; test r9d, r9d
+048e: 79 05                      ; jns s126.a1
+0490: 83 cb 08                   ; or ebx, 8
+0493: eb 0c                      ; jmp s126.a2
+0495: 41 81 f9 a8 00 00 00       ; s126.a1: cmp r9d, 168
+049c: 7c 03                      ; jl s126.a2
+049e: 83 cb 04                   ; or ebx, 4
+04a1: 45 85 c0                   ; s126.a2: test r8d, r8d
+04a4: 79 05                      ; jns s126.a3
+04a6: 83 cb 01                   ; or ebx, 1
+04a9: eb 0c                      ; jmp s126.a4
+04ab: 41 81 f8 40 01 00 00       ; s126.a3: cmp r8d, 320
+04b2: 7c 03                      ; jl s126.a4
+04b4: 83 cb 02                   ; or ebx, 2
+04b7: 31 ed                      ; s126.a4: xor ebp, ebp
+04b9: 45 85 db                   ; test r11d, r11d
+04bc: 79 05                      ; jns s126.b1
+04be: 83 cd 08                   ; or ebp, 8
+04c1: eb 0c                      ; jmp s126.b2
+04c3: 41 81 fb a8 00 00 00       ; s126.b1: cmp r11d, 168
+04ca: 7c 03                      ; jl s126.b2
+04cc: 83 cd 04                   ; or ebp, 4
+04cf: 45 85 d2                   ; s126.b2: test r10d, r10d
+04d2: 79 05                      ; jns s126.b3
+04d4: 83 cd 01                   ; or ebp, 1
+04d7: eb 0c                      ; jmp s126.b4
+04d9: 41 81 fa 40 01 00 00       ; s126.b3: cmp r10d, 320
+04e0: 7c 03                      ; jl s126.b4
+04e2: 83 cd 02                   ; or ebp, 2
+04e5: 85 eb                      ; s126.b4: test ebx, ebp
+04e7: 0f 85 af fe ff ff          ; jne s126.pl
+04ed: 89 d8                      ; mov eax, ebx
+04ef: 09 e8                      ; or eax, ebp
+04f1: 0f 84 bb 00 00 00          ; je s126.draw
+04f7: 89 de                      ; mov esi, ebx
+04f9: 85 f6                      ; test esi, esi
+04fb: 75 02                      ; jne s126.s1
+04fd: 89 ee                      ; mov esi, ebp
+04ff: f7 c6 08 00 00 00          ; s126.s1: test esi, 8
+0505: 74 1a                      ; je s126.nt
+0507: 44 89 d0                   ; mov eax, r10d
+050a: 44 29 c0                   ; sub eax, r8d
+050d: 41 0f af c1                ; imul eax, r9d
+0511: 44 89 c9                   ; mov ecx, r9d
+0514: 44 29 d9                   ; sub ecx, r11d
+0517: 99                         ; cdq
+0518: f7 f9                      ; idiv ecx
+051a: 44 01 c0                   ; add eax, r8d
+051d: 31 d2                      ; xor edx, edx
+051f: eb 77                      ; jmp s126.sp
+0521: f7 c6 04 00 00 00          ; s126.nt: test esi, 4
+0527: 74 23                      ; je s126.nb
+0529: 44 89 d0                   ; mov eax, r10d
+052c: 44 29 c0                   ; sub eax, r8d
+052f: 41 8d 89 58 ff ff ff       ; lea ecx, [r9-0xa8]
+0536: 0f af c1                   ; imul eax, ecx
+0539: 44 89 c9                   ; mov ecx, r9d
+053c: 44 29 d9                   ; sub ecx, r11d
+053f: 99                         ; cdq
+0540: f7 f9                      ; idiv ecx
+0542: 44 01 c0                   ; add eax, r8d
+0545: ba a7 00 00 00             ; mov edx, 167
+054a: eb 4c                      ; jmp s126.sp
+054c: f7 c6 02 00 00 00          ; s126.nb: test esi, 2
+0552: 74 26                      ; je s126.lf
+0554: 44 89 d8                   ; mov eax, r11d
+0557: 44 29 c8                   ; sub eax, r9d
+055a: b9 3f 01 00 00             ; mov ecx, 319
+055f: 44 29 c1                   ; sub ecx, r8d
+0562: 0f af c1                   ; imul eax, ecx
+0565: 44 89 d1                   ; mov ecx, r10d
+0568: 44 29 c1                   ; sub ecx, r8d
+056b: 99                         ; cdq
+056c: f7 f9                      ; idiv ecx
+056e: 44 01 c8                   ; add eax, r9d
+0571: 89 c2                      ; mov edx, eax
+0573: b8 3f 01 00 00             ; mov eax, 319
+0578: eb 1e                      ; jmp s126.sp
+057a: 44 89 d8                   ; s126.lf: mov eax, r11d
+057d: 44 29 c8                   ; sub eax, r9d
+0580: 44 89 c1                   ; mov ecx, r8d
+0583: f7 d9                      ; neg ecx
+0585: 0f af c1                   ; imul eax, ecx
+0588: 44 89 d1                   ; mov ecx, r10d
+058b: 44 29 c1                   ; sub ecx, r8d
+058e: 99                         ; cdq
+058f: f7 f9                      ; idiv ecx
+0591: 44 01 c8                   ; add eax, r9d
+0594: 89 c2                      ; mov edx, eax
+0596: 31 c0                      ; xor eax, eax
+0598: 39 de                      ; s126.sp: cmp esi, ebx
+059a: 75 0b                      ; jne s126.sb
+059c: 41 89 c0                   ; mov r8d, eax
+059f: 41 89 d1                   ; mov r9d, edx
+05a2: e9 e2 fe ff ff             ; jmp s126.rc
+05a7: 41 89 c2                   ; s126.sb: mov r10d, eax
+05aa: 41 89 d3                   ; mov r11d, edx
+05ad: e9 d7 fe ff ff             ; jmp s126.rc
+05b2: 44 89 d1                   ; s126.draw: mov ecx, r10d
+05b5: 44 29 c1                   ; sub ecx, r8d
+05b8: be 01 00 00 00             ; mov esi, 1
+05bd: 79 04                      ; jns s126.d1
+05bf: f7 d9                      ; neg ecx
+05c1: f7 de                      ; neg esi
+05c3: 01 c9                      ; s126.d1: add ecx, ecx
+05c5: 44 89 da                   ; mov edx, r11d
+05c8: 44 29 ca                   ; sub edx, r9d
+05cb: bf 01 00 00 00             ; mov edi, 1
+05d0: 79 04                      ; jns s126.d2
+05d2: f7 da                      ; neg edx
+05d4: f7 df                      ; neg edi
+05d6: 01 d2                      ; s126.d2: add edx, edx
+05d8: 39 d1                      ; cmp ecx, edx
+05da: 7e 32                      ; jle s126.ym
+05dc: 89 c8                      ; mov eax, ecx
+05de: d1 f8                      ; sar eax, 1
+05e0: f7 d8                      ; neg eax
+05e2: 01 d0                      ; add eax, edx
+05e4: 41 69 d9 40 01 00 00       ; s126.xl: imul ebx, r9d, 320
+05eb: 44 01 c3                   ; add ebx, r8d
+05ee: 44 88 b3 00 00 30 10       ; mov [rbx+0x10300000], r14b
+05f5: 45 39 d0                   ; cmp r8d, r10d
+05f8: 0f 84 9e fd ff ff          ; je s126.pl
+05fe: 85 c0                      ; test eax, eax
+0600: 78 05                      ; js s126.xs
+0602: 41 01 f9                   ; add r9d, edi
+0605: 29 c8                      ; sub eax, ecx
+0607: 41 01 f0                   ; s126.xs: add r8d, esi
+060a: 01 d0                      ; add eax, edx
+060c: eb d6                      ; jmp s126.xl
+060e: 89 d0                      ; s126.ym: mov eax, edx
+0610: d1 f8                      ; sar eax, 1
+0612: f7 d8                      ; neg eax
+0614: 01 c8                      ; add eax, ecx
+0616: 41 69 d9 40 01 00 00       ; s126.yl: imul ebx, r9d, 320
+061d: 44 01 c3                   ; add ebx, r8d
+0620: 44 88 b3 00 00 30 10       ; mov [rbx+0x10300000], r14b
+0627: 45 39 d9                   ; cmp r9d, r11d
+062a: 0f 84 6c fd ff ff          ; je s126.pl
+0630: 85 c0                      ; test eax, eax
+0632: 78 05                      ; js s126.ys
+0634: 41 01 f0                   ; add r8d, esi
+0637: 29 d0                      ; sub eax, edx
+0639: 41 01 f9                   ; s126.ys: add r9d, edi
+063c: 01 c8                      ; add eax, ecx
+063e: eb d6                      ; jmp s126.yl
+0640: c6 04 25 a0 69 30 10 60    ; s126.pd: mov byte [0x103069a0], 96   (centre: 320*169/2)
+0648: 41 5f                      ; pop r15
+064a: 41 5e                      ; pop r14
+064c: 41 5d                      ; pop r13
+064e: 41 5c                      ; pop r12
+0650: 5d                         ; pop rbp
+0651: 5b                         ; pop rbx
+0652: e9 a9 29 f8 ff             ; jmp HUB

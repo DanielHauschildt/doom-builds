@@ -1,0 +1,66 @@
+; s020.P_MovePlayer — rdi player (spec 04 §9.3); S+0x64 = player on ground (one value for all players)
+0000: 53                         ; s020.P_MovePlayer: push rbx
+0001: 41 54                      ; push r12
+0003: 89 fb                      ; mov ebx, edi
+0005: 44 8b 23                   ; mov r12d, [rbx]
+0008: 0f bf 43 0a                ; movsx eax, word [rbx+10]
+000c: c1 e0 10                   ; shl eax, 16
+000f: 41 01 44 24 20             ; add [r12+32], eax
+0014: 41 8b 44 24 14             ; mov eax, [r12+20]
+0019: 41 3b 44 24 38             ; cmp eax, [r12+56]
+001e: 0f 9e c0                   ; setle al
+0021: 0f b6 c0                   ; movzx eax, al
+0024: 89 04 25 64 40 00 10       ; mov [0x10004064], eax
+002b: 85 c0                      ; test eax, eax
+002d: 0f 84 88 00 00 00          ; jz s020.mp_st
+0033: 0f be 53 08                ; movsx edx, byte [rbx+8]
+0037: 85 d2                      ; test edx, edx
+0039: 74 39                      ; jz s020.mp_side
+003b: c1 e2 0b                   ; shl edx, 11
+003e: 41 8b 74 24 20             ; mov esi, [r12+32]
+0043: c1 ee 13                   ; shr esi, 19
+0046: 89 d1                      ; mov ecx, edx
+0048: 8b 04 b5 00 60 20 10       ; mov eax, [rsi*4+0x10206000]
+004f: f7 e9                      ; imul ecx
+0051: c1 e8 10                   ; shr eax, 16
+0054: c1 e2 10                   ; shl edx, 16
+0057: 09 d0                      ; or eax, edx
+0059: 41 01 44 24 48             ; add [r12+72], eax
+005e: 8b 04 b5 00 40 20 10       ; mov eax, [rsi*4+0x10204000]
+0065: f7 e9                      ; imul ecx
+0067: c1 e8 10                   ; shr eax, 16
+006a: c1 e2 10                   ; shl edx, 16
+006d: 09 d0                      ; or eax, edx
+006f: 41 01 44 24 4c             ; add [r12+76], eax
+0074: 0f be 53 09                ; s020.mp_side: movsx edx, byte [rbx+9]
+0078: 85 d2                      ; test edx, edx
+007a: 74 3f                      ; jz s020.mp_st
+007c: c1 e2 0b                   ; shl edx, 11
+007f: 41 8b 74 24 20             ; mov esi, [r12+32]
+0084: 81 ee 00 00 00 40          ; sub esi, 0x40000000
+008a: c1 ee 13                   ; shr esi, 19
+008d: 89 d1                      ; mov ecx, edx
+008f: 8b 04 b5 00 60 20 10       ; mov eax, [rsi*4+0x10206000]
+0096: f7 e9                      ; imul ecx
+0098: c1 e8 10                   ; shr eax, 16
+009b: c1 e2 10                   ; shl edx, 16
+009e: 09 d0                      ; or eax, edx
+00a0: 41 01 44 24 48             ; add [r12+72], eax
+00a5: 8b 04 b5 00 40 20 10       ; mov eax, [rsi*4+0x10204000]
+00ac: f7 e9                      ; imul ecx
+00ae: c1 e8 10                   ; shr eax, 16
+00b1: c1 e2 10                   ; shl edx, 16
+00b4: 09 d0                      ; or eax, edx
+00b6: 41 01 44 24 4c             ; add [r12+76], eax
+00bb: 66 83 7b 08 00             ; s020.mp_st: cmp word [rbx+8], 0
+00c0: 74 1b                      ; je s020.mp_out
+00c2: 41 81 7c 24 64 b0 13 21 10 ; cmp dword [r12+100], 0x102113b0 (state 149)
+00cb: 75 10                      ; jne s020.mp_out
+00cd: 44 89 e7                   ; mov edi, r12d
+00d0: be 96 00 00 00             ; mov esi, 150
+00d5: 41 5c                      ; pop r12
+00d7: 5b                         ; pop rbx
+00d8: e9 37 59 ff ff             ; jmp P_SetMobjState   (tail call)
+00dd: 41 5c                      ; s020.mp_out: pop r12
+00df: 5b                         ; pop rbx
+00e0: e9 1b c9 fe ff             ; jmp HUB

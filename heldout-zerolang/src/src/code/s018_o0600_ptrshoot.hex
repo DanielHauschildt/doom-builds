@@ -1,0 +1,142 @@
+; s018.PTR_ShootTraverse — rdi crossing -> eax (spec 05 §9)
+0000: 53                         ; s018.PTR_ShootTraverse: push rbx
+0001: 55                         ; push rbp
+0002: 41 54                      ; push r12
+0004: 41 55                      ; push r13
+0006: 89 fd                      ; mov ebp, edi
+0008: 8b 5f 08                   ; mov ebx, [rdi+8]
+000b: 83 7f 04 00                ; cmp dword [rdi+4], 0
+000f: 0f 84 25 01 00 00          ; je s018.ps_thing
+0015: 83 7b 14 00                ; cmp dword [rbx+20], 0 (special)
+0019: 74 16                      ; je s018.r4
+001b: 8b 3c 25 54 40 00 10       ; mov edi, [0x10004054]
+0022: 89 de                      ; mov esi, ebx
+0024: 41 bb 04 12 00 00          ; mov r11d, 0x1204
+002a: 41 53                      ; push r11
+002c: e9 ed f9 01 00             ; jmp P_ShootSpecialLine
+0031: f6 43 10 04                ; s018.r4: test byte [rbx+16], 4
+0035: 0f 84 9a 00 00 00          ; jz s018.ps_hitline
+003b: 89 df                      ; mov edi, ebx
+003d: 41 bb 05 12 00 00          ; mov r11d, 0x1205
+0043: 41 53                      ; push r11
+0045: e9 9c 7a ff ff             ; jmp P_LineOpening
+004a: 8b 45 00                   ; s018.r5: mov eax, [rbp+0]
+004d: 8b 0c 25 50 40 00 10       ; mov ecx, [0x10004050]
+0054: f7 e9                      ; imul ecx
+0056: c1 e8 10                   ; shr eax, 16
+0059: c1 e2 10                   ; shl edx, 16
+005c: 09 d0                      ; or eax, edx
+005e: 89 04 25 20 41 00 10       ; mov [0x10004120], eax
+0065: 8b 43 38                   ; mov eax, [rbx+56]
+0068: 8b 4b 3c                   ; mov ecx, [rbx+60]
+006b: 85 c9                      ; test ecx, ecx
+006d: 74 06                      ; jz s018.ps_fl
+006f: 8b 10                      ; mov edx, [rax]
+0071: 3b 11                      ; cmp edx, [rcx]
+0073: 74 23                      ; je s018.ps_ceil
+0075: 8b 3c 25 40 40 00 10       ; s018.ps_fl: mov edi, [0x10004040]
+007c: 2b 3c 25 58 40 00 10       ; sub edi, [0x10004058]
+0083: 8b 34 25 20 41 00 10       ; mov esi, [0x10004120]
+008a: e8 71 34 ff ff             ; call FixedDiv
+008f: 3b 04 25 5c 40 00 10       ; cmp eax, [0x1000405c]
+0096: 7f 3d                      ; jg s018.ps_hitline
+0098: 8b 43 38                   ; s018.ps_ceil: mov eax, [rbx+56]
+009b: 8b 4b 3c                   ; mov ecx, [rbx+60]
+009e: 85 c9                      ; test ecx, ecx
+00a0: 74 0c                      ; jz s018.ps_cl
+00a2: 8b 50 04                   ; mov edx, [rax+4]
+00a5: 3b 51 04                   ; cmp edx, [rcx+4]
+00a8: 0f 84 7b 01 00 00          ; je s018.ps_true
+00ae: 8b 3c 25 3c 40 00 10       ; s018.ps_cl: mov edi, [0x1000403c]
+00b5: 2b 3c 25 58 40 00 10       ; sub edi, [0x10004058]
+00bc: 8b 34 25 20 41 00 10       ; mov esi, [0x10004120]
+00c3: e8 38 34 ff ff             ; call FixedDiv
+00c8: 3b 04 25 5c 40 00 10       ; cmp eax, [0x1000405c]
+00cf: 0f 8d 54 01 00 00          ; jge s018.ps_true
+00d5: bf 00 00 04 00             ; s018.ps_hitline: mov edi, 0x40000
+00da: 8b 34 25 50 40 00 10       ; mov esi, [0x10004050]
+00e1: e8 1a 34 ff ff             ; call FixedDiv
+00e6: 8b 7d 00                   ; mov edi, [rbp+0]
+00e9: 29 c7                      ; sub edi, eax
+00eb: e8 10 08 00 00             ; call s018.HitPoint
+00f0: 45 89 c4                   ; mov r12d, r8d
+00f3: 45 89 cd                   ; mov r13d, r9d
+00f6: 89 c1                      ; mov ecx, eax
+00f8: 8b 43 38                   ; mov eax, [rbx+56]
+00fb: 8b 50 0c                   ; mov edx, [rax+12] (ceilingpic)
+00fe: 3b 14 25 8c 00 00 10       ; cmp edx, [0x1000008c] (skyflatnum)
+0105: 75 19                      ; jne s018.ps_puff
+0107: 3b 48 04                   ; cmp ecx, [rax+4]
+010a: 0f 8f 15 01 00 00          ; jg s018.ps_false
+0110: 8b 43 3c                   ; mov eax, [rbx+60]
+0113: 85 c0                      ; test eax, eax
+0115: 74 09                      ; jz s018.ps_puff
+0117: 3b 50 0c                   ; cmp edx, [rax+12]
+011a: 0f 84 05 01 00 00          ; je s018.ps_false
+0120: 44 89 e7                   ; s018.ps_puff: mov edi, r12d
+0123: 44 89 ee                   ; mov esi, r13d
+0126: 89 ca                      ; mov edx, ecx
+0128: 41 bb 06 12 00 00          ; mov r11d, 0x1206
+012e: 41 53                      ; push r11
+0130: e9 e4 78 ff ff             ; jmp P_SpawnPuff
+0135: e9 eb 00 00 00             ; s018.r6: jmp s018.ps_false
+013a: 3b 1c 25 54 40 00 10       ; s018.ps_thing: cmp ebx, [0x10004054]
+0141: 0f 84 e2 00 00 00          ; je s018.ps_true
+0147: f6 43 68 04                ; test byte [rbx+104], 4
+014b: 0f 84 d8 00 00 00          ; jz s018.ps_true
+0151: 8b 45 00                   ; mov eax, [rbp+0]
+0154: 8b 0c 25 50 40 00 10       ; mov ecx, [0x10004050]
+015b: f7 e9                      ; imul ecx
+015d: c1 e8 10                   ; shr eax, 16
+0160: c1 e2 10                   ; shl edx, 16
+0163: 09 d0                      ; or eax, edx
+0165: 89 04 25 20 41 00 10       ; mov [0x10004120], eax
+016c: 8b 7b 14                   ; mov edi, [rbx+20]
+016f: 03 7b 44                   ; add edi, [rbx+68]
+0172: 2b 3c 25 58 40 00 10       ; sub edi, [0x10004058]
+0179: 8b 34 25 20 41 00 10       ; mov esi, [0x10004120]
+0180: e8 7b 33 ff ff             ; call FixedDiv
+0185: 3b 04 25 5c 40 00 10       ; cmp eax, [0x1000405c]
+018c: 0f 8c 97 00 00 00          ; jl s018.ps_true
+0192: 8b 7b 14                   ; mov edi, [rbx+20]
+0195: 2b 3c 25 58 40 00 10       ; sub edi, [0x10004058]
+019c: 8b 34 25 20 41 00 10       ; mov esi, [0x10004120]
+01a3: e8 58 33 ff ff             ; call FixedDiv
+01a8: 3b 04 25 5c 40 00 10       ; cmp eax, [0x1000405c]
+01af: 0f 8f 74 00 00 00          ; jg s018.ps_true
+01b5: bf 00 00 0a 00             ; mov edi, 0xa0000
+01ba: 8b 34 25 50 40 00 10       ; mov esi, [0x10004050]
+01c1: e8 3a 33 ff ff             ; call FixedDiv
+01c6: 8b 7d 00                   ; mov edi, [rbp+0]
+01c9: 29 c7                      ; sub edi, eax
+01cb: e8 30 07 00 00             ; call s018.HitPoint
+01d0: 44 89 c7                   ; mov edi, r8d
+01d3: 44 89 ce                   ; mov esi, r9d
+01d6: 89 c2                      ; mov edx, eax
+01d8: f7 43 68 00 00 08 00       ; test dword [rbx+104], 0x80000 (no blood)
+01df: 74 0d                      ; jz s018.ps_blood
+01e1: 41 bb 07 12 00 00          ; mov r11d, 0x1207
+01e7: 41 53                      ; push r11
+01e9: e9 2b 78 ff ff             ; jmp P_SpawnPuff
+01ee: 8b 0c 25 90 40 00 10       ; s018.ps_blood: mov ecx, [0x10004090]
+01f5: 41 bb 07 12 00 00          ; mov r11d, 0x1207
+01fb: 41 53                      ; push r11
+01fd: e9 1c 78 ff ff             ; jmp P_SpawnBlood
+0202: 8b 0c 25 90 40 00 10       ; s018.r7: mov ecx, [0x10004090]
+0209: 85 c9                      ; test ecx, ecx
+020b: 74 18                      ; jz s018.ps_false
+020d: 89 df                      ; mov edi, ebx
+020f: 8b 34 25 54 40 00 10       ; mov esi, [0x10004054]
+0216: 89 f2                      ; mov edx, esi
+0218: 41 bb 08 12 00 00          ; mov r11d, 0x1208
+021e: 41 53                      ; push r11
+0220: e9 ef b7 00 00             ; jmp P_DamageMobj
+; s018.ps_false:
+0225: 31 c0                      ; s018.r8: xor eax, eax
+0227: eb 05                      ; jmp s018.ps_out
+0229: b8 01 00 00 00             ; s018.ps_true: mov eax, 1
+022e: 41 5d                      ; s018.ps_out: pop r13
+0230: 41 5c                      ; pop r12
+0232: 5d                         ; pop rbp
+0233: 5b                         ; pop rbx
+0234: e9 c7 e7 fe ff             ; jmp HUB

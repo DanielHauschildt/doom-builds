@@ -1,0 +1,59 @@
+; s127 — module 6 addition (core): find the -shotdir argument the first time I_ScreenShot runs.
+; Entered by jmp from s112 (rdi = path buffer, kept); stores the argv pointer at 0x1000E000 (0 = current dir).
+0000: e9 00 00 00 00             ; jmp s127.ret
+0005: 41 80 fb 01                ; s127.ret: cmp r11b, 1
+0009: 0f 84 4e 00 00 00          ; je s127.r1
+000f: 41 80 fb 02                ; cmp r11b, 2
+0013: 0f 84 58 00 00 00          ; je s127.r2
+0019: e9 c9 00 00 00             ; jmp s127.ret2
+001e: 80 3c 25 18 e0 00 10 00    ; s127.shotdir: cmp byte [0x1000e018], 0   (looked up already?)
+0026: 75 51                      ; jne s127.have
+0028: c6 04 25 18 e0 00 10 01    ; mov byte [0x1000e018], 1
+0030: 57                         ; push rdi
+0031: 48 b8 2d 73 68 6f 74 64 69 72 ; mov rax, "-shotdir"
+003b: 48 89 04 25 20 e0 00 10    ; mov [0x1000e020], rax
+0043: c6 04 25 28 e0 00 10 00    ; mov byte [0x1000e028], 0
+004b: bf 20 e0 00 10             ; mov edi, 0x1000e020
+0050: 41 bb 01 7f 00 00          ; mov r11d, 0x7f01
+0056: 41 53                      ; push r11
+0058: e9 20 30 f8 ff             ; jmp M_CheckParm
+005d: 85 c0                      ; s127.r1: test eax, eax
+005f: 74 17                      ; je s127.none
+0061: 8d 78 01                   ; lea edi, [rax+1]
+0064: 41 bb 02 7f 00 00          ; mov r11d, 0x7f02
+006a: 41 53                      ; push r11
+006c: e9 11 30 f8 ff             ; jmp M_Argv
+0071: 89 04 25 00 e0 00 10       ; s127.r2: mov [0x1000e000], eax
+0078: 5f                         ; s127.none: pop rdi
+0079: 8b 34 25 00 e0 00 10       ; s127.have: mov esi, [0x1000e000]
+0080: 85 f6                      ; test esi, esi
+0082: 0f 84 9d 11 ff ff          ; je s112.ssnodir
+0088: e9 82 11 ff ff             ; jmp s112.ssdir
+; s127.open — open the picture file, or use stdout (fd 1) when the directory is "-" (run-elf cannot write files here)
+008d: 8b 04 25 00 e0 00 10       ; s127.open: mov eax, [0x1000e000]
+0094: 85 c0                      ; test eax, eax
+0096: 74 11                      ; je s127.file
+0098: 66 81 38 2d 00             ; cmp word [rax], 0x2d   ("-")
+009d: 75 0a                      ; jne s127.file
+009f: b8 01 00 00 00             ; mov eax, 1
+00a4: e9 db 11 ff ff             ; jmp s112.r4
+00a9: bf 00 08 07 10             ; s127.file: mov edi, 0x10070800
+00ae: 41 bb 04 70 00 00          ; mov r11d, 0x7004   (returns to s112.r4)
+00b4: 41 53                      ; push r11
+00b6: e9 6d 2f f8 ff             ; jmp I_Create
+; s127.close — close the file unless it is stdout
+00bb: 83 fb 01                   ; s127.close: cmp ebx, 1
+00be: 0f 84 ee 11 ff ff          ; je s112.r6
+00c4: 89 df                      ; mov edi, ebx
+00c6: 41 bb 06 70 00 00          ; mov r11d, 0x7006   (returns to s112.r6)
+00cc: 41 53                      ; push r11
+00ce: e9 64 2f f8 ff             ; jmp I_Close
+; s127.quit — menu quit: finish a recording (G_FatalHook), then exit 0
+00d3: 41 bb 03 7f 00 00          ; s127.quit: mov r11d, 0x7f03
+00d9: 41 53                      ; push r11
+00db: e9 2a 1f fc ff             ; jmp G_FatalHook
+00e0: 31 ff                      ; s127.r3: xor edi, edi
+00e2: e9 37 2f f8 ff             ; jmp I_Exit
+00e7: 41 80 fb 03                ; s127.ret2: cmp r11b, 3
+00eb: 0f 84 ef ff ff ff          ; je s127.r3
+00f1: e9 61 27 f8 ff             ; jmp BADTOKEN

@@ -1,0 +1,5 @@
+; s019 — module 1: P_CheckSight, P_CrossBSPNode, P_CrossSubsector (spec 05 §13)
+0000: e9 00 00 00 00             ; jmp s019.ret
+0005: 41 80 fb 01                ; s019.ret: cmp r11b, 1
+0009: 0f 84 4b 03 00 00          ; je s019.r1
+000f: e9 43 e8 fe ff             ; jmp BADTOKEN

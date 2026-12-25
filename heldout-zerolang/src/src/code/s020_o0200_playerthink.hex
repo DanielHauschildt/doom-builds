@@ -1,0 +1,145 @@
+; s020.P_PlayerThink — rdi player (spec 04 §9.2)
+0000: 53                         ; s020.P_PlayerThink: push rbx
+0001: 41 54                      ; push r12
+0003: 89 fb                      ; mov ebx, edi
+0005: 44 8b 23                   ; mov r12d, [rbx]
+0008: 41 8b 44 24 68             ; mov eax, [r12+104]
+000d: 25 ff ef ff ff             ; and eax, 0xffffefff (no clipping off)
+0012: f6 83 c4 00 00 00 01       ; test byte [rbx+196], 1 (cheat: no clipping)
+0019: 74 05                      ; jz s020.pt_ja
+001b: 0d 00 10 00 00             ; or eax, 0x1000
+0020: a8 80                      ; s020.pt_ja: test al, 0x80 (just attacked)
+0022: 74 10                      ; jz s020.pt_fl
+0024: 24 7f                      ; and al, 0x7f
+0026: 66 c7 43 0a 00 00          ; mov word [rbx+10], 0
+002c: c6 43 08 64                ; mov byte [rbx+8], 100
+0030: c6 43 09 00                ; mov byte [rbx+9], 0
+0034: 41 89 44 24 68             ; s020.pt_fl: mov [r12+104], eax
+0039: 83 7b 04 01                ; cmp dword [rbx+4], 1 (dead)
+003d: 75 0a                      ; jne s020.pt_live
+003f: 89 df                      ; mov edi, ebx
+0041: 41 5c                      ; pop r12
+0043: 5b                         ; pop rbx
+0044: e9 d9 5e ff ff             ; jmp P_DeathThink   (tail call)
+0049: 41 8b 44 24 7c             ; s020.pt_live: mov eax, [r12+124]
+004e: 85 c0                      ; test eax, eax
+0050: 74 09                      ; jz s020.pt_move
+0052: ff c8                      ; dec eax
+0054: 41 89 44 24 7c             ; mov [r12+124], eax
+0059: eb 0f                      ; jmp s020.r1
+005b: 89 df                      ; s020.pt_move: mov edi, ebx
+005d: 41 bb 01 14 00 00          ; mov r11d, 0x1401
+0063: 41 53                      ; push r11
+0065: e9 b3 5e ff ff             ; jmp P_MovePlayer
+006a: 89 df                      ; s020.r1: mov edi, ebx
+006c: 41 bb 02 14 00 00          ; mov r11d, 0x1402
+0072: 41 53                      ; push r11
+0074: e9 9f 5e ff ff             ; jmp P_CalcHeight
+0079: 44 8b 23                   ; s020.r2: mov r12d, [rbx]
+007c: 41 8b 44 24 34             ; mov eax, [r12+52]
+0081: 8b 00                      ; mov eax, [rax]
+0083: 83 78 14 00                ; cmp dword [rax+20], 0 (sector special)
+0087: 74 0f                      ; jz s020.r3
+0089: 89 df                      ; mov edi, ebx
+008b: 41 bb 03 14 00 00          ; mov r11d, 0x1403
+0091: 41 53                      ; push r11
+0093: e9 90 dd 01 00             ; jmp P_PlayerInSpecialSector
+0098: 0f b6 43 0f                ; s020.r3: movzx eax, byte [rbx+15]
+009c: a8 80                      ; test al, 0x80
+009e: 74 05                      ; jz s020.pt_ch
+00a0: 31 c0                      ; xor eax, eax
+00a2: 88 43 0f                   ; mov [rbx+15], al
+00a5: a8 04                      ; s020.pt_ch: test al, 4
+00a7: 74 67                      ; jz s020.pt_use
+00a9: 89 c1                      ; mov ecx, eax
+00ab: c1 e9 03                   ; shr ecx, 3
+00ae: 83 e1 07                   ; and ecx, 7
+00b1: 75 1a                      ; jnz s020.pt_w2
+00b3: 83 bb 94 00 00 00 00       ; cmp dword [rbx+148], 0 (owns chainsaw)
+00ba: 74 11                      ; jz s020.pt_w2
+00bc: 83 7b 70 07                ; cmp dword [rbx+112], 7
+00c0: 75 06                      ; jne s020.pt_saw
+00c2: 83 7b 30 00                ; cmp dword [rbx+48], 0 (berserk)
+00c6: 75 05                      ; jne s020.pt_w2
+00c8: b9 07 00 00 00             ; s020.pt_saw: mov ecx, 7
+00cd: 83 f9 02                   ; s020.pt_w2: cmp ecx, 2
+00d0: 75 1b                      ; jne s020.pt_w3
+00d2: 83 3c 25 1c 00 00 10 02    ; cmp dword [0x1000001c], 2 (Doom II)
+00da: 75 11                      ; jne s020.pt_w3
+00dc: 83 bb 98 00 00 00 00       ; cmp dword [rbx+152], 0 (owns super shotgun)
+00e3: 74 08                      ; jz s020.pt_w3
+00e5: 83 7b 70 08                ; cmp dword [rbx+112], 8
+00e9: 74 02                      ; je s020.pt_w3
+00eb: b1 08                      ; mov cl, 8
+00ed: 83 7c 8b 78 00             ; s020.pt_w3: cmp dword [rbx+rcx*4+120], 0
+00f2: 74 1c                      ; jz s020.pt_use
+00f4: 3b 4b 70                   ; cmp ecx, [rbx+112]
+00f7: 74 17                      ; je s020.pt_use
+00f9: 83 f9 05                   ; cmp ecx, 5
+00fc: 74 05                      ; je s020.pt_sw
+00fe: 83 f9 06                   ; cmp ecx, 6
+0101: 75 0a                      ; jne s020.pt_set
+0103: 83 3c 25 1c 00 00 10 00    ; s020.pt_sw: cmp dword [0x1000001c], 0 (shareware)
+010b: 74 03                      ; je s020.pt_use
+010d: 89 4b 74                   ; s020.pt_set: mov [rbx+116], ecx (pendingweapon)
+0110: f6 43 0f 02                ; s020.pt_use: test byte [rbx+15], 2
+0114: 75 0c                      ; jnz s020.pt_u
+0116: c7 83 c0 00 00 00 00 00 00 00 ; mov dword [rbx+192], 0
+0120: eb 22                      ; jmp s020.r4
+0122: 83 bb c0 00 00 00 00       ; s020.pt_u: cmp dword [rbx+192], 0
+0129: 75 19                      ; jne s020.r4
+012b: c7 83 c0 00 00 00 01 00 00 00 ; mov dword [rbx+192], 1
+0135: 89 df                      ; mov edi, ebx
+0137: 41 bb 04 14 00 00          ; mov r11d, 0x1404
+013d: 41 53                      ; push r11
+013f: e9 11 5d ff ff             ; jmp P_UseLines
+0144: 89 df                      ; s020.r4: mov edi, ebx
+0146: 41 bb 05 14 00 00          ; mov r11d, 0x1405
+014c: 41 53                      ; push r11
+014e: e9 b7 9c 00 00             ; jmp P_MovePsprites
+0153: 44 8b 23                   ; s020.r5: mov r12d, [rbx]
+0156: 8b 43 30                   ; mov eax, [rbx+48]
+0159: 85 c0                      ; test eax, eax
+015b: 74 03                      ; jz s020.pt_p0
+015d: ff 43 30                   ; inc dword [rbx+48]
+0160: 8b 43 2c                   ; s020.pt_p0: mov eax, [rbx+44]
+0163: 85 c0                      ; test eax, eax
+0165: 74 03                      ; jz s020.pt_p2
+0167: ff 4b 2c                   ; dec dword [rbx+44]
+016a: 8b 43 34                   ; s020.pt_p2: mov eax, [rbx+52]
+016d: 85 c0                      ; test eax, eax
+016f: 74 0e                      ; jz s020.pt_p5
+0171: ff 4b 34                   ; dec dword [rbx+52]
+0174: 75 09                      ; jnz s020.pt_p5
+0176: 41 81 64 24 68 ff ff fb ff ; and dword [r12+104], 0xfffbffff (shadowed off)
+017f: 83 7b 40 00                ; s020.pt_p5: cmp dword [rbx+64], 0
+0183: 74 03                      ; jz s020.pt_p3
+0185: ff 4b 40                   ; dec dword [rbx+64]
+0188: 83 7b 38 00                ; s020.pt_p3: cmp dword [rbx+56], 0
+018c: 74 03                      ; jz s020.pt_dc
+018e: ff 4b 38                   ; dec dword [rbx+56]
+0191: 83 bb dc 00 00 00 00       ; s020.pt_dc: cmp dword [rbx+220], 0
+0198: 74 06                      ; jz s020.pt_bc
+019a: ff 8b dc 00 00 00          ; dec dword [rbx+220]
+01a0: 83 bb e0 00 00 00 00       ; s020.pt_bc: cmp dword [rbx+224], 0
+01a7: 74 06                      ; jz s020.pt_cmap
+01a9: ff 8b e0 00 00 00          ; dec dword [rbx+224]
+01af: 31 c9                      ; s020.pt_cmap: xor ecx, ecx
+01b1: 8b 43 2c                   ; mov eax, [rbx+44]
+01b4: 85 c0                      ; test eax, eax
+01b6: 74 07                      ; jz s020.pt_ir
+01b8: ba 20 00 00 00             ; mov edx, 32
+01bd: eb 0c                      ; jmp s020.pt_show
+01bf: 8b 43 40                   ; s020.pt_ir: mov eax, [rbx+64]
+01c2: 85 c0                      ; test eax, eax
+01c4: 74 12                      ; jz s020.pt_cm
+01c6: ba 01 00 00 00             ; mov edx, 1
+01cb: 3d 80 00 00 00             ; s020.pt_show: cmp eax, 128
+01d0: 7f 04                      ; jg s020.pt_yes
+01d2: a8 08                      ; test al, 8
+01d4: 74 02                      ; jz s020.pt_cm
+01d6: 89 d1                      ; s020.pt_yes: mov ecx, edx
+01d8: 89 8b ec 00 00 00          ; s020.pt_cm: mov [rbx+236], ecx (fixedcolormap)
+01de: 41 5c                      ; pop r12
+01e0: 5b                         ; pop rbx
+01e1: e9 1a cc fe ff             ; jmp HUB

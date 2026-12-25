@@ -1,0 +1,6 @@
+; s056 — module 3: plane mover, new thinker, teleport, switch texture (base VA 0x3B000). Internal entries.
+0000: e9 fb 0e 00 00             ; jmp s056.ret
+0005: e9 f6 00 00 00             ; T_MovePlane: jmp s056.T_MovePlane
+000a: e9 f1 01 00 00             ; P_NewThinker: jmp s056.P_NewThinker
+000f: e9 ec 02 00 00             ; EV_Teleport: jmp s056.EV_Teleport
+0014: e9 e7 04 00 00             ; P_ChangeSwitchTexture: jmp s056.P_ChangeSwitchTexture

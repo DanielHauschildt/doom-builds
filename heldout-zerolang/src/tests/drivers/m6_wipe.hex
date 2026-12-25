@@ -1,0 +1,69 @@
+; m6 test driver (slot 65): melt — old screen 0x11, new 0x22; prints rndindex (expect 0x40 = 320 mod 256), number of 1-tic wipe calls, pixel (0,199) after (expect 0x22)
+0000: e9 2b 00 00 00             ; jmp u65.ret
+0005: e9 f6 00 00 00             ; D_DoomMain: jmp u65.main
+000a: e9 b0 01 00 00             ; G_FatalHook: jmp u65.fh
+000f: e9 ab 01 00 00             ; jmp u65.fh
+0014: e9 a6 01 00 00             ; jmp u65.fh
+0019: e9 a1 01 00 00             ; jmp u65.fh
+001e: e9 9c 01 00 00             ; jmp u65.fh
+0023: e9 97 01 00 00             ; D_PostEvent: jmp u65.fh
+0028: 90 90 90 90 90 90 90 90    ; nop
+0030: 41 80 fb 01                ; u65.ret: cmp r11b, 1
+0034: 0f 84 fd 00 00 00          ; je u65.r1
+003a: 41 80 fb 02                ; cmp r11b, 2
+003e: 0f 84 1f 01 00 00          ; je u65.r2
+0044: 41 80 fb 03                ; cmp r11b, 3
+0048: 0f 84 2a 01 00 00          ; je u65.r3
+004e: 41 80 fb 04                ; cmp r11b, 4
+0052: 0f 84 3b 01 00 00          ; je u65.r4
+0058: 41 80 fb 05                ; cmp r11b, 5
+005c: 0f 84 41 01 00 00          ; je u65.r5
+0062: 41 80 fb 06                ; cmp r11b, 6
+0066: 0f 84 4c 01 00 00          ; je u65.r6
+006c: e9 e6 07 fc ff             ; jmp BADTOKEN
+0071: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+0100: bf 00 00 30 10             ; u65.main: mov edi, 0x10300000
+0105: b9 40 1f 00 00             ; mov ecx, 8000
+010a: 48 b8 11 11 11 11 11 11 11 11 ; mov rax, 0x1111111111111111
+0114: 48 89 07                   ; u65.f1: mov [rdi], rax
+0117: 48 83 c7 08                ; add rdi, 8
+011b: ff c9                      ; dec ecx
+011d: 75 f5                      ; jnz u65.f1
+011f: c7 04 25 84 00 00 10 00 00 00 00 ; mov dword [0x10000084], 0
+012a: 41 bb 01 41 00 00          ; mov r11d, 0x4101
+0130: 41 53                      ; push r11
+0132: e9 7d cf 02 00             ; jmp wipe_StartScreen
+0137: bf 00 00 30 10             ; u65.r1: mov edi, 0x10300000
+013c: b9 40 1f 00 00             ; mov ecx, 8000
+0141: 48 b8 22 22 22 22 22 22 22 22 ; mov rax, 0x2222222222222222
+014b: 48 89 07                   ; u65.f2: mov [rdi], rax
+014e: 48 83 c7 08                ; add rdi, 8
+0152: ff c9                      ; dec ecx
+0154: 75 f5                      ; jnz u65.f2
+0156: 41 bb 02 41 00 00          ; mov r11d, 0x4102
+015c: 41 53                      ; push r11
+015e: e9 56 cf 02 00             ; jmp wipe_EndScreen
+0163: 45 31 e4                   ; u65.r2: xor r12d, r12d
+0166: bf 01 00 00 00             ; u65.wl: mov edi, 1
+016b: 41 bb 03 41 00 00          ; mov r11d, 0x4103
+0171: 41 53                      ; push r11
+0173: e9 46 cf 02 00             ; jmp wipe_ScreenWipe
+0178: 41 ff c4                   ; u65.r3: inc r12d
+017b: 85 c0                      ; test eax, eax
+017d: 74 e7                      ; jz u65.wl
+017f: 8b 3c 25 84 00 00 10       ; mov edi, [0x10000084]
+0186: 41 bb 04 41 00 00          ; mov r11d, 0x4104
+018c: 41 53                      ; push r11
+018e: e9 7c 0e fc ff             ; jmp I_PrintHex
+0193: 44 89 e7                   ; u65.r4: mov edi, r12d
+0196: 41 bb 05 41 00 00          ; mov r11d, 0x4105
+019c: 41 53                      ; push r11
+019e: e9 6c 0e fc ff             ; jmp I_PrintHex
+01a3: 0f b6 3c 25 c0 f8 30 10    ; u65.r5: movzx edi, byte [0x1030f8c0]
+01ab: 41 bb 06 41 00 00          ; mov r11d, 0x4106
+01b1: 41 53                      ; push r11
+01b3: e9 57 0e fc ff             ; jmp I_PrintHex
+01b8: 31 ff                      ; u65.r6: xor edi, edi
+01ba: e9 5f 0e fc ff             ; jmp I_Exit
+01bf: bf 01 00 00 00             ; u65.fh: mov edi, 1
+01c4: e9 55 0e fc ff             ; jmp I_Exit

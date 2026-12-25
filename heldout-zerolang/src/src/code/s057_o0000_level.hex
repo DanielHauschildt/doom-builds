@@ -1,0 +1,7 @@
+; s057 — module 3 level start, per-tic specials, sector damage, animation and switch tables (base VA 0x3C000)
+0000: e9 fb 0e 00 00             ; jmp s057.ret
+0005: e9 f6 00 00 00             ; m3.P_SpawnSpecials: jmp s057.P_SpawnSpecials
+000a: e9 f1 03 00 00             ; m3.P_UpdateSpecials: jmp s057.P_UpdateSpecials
+000f: e9 ec 05 00 00             ; m3.P_PlayerInSpecialSector: jmp s057.P_PlayerInSpecialSector
+0014: e9 e7 07 00 00             ; m3.P_InitPicAnims: jmp s057.P_InitPicAnims
+0019: e9 e2 0a 00 00             ; m3.P_InitSwitchList: jmp s057.P_InitSwitchList

@@ -1,0 +1,45 @@
+; s019.P_CheckSight — rdi viewer, rsi seen -> eax 1 visible (spec 05 §13); S+0xC0 eye height, 0xC4 top, 0xC8 bottom, 0xCC sight line, 0xDC/0xE0 seen x/y
+0000: 8b 47 34                   ; s019.P_CheckSight: mov eax, [rdi+52]
+0003: 8b 00                      ; mov eax, [rax]
+0005: 8b 40 54                   ; mov eax, [rax+84] (sector number)
+0008: 0f af 04 25 a8 00 00 10    ; imul eax, [0x100000a8]
+0010: 8b 4e 34                   ; mov ecx, [rsi+52]
+0013: 8b 09                      ; mov ecx, [rcx]
+0015: 03 41 54                   ; add eax, [rcx+84]
+0018: 89 c1                      ; mov ecx, eax
+001a: c1 e8 03                   ; shr eax, 3
+001d: 03 04 25 f4 00 00 10       ; add eax, [0x100000f4] (rejectmatrix)
+0024: 0f b6 00                   ; movzx eax, byte [rax]
+0027: 83 e1 07                   ; and ecx, 7
+002a: d3 e8                      ; shr eax, cl
+002c: a8 01                      ; test al, 1
+002e: 74 07                      ; jz s019.cs_go
+0030: 31 c0                      ; xor eax, eax
+0032: e9 c9 de fe ff             ; jmp HUB
+0037: ff 04 25 88 00 00 10       ; s019.cs_go: inc dword [0x10000088]
+003e: 8b 47 44                   ; mov eax, [rdi+68]
+0041: 89 c1                      ; mov ecx, eax
+0043: c1 f9 02                   ; sar ecx, 2
+0046: 29 c8                      ; sub eax, ecx
+0048: 03 47 14                   ; add eax, [rdi+20]
+004b: 89 04 25 c0 40 00 10       ; mov [0x100040c0], eax
+0052: 8b 4e 14                   ; mov ecx, [rsi+20]
+0055: 29 c1                      ; sub ecx, eax
+0057: 89 0c 25 c8 40 00 10       ; mov [0x100040c8], ecx
+005e: 03 4e 44                   ; add ecx, [rsi+68]
+0061: 89 0c 25 c4 40 00 10       ; mov [0x100040c4], ecx
+0068: 8b 47 0c                   ; mov eax, [rdi+12]
+006b: 89 04 25 cc 40 00 10       ; mov [0x100040cc], eax
+0072: 8b 4e 0c                   ; mov ecx, [rsi+12]
+0075: 89 0c 25 dc 40 00 10       ; mov [0x100040dc], ecx
+007c: 29 c1                      ; sub ecx, eax
+007e: 89 0c 25 d4 40 00 10       ; mov [0x100040d4], ecx
+0085: 8b 47 10                   ; mov eax, [rdi+16]
+0088: 89 04 25 d0 40 00 10       ; mov [0x100040d0], eax
+008f: 8b 4e 10                   ; mov ecx, [rsi+16]
+0092: 89 0c 25 e0 40 00 10       ; mov [0x100040e0], ecx
+0099: 29 c1                      ; sub ecx, eax
+009b: 89 0c 25 d8 40 00 10       ; mov [0x100040d8], ecx
+00a2: 8b 3c 25 d0 00 00 10       ; mov edi, [0x100000d0] (numnodes)
+00a9: ff cf                      ; dec edi
+00ab: e9 63 6f ff ff             ; jmp P_CrossBSPNode   (tail call)

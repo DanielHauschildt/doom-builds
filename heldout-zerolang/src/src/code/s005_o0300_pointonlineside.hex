@@ -1,0 +1,40 @@
+; s005 offset 0x300 — P_PointOnLineSide (pure leaf): edi = x, esi = y, rdx = line -> eax 0 front / 1 back (spec 05 §1.1)
+0000: 8b 0a                      ; P_PointOnLineSide: mov ecx, [rdx]   (v1)
+0002: 44 8b 42 08                ; mov r8d, [rdx+8]      (dx)
+0006: 44 8b 4a 0c                ; mov r9d, [rdx+12]     (dy)
+000a: 31 c0                      ; xor eax, eax
+000c: 45 85 c0                   ; test r8d, r8d
+000f: 75 12                      ; jne s005.pl_nv
+0011: 3b 39                      ; cmp edi, [rcx]
+0013: 7f 07                      ; jg s005.pl_vg
+0015: 45 85 c9                   ; test r9d, r9d
+0018: 0f 9f c0                   ; setg al
+001b: c3                         ; ret
+001c: 45 85 c9                   ; s005.pl_vg: test r9d, r9d
+001f: 0f 9c c0                   ; setl al
+0022: c3                         ; ret
+0023: 45 85 c9                   ; s005.pl_nv: test r9d, r9d
+0026: 75 13                      ; jne s005.pl_diag
+0028: 3b 71 04                   ; cmp esi, [rcx+4]
+002b: 7f 07                      ; jg s005.pl_hg
+002d: 45 85 c0                   ; test r8d, r8d
+0030: 0f 9c c0                   ; setl al
+0033: c3                         ; ret
+0034: 45 85 c0                   ; s005.pl_hg: test r8d, r8d
+0037: 0f 9f c0                   ; setg al
+003a: c3                         ; ret
+003b: 2b 39                      ; s005.pl_diag: sub edi, [rcx]
+003d: 2b 71 04                   ; sub esi, [rcx+4]
+0040: 41 c1 f9 10                ; sar r9d, 16
+0044: 4d 63 c9                   ; movsxd r9, r9d
+0047: 48 63 ff                   ; movsxd rdi, edi
+004a: 4c 0f af cf                ; imul r9, rdi
+004e: 49 c1 f9 10                ; sar r9, 16            (left)
+0052: 41 c1 f8 10                ; sar r8d, 16
+0056: 4d 63 c0                   ; movsxd r8, r8d
+0059: 48 63 f6                   ; movsxd rsi, esi
+005c: 4c 0f af c6                ; imul r8, rsi
+0060: 49 c1 f8 10                ; sar r8, 16            (right)
+0064: 45 39 c8                   ; cmp r8d, r9d
+0067: 0f 9d c0                   ; setge al
+006a: c3                         ; ret

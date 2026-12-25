@@ -1,0 +1,125 @@
+; s012.P_ZMovement — rdi mobj (spec 04 §4.2, lost soul bounce by gameversion, 16.5.1)
+0000: 53                         ; s012.P_ZMovement: push rbx
+0001: 55                         ; push rbp
+0002: 89 fb                      ; mov ebx, edi
+0004: 8b ab 84 00 00 00          ; mov ebp, [rbx+132]
+000a: 85 ed                      ; test ebp, ebp
+000c: 74 1d                      ; jz s012.zm_nostep
+000e: 8b 43 14                   ; mov eax, [rbx+20]
+0011: 8b 4b 38                   ; mov ecx, [rbx+56]
+0014: 39 c8                      ; cmp eax, ecx
+0016: 7d 13                      ; jge s012.zm_nostep
+0018: 29 c1                      ; sub ecx, eax
+001a: 29 4d 14                   ; sub [rbp+20], ecx
+001d: b8 00 00 29 00             ; mov eax, 0x290000
+0022: 2b 45 14                   ; sub eax, [rbp+20]
+0025: c1 f8 03                   ; sar eax, 3
+0028: 89 45 18                   ; mov [rbp+24], eax
+002b: 8b 43 50                   ; s012.zm_nostep: mov eax, [rbx+80]
+002e: 01 43 14                   ; add [rbx+20], eax
+0031: 8b 43 68                   ; mov eax, [rbx+104]
+0034: a9 00 40 00 00             ; test eax, 0x4000 (float)
+0039: 74 53                      ; jz s012.zm_nofloat
+003b: 8b 4b 78                   ; mov ecx, [rbx+120]
+003e: 85 c9                      ; test ecx, ecx
+0040: 74 4c                      ; jz s012.zm_nofloat
+0042: a9 00 00 20 01             ; test eax, 0x1200000
+0047: 75 45                      ; jnz s012.zm_nofloat
+0049: 8b 7b 0c                   ; mov edi, [rbx+12]
+004c: 2b 79 0c                   ; sub edi, [rcx+12]
+004f: 8b 73 10                   ; mov esi, [rbx+16]
+0052: 2b 71 10                   ; sub esi, [rcx+16]
+0055: e8 a6 89 ff ff             ; call P_AproxDistance
+005a: 8b 4b 78                   ; mov ecx, [rbx+120]
+005d: 8b 53 44                   ; mov edx, [rbx+68]
+0060: d1 fa                      ; sar edx, 1
+0062: 03 51 14                   ; add edx, [rcx+20]
+0065: 2b 53 14                   ; sub edx, [rbx+20]
+0068: 85 d2                      ; test edx, edx
+006a: 79 12                      ; jns s012.zm_pos
+006c: 8d 0c 52                   ; lea ecx, [rdx+rdx*2]
+006f: f7 d9                      ; neg ecx
+0071: 39 c8                      ; cmp eax, ecx
+0073: 7d 19                      ; jge s012.zm_nofloat
+0075: 81 6b 14 00 00 04 00       ; sub dword [rbx+20], 0x40000
+007c: eb 10                      ; jmp s012.zm_nofloat
+007e: 74 0e                      ; s012.zm_pos: jz s012.zm_nofloat
+0080: 8d 0c 52                   ; lea ecx, [rdx+rdx*2]
+0083: 39 c8                      ; cmp eax, ecx
+0085: 7d 07                      ; jge s012.zm_nofloat
+0087: 81 43 14 00 00 04 00       ; add dword [rbx+20], 0x40000
+008e: 8b 43 14                   ; s012.zm_nofloat: mov eax, [rbx+20]
+0091: 3b 43 38                   ; cmp eax, [rbx+56]
+0094: 0f 8f 81 00 00 00          ; jg s012.zm_air
+009a: 83 3c 25 20 00 00 10 08    ; cmp dword [0x10000020], 8 (gameversion)
+00a2: 72 09                      ; jb s012.zm_noult
+00a4: f6 43 6b 01                ; test byte [rbx+107], 1 (skullfly)
+00a8: 74 03                      ; jz s012.zm_noult
+00aa: f7 5b 50                   ; neg dword [rbx+80]
+00ad: 8b 43 50                   ; s012.zm_noult: mov eax, [rbx+80]
+00b0: 85 c0                      ; test eax, eax
+00b2: 79 2c                      ; jns s012.zm_1
+00b4: 85 ed                      ; test ebp, ebp
+00b6: 74 21                      ; jz s012.zm_0
+00b8: 3d 00 00 f8 ff             ; cmp eax, -0x80000
+00bd: 7d 1a                      ; jge s012.zm_0
+00bf: c1 f8 03                   ; sar eax, 3
+00c2: 89 45 18                   ; mov [rbp+24], eax
+00c5: 89 df                      ; mov edi, ebx
+00c7: be 22 00 00 00             ; mov esi, 34 (oof)
+00cc: 41 bb 0b 0c 00 00          ; mov r11d, 0xc0b
+00d2: 41 53                      ; push r11
+00d4: e9 59 17 06 00             ; jmp S_StartSound
+; s012.zm_0:
+00d9: c7 43 50 00 00 00 00       ; s012.r11: mov dword [rbx+80], 0
+00e0: 8b 43 38                   ; s012.zm_1: mov eax, [rbx+56]
+00e3: 89 43 14                   ; mov [rbx+20], eax
+00e6: 83 3c 25 20 00 00 10 08    ; cmp dword [0x10000020], 8
+00ee: 73 09                      ; jae s012.zm_noult2
+00f0: f6 43 6b 01                ; test byte [rbx+107], 1
+00f4: 74 03                      ; jz s012.zm_noult2
+00f6: f7 5b 50                   ; neg dword [rbx+80]
+00f9: 8b 43 68                   ; s012.zm_noult2: mov eax, [rbx+104]
+00fc: a9 00 00 01 00             ; test eax, 0x10000 (missile)
+0101: 74 35                      ; jz s012.zm_ceil
+0103: a9 00 10 00 00             ; test eax, 0x1000 (noclip)
+0108: 75 2e                      ; jnz s012.zm_ceil
+010a: 89 df                      ; mov edi, ebx
+010c: 41 bb 0c 0c 00 00          ; mov r11d, 0xc0c
+0112: 41 53                      ; push r11
+0114: e9 19 d7 ff ff             ; jmp P_ExplodeMissile
+0119: eb 67                      ; s012.r12: jmp s012.zm_out
+011b: f6 43 69 02                ; s012.zm_air: test byte [rbx+105], 2 (nogravity)
+011f: 75 17                      ; jnz s012.zm_ceil
+0121: 8b 43 50                   ; mov eax, [rbx+80]
+0124: 85 c0                      ; test eax, eax
+0126: 75 09                      ; jnz s012.zm_dec
+0128: c7 43 50 00 00 fe ff       ; mov dword [rbx+80], -0x20000
+012f: eb 07                      ; jmp s012.zm_ceil
+0131: 81 6b 50 00 00 01 00       ; s012.zm_dec: sub dword [rbx+80], 0x10000
+0138: 8b 43 14                   ; s012.zm_ceil: mov eax, [rbx+20]
+013b: 03 43 44                   ; add eax, [rbx+68]
+013e: 3b 43 3c                   ; cmp eax, [rbx+60]
+0141: 7e 3f                      ; jle s012.zm_out
+0143: 83 7b 50 00                ; cmp dword [rbx+80], 0
+0147: 7e 07                      ; jle s012.zm_c1
+0149: c7 43 50 00 00 00 00       ; mov dword [rbx+80], 0
+0150: 8b 43 3c                   ; s012.zm_c1: mov eax, [rbx+60]
+0153: 2b 43 44                   ; sub eax, [rbx+68]
+0156: 89 43 14                   ; mov [rbx+20], eax
+0159: f6 43 6b 01                ; test byte [rbx+107], 1
+015d: 74 03                      ; jz s012.zm_c2
+015f: f7 5b 50                   ; neg dword [rbx+80]
+0162: 8b 43 68                   ; s012.zm_c2: mov eax, [rbx+104]
+0165: a9 00 00 01 00             ; test eax, 0x10000
+016a: 74 16                      ; jz s012.zm_out
+016c: a9 00 10 00 00             ; test eax, 0x1000
+0171: 75 0f                      ; jnz s012.zm_out
+0173: 89 df                      ; mov edi, ebx
+0175: 41 bb 0d 0c 00 00          ; mov r11d, 0xc0d
+017b: 41 53                      ; push r11
+017d: e9 b0 d6 ff ff             ; jmp P_ExplodeMissile
+; s012.zm_out:
+0182: 5d                         ; s012.r13: pop rbp
+0183: 5b                         ; pop rbx
+0184: e9 77 46 ff ff             ; jmp HUB

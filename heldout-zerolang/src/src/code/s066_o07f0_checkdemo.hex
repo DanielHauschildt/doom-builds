@@ -1,0 +1,75 @@
+; G_CheckDemoStatus — end of a recording (spec 12 §3.3). eax = 1 if a playback ended
+0000: 83 3c 25 58 00 00 10 00      ; s066.G_CheckDemoStatus: cmp dword [0x10000058], 0   (timingdemo)
+0008: 0f 84 a2 00 00 00            ; je s066.cd1
+000e: 41 bb 21 42 00 00            ; mov r11d, 0x4221
+0014: 41 53                        ; push r11
+0016: e9 2c 18 00 00               ; jmp M4_GetTics
+; s066.r33:
+001b: 2b 04 25 10 08 05 10         ; sub eax, [0x10050810]
+0022: 89 c3                        ; mov ebx, eax   (this path never returns)
+0024: bf 00 1f 05 10               ; mov edi, 0x10051f00
+0029: be 30 01 05 10               ; mov esi, 0x10050130   ("timed ")
+002e: 41 bb 22 42 00 00            ; mov r11d, 0x4222
+0034: 41 53                        ; push r11
+0036: e9 66 f8 fb ff               ; jmp M_StrCpy
+; s066.r34:
+003b: 89 c5                        ; mov ebp, eax
+003d: 89 c7                        ; mov edi, eax
+003f: 8b 34 25 00 00 00 10         ; mov esi, [0x10000000]
+0046: 41 bb 23 42 00 00            ; mov r11d, 0x4223
+004c: 41 53                        ; push r11
+004e: e9 44 f8 fb ff               ; jmp M_ItoA
+; s066.r35:
+0053: 8d 7c 05 00                  ; lea edi, [rbp+rax*1+0x0]
+0057: be 38 01 05 10               ; mov esi, 0x10050138   (" gametics in ")
+005c: 41 bb 24 42 00 00            ; mov r11d, 0x4224
+0062: 41 53                        ; push r11
+0064: e9 38 f8 fb ff               ; jmp M_StrCpy
+; s066.r36:
+0069: 89 c5                        ; mov ebp, eax
+006b: 89 c7                        ; mov edi, eax
+006d: 89 de                        ; mov esi, ebx
+006f: 41 bb 25 42 00 00            ; mov r11d, 0x4225
+0075: 41 53                        ; push r11
+0077: e9 1b f8 fb ff               ; jmp M_ItoA
+; s066.r37:
+007c: 8d 7c 05 00                  ; lea edi, [rbp+rax*1+0x0]
+0080: be 48 01 05 10               ; mov esi, 0x10050148   (" realtics\n")
+0085: 41 bb 26 42 00 00            ; mov r11d, 0x4226
+008b: 41 53                        ; push r11
+008d: e9 0f f8 fb ff               ; jmp M_StrCpy
+; s066.r38:
+0092: bf 01 00 00 00               ; mov edi, 1
+0097: be 00 1f 05 10               ; mov esi, 0x10051f00
+009c: 41 bb 27 42 00 00            ; mov r11d, 0x4227
+00a2: 41 53                        ; push r11
+00a4: e9 cb f7 fb ff               ; jmp I_WriteStr
+; s066.r39:
+00a9: 31 ff                        ; xor edi, edi
+00ab: e9 7e f7 fb ff               ; jmp I_Exit
+; s066.cd1:
+00b0: 83 3c 25 50 00 00 10 00      ; cmp dword [0x10000050], 0   (demoplayback)
+00b8: 74 75                        ; je s066.cd3
+00ba: 83 3c 25 c0 01 00 10 00      ; cmp dword [0x100001c0], 0   (singledemo)
+00c2: 74 07                        ; je s066.cd2
+00c4: 31 ff                        ; xor edi, edi
+00c6: e9 63 f7 fb ff               ; jmp I_Exit
+; s066.cd2:
+00cb: 31 c0                        ; xor eax, eax
+00cd: 89 04 25 50 00 00 10         ; mov [0x10000050], eax
+00d4: 89 04 25 40 08 05 10         ; mov [0x10050840], eax   (netdemo)
+00db: 89 04 25 24 00 00 10         ; mov [0x10000024], eax   (netgame)
+00e2: 89 04 25 28 00 00 10         ; mov [0x10000028], eax   (deathmatch)
+00e9: 89 04 25 38 00 00 10         ; mov [0x10000038], eax   (playeringame[1..3])
+00f0: 89 04 25 3c 00 00 10         ; mov [0x1000003c], eax
+00f7: 89 04 25 40 00 00 10         ; mov [0x10000040], eax
+00fe: 89 04 25 98 00 00 10         ; mov [0x10000098], eax   (respawnparm)
+0105: 89 04 25 48 00 00 10         ; mov [0x10000048], eax   (fastparm)
+010c: 89 04 25 4c 00 00 10         ; mov [0x1000004c], eax   (nomonsters)
+0113: 89 04 25 2c 00 00 10         ; mov [0x1000002c], eax   (consoleplayer)
+011a: c7 04 25 18 08 05 10 01 00 00 00 ; mov dword [0x10050818], 1   (advancedemo)
+0125: b8 01 00 00 00               ; mov eax, 1
+012a: e9 e1 e6 fb ff               ; jmp HUB
+; s066.cd3:
+012f: 31 c0                        ; xor eax, eax
+0131: e9 da e6 fb ff               ; jmp HUB

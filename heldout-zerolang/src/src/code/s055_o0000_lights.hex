@@ -1,0 +1,13 @@
+; s055 — module 3 lights (base VA 0x3A000). Internal entries. Thinkers: flash 6, strobe 7, glow 8, fire 9 (layouts in docs/modules/m3.md)
+0000: e9 fb 0e 00 00             ; jmp s055.ret
+0005: e9 f6 00 00 00             ; P_SpawnLightFlash: jmp s055.P_SpawnLightFlash
+000a: e9 f1 01 00 00             ; P_SpawnStrobeFlash: jmp s055.P_SpawnStrobeFlash
+000f: e9 ec 02 00 00             ; P_SpawnGlowingLight: jmp s055.P_SpawnGlowingLight
+0014: e9 e7 03 00 00             ; P_SpawnFireFlicker: jmp s055.P_SpawnFireFlicker
+0019: e9 e2 04 00 00             ; T_LightFlash: jmp s055.T_LightFlash
+001e: e9 dd 05 00 00             ; T_StrobeFlash: jmp s055.T_StrobeFlash
+0023: e9 d8 06 00 00             ; T_Glow: jmp s055.T_Glow
+0028: e9 d3 07 00 00             ; T_FireFlicker: jmp s055.T_FireFlicker
+002d: e9 ce 08 00 00             ; EV_StartLightStrobing: jmp s055.EV_StartLightStrobing
+0032: e9 c9 09 00 00             ; EV_LightTurnOn: jmp s055.EV_LightTurnOn
+0037: e9 c4 0a 00 00             ; EV_TurnTagLightsOff: jmp s055.EV_TurnTagLightsOff

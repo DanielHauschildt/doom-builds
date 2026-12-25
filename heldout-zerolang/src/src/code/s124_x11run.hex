@@ -1,0 +1,95 @@
+; s124 — module 6: X11 front end, picture (PutImage 640x400, 4 strips of 100 rows) and keys (base VA 0x7f000)
+0000: e9 1b 00 00 00             ; jmp s124.ret
+0005: e9 56 00 00 00             ; s124.E_Draw: jmp s124.Draw
+000a: e9 fb 00 00 00             ; s124.E_Input: jmp s124.Input
+000f: e9 8c 01 00 00             ; s124.E_Shutdown: jmp s124.Shut
+0014: 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+0020: 41 80 fb 01                ; s124.ret: cmp r11b, 1
+0024: 0f 84 db 00 00 00          ; je s124.r1
+002a: 41 80 fb 02                ; cmp r11b, 2
+002e: 0f 84 f4 00 00 00          ; je s124.r2
+0034: 41 80 fb 03                ; cmp r11b, 3
+0038: 0f 84 12 01 00 00          ; je s124.r3
+003e: 41 80 fb 04                ; cmp r11b, 4
+0042: 0f 84 4e 01 00 00          ; je s124.r4
+0048: 41 80 fb 05                ; cmp r11b, 5
+004c: 0f 84 62 01 00 00          ; je s124.r5
+0052: e9 00 58 f8 ff             ; jmp BADTOKEN
+0057: 90 90 90 90 90 90 90 90 90 ; nop
+; Draw: screen 0 through 0x00RRGGBB palette, each pixel 2x2, then one write of 4 PutImage requests
+0060: be 00 00 30 10             ; s124.Draw: mov esi, 0x10300000
+0065: bf 00 00 50 18             ; mov edi, 0x18500000
+006a: 45 31 c0                   ; xor r8d, r8d
+006d: c7 07 48 02 06 fa          ; s124.strip: mov dword [rdi], 0xfa060248
+0073: 8b 04 25 04 a0 07 10       ; mov eax, [0x1007a004]
+007a: 89 47 04                   ; mov [rdi+4], eax
+007d: 8b 04 25 08 a0 07 10       ; mov eax, [0x1007a008]
+0084: 89 47 08                   ; mov [rdi+8], eax
+0087: c7 47 0c 80 02 64 00       ; mov dword [rdi+0xc], 0x640280
+008e: 41 6b c0 64                ; imul eax, r8d, 100
+0092: c1 e0 10                   ; shl eax, 16
+0095: 89 47 10                   ; mov [rdi+0x10], eax
+0098: c7 47 14 00 18 00 00       ; mov dword [rdi+0x14], 0x1800
+009f: 48 83 c7 18                ; add rdi, 24
+00a3: ba 32 00 00 00             ; mov edx, 50
+00a8: b9 40 01 00 00             ; s124.row: mov ecx, 320
+00ad: 0f b6 06                   ; s124.px: movzx eax, byte [rsi]
+00b0: 8b 04 85 00 03 07 10       ; mov eax, [rax*4+0x10070300]
+00b7: 89 07                      ; mov [rdi], eax
+00b9: 89 47 04                   ; mov [rdi+4], eax
+00bc: 89 87 00 0a 00 00          ; mov [rdi+0xa00], eax
+00c2: 89 87 04 0a 00 00          ; mov [rdi+0xa04], eax
+00c8: 48 ff c6                   ; inc rsi
+00cb: 48 83 c7 08                ; add rdi, 8
+00cf: ff c9                      ; dec ecx
+00d1: 75 da                      ; jnz s124.px
+00d3: 48 81 c7 00 0a 00 00       ; add rdi, 0xa00
+00da: ff ca                      ; dec edx
+00dc: 75 ca                      ; jnz s124.row
+00de: 41 ff c0                   ; inc r8d
+00e1: 41 83 f8 04                ; cmp r8d, 4
+00e5: 72 86                      ; jb s124.strip
+00e7: 8b 3c 25 00 a0 07 10       ; mov edi, [0x1007a000]
+00ee: be 00 00 50 18             ; mov esi, 0x18500000
+00f3: ba 60 a0 0f 00             ; mov edx, 0xfa060
+00f8: 41 bb 01 7c 00 00          ; mov r11d, 0x7c01
+00fe: 41 53                      ; push r11
+0100: e9 2d 5f f8 ff             ; jmp I_Write
+0105: e9 f6 4e f8 ff             ; s124.r1: jmp HUB
+; Input: while 32 bytes are waiting (FIONREAD), read one event; KeyPress/KeyRelease -> D_PostEvent
+010a: 8b 3c 25 00 a0 07 10       ; s124.Input: mov edi, [0x1007a000]
+0111: be 1b 54 00 00             ; mov esi, 0x541b
+0116: ba 00 a5 07 10             ; mov edx, 0x1007a500
+011b: 41 bb 02 7c 00 00          ; mov r11d, 0x7c02
+0121: 41 53                      ; push r11
+0123: e9 23 5f f8 ff             ; jmp I_Ioctl
+0128: 83 3c 25 00 a5 07 10 20    ; s124.r2: cmp dword [0x1007a500], 32
+0130: 72 69                      ; jb s124.idone
+0132: 8b 3c 25 00 a0 07 10       ; mov edi, [0x1007a000]
+0139: be 20 a5 07 10             ; mov esi, 0x1007a520
+013e: ba 20 00 00 00             ; mov edx, 32
+0143: 41 bb 03 7c 00 00          ; mov r11d, 0x7c03
+0149: 41 53                      ; push r11
+014b: e9 dd 5e f8 ff             ; jmp I_Read
+0150: 0f b6 04 25 20 a5 07 10    ; s124.r3: movzx eax, byte [0x1007a520]
+0158: 83 e0 7f                   ; and eax, 0x7f
+015b: 83 e8 02                   ; sub eax, 2
+015e: 83 f8 01                   ; cmp eax, 1
+0161: 77 a7                      ; ja s124.Input
+0163: 0f b6 0c 25 21 a5 07 10    ; movzx ecx, byte [0x1007a521]
+016b: 0f b6 89 00 a2 07 10       ; movzx ecx, byte [rcx+0x1007a200]
+0172: 85 c9                      ; test ecx, ecx
+0174: 74 94                      ; jz s124.Input
+0176: 89 04 25 10 a5 07 10       ; mov [0x1007a510], eax
+017d: 89 0c 25 14 a5 07 10       ; mov [0x1007a514], ecx
+0184: bf 10 a5 07 10             ; mov edi, 0x1007a510
+0189: 41 bb 04 7c 00 00          ; mov r11d, 0x7c04
+018f: 41 53                      ; push r11
+0191: e9 8d 4e fc ff             ; jmp D_PostEvent
+0196: e9 6f ff ff ff             ; s124.r4: jmp s124.Input
+019b: e9 60 4e f8 ff             ; s124.idone: jmp HUB
+01a0: 8b 3c 25 00 a0 07 10       ; s124.Shut: mov edi, [0x1007a000]
+01a7: 41 bb 05 7c 00 00          ; mov r11d, 0x7c05
+01ad: 41 53                      ; push r11
+01af: e9 83 5e f8 ff             ; jmp I_Close
+01b4: e9 47 4e f8 ff             ; s124.r5: jmp HUB

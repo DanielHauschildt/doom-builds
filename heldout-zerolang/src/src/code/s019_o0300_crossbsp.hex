@@ -1,0 +1,43 @@
+; s019.P_CrossBSPNode — edi node number (bit 0x8000 subsector, negative: subsector 0) -> eax
+0000: 85 ff                      ; s019.P_CrossBSPNode: test edi, edi
+0002: 79 04                      ; jns s019.cb_pos
+0004: 31 ff                      ; xor edi, edi
+0006: eb 08                      ; jmp s019.cb_sub
+0008: f7 c7 00 80 00 00          ; s019.cb_pos: test edi, 0x8000
+000e: 74 0b                      ; jz s019.cb_node
+0010: 81 e7 ff 7f 00 00          ; s019.cb_sub: and edi, 0x7fff
+0016: e9 f3 6d ff ff             ; jmp P_CrossSubsector   (tail call)
+001b: 53                         ; s019.cb_node: push rbx
+001c: 55                         ; push rbp
+001d: c1 e7 06                   ; shl edi, 6
+0020: 03 3c 25 d4 00 00 10       ; add edi, [0x100000d4]
+0027: 89 fb                      ; mov ebx, edi
+0029: 8b 3c 25 cc 40 00 10       ; mov edi, [0x100040cc]
+0030: 8b 34 25 d0 40 00 10       ; mov esi, [0x100040d0]
+0037: 89 da                      ; mov edx, ebx
+0039: e8 c2 9d 00 00             ; call s029.DivlineSide
+003e: 31 ed                      ; xor ebp, ebp
+0040: 83 f8 01                   ; cmp eax, 1
+0043: 0f 94 c0                   ; sete al
+0046: 0f b6 e8                   ; movzx ebp, al
+0049: 8b 7c ab 30                ; mov edi, [rbx+rbp*4+48]
+004d: 41 bb 01 13 00 00          ; mov r11d, 0x1301
+0053: 41 53                      ; push r11
+0055: e9 b9 6d ff ff             ; jmp P_CrossBSPNode
+005a: 85 c0                      ; s019.r1: test eax, eax
+005c: 74 2c                      ; jz s019.cb_out
+005e: 8b 3c 25 dc 40 00 10       ; mov edi, [0x100040dc]
+0065: 8b 34 25 e0 40 00 10       ; mov esi, [0x100040e0]
+006c: 89 da                      ; mov edx, ebx
+006e: e8 8d 9d 00 00             ; call s029.DivlineSide
+0073: 39 e8                      ; cmp eax, ebp
+0075: b8 01 00 00 00             ; mov eax, 1
+007a: 74 0e                      ; je s019.cb_out
+007c: 83 f5 01                   ; xor ebp, 1
+007f: 8b 7c ab 30                ; mov edi, [rbx+rbp*4+48]
+0083: 5d                         ; pop rbp
+0084: 5b                         ; pop rbx
+0085: e9 89 6d ff ff             ; jmp P_CrossBSPNode   (tail call)
+008a: 5d                         ; s019.cb_out: pop rbp
+008b: 5b                         ; pop rbx
+008c: e9 6f dc fe ff             ; jmp HUB

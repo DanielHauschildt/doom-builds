@@ -1,0 +1,257 @@
+; s074 — module 4: commands from input and the game responder (spec 01 §2.2, §2.5; keyboard and mouse with the default
+; controls; no joystick, double click, next/previous weapon, F12 or cheats yet) (slot base VA 0x4d000)
+; keys held 0x10050a00[256], mouse buttons 0x10050b00, mouse right 0b04, mouse forward 0b08, turn held 0b0c, speeds 0b10/0b14/0b18
+0000: e9 80 03 00 00               ; jmp s074.ret
+0005: e9 05 00 00 00               ; M4_BuildTiccmd: jmp s074.M4_BuildTiccmd
+000a: e9 4d 02 00 00               ; M4_Responder: jmp s074.M4_Responder
+; M4_BuildTiccmd — rdi = command (8 bytes)
+000f: 49 89 f8                     ; s074.M4_BuildTiccmd: mov r8, rdi
+0012: 49 c7 00 00 00 00 00         ; mov qword [r8], 0
+0019: 31 c9                        ; xor ecx, ecx   (forward)
+001b: 31 d2                        ; xor edx, edx   (sideways)
+001d: 31 f6                        ; xor esi, esi   (turn)
+001f: 31 ff                        ; xor edi, edi   (buttons)
+0021: 45 31 c9                     ; xor r9d, r9d
+0024: 80 3c 25 b6 0a 05 10 00      ; cmp byte [0x10050ab6], 0   (run: right shift)
+002c: 41 0f 95 c1                  ; setne r9b
+0030: 45 31 d2                     ; xor r10d, r10d
+0033: 80 3c 25 b8 0a 05 10 00      ; cmp byte [0x10050ab8], 0   (strafe: right alt)
+003b: 41 0f 95 c2                  ; setne r10b
+003f: f6 04 25 00 0b 05 10 02      ; test byte [0x10050b00], 2   (mouse strafe button)
+0047: 74 06                        ; je s074.b0
+0049: 41 ba 01 00 00 00            ; mov r10d, 1
+; s074.b0:
+004f: c7 04 25 10 0b 05 10 19 00 00 00 ; mov dword [0x10050b10], 25
+005a: c7 04 25 14 0b 05 10 18 00 00 00 ; mov dword [0x10050b14], 24
+0065: 45 85 c9                     ; test r9d, r9d
+0068: 74 16                        ; je s074.b1
+006a: c7 04 25 10 0b 05 10 32 00 00 00 ; mov dword [0x10050b10], 50
+0075: c7 04 25 14 0b 05 10 28 00 00 00 ; mov dword [0x10050b14], 40
+; s074.b1:
+0080: 80 3c 25 ae 0a 05 10 00      ; cmp byte [0x10050aae], 0   (right arrow)
+0088: 75 0a                        ; jne s074.b2
+008a: 80 3c 25 ac 0a 05 10 00      ; cmp byte [0x10050aac], 0   (left arrow)
+0092: 74 09                        ; je s074.b3
+; s074.b2:
+0094: ff 04 25 0c 0b 05 10         ; inc dword [0x10050b0c]
+009b: eb 0b                        ; jmp s074.b4
+; s074.b3:
+009d: c7 04 25 0c 0b 05 10 00 00 00 00 ; mov dword [0x10050b0c], 0
+; s074.b4:
+00a8: b8 40 01 00 00               ; mov eax, 320
+00ad: 83 3c 25 0c 0b 05 10 06      ; cmp dword [0x10050b0c], 6
+00b5: 7c 0f                        ; jl s074.b5
+00b7: b8 80 02 00 00               ; mov eax, 640
+00bc: 45 85 c9                     ; test r9d, r9d
+00bf: 74 05                        ; je s074.b5
+00c1: b8 00 05 00 00               ; mov eax, 1280
+; s074.b5:
+00c6: 89 04 25 18 0b 05 10         ; mov [0x10050b18], eax
+00cd: 45 85 d2                     ; test r10d, r10d
+00d0: 74 24                        ; je s074.b7
+00d2: 80 3c 25 ae 0a 05 10 00      ; cmp byte [0x10050aae], 0
+00da: 74 07                        ; je s074.b6
+00dc: 03 14 25 14 0b 05 10         ; add edx, [0x10050b14]
+; s074.b6:
+00e3: 80 3c 25 ac 0a 05 10 00      ; cmp byte [0x10050aac], 0
+00eb: 74 2b                        ; je s074.b8
+00ed: 2b 14 25 14 0b 05 10         ; sub edx, [0x10050b14]
+00f4: eb 22                        ; jmp s074.b8
+; s074.b7:
+00f6: 80 3c 25 ae 0a 05 10 00      ; cmp byte [0x10050aae], 0
+00fe: 74 07                        ; je s074.b7a
+0100: 2b 34 25 18 0b 05 10         ; sub esi, [0x10050b18]
+; s074.b7a:
+0107: 80 3c 25 ac 0a 05 10 00      ; cmp byte [0x10050aac], 0
+010f: 74 07                        ; je s074.b8
+0111: 03 34 25 18 0b 05 10         ; add esi, [0x10050b18]
+; s074.b8:
+0118: 80 3c 25 ad 0a 05 10 00      ; cmp byte [0x10050aad], 0   (up arrow)
+0120: 74 07                        ; je s074.b9
+0122: 03 0c 25 10 0b 05 10         ; add ecx, [0x10050b10]
+; s074.b9:
+0129: 80 3c 25 af 0a 05 10 00      ; cmp byte [0x10050aaf], 0   (down arrow)
+0131: 74 07                        ; je s074.b10
+0133: 2b 0c 25 10 0b 05 10         ; sub ecx, [0x10050b10]
+; s074.b10:
+013a: 80 3c 25 2c 0a 05 10 00      ; cmp byte [0x10050a2c], 0   (",")
+0142: 74 07                        ; je s074.b11
+0144: 2b 14 25 14 0b 05 10         ; sub edx, [0x10050b14]
+; s074.b11:
+014b: 80 3c 25 2e 0a 05 10 00      ; cmp byte [0x10050a2e], 0   (".")
+0153: 74 07                        ; je s074.b12
+0155: 03 14 25 14 0b 05 10         ; add edx, [0x10050b14]
+; s074.b12:
+015c: 80 3c 25 9d 0a 05 10 00      ; cmp byte [0x10050a9d], 0   (right ctrl)
+0164: 75 0a                        ; jne s074.b12a
+0166: f6 04 25 00 0b 05 10 01      ; test byte [0x10050b00], 1
+016e: 74 03                        ; je s074.b13
+; s074.b12a:
+0170: 83 cf 01                     ; or edi, 1
+; s074.b13:
+0173: 80 3c 25 20 0a 05 10 00      ; cmp byte [0x10050a20], 0   (space)
+017b: 74 03                        ; je s074.b14
+017d: 83 cf 02                     ; or edi, 2
+; s074.b14:
+0180: 31 c0                        ; xor eax, eax
+; s074.b14a:
+0182: 80 b8 31 0a 05 10 00         ; cmp byte [rax+0x10050a31], 0   (keys 1 to 8)
+0189: 75 09                        ; jne s074.b14b
+018b: ff c0                        ; inc eax
+018d: 83 f8 08                     ; cmp eax, 8
+0190: 7c f0                        ; jl s074.b14a
+0192: eb 08                        ; jmp s074.b15
+; s074.b14b:
+0194: c1 e0 03                     ; shl eax, 3
+0197: 83 c8 04                     ; or eax, 4
+019a: 09 c7                        ; or edi, eax
+; s074.b15:
+019c: f6 04 25 00 0b 05 10 04      ; test byte [0x10050b00], 4   (mouse forward button)
+01a4: 74 07                        ; je s074.b16
+01a6: 03 0c 25 10 0b 05 10         ; add ecx, [0x10050b10]
+; s074.b16:
+01ad: 03 0c 25 08 0b 05 10         ; add ecx, [0x10050b08]
+01b4: 8b 04 25 04 0b 05 10         ; mov eax, [0x10050b04]
+01bb: 45 85 d2                     ; test r10d, r10d
+01be: 74 05                        ; je s074.b16a
+01c0: 8d 14 42                     ; lea edx, [rdx+rax*2]
+01c3: eb 05                        ; jmp s074.b16b
+; s074.b16a:
+01c5: c1 e0 03                     ; shl eax, 3
+01c8: 29 c6                        ; sub esi, eax
+; s074.b16b:
+01ca: c7 04 25 04 0b 05 10 00 00 00 00 ; mov dword [0x10050b04], 0
+01d5: c7 04 25 08 0b 05 10 00 00 00 00 ; mov dword [0x10050b08], 0
+01e0: 83 f9 32                     ; cmp ecx, 50
+01e3: 7e 05                        ; jle s074.c1
+01e5: b9 32 00 00 00               ; mov ecx, 50
+; s074.c1:
+01ea: 83 f9 ce                     ; cmp ecx, -50
+01ed: 7d 05                        ; jge s074.c2
+01ef: b9 ce ff ff ff               ; mov ecx, -50
+; s074.c2:
+01f4: 83 fa 32                     ; cmp edx, 50
+01f7: 7e 05                        ; jle s074.c3
+01f9: ba 32 00 00 00               ; mov edx, 50
+; s074.c3:
+01fe: 83 fa ce                     ; cmp edx, -50
+0201: 7d 05                        ; jge s074.c4
+0203: ba ce ff ff ff               ; mov edx, -50
+; s074.c4:
+0208: 41 88 08                     ; mov [r8], cl
+020b: 41 88 50 01                  ; mov [r8+0x1], dl
+020f: 66 41 89 70 02               ; mov [r8+0x2], si
+0214: 83 3c 25 7c 08 05 10 00      ; cmp dword [0x1005087c], 0   (sendpause)
+021c: 74 10                        ; je s074.c5
+021e: c7 04 25 7c 08 05 10 00 00 00 00 ; mov dword [0x1005087c], 0
+0229: bf 81 00 00 00               ; mov edi, 0x81
+; s074.c5:
+022e: 83 3c 25 80 08 05 10 00      ; cmp dword [0x10050880], 0   (sendsave)
+0236: 74 1b                        ; je s074.c6
+0238: c7 04 25 80 08 05 10 00 00 00 00 ; mov dword [0x10050880], 0
+0243: 8b 3c 25 78 08 05 10         ; mov edi, [0x10050878]
+024a: c1 e7 02                     ; shl edi, 2
+024d: 81 cf 82 00 00 00            ; or edi, 0x82
+; s074.c6:
+0253: 41 88 78 07                  ; mov [r8+0x7], dil
+0257: e9 a4 6d fb ff               ; jmp HUB
+; M4_Responder — rdi = event -> eax 1 when taken
+025c: 53                           ; s074.M4_Responder: push rbx
+025d: 48 89 fb                     ; mov rbx, rdi
+0260: 83 3c 25 0c 00 00 10 00      ; cmp dword [0x1000000c], 0   (gameaction)
+0268: 75 49                        ; jne s074.rl
+026a: 83 3c 25 c0 01 00 10 00      ; cmp dword [0x100001c0], 0   (singledemo)
+0272: 75 3f                        ; jne s074.rl
+0274: 83 3c 25 50 00 00 10 00      ; cmp dword [0x10000050], 0   (demoplayback)
+027c: 75 0a                        ; jne s074.rt
+027e: 83 3c 25 08 00 00 10 03      ; cmp dword [0x10000008], 3   (title page)
+0286: 75 2b                        ; jne s074.rl
+; s074.rt: title loop: a key or a button opens the menu
+0288: 8b 03                        ; mov eax, [rbx]
+028a: 85 c0                        ; test eax, eax
+028c: 74 13                        ; je s074.ro
+028e: 83 f8 01                     ; cmp eax, 1
+0291: 0f 84 e6 00 00 00            ; je s074.ret0
+0297: 83 7b 04 00                  ; cmp dword [rbx+0x4], 0
+029b: 0f 84 dc 00 00 00            ; je s074.ret0
+; s074.ro:
+02a1: 41 bb 01 4a 00 00            ; mov r11d, 0x4a01
+02a7: 41 53                        ; push r11
+02a9: e9 01 3e 02 00               ; jmp M_StartControlPanel
+; s074.r1:
+02ae: e9 bf 00 00 00               ; jmp s074.ret1
+; s074.rl:
+02b3: 83 3c 25 08 00 00 10 00      ; cmp dword [0x10000008], 0
+02bb: 75 32                        ; jne s074.rf
+02bd: 48 89 df                     ; mov rdi, rbx
+02c0: 41 bb 02 4a 00 00            ; mov r11d, 0x4a02
+02c6: 41 53                        ; push r11
+02c8: e9 ab 3d 02 00               ; jmp HU_Responder
+; s074.r2:
+02cd: 85 c0                        ; test eax, eax
+02cf: 0f 85 9d 00 00 00            ; jne s074.ret1
+02d5: 48 89 df                     ; mov rdi, rbx
+02d8: 41 bb 03 4a 00 00            ; mov r11d, 0x4a03
+02de: 41 53                        ; push r11
+02e0: e9 b1 3d 02 00               ; jmp AM_Responder
+; s074.r3:
+02e5: 85 c0                        ; test eax, eax
+02e7: 0f 85 85 00 00 00            ; jne s074.ret1
+02ed: eb 1e                        ; jmp s074.rk
+; s074.rf:
+02ef: 83 3c 25 08 00 00 10 02      ; cmp dword [0x10000008], 2
+02f7: 75 14                        ; jne s074.rk
+02f9: 48 89 df                     ; mov rdi, rbx
+02fc: 41 bb 04 4a 00 00            ; mov r11d, 0x4a04
+0302: 41 53                        ; push r11
+0304: e9 0b cd ff ff               ; jmp F_Responder
+; s074.r4:
+0309: 85 c0                        ; test eax, eax
+030b: 75 65                        ; jne s074.ret1
+; s074.rk: the player's controls
+030d: 8b 03                        ; mov eax, [rbx]
+030f: 8b 4b 04                     ; mov ecx, [rbx+0x4]
+0312: 85 c0                        ; test eax, eax
+0314: 75 26                        ; jne s074.k1
+0316: 81 f9 ff 00 00 00            ; cmp ecx, 0xff   (pause)
+031c: 75 0d                        ; jne s074.k0
+031e: c7 04 25 7c 08 05 10 01 00 00 00 ; mov dword [0x1005087c], 1
+0329: eb 47                        ; jmp s074.ret1
+; s074.k0:
+032b: 81 f9 ff 00 00 00            ; cmp ecx, 0xff
+0331: 77 3f                        ; ja s074.ret1
+0333: c6 81 00 0a 05 10 01         ; mov byte [rcx+0x10050a00], 1
+033a: eb 36                        ; jmp s074.ret1
+; s074.k1:
+033c: 83 f8 01                     ; cmp eax, 1
+033f: 75 11                        ; jne s074.k2
+0341: 81 f9 ff 00 00 00            ; cmp ecx, 0xff
+0347: 77 34                        ; ja s074.ret0
+0349: c6 81 00 0a 05 10 00         ; mov byte [rcx+0x10050a00], 0
+0350: eb 2b                        ; jmp s074.ret0
+; s074.k2:
+0352: 83 f8 02                     ; cmp eax, 2
+0355: 75 1b                        ; jne s074.ret1
+0357: 89 0c 25 00 0b 05 10         ; mov [0x10050b00], ecx
+035e: 8b 43 08                     ; mov eax, [rbx+0x8]
+0361: 89 04 25 04 0b 05 10         ; mov [0x10050b04], eax
+0368: 8b 43 0c                     ; mov eax, [rbx+0xc]
+036b: 89 04 25 08 0b 05 10         ; mov [0x10050b08], eax
+; s074.ret1:
+0372: b8 01 00 00 00               ; mov eax, 1
+0377: 5b                           ; pop rbx
+0378: e9 83 6c fb ff               ; jmp HUB
+; s074.ret0:
+037d: 31 c0                        ; xor eax, eax
+037f: 5b                           ; pop rbx
+0380: e9 7b 6c fb ff               ; jmp HUB
+; s074 return dispatcher
+0385: 41 80 fb 01                  ; s074.ret: cmp r11b, 1
+0389: 0f 84 1f ff ff ff            ; je s074.r1
+038f: 41 80 fb 02                  ; cmp r11b, 2
+0393: 0f 84 34 ff ff ff            ; je s074.r2
+0399: 41 80 fb 03                  ; cmp r11b, 3
+039d: 0f 84 42 ff ff ff            ; je s074.r3
+03a3: 41 80 fb 04                  ; cmp r11b, 4
+03a7: 0f 84 5c ff ff ff            ; je s074.r4
+03ad: e9 a5 74 fb ff               ; jmp BADTOKEN

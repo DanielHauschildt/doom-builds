@@ -1,0 +1,153 @@
+; s052.EV_DoFloor — rdi = line, esi = floor type → eax 1 if a floor started (spec 08 §6.2)
+; rbx = sector, rbp = floor, r12d = tag, r13d = type, r14d = sector index, r15d = result; line kept at 0x10040020
+0000: 53                         ; s052.EV_DoFloor: push rbx
+0001: 55                         ; push rbp
+0002: 41 54                      ; push r12
+0004: 41 55                      ; push r13
+0006: 41 56                      ; push r14
+0008: 41 57                      ; push r15
+000a: 89 3c 25 20 00 04 10       ; mov [0x10040020], edi
+0011: 44 8b 67 18                ; mov r12d, [rdi+0x18]
+0015: 41 89 f5                   ; mov r13d, esi
+0018: 41 be ff ff ff ff          ; mov r14d, -1
+001e: 45 31 ff                   ; xor r15d, r15d
+0021: 44 89 e7                   ; s052.df_loop: mov edi, r12d
+0024: 44 89 f6                   ; mov esi, r14d
+0027: 41 bb 01 34 00 00          ; mov r11d, 0x3401
+002d: 41 53                      ; push r11
+002f: e9 d1 be 00 00             ; jmp FindSectorFromTag
+0034: 85 c0                      ; s052.r1: test eax, eax
+0036: 0f 88 f6 01 00 00          ; js s052.df_out
+003c: 41 89 c6                   ; mov r14d, eax
+003f: c1 e0 07                   ; shl eax, 7
+0042: 03 04 25 ac 00 00 10       ; add eax, [0x100000ac]
+0049: 89 c3                      ; mov ebx, eax
+004b: 83 78 48 00                ; cmp dword [rax+0x48], 0
+004f: 75 d0                      ; jne s052.df_loop
+0051: 41 bf 01 00 00 00          ; mov r15d, 1
+0057: bf 03 00 00 00             ; mov edi, 3
+005c: 41 bb 02 34 00 00          ; mov r11d, 0x3402
+0062: 41 53                      ; push r11
+0064: e9 a1 3e 00 00             ; jmp P_NewThinker
+0069: 89 c5                      ; s052.r2: mov ebp, eax
+006b: 89 43 48                   ; mov [rbx+0x48], eax
+006e: 44 89 68 0c                ; mov [rax+0xc], r13d
+0072: 89 58 14                   ; mov [rax+0x14], ebx
+0075: c7 40 28 00 00 01 00       ; mov dword [rax+0x28], 0x10000
+007c: c7 40 18 01 00 00 00       ; mov dword [rax+0x18], 1
+0083: 44 89 e8                   ; mov eax, r13d
+0086: 83 f8 02                   ; cmp eax, 2
+0089: 77 60                      ; ja s052.df_up
+008b: c7 45 18 ff ff ff ff       ; mov dword [rbp+0x18], -1
+0092: 89 df                      ; mov edi, ebx
+0094: 31 f6                      ; xor esi, esi
+0096: 83 f8 01                   ; cmp eax, 1
+0099: 74 3a                      ; je s052.df_lowest
+009b: ba 00 00 0c fe             ; mov edx, 0xfe0c0000
+00a0: b9 01 00 00 00             ; mov ecx, 1
+00a5: 41 bb 03 34 00 00          ; mov r11d, 0x3403
+00ab: 41 53                      ; push r11
+00ad: e9 58 be 00 00             ; jmp FindSurrounding
+00b2: 41 83 fd 02                ; s052.r3: cmp r13d, 2
+00b6: 0f 85 6e 01 00 00          ; jne s052.df_set
+00bc: c7 45 28 00 00 04 00       ; mov dword [rbp+0x28], 0x40000
+00c3: 3b 03                      ; cmp eax, [rbx]
+00c5: 0f 84 5f 01 00 00          ; je s052.df_set
+00cb: 05 00 00 08 00             ; add eax, 0x80000
+00d0: e9 55 01 00 00             ; jmp s052.df_set
+00d5: 8b 13                      ; s052.df_lowest: mov edx, [rbx]
+00d7: 31 c9                      ; xor ecx, ecx
+00d9: 41 bb 04 34 00 00          ; mov r11d, 0x3404
+00df: 41 53                      ; push r11
+00e1: e9 24 be 00 00             ; jmp FindSurrounding
+00e6: e9 3f 01 00 00             ; s052.r4: jmp s052.df_set
+00eb: 83 f8 06                   ; s052.df_up: cmp eax, 6
+00ee: 0f 84 fb 00 00 00          ; je s052.df_lchange
+00f4: 83 f8 03                   ; cmp eax, 3
+00f7: 0f 84 bb 00 00 00          ; je s052.df_rceil
+00fd: 83 f8 09                   ; cmp eax, 9
+0100: 0f 84 ab 00 00 00          ; je s052.df_rcrush
+0106: 83 f8 04                   ; cmp eax, 4
+0109: 0f 84 7f 00 00 00          ; je s052.df_next
+010f: 83 f8 0a                   ; cmp eax, 10
+0112: 0f 84 6f 00 00 00          ; je s052.df_turbo
+0118: 83 f8 07                   ; cmp eax, 7
+011b: 0f 84 38 00 00 00          ; je s052.df_24
+0121: 83 f8 08                   ; cmp eax, 8
+0124: 0f 84 19 00 00 00          ; je s052.df_24c
+012a: 83 f8 0c                   ; cmp eax, 12
+012d: 0f 84 32 00 00 00          ; je s052.df_512
+0133: 83 f8 05                   ; cmp eax, 5
+0136: 0f 84 35 00 00 00          ; je s052.df_tex
+013c: 31 c0                      ; xor eax, eax
+013e: e9 e7 00 00 00             ; jmp s052.df_set
+0143: 8b 0c 25 20 00 04 10       ; s052.df_24c: mov ecx, [0x10040020]
+014a: 8b 49 38                   ; mov ecx, [rcx+0x38]
+014d: 8b 41 08                   ; mov eax, [rcx+8]
+0150: 89 43 08                   ; mov [rbx+8], eax
+0153: 8b 41 14                   ; mov eax, [rcx+0x14]
+0156: 89 43 14                   ; mov [rbx+0x14], eax
+0159: 8b 03                      ; s052.df_24: mov eax, [rbx]
+015b: 05 00 00 18 00             ; add eax, 0x180000
+0160: e9 c5 00 00 00             ; jmp s052.df_set
+0165: 8b 03                      ; s052.df_512: mov eax, [rbx]
+0167: 05 00 00 00 02             ; add eax, 0x2000000
+016c: e9 b9 00 00 00             ; jmp s052.df_set
+0171: 89 df                      ; s052.df_tex: mov edi, ebx
+0173: 41 bb 07 34 00 00          ; mov r11d, 0x3407
+0179: 41 53                      ; push r11
+017b: e9 94 bd 00 00             ; jmp ShortestLowerTex
+0180: 03 03                      ; s052.r7: add eax, [rbx]
+0182: e9 a3 00 00 00             ; jmp s052.df_set
+0187: c7 45 28 00 00 04 00       ; s052.df_turbo: mov dword [rbp+0x28], 0x40000
+018e: 89 df                      ; s052.df_next: mov edi, ebx
+0190: 8b 33                      ; mov esi, [rbx]
+0192: 41 bb 06 34 00 00          ; mov r11d, 0x3406
+0198: 41 53                      ; push r11
+019a: e9 70 bd 00 00             ; jmp NextHighestFloor
+019f: 85 d2                      ; s052.r6: test edx, edx
+01a1: 0f 84 83 00 00 00          ; jz s052.df_set
+01a7: bf 20 0a 04 10             ; mov edi, 0x10040a20
+01ac: e9 54 dd fc ff             ; jmp I_Fatal
+01b1: c7 45 10 01 00 00 00       ; s052.df_rcrush: mov dword [rbp+0x10], 1
+01b8: 89 df                      ; s052.df_rceil: mov edi, ebx
+01ba: be 04 00 00 00             ; mov esi, 4
+01bf: ba ff ff ff 7f             ; mov edx, 0x7fffffff
+01c4: 31 c9                      ; xor ecx, ecx
+01c6: 41 bb 05 34 00 00          ; mov r11d, 0x3405
+01cc: 41 53                      ; push r11
+01ce: e9 37 bd 00 00             ; jmp FindSurrounding
+01d3: 8b 4b 04                   ; s052.r5: mov ecx, [rbx+4]
+01d6: 39 c8                      ; cmp eax, ecx
+01d8: 0f 4f c1                   ; cmovg eax, ecx
+01db: 41 83 fd 09                ; cmp r13d, 9
+01df: 0f 85 45 00 00 00          ; jne s052.df_set
+01e5: 2d 00 00 08 00             ; sub eax, 0x80000
+01ea: e9 3b 00 00 00             ; jmp s052.df_set
+01ef: c7 45 18 ff ff ff ff       ; s052.df_lchange: mov dword [rbp+0x18], -1
+01f6: 89 df                      ; mov edi, ebx
+01f8: 31 f6                      ; xor esi, esi
+01fa: 8b 13                      ; mov edx, [rbx]
+01fc: 31 c9                      ; xor ecx, ecx
+01fe: 41 bb 08 34 00 00          ; mov r11d, 0x3408
+0204: 41 53                      ; push r11
+0206: e9 ff bc 00 00             ; jmp FindSurrounding
+020b: 89 45 24                   ; s052.r8: mov [rbp+0x24], eax
+020e: 89 df                      ; mov edi, ebx
+0210: 89 c6                      ; mov esi, eax
+0212: 41 bb 09 34 00 00          ; mov r11d, 0x3409
+0218: 41 53                      ; push r11
+021a: e9 fa bc 00 00             ; jmp LowerChangeModel
+021f: 89 45 20                   ; s052.r9: mov [rbp+0x20], eax
+0222: 89 55 1c                   ; mov [rbp+0x1c], edx
+0225: e9 f7 fd ff ff             ; jmp s052.df_loop
+022a: 89 45 24                   ; s052.df_set: mov [rbp+0x24], eax
+022d: e9 ef fd ff ff             ; jmp s052.df_loop
+0232: 44 89 f8                   ; s052.df_out: mov eax, r15d
+0235: 41 5f                      ; pop r15
+0237: 41 5e                      ; pop r14
+0239: 41 5d                      ; pop r13
+023b: 41 5c                      ; pop r12
+023d: 5d                         ; pop rbp
+023e: 5b                         ; pop rbx
+023f: e9 bc cc fc ff             ; jmp HUB

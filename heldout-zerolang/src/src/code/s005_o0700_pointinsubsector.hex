@@ -1,0 +1,65 @@
+; s005 offset 0x700 — R_PointInSubsector (pure leaf): edi = x, esi = y -> eax subsector ptr (walks the nodes, R_PointOnSide inline)
+0000: 8b 0c 25 d0 00 00 10       ; R_PointInSubsector: mov ecx, [0x100000d0]   (numnodes)
+0007: 85 c9                      ; test ecx, ecx
+0009: 75 08                      ; jne s005.pi_go
+000b: 8b 04 25 cc 00 00 10       ; mov eax, [0x100000cc]   (subsectors)
+0012: c3                         ; ret
+0013: ff c9                      ; s005.pi_go: dec ecx
+0015: 89 ca                      ; s005.pi_loop: mov edx, ecx
+0017: c1 e2 06                   ; shl edx, 6
+001a: 03 14 25 d4 00 00 10       ; add edx, [0x100000d4]   (node ptr)
+0021: 44 8b 42 08                ; mov r8d, [rdx+8]
+0025: 44 8b 4a 0c                ; mov r9d, [rdx+12]
+0029: 31 c0                      ; xor eax, eax
+002b: 45 85 c0                   ; test r8d, r8d
+002e: 75 14                      ; jne s005.pi_nv
+0030: 3b 3a                      ; cmp edi, [rdx]
+0032: 7f 08                      ; jg s005.pi_vg
+0034: 45 85 c9                   ; test r9d, r9d
+0037: 0f 9f c0                   ; setg al
+003a: eb 6f                      ; jmp s005.pi_side
+003c: 45 85 c9                   ; s005.pi_vg: test r9d, r9d
+003f: 0f 9c c0                   ; setl al
+0042: eb 67                      ; jmp s005.pi_side
+0044: 45 85 c9                   ; s005.pi_nv: test r9d, r9d
+0047: 75 15                      ; jne s005.pi_diag
+0049: 3b 72 04                   ; cmp esi, [rdx+4]
+004c: 7f 08                      ; jg s005.pi_hg
+004e: 45 85 c0                   ; test r8d, r8d
+0051: 0f 9c c0                   ; setl al
+0054: eb 55                      ; jmp s005.pi_side
+0056: 45 85 c0                   ; s005.pi_hg: test r8d, r8d
+0059: 0f 9f c0                   ; setg al
+005c: eb 4d                      ; jmp s005.pi_side
+005e: 41 89 fa                   ; s005.pi_diag: mov r10d, edi
+0061: 44 2b 12                   ; sub r10d, [rdx]
+0064: 41 89 f3                   ; mov r11d, esi
+0067: 44 2b 5a 04                ; sub r11d, [rdx+4]
+006b: 44 89 c1                   ; mov ecx, r8d
+006e: 44 31 c9                   ; xor ecx, r9d
+0071: 44 31 d1                   ; xor ecx, r10d
+0074: 44 31 d9                   ; xor ecx, r11d
+0077: 79 08                      ; jns s005.pi_mul
+0079: 45 31 ca                   ; xor r10d, r9d
+007c: 0f 98 c0                   ; sets al
+007f: eb 2a                      ; jmp s005.pi_side
+0081: 41 c1 f9 10                ; s005.pi_mul: sar r9d, 16
+0085: 4d 63 c9                   ; movsxd r9, r9d
+0088: 4d 63 d2                   ; movsxd r10, r10d
+008b: 4d 0f af ca                ; imul r9, r10
+008f: 49 c1 f9 10                ; sar r9, 16            (left)
+0093: 4d 63 db                   ; movsxd r11, r11d
+0096: 41 c1 f8 10                ; sar r8d, 16
+009a: 4d 63 c0                   ; movsxd r8, r8d
+009d: 4d 0f af c3                ; imul r8, r11
+00a1: 49 c1 f8 10                ; sar r8, 16            (right)
+00a5: 45 39 c8                   ; cmp r8d, r9d
+00a8: 0f 9d c0                   ; setge al
+00ab: 8b 4c 82 30                ; s005.pi_side: mov ecx, [rdx+rax*4+0x30]   (children[side])
+00af: f7 c1 00 80 00 00          ; test ecx, 0x8000
+00b5: 0f 84 5a ff ff ff          ; je s005.pi_loop
+00bb: 81 e1 ff 7f 00 00          ; and ecx, 0x7fff
+00c1: c1 e1 04                   ; shl ecx, 4
+00c4: 03 0c 25 cc 00 00 10       ; add ecx, [0x100000cc]
+00cb: 89 c8                      ; mov eax, ecx
+00cd: c3                         ; ret

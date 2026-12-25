@@ -1,0 +1,32 @@
+; s021.P_LoadThings — the THINGS lump (G+0x140, G+0xF8 entries of 10 bytes) in order (spec 04 §5.1)
+0000: 53                         ; s021.P_LoadThings: push rbx
+0001: 55                         ; push rbp
+0002: 8b 1c 25 40 01 00 10       ; mov ebx, [0x10000140]
+0009: 8b 2c 25 f8 00 00 10       ; mov ebp, [0x100000f8]
+0010: 85 ed                      ; s021.lt_loop: test ebp, ebp
+0012: 74 42                      ; jz s021.lt_out
+0014: 83 3c 25 1c 00 00 10 02    ; cmp dword [0x1000001c], 2 (Doom II)
+001c: 74 22                      ; je s021.lt_go
+001e: 0f bf 43 06                ; movsx eax, word [rbx+6]
+0022: 83 f8 40                   ; cmp eax, 64
+0025: 7c 19                      ; jl s021.lt_go
+0027: 83 f8 45                   ; cmp eax, 69
+002a: 7e 2a                      ; jle s021.lt_out
+002c: 83 f8 47                   ; cmp eax, 71
+002f: 74 25                      ; je s021.lt_out
+0031: 83 f8 54                   ; cmp eax, 84
+0034: 74 20                      ; je s021.lt_out
+0036: 83 f8 58                   ; cmp eax, 88
+0039: 74 1b                      ; je s021.lt_out
+003b: 83 f8 59                   ; cmp eax, 89
+003e: 74 16                      ; je s021.lt_out
+0040: 89 df                      ; s021.lt_go: mov edi, ebx
+0042: 41 bb 08 15 00 00          ; mov r11d, 0x1508
+0048: 41 53                      ; push r11
+004a: e9 b0 4b ff ff             ; jmp P_SpawnMapThing
+004f: 83 c3 0a                   ; s021.r8: add ebx, 10
+0052: ff cd                      ; dec ebp
+0054: eb ba                      ; jmp s021.lt_loop
+0056: 5d                         ; s021.lt_out: pop rbp
+0057: 5b                         ; pop rbx
+0058: e9 a3 ba fe ff             ; jmp HUB

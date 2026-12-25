@@ -1,0 +1,291 @@
+; s090 — module 5 renderer: R_AddLine, R_ClipSolidWallSegment, R_ClipPassWallSegment. Base VA 0x5D000. Sites 0x5Akk.
+0000: e9 1b 03 00 00             ; jmp s090.ret
+0005: 90 90 90 90 90 90 90 90    ; nop
+000d: 90 90 90                   ; nop
+; R_AddLine — edi = seg ptr; rbx seg, ebp angle1/x1, r12 angle2/x2
+0010: 53                         ; s090.R_AddLine: push rbx
+0011: 55                         ; push rbp
+0012: 41 54                      ; push r12
+0014: 89 fb                      ; mov ebx, edi
+0016: 89 1c 25 00 01 06 10       ; mov dword [0x10060100], ebx  (CURLINE)
+001d: 8b 03                      ; mov eax, dword [rbx]
+001f: 8b 38                      ; mov edi, dword [rax]
+0021: 2b 3c 25 00 00 06 10       ; sub edi, dword [0x10060000]
+0028: 8b 70 04                   ; mov esi, dword [rax+0x4]
+002b: 2b 34 25 04 00 06 10       ; sub esi, dword [0x10060004]
+0032: e8 c9 b0 fa ff             ; call PointToAngle
+0037: 89 c5                      ; mov ebp, eax
+0039: 8b 43 04                   ; mov eax, dword [rbx+0x4]
+003c: 8b 38                      ; mov edi, dword [rax]
+003e: 2b 3c 25 00 00 06 10       ; sub edi, dword [0x10060000]
+0045: 8b 70 04                   ; mov esi, dword [rax+0x4]
+0048: 2b 34 25 04 00 06 10       ; sub esi, dword [0x10060004]
+004f: e8 ac b0 fa ff             ; call PointToAngle
+0054: 41 89 c4                   ; mov r12d, eax
+0057: 89 e9                      ; mov ecx, ebp
+0059: 44 29 e1                   ; sub ecx, r12d  (span)
+005c: 0f 88 e8 00 00 00          ; js s090.ret0
+0062: 89 2c 25 14 01 06 10       ; mov dword [0x10060114], ebp  (RW_ANGLE1)
+0069: 8b 04 25 0c 00 06 10       ; mov eax, dword [0x1006000c]
+0070: 29 c5                      ; sub ebp, eax
+0072: 41 29 c4                   ; sub r12d, eax
+0075: 8b 14 25 60 00 06 10       ; mov edx, dword [0x10060060]  (CLIPANGLE)
+007c: 44 8d 04 12                ; lea r8d, [rdx+rdx*1]
+0080: 89 ee                      ; mov esi, ebp
+0082: 01 d6                      ; add esi, edx
+0084: 44 39 c6                   ; cmp esi, r8d
+0087: 76 0d                      ; jbe s090.a1ok
+0089: 44 29 c6                   ; sub esi, r8d
+008c: 39 ce                      ; cmp esi, ecx
+008e: 0f 83 b6 00 00 00          ; jae s090.ret0
+0094: 89 d5                      ; mov ebp, edx
+; s090.a1ok:
+0096: 89 d6                      ; mov esi, edx
+0098: 44 29 e6                   ; sub esi, r12d
+009b: 44 39 c6                   ; cmp esi, r8d
+009e: 76 11                      ; jbe s090.a2ok
+00a0: 44 29 c6                   ; sub esi, r8d
+00a3: 39 ce                      ; cmp esi, ecx
+00a5: 0f 83 9f 00 00 00          ; jae s090.ret0
+00ab: 41 89 d4                   ; mov r12d, edx
+00ae: 41 f7 dc                   ; neg r12d
+; s090.a2ok:
+00b1: 81 c5 00 00 00 40          ; add ebp, 0x40000000
+00b7: c1 ed 13                   ; shr ebp, 0x13
+00ba: 8b 2c ad 00 00 40 10       ; mov ebp, dword [rbp*4+0x10400000]  (x1)
+00c1: 41 81 c4 00 00 00 40       ; add r12d, 0x40000000
+00c8: 41 c1 ec 13                ; shr r12d, 0x13
+00cc: 46 8b 24 a5 00 00 40 10    ; mov r12d, dword [r12*4+0x10400000]  (x2)
+00d4: 44 39 e5                   ; cmp ebp, r12d
+00d7: 0f 84 6d 00 00 00          ; je s090.ret0
+00dd: 8b 43 1c                   ; mov eax, dword [rbx+0x1c]
+00e0: 89 04 25 08 01 06 10       ; mov dword [0x10060108], eax  (BACKSECTOR)
+00e7: 85 c0                      ; test eax, eax
+00e9: 74 4f                      ; je s090.solid
+00eb: 8b 0c 25 04 01 06 10       ; mov ecx, dword [0x10060104]  (FRONTSECTOR)
+00f2: 8b 50 04                   ; mov edx, dword [rax+0x4]
+00f5: 3b 11                      ; cmp edx, dword [rcx]
+00f7: 7e 41                      ; jle s090.solid
+00f9: 8b 30                      ; mov esi, dword [rax]
+00fb: 3b 71 04                   ; cmp esi, dword [rcx+0x4]
+00fe: 7d 3a                      ; jge s090.solid
+0100: 3b 51 04                   ; cmp edx, dword [rcx+0x4]
+0103: 75 25                      ; jne s090.pass
+0105: 3b 31                      ; cmp esi, dword [rcx]
+0107: 75 21                      ; jne s090.pass
+0109: 8b 50 0c                   ; mov edx, dword [rax+0xc]
+010c: 3b 51 0c                   ; cmp edx, dword [rcx+0xc]
+010f: 75 19                      ; jne s090.pass
+0111: 8b 50 08                   ; mov edx, dword [rax+0x8]
+0114: 3b 51 08                   ; cmp edx, dword [rcx+0x8]
+0117: 75 11                      ; jne s090.pass
+0119: 8b 50 10                   ; mov edx, dword [rax+0x10]
+011c: 3b 51 10                   ; cmp edx, dword [rcx+0x10]
+011f: 75 09                      ; jne s090.pass
+0121: 8b 53 10                   ; mov edx, dword [rbx+0x10]
+0124: 83 7a 10 00                ; cmp dword [rdx+0x10], 0x0
+0128: 74 20                      ; je s090.ret0
+; s090.pass:
+012a: 89 ef                      ; mov edi, ebp
+012c: 41 8d 74 24 ff             ; lea esi, [r12-0x1]
+0131: 41 5c                      ; pop r12
+0133: 5d                         ; pop rbp
+0134: 5b                         ; pop rbx
+0135: e9 20 af ff ff             ; jmp R_ClipPassWallSegment
+; s090.solid:
+013a: 89 ef                      ; mov edi, ebp
+013c: 41 8d 74 24 ff             ; lea esi, [r12-0x1]
+0141: 41 5c                      ; pop r12
+0143: 5d                         ; pop rbp
+0144: 5b                         ; pop rbx
+0145: e9 0b af ff ff             ; jmp R_ClipSolidWallSegment
+; s090.ret0:
+014a: 41 5c                      ; pop r12
+014c: 5d                         ; pop rbp
+014d: 5b                         ; pop rbx
+014e: e9 ad 6e fa ff             ; jmp HUB
+0153: 90 90 90 90 90 90 90       ; nop
+015a: 90 90 90 90 90 90          ; nop
+; R_ClipSolidWallSegment — edi = first, esi = last; rbx start, rbp next, r12 first, r13 last
+0160: 53                         ; s090.R_ClipSolidWallSegment: push rbx
+0161: 55                         ; push rbp
+0162: 41 54                      ; push r12
+0164: 41 55                      ; push r13
+0166: 41 89 fc                   ; mov r12d, edi
+0169: 41 89 f5                   ; mov r13d, esi
+016c: bb 00 60 06 10             ; mov ebx, 0x10066000
+0171: 41 8d 44 24 ff             ; lea eax, [r12-0x1]
+; s090.s1:
+0176: 39 43 04                   ; cmp dword [rbx+0x4], eax
+0179: 7d 05                      ; jge s090.s1d
+017b: 83 c3 08                   ; add ebx, 0x8
+017e: eb f6                      ; jmp s090.s1
+; s090.s1d:
+0180: 8b 03                      ; mov eax, dword [rbx]
+0182: 41 39 c4                   ; cmp r12d, eax
+0185: 7d 5e                      ; jge s090.s2
+0187: ff c8                      ; dec eax
+0189: 41 39 c5                   ; cmp r13d, eax
+018c: 7d 42                      ; jge s090.s3
+018e: 44 89 e7                   ; mov edi, r12d
+0191: 44 89 ee                   ; mov esi, r13d
+0194: 41 bb 01 5a 00 00          ; mov r11d, 0x5a01
+019a: 41 53                      ; push r11
+019c: e9 be ae ff ff             ; jmp R_StoreWallRange
+; s090.r1:
+01a1: 8b 2c 25 7c 00 06 10       ; mov ebp, dword [0x1006007c]  (next = NEWEND)
+01a8: 8d 45 08                   ; lea eax, [rbp+0x8]
+01ab: 89 04 25 7c 00 06 10       ; mov dword [0x1006007c], eax
+; s090.s4:
+01b2: 39 dd                      ; cmp ebp, ebx
+01b4: 74 0d                      ; je s090.s4d
+01b6: 48 8b 45 f8                ; mov rax, qword [rbp-0x8]
+01ba: 48 89 45 00                ; mov qword [rbp+0x0], rax
+01be: 83 ed 08                   ; sub ebp, 0x8
+01c1: eb ef                      ; jmp s090.s4
+; s090.s4d:
+01c3: 44 89 65 00                ; mov dword [rbp+0x0], r12d
+01c7: 44 89 6d 04                ; mov dword [rbp+0x4], r13d
+01cb: e9 91 00 00 00             ; jmp s090.sret
+; s090.s3:
+01d0: 44 89 e7                   ; mov edi, r12d
+01d3: 89 c6                      ; mov esi, eax
+01d5: 41 bb 02 5a 00 00          ; mov r11d, 0x5a02
+01db: 41 53                      ; push r11
+01dd: e9 7d ae ff ff             ; jmp R_StoreWallRange
+; s090.r2:
+01e2: 44 89 23                   ; mov dword [rbx], r12d
+; s090.s2:
+01e5: 44 3b 6b 04                ; cmp r13d, dword [rbx+0x4]
+01e9: 0f 8e 72 00 00 00          ; jle s090.sret
+01ef: 89 dd                      ; mov ebp, ebx
+; s090.s5:
+01f1: 8b 45 08                   ; mov eax, dword [rbp+0x8]
+01f4: ff c8                      ; dec eax
+01f6: 41 39 c5                   ; cmp r13d, eax
+01f9: 7c 25                      ; jl s090.s5d
+01fb: 8b 7d 04                   ; mov edi, dword [rbp+0x4]
+01fe: ff c7                      ; inc edi
+0200: 89 c6                      ; mov esi, eax
+0202: 41 bb 03 5a 00 00          ; mov r11d, 0x5a03
+0208: 41 53                      ; push r11
+020a: e9 50 ae ff ff             ; jmp R_StoreWallRange
+; s090.r3:
+020f: 83 c5 08                   ; add ebp, 0x8
+0212: 44 3b 6d 04                ; cmp r13d, dword [rbp+0x4]
+0216: 7f d9                      ; jg s090.s5
+0218: 8b 45 04                   ; mov eax, dword [rbp+0x4]
+021b: 89 43 04                   ; mov dword [rbx+0x4], eax
+021e: eb 19                      ; jmp s090.crunch
+; s090.s5d:
+0220: 8b 7d 04                   ; mov edi, dword [rbp+0x4]
+0223: ff c7                      ; inc edi
+0225: 44 89 ee                   ; mov esi, r13d
+0228: 41 bb 04 5a 00 00          ; mov r11d, 0x5a04
+022e: 41 53                      ; push r11
+0230: e9 2a ae ff ff             ; jmp R_StoreWallRange
+; s090.r4:
+0235: 44 89 6b 04                ; mov dword [rbx+0x4], r13d
+; s090.crunch: C "while (next++ != newend) *++start = *next; newend = start+1"
+0239: 39 dd                      ; cmp ebp, ebx
+023b: 74 24                      ; je s090.sret
+; s090.cl:
+023d: 89 e8                      ; mov eax, ebp
+023f: 83 c5 08                   ; add ebp, 0x8
+0242: 3b 04 25 7c 00 06 10       ; cmp eax, dword [0x1006007c]
+0249: 74 0c                      ; je s090.cd
+024b: 83 c3 08                   ; add ebx, 0x8
+024e: 48 8b 45 00                ; mov rax, qword [rbp+0x0]
+0252: 48 89 03                   ; mov qword [rbx], rax
+0255: eb e6                      ; jmp s090.cl
+; s090.cd:
+0257: 8d 43 08                   ; lea eax, [rbx+0x8]
+025a: 89 04 25 7c 00 06 10       ; mov dword [0x1006007c], eax
+; s090.sret:
+0261: 41 5d                      ; pop r13
+0263: 41 5c                      ; pop r12
+0265: 5d                         ; pop rbp
+0266: 5b                         ; pop rbx
+0267: e9 94 6d fa ff             ; jmp HUB
+026c: 90 90 90 90 90 90 90 90 90 90 ; nop
+0276: 90 90 90 90 90 90 90 90 90 90 ; nop
+; R_ClipPassWallSegment — edi = first, esi = last; rbx start, r12 first, r13 last
+0280: 53                         ; s090.R_ClipPassWallSegment: push rbx
+0281: 41 54                      ; push r12
+0283: 41 55                      ; push r13
+0285: 41 89 fc                   ; mov r12d, edi
+0288: 41 89 f5                   ; mov r13d, esi
+028b: bb 00 60 06 10             ; mov ebx, 0x10066000
+0290: 41 8d 44 24 ff             ; lea eax, [r12-0x1]
+; s090.p1:
+0295: 39 43 04                   ; cmp dword [rbx+0x4], eax
+0298: 7d 05                      ; jge s090.p1d
+029a: 83 c3 08                   ; add ebx, 0x8
+029d: eb f6                      ; jmp s090.p1
+; s090.p1d:
+029f: 8b 03                      ; mov eax, dword [rbx]
+02a1: 41 39 c4                   ; cmp r12d, eax
+02a4: 7d 29                      ; jge s090.p2
+02a6: ff c8                      ; dec eax
+02a8: 41 39 c5                   ; cmp r13d, eax
+02ab: 7d 10                      ; jge s090.p3
+02ad: 44 89 e7                   ; mov edi, r12d
+02b0: 44 89 ee                   ; mov esi, r13d
+02b3: 41 5d                      ; pop r13
+02b5: 41 5c                      ; pop r12
+02b7: 5b                         ; pop rbx
+02b8: e9 a2 ad ff ff             ; jmp R_StoreWallRange
+; s090.p3:
+02bd: 44 89 e7                   ; mov edi, r12d
+02c0: 89 c6                      ; mov esi, eax
+02c2: 41 bb 05 5a 00 00          ; mov r11d, 0x5a05
+02c8: 41 53                      ; push r11
+02ca: e9 90 ad ff ff             ; jmp R_StoreWallRange
+; s090.r5:
+; s090.p2:
+02cf: 44 3b 6b 04                ; cmp r13d, dword [rbx+0x4]
+02d3: 7e 3b                      ; jle s090.pret
+; s090.p5:
+02d5: 8b 43 08                   ; mov eax, dword [rbx+0x8]
+02d8: ff c8                      ; dec eax
+02da: 41 39 c5                   ; cmp r13d, eax
+02dd: 7c 1f                      ; jl s090.p5d
+02df: 8b 7b 04                   ; mov edi, dword [rbx+0x4]
+02e2: ff c7                      ; inc edi
+02e4: 89 c6                      ; mov esi, eax
+02e6: 41 bb 06 5a 00 00          ; mov r11d, 0x5a06
+02ec: 41 53                      ; push r11
+02ee: e9 6c ad ff ff             ; jmp R_StoreWallRange
+; s090.r6:
+02f3: 83 c3 08                   ; add ebx, 0x8
+02f6: 44 3b 6b 04                ; cmp r13d, dword [rbx+0x4]
+02fa: 7e 14                      ; jle s090.pret
+02fc: eb d7                      ; jmp s090.p5
+; s090.p5d:
+02fe: 8b 7b 04                   ; mov edi, dword [rbx+0x4]
+0301: ff c7                      ; inc edi
+0303: 44 89 ee                   ; mov esi, r13d
+0306: 41 5d                      ; pop r13
+0308: 41 5c                      ; pop r12
+030a: 5b                         ; pop rbx
+030b: e9 4f ad ff ff             ; jmp R_StoreWallRange
+; s090.pret:
+0310: 41 5d                      ; pop r13
+0312: 41 5c                      ; pop r12
+0314: 5b                         ; pop rbx
+0315: e9 e6 6c fa ff             ; jmp HUB
+031a: 90 90 90 90 90 90          ; nop
+; s090 return dispatcher
+0320: 41 80 fb 01                ; s090.ret: cmp r11b, 0x1
+0324: 0f 84 77 fe ff ff          ; je s090.r1
+032a: 41 80 fb 02                ; cmp r11b, 0x2
+032e: 0f 84 ae fe ff ff          ; je s090.r2
+0334: 41 80 fb 03                ; cmp r11b, 0x3
+0338: 0f 84 d1 fe ff ff          ; je s090.r3
+033e: 41 80 fb 04                ; cmp r11b, 0x4
+0342: 0f 84 ed fe ff ff          ; je s090.r4
+0348: 41 80 fb 05                ; cmp r11b, 0x5
+034c: 0f 84 7d ff ff ff          ; je s090.r5
+0352: 41 80 fb 06                ; cmp r11b, 0x6
+0356: 0f 84 97 ff ff ff          ; je s090.r6
+035c: e9 f6 74 fa ff             ; jmp BADTOKEN

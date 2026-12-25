@@ -1,0 +1,29 @@
+; s055.EV_TurnTagLightsOff — rdi = line (104): each tagged sector gets its darkest light
+0000: 53                         ; s055.EV_TurnTagLightsOff: push rbx
+0001: 41 54                      ; push r12
+0003: 44 8b 67 18                ; mov r12d, [rdi+0x18]
+0007: bb ff ff ff ff             ; mov ebx, -1
+000c: 44 89 e7                   ; s055.lx_loop: mov edi, r12d
+000f: 89 de                      ; mov esi, ebx
+0011: 41 bb 0d 37 00 00          ; mov r11d, 0x370d
+0017: 41 53                      ; push r11
+0019: e9 e7 84 00 00             ; jmp FindSectorFromTag
+001e: 85 c0                      ; s055.r13: test eax, eax
+0020: 78 2c                      ; js s055.lx_out
+0022: 89 c3                      ; mov ebx, eax
+0024: c1 e0 07                   ; shl eax, 7
+0027: 03 04 25 ac 00 00 10       ; add eax, [0x100000ac]
+002e: 50                         ; push rax
+002f: 89 c7                      ; mov edi, eax
+0031: be 10 00 00 00             ; mov esi, 16
+0036: 8b 50 10                   ; mov edx, [rax+0x10]
+0039: 31 c9                      ; xor ecx, ecx
+003b: 41 bb 0e 37 00 00          ; mov r11d, 0x370e
+0041: 41 53                      ; push r11
+0043: e9 c2 84 00 00             ; jmp FindSurrounding
+0048: 59                         ; s055.r14: pop rcx
+0049: 89 41 10                   ; mov [rcx+0x10], eax
+004c: eb be                      ; jmp s055.lx_loop
+004e: 41 5c                      ; s055.lx_out: pop r12
+0050: 5b                         ; pop rbx
+0051: e9 aa 94 fc ff             ; jmp HUB

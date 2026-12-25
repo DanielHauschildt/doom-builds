@@ -1,0 +1,80 @@
+; s021.P_RespawnSpecials — one item comes back in -altdeath (spec 04 §8.2); queue at S+0x200 (12-byte entries), times at S+0x800
+0000: 83 3c 25 28 00 00 10 02    ; s021.P_RespawnSpecials: cmp dword [0x10000028], 2
+0008: 75 26                      ; jne s021.rs_r0
+000a: 8b 04 25 b4 40 00 10       ; mov eax, [0x100040b4] (iquetail)
+0011: 3b 04 25 b0 40 00 10       ; cmp eax, [0x100040b0]
+0018: 74 16                      ; je s021.rs_r0
+001a: 8b 0c 25 04 00 00 10       ; mov ecx, [0x10000004]
+0021: 2b 0c 85 00 48 00 10       ; sub ecx, [rax*4+0x10004800]
+0028: 81 f9 1a 04 00 00          ; cmp ecx, 1050
+002e: 7d 05                      ; jge s021.rs_go
+0030: e9 cb b3 fe ff             ; s021.rs_r0: jmp HUB
+0035: 53                         ; s021.rs_go: push rbx
+0036: 55                         ; push rbp
+0037: 41 54                      ; push r12
+0039: 8d 1c 40                   ; lea ebx, [rax+rax*2]
+003c: 8d 1c 9d 00 42 00 10       ; lea ebx, [rbx*4+0x10004200]
+0043: 0f bf 2b                   ; movsx ebp, word [rbx]
+0046: c1 e5 10                   ; shl ebp, 16
+0049: 44 0f bf 63 02             ; movsx r12d, word [rbx+2]
+004e: 41 c1 e4 10                ; shl r12d, 16
+0052: 89 ef                      ; mov edi, ebp
+0054: 44 89 e6                   ; mov esi, r12d
+0057: e8 a4 fa fe ff             ; call R_PointInSubsector
+005c: 8b 00                      ; mov eax, [rax]
+005e: 8b 10                      ; mov edx, [rax]
+0060: 89 ef                      ; mov edi, ebp
+0062: 44 89 e6                   ; mov esi, r12d
+0065: b9 28 00 00 00             ; mov ecx, 40 (item fog)
+006a: 41 bb 0f 15 00 00          ; mov r11d, 0x150f
+0070: 41 53                      ; push r11
+0072: e9 93 43 ff ff             ; jmp P_SpawnMobj
+0077: 89 c7                      ; s021.r15: mov edi, eax
+0079: be 5a 00 00 00             ; mov esi, 90 (itmbk)
+007e: 41 bb 10 15 00 00          ; mov r11d, 0x1510
+0084: 41 53                      ; push r11
+0086: e9 a7 83 05 00             ; jmp S_StartSound
+008b: 0f bf 43 06                ; s021.r16: movsx eax, word [rbx+6]
+008f: b9 f0 79 21 10             ; mov ecx, 0x102179f0
+0094: 31 d2                      ; xor edx, edx
+0096: 3b 01                      ; s021.rs_find: cmp eax, [rcx]
+0098: 74 12                      ; je s021.rs_found
+009a: 83 c1 60                   ; add ecx, 96
+009d: ff c2                      ; inc edx
+009f: 81 fa 89 00 00 00          ; cmp edx, 137
+00a5: 7c ef                      ; jl s021.rs_find
+00a7: e9 42 fb ff ff             ; jmp s021.fatal_type
+00ac: 89 ef                      ; s021.rs_found: mov edi, ebp
+00ae: 44 89 e6                   ; mov esi, r12d
+00b1: b8 00 00 00 80             ; mov eax, 0x80000000
+00b6: f7 41 54 00 01 00 00       ; test dword [rcx+84], 0x100
+00bd: 74 05                      ; jz s021.rs_z
+00bf: b8 ff ff ff 7f             ; mov eax, 0x7fffffff
+00c4: 89 d1                      ; s021.rs_z: mov ecx, edx
+00c6: 89 c2                      ; mov edx, eax
+00c8: 41 bb 11 15 00 00          ; mov r11d, 0x1511
+00ce: 41 53                      ; push r11
+00d0: e9 35 43 ff ff             ; jmp P_SpawnMobj
+00d5: 8b 0b                      ; s021.r17: mov ecx, [rbx]
+00d7: 89 88 8c 00 00 00          ; mov [rax+140], ecx
+00dd: 8b 4b 04                   ; mov ecx, [rbx+4]
+00e0: 89 88 90 00 00 00          ; mov [rax+144], ecx
+00e6: 0f b7 4b 08                ; movzx ecx, word [rbx+8]
+00ea: 66 89 88 94 00 00 00       ; mov [rax+148], cx
+00f1: 89 c1                      ; mov ecx, eax
+00f3: 0f bf 43 04                ; movsx eax, word [rbx+4]
+00f7: 51                         ; push rcx
+00f8: b9 2d 00 00 00             ; mov ecx, 45
+00fd: 99                         ; cdq
+00fe: f7 f9                      ; idiv ecx
+0100: 59                         ; pop rcx
+0101: c1 e0 1d                   ; shl eax, 29
+0104: 89 41 20                   ; mov [rcx+32], eax
+0107: 8b 04 25 b4 40 00 10       ; mov eax, [0x100040b4]
+010e: ff c0                      ; inc eax
+0110: 83 e0 7f                   ; and eax, 127
+0113: 89 04 25 b4 40 00 10       ; mov [0x100040b4], eax
+011a: 41 5c                      ; pop r12
+011c: 5d                         ; pop rbp
+011d: 5b                         ; pop rbx
+011e: e9 dd b2 fe ff             ; jmp HUB

@@ -1,0 +1,90 @@
+; s114 — module 6: S_StartSound decision (audibility, distance rule 28, display draw) (base VA 0x75000)
+; No audio output and no channel state: only the display draw is observable (spec 11 §0, §3).
+0000: e9 1b 00 00 00             ; jmp s114.ret
+0005: e9 26 00 00 00             ; s114.E_StartSound: jmp s114.StartSound
+000a: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+0020: e9 32 f8 f8 ff             ; s114.ret: jmp BADTOKEN
+0025: 90 90 90 90 90 90 90 90 90 90 90 ; nop
+; S_StartSound — rdi = origin (0 = nowhere; thinker pool address = mobj, x at +12; else soundorg ptr, x at +0), esi = sfx
+0030: 8d 46 ff                   ; s114.StartSound: lea eax, [rsi-1]
+0033: 3d 6c 00 00 00             ; cmp eax, 108
+0038: 0f 87 fc 00 00 00          ; ja s114.bad
+003e: 85 ff                      ; test edi, edi
+0040: 0f 84 a0 00 00 00          ; jz s114.aud
+0046: 8b 04 25 2c 00 00 10       ; mov eax, [0x1000002c]   (consoleplayer)
+004d: c1 e0 09                   ; shl eax, 9
+0050: 8b 80 00 04 00 10          ; mov eax, [rax+0x10000400]   (listener mo)
+0056: 85 c0                      ; test eax, eax
+0058: 0f 84 88 00 00 00          ; jz s114.aud
+005e: 39 c7                      ; cmp edi, eax
+0060: 0f 84 80 00 00 00          ; je s114.aud
+0066: 44 8b 40 0c                ; mov r8d, [rax+0xc]
+006a: 44 8b 48 10                ; mov r9d, [rax+0x10]
+006e: 89 f9                      ; mov ecx, edi
+0070: 81 e9 00 00 c0 11          ; sub ecx, 0x11c00000
+0076: 81 f9 00 00 40 00          ; cmp ecx, 0x400000
+007c: 73 03                      ; jae s114.sorg
+007e: 83 c7 0c                   ; add edi, 12
+0081: 8b 07                      ; s114.sorg: mov eax, [rdi]
+0083: 8b 57 04                   ; mov edx, [rdi+4]
+0086: 44 29 c0                   ; sub eax, r8d
+0089: 44 29 ca                   ; sub edx, r9d
+008c: 89 c1                      ; mov ecx, eax
+008e: f7 d9                      ; neg ecx
+0090: 0f 4f c1                   ; cmovg eax, ecx
+0093: 89 d1                      ; mov ecx, edx
+0095: f7 d9                      ; neg ecx
+0097: 0f 4f d1                   ; cmovg edx, ecx
+009a: 89 c1                      ; mov ecx, eax
+009c: 39 d0                      ; cmp eax, edx
+009e: 0f 4f ca                   ; cmovg ecx, edx
+00a1: d1 f9                      ; sar ecx, 1
+00a3: 01 d0                      ; add eax, edx
+00a5: 29 c8                      ; sub eax, ecx
+00a7: 8b 14 25 d8 01 00 10       ; mov edx, [0x100001d8]   (sfxvolume)
+00ae: c1 e2 03                   ; shl edx, 3
+00b1: 83 3c 25 18 00 00 10 08    ; cmp dword [0x10000018], 8
+00b9: 74 4f                      ; je s114.map8
+00bb: 3d 00 00 b0 04             ; cmp eax, 0x4b00000
+00c0: 7f 43                      ; jg s114.done
+00c2: 3d 00 00 c8 00             ; cmp eax, 0xc80000
+00c7: 7c 19                      ; jl s114.vol
+00c9: b9 00 00 b0 04             ; mov ecx, 0x4b00000
+00ce: 29 c1                      ; sub ecx, eax
+00d0: c1 f9 10                   ; sar ecx, 16
+00d3: 89 d0                      ; mov eax, edx
+00d5: 0f af c1                   ; imul eax, ecx
+00d8: 99                         ; cdq
+00d9: b9 e8 03 00 00             ; mov ecx, 1000
+00de: f7 f9                      ; idiv ecx
+00e0: 89 c2                      ; mov edx, eax
+00e2: 85 d2                      ; s114.vol: test edx, edx
+00e4: 7e 1f                      ; jle s114.done
+00e6: 83 fe 20                   ; s114.aud: cmp esi, 32
+00e9: 74 1a                      ; je s114.done
+00eb: 83 fe 57                   ; cmp esi, 87
+00ee: 74 15                      ; je s114.done
+00f0: 8b 04 25 84 00 00 10       ; mov eax, [0x10000084]
+00f7: ff c0                      ; inc eax
+00f9: 25 ff 00 00 00             ; and eax, 0xff
+00fe: 89 04 25 84 00 00 10       ; mov [0x10000084], eax
+0105: e9 f6 ee f8 ff             ; s114.done: jmp HUB
+010a: 3d 00 00 c8 00             ; s114.map8: cmp eax, 0xc80000
+010f: 7c d1                      ; jl s114.vol
+0111: 3d 00 00 b0 04             ; cmp eax, 0x4b00000
+0116: 7e 05                      ; jle s114.m8a
+0118: b8 00 00 b0 04             ; mov eax, 0x4b00000
+011d: b9 00 00 b0 04             ; s114.m8a: mov ecx, 0x4b00000
+0122: 29 c1                      ; sub ecx, eax
+0124: c1 f9 10                   ; sar ecx, 16
+0127: 8d 42 f1                   ; lea eax, [rdx-15]
+012a: 0f af c1                   ; imul eax, ecx
+012d: 99                         ; cdq
+012e: b9 e8 03 00 00             ; mov ecx, 1000
+0133: f7 f9                      ; idiv ecx
+0135: 8d 50 0f                   ; lea edx, [rax+15]
+0138: eb a8                      ; jmp s114.vol
+013a: 48 b8 42 61 64 20 73 66 78 00 ; s114.bad: mov rax, "Bad sfx"
+0144: 48 89 04 25 70 10 07 10    ; mov [0x10071070], rax
+014c: bf 70 10 07 10             ; mov edi, 0x10071070
+0151: e9 af fe f8 ff             ; jmp I_Fatal

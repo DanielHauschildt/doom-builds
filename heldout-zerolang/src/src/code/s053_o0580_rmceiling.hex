@@ -1,0 +1,12 @@
+; s053.P_RemoveActiveCeiling — rdi = ceiling: if listed, unlist, detach from its sector and remove the thinker
+0000: b9 00 01 04 10             ; s053.P_RemoveActiveCeiling: mov ecx, 0x10040100
+0005: 39 39                      ; s053.ra_l: cmp [rcx], edi
+0007: 74 10                      ; je s053.ra_f
+0009: 83 c1 04                   ; add ecx, 4
+000c: 81 f9 78 01 04 10          ; cmp ecx, 0x10040178
+0012: 72 f1                      ; jb s053.ra_l
+0014: e9 67 ba fc ff             ; jmp HUB
+0019: c7 01 00 00 00 00          ; s053.ra_f: mov dword [rcx], 0
+001f: 8b 47 10                   ; mov eax, [rdi+0x10]
+0022: c7 40 48 00 00 00 00       ; mov dword [rax+0x48], 0
+0029: e9 ca 4a fd ff             ; jmp P_RemoveThinker

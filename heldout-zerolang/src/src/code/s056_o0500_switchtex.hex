@@ -1,0 +1,76 @@
+; s056.P_ChangeSwitchTexture — rdi = line, esi = useAgain (spec 08 §10). Button places at 0x10040200, 16 × 32 bytes:
+; line 0, side field offset 4, texture 8, timer 12, (0, 0), sound origin (sector + 52) 24. A 17th place stays zero.
+0000: 53                         ; s056.P_ChangeSwitchTexture: push rbx
+0001: 55                         ; push rbp
+0002: 41 54                      ; push r12
+0004: 41 55                      ; push r13
+0006: 41 56                      ; push r14
+0008: 41 57                      ; push r15
+000a: 48 89 fb                   ; mov rbx, rdi
+000d: 41 89 f4                   ; mov r12d, esi
+0010: 85 f6                      ; test esi, esi
+0012: 75 07                      ; jnz s056.sw_keep
+0014: c7 47 14 00 00 00 00       ; mov dword [rdi+0x14], 0
+001b: 8b 47 1c                   ; s056.sw_keep: mov eax, [rdi+0x1c]
+001e: c1 e0 05                   ; shl eax, 5
+0021: 03 04 25 b4 00 00 10       ; add eax, [0x100000b4]
+0028: 41 89 c6                   ; mov r14d, eax   (front side)
+002b: 45 31 ff                   ; xor r15d, r15d
+002e: 42 8b 04 bd 00 0c 04 10    ; s056.sw_loop: mov eax, [r15*4+0x10040c00]
+0036: 83 f8 ff                   ; cmp eax, -1
+0039: 0f 84 b1 00 00 00          ; je s056.sw_out
+003f: 41 39 46 08                ; cmp [r14+8], eax
+0043: 74 11                      ; je s056.sw_top
+0045: 41 39 46 10                ; cmp [r14+0x10], eax
+0049: 74 13                      ; je s056.sw_mid
+004b: 41 39 46 0c                ; cmp [r14+0xc], eax
+004f: 74 15                      ; je s056.sw_bot
+0051: 41 ff c7                   ; inc r15d
+0054: eb d8                      ; jmp s056.sw_loop
+0056: 41 bd 08 00 00 00          ; s056.sw_top: mov r13d, 8
+005c: eb 0e                      ; jmp s056.sw_hit
+005e: 41 bd 10 00 00 00          ; s056.sw_mid: mov r13d, 16
+0064: eb 06                      ; jmp s056.sw_hit
+0066: 41 bd 0c 00 00 00          ; s056.sw_bot: mov r13d, 12
+006c: 89 c5                      ; s056.sw_hit: mov ebp, eax
+006e: 8b 3c 25 18 02 04 10       ; mov edi, [0x10040218]   (origin of place 0)
+0075: be 17 00 00 00             ; mov esi, 23   (swtchn)
+007a: 41 bb 0d 38 00 00          ; mov r11d, 0x380d
+0080: 41 53                      ; push r11
+0082: e9 ab 5a 03 00             ; jmp S_StartSound
+0087: 44 89 f8                   ; s056.r13: mov eax, r15d
+008a: 83 f0 01                   ; xor eax, 1
+008d: 8b 04 85 00 0c 04 10       ; mov eax, [rax*4+0x10040c00]
+0094: 43 89 04 2e                ; mov [r14+r13], eax
+0098: 45 85 e4                   ; test r12d, r12d
+009b: 74 53                      ; jz s056.sw_out
+009d: b9 00 02 04 10             ; mov ecx, 0x10040200
+00a2: 83 79 0c 00                ; s056.sw_b1: cmp dword [rcx+0xc], 0
+00a6: 74 04                      ; je s056.sw_b1n
+00a8: 39 19                      ; cmp [rcx], ebx
+00aa: 74 44                      ; je s056.sw_out
+00ac: 83 c1 20                   ; s056.sw_b1n: add ecx, 32
+00af: 81 f9 00 04 04 10          ; cmp ecx, 0x10040400
+00b5: 72 eb                      ; jb s056.sw_b1
+00b7: b9 00 02 04 10             ; mov ecx, 0x10040200
+00bc: 83 79 0c 00                ; s056.sw_b2: cmp dword [rcx+0xc], 0
+00c0: 74 15                      ; je s056.sw_free
+00c2: 83 c1 20                   ; add ecx, 32
+00c5: 81 f9 00 04 04 10          ; cmp ecx, 0x10040400
+00cb: 72 ef                      ; jb s056.sw_b2
+00cd: bf 80 0a 04 10             ; mov edi, 0x10040a80
+00d2: e9 2e 9a fc ff             ; jmp I_Fatal
+00d7: 89 19                      ; s056.sw_free: mov [rcx], ebx
+00d9: 44 89 69 04                ; mov [rcx+4], r13d
+00dd: 89 69 08                   ; mov [rcx+8], ebp
+00e0: c7 41 0c 23 00 00 00       ; mov dword [rcx+0xc], 35
+00e7: 8b 43 38                   ; mov eax, [rbx+0x38]
+00ea: 83 c0 34                   ; add eax, 52
+00ed: 89 41 18                   ; mov [rcx+0x18], eax
+00f0: 41 5f                      ; s056.sw_out: pop r15
+00f2: 41 5e                      ; pop r14
+00f4: 41 5d                      ; pop r13
+00f6: 41 5c                      ; pop r12
+00f8: 5d                         ; pop rbp
+00f9: 5b                         ; pop rbx
+00fa: e9 01 8a fc ff             ; jmp HUB

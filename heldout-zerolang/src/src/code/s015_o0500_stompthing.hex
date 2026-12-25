@@ -1,0 +1,41 @@
+; s015.PIT_StompThing — rdi thing -> eax (spec 05 §5 step 2)
+0000: 53                         ; s015.PIT_StompThing: push rbx
+0001: 89 fb                      ; mov ebx, edi
+0003: 8b 0c 25 00 40 00 10       ; mov ecx, [0x10004000]
+000a: f6 43 68 04                ; test byte [rbx+104], 4
+000e: 74 5b                      ; jz s015.st_true
+0010: 8b 73 40                   ; mov esi, [rbx+64]
+0013: 03 71 40                   ; add esi, [rcx+64]
+0016: 8b 43 0c                   ; mov eax, [rbx+12]
+0019: 2b 04 25 08 40 00 10       ; sub eax, [0x10004008]
+0020: 99                         ; cdq
+0021: 31 d0                      ; xor eax, edx
+0023: 29 d0                      ; sub eax, edx
+0025: 39 f0                      ; cmp eax, esi
+0027: 7d 42                      ; jge s015.st_true
+0029: 8b 43 10                   ; mov eax, [rbx+16]
+002c: 2b 04 25 0c 40 00 10       ; sub eax, [0x1000400c]
+0033: 99                         ; cdq
+0034: 31 d0                      ; xor eax, edx
+0036: 29 d0                      ; sub eax, edx
+0038: 39 f0                      ; cmp eax, esi
+003a: 7d 2f                      ; jge s015.st_true
+003c: 39 cb                      ; cmp ebx, ecx
+003e: 74 2b                      ; je s015.st_true
+0040: 83 b9 84 00 00 00 00       ; cmp dword [rcx+132], 0
+0047: 75 0a                      ; jne s015.st_kill
+0049: 83 3c 25 18 00 00 10 1e    ; cmp dword [0x10000018], 30 (gamemap)
+0051: 75 1f                      ; jne s015.st_false
+0053: 89 df                      ; s015.st_kill: mov edi, ebx
+0055: 89 ce                      ; mov esi, ecx
+0057: 89 ca                      ; mov edx, ecx
+0059: b9 10 27 00 00             ; mov ecx, 10000
+005e: 41 bb 04 0f 00 00          ; mov r11d, 0xf04
+0064: 41 53                      ; push r11
+0066: e9 a9 ea 00 00             ; jmp P_DamageMobj
+; s015.st_true:
+006b: b8 01 00 00 00             ; s015.r4: mov eax, 1
+0070: eb 02                      ; jmp s015.st_out
+0072: 31 c0                      ; s015.st_false: xor eax, eax
+0074: 5b                         ; s015.st_out: pop rbx
+0075: e9 86 1a ff ff             ; jmp HUB

@@ -1,0 +1,58 @@
+; s013.P_SpawnBlood — edi x, esi y, edx z, ecx damage (spec 04 §6.4)
+0000: 53                         ; s013.P_SpawnBlood: push rbx
+0001: 41 54                      ; push r12
+0003: 41 55                      ; push r13
+0005: 41 56                      ; push r14
+0007: 41 57                      ; push r15
+0009: 41 89 fc                   ; mov r12d, edi
+000c: 41 89 f5                   ; mov r13d, esi
+000f: 41 89 d6                   ; mov r14d, edx
+0012: 41 89 cf                   ; mov r15d, ecx
+0015: 0f b6 04 25 80 00 00 10    ; movzx eax, byte [0x10000080] (P_Random)
+001d: fe c0                      ; inc al
+001f: 88 04 25 80 00 00 10       ; mov [0x10000080], al
+0026: 0f b6 80 10 00 21 10       ; movzx eax, byte [rax+0x10210010]
+002d: 89 c3                      ; mov ebx, eax
+002f: 0f b6 04 25 80 00 00 10    ; movzx eax, byte [0x10000080] (P_Random)
+0037: fe c0                      ; inc al
+0039: 88 04 25 80 00 00 10       ; mov [0x10000080], al
+0040: 0f b6 80 10 00 21 10       ; movzx eax, byte [rax+0x10210010]
+0047: 29 c3                      ; sub ebx, eax
+0049: c1 e3 0a                   ; shl ebx, 10
+004c: 41 01 de                   ; add r14d, ebx
+004f: 44 89 e7                   ; mov edi, r12d
+0052: 44 89 ee                   ; mov esi, r13d
+0055: 44 89 f2                   ; mov edx, r14d
+0058: b9 26 00 00 00             ; mov ecx, 38 (blood)
+005d: 41 bb 03 0d 00 00          ; mov r11d, 0xd03
+0063: 41 53                      ; push r11
+0065: e9 a0 cc ff ff             ; jmp P_SpawnMobj
+006a: 89 c3                      ; s013.r3: mov ebx, eax
+006c: c7 43 50 00 00 02 00       ; mov dword [rbx+80], 0x20000
+0073: 0f b6 04 25 80 00 00 10    ; movzx eax, byte [0x10000080] (P_Random)
+007b: fe c0                      ; inc al
+007d: 88 04 25 80 00 00 10       ; mov [0x10000080], al
+0084: 0f b6 80 10 00 21 10       ; movzx eax, byte [rax+0x10210010]
+008b: 83 e0 03                   ; and eax, 3
+008e: 29 43 60                   ; sub [rbx+96], eax
+0091: 83 7b 60 01                ; cmp dword [rbx+96], 1
+0095: 7d 07                      ; jge s013.bl_ok
+0097: c7 43 60 01 00 00 00       ; mov dword [rbx+96], 1
+009e: 41 83 ff 0c                ; s013.bl_ok: cmp r15d, 12
+00a2: 7f 21                      ; jg s013.bl_out
+00a4: 41 83 ff 09                ; cmp r15d, 9
+00a8: 7c 07                      ; jl s013.bl_b3
+00aa: be 5b 00 00 00             ; mov esi, 91
+00af: eb 05                      ; jmp s013.bl_set
+00b1: be 5c 00 00 00             ; s013.bl_b3: mov esi, 92
+00b6: 89 df                      ; s013.bl_set: mov edi, ebx
+00b8: 41 bb 04 0d 00 00          ; mov r11d, 0xd04
+00be: 41 53                      ; push r11
+00c0: e9 4f cc ff ff             ; jmp P_SetMobjState
+; s013.bl_out:
+00c5: 41 5f                      ; s013.r4: pop r15
+00c7: 41 5e                      ; pop r14
+00c9: 41 5d                      ; pop r13
+00cb: 41 5c                      ; pop r12
+00cd: 5b                         ; pop rbx
+00ce: e9 2d 3c ff ff             ; jmp HUB

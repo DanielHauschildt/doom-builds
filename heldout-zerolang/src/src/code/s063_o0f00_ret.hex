@@ -1,0 +1,2 @@
+; s063.ret — slot 63 makes no token calls
+0000: e9 52 19 fc ff             ; s063.ret: jmp BADTOKEN

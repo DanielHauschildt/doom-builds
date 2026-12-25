@@ -1,0 +1,142 @@
+; G_InitNew — edi = skill, esi = episode, edx = map (spec 01 §4.1, 16 §16.5.17)
+0000: 53                           ; s066.G_InitNew: push rbx
+0001: 55                           ; push rbp
+0002: 41 54                        ; push r12
+0004: 89 fb                        ; mov ebx, edi
+0006: 89 f5                        ; mov ebp, esi
+0008: 41 89 d4                     ; mov r12d, edx
+000b: 83 3c 25 60 00 00 10 00      ; cmp dword [0x10000060], 0
+0013: 74 18                        ; je s066.in1
+0015: c7 04 25 60 00 00 10 00 00 00 00 ; mov dword [0x10000060], 0
+0020: 41 bb 16 42 00 00            ; mov r11d, 0x4216
+0026: 41 53                        ; push r11
+0028: e9 1e bc 02 00               ; jmp S_ResumeSound
+; s066.r22:
+; s066.in1:
+002d: 83 fb 04                     ; cmp ebx, 4
+0030: 7e 05                        ; jle s066.in2
+0032: bb 04 00 00 00               ; mov ebx, 4
+; s066.in2:
+0037: 83 3c 25 20 00 00 10 08      ; cmp dword [0x10000020], 8   (from Ultimate Doom on?)
+003f: 7c 0b                        ; jl s066.in3
+0041: 85 ed                        ; test ebp, ebp
+0043: 75 1b                        ; jne s066.in5
+0045: bd 04 00 00 00               ; mov ebp, 4
+004a: eb 14                        ; jmp s066.in5
+; s066.in3:
+004c: 83 fd 01                     ; cmp ebp, 1
+004f: 7d 05                        ; jge s066.in4
+0051: bd 01 00 00 00               ; mov ebp, 1
+; s066.in4:
+0056: 83 fd 03                     ; cmp ebp, 3
+0059: 7e 05                        ; jle s066.in5
+005b: bd 03 00 00 00               ; mov ebp, 3
+; s066.in5:
+0060: 83 3c 25 1c 00 00 10 00      ; cmp dword [0x1000001c], 0   (shareware)
+0068: 75 0a                        ; jne s066.in6
+006a: 83 fd 01                     ; cmp ebp, 1
+006d: 7e 05                        ; jle s066.in6
+006f: bd 01 00 00 00               ; mov ebp, 1
+; s066.in6:
+0074: 41 83 fc 01                  ; cmp r12d, 1
+0078: 7d 06                        ; jge s066.in7
+007a: 41 bc 01 00 00 00            ; mov r12d, 1
+; s066.in7:
+0080: 83 3c 25 1c 00 00 10 02      ; cmp dword [0x1000001c], 2
+0088: 74 0c                        ; je s066.in8
+008a: 41 83 fc 09                  ; cmp r12d, 9
+008e: 7e 06                        ; jle s066.in8
+0090: 41 bc 09 00 00 00            ; mov r12d, 9
+; s066.in8:
+0096: 31 c0                        ; xor eax, eax
+0098: 89 04 25 80 00 00 10         ; mov [0x10000080], eax   (both random sequences to the start)
+009f: 89 04 25 84 00 00 10         ; mov [0x10000084], eax
+00a6: c7 04 25 44 00 00 10 01 00 00 00 ; mov dword [0x10000044], 1   (respawnmonsters)
+00b1: 83 fb 04                     ; cmp ebx, 4
+00b4: 74 11                        ; je s066.in9
+00b6: 83 3c 25 98 00 00 10 00      ; cmp dword [0x10000098], 0
+00be: 75 07                        ; jne s066.in9
+00c0: 89 04 25 44 00 00 10         ; mov [0x10000044], eax
+; s066.in9:
+00c7: 83 3c 25 48 00 00 10 00      ; cmp dword [0x10000048], 0   (fastparm)
+00cf: 75 51                        ; jne s066.fast
+00d1: 83 fb 04                     ; cmp ebx, 4
+00d4: 75 0c                        ; jne s066.in10
+00d6: 83 3c 25 10 00 00 10 04      ; cmp dword [0x10000010], 4
+00de: 75 42                        ; jne s066.fast
+00e0: eb 74                        ; jmp s066.nofast
+; s066.in10:
+00e2: 83 3c 25 10 00 00 10 04      ; cmp dword [0x10000010], 4
+00ea: 75 6a                        ; jne s066.nofast
+00ec: b8 b8 3c 21 10               ; mov eax, 0x10213cb8   (tics of state 477)
+00f1: b9 0d 00 00 00               ; mov ecx, 13
+; s066.slow:
+00f6: d1 20                        ; shl dword [rax], 1
+00f8: 83 c0 20                     ; add eax, 32
+00fb: ff c9                        ; dec ecx
+00fd: 75 f7                        ; jne s066.slow
+00ff: c7 04 25 2c 80 21 10 00 00 0f 00 ; mov dword [0x1021802c], 0xf0000   (baron shot speed)
+010a: c7 04 25 2c 86 21 10 00 00 0a 00 ; mov dword [0x1021862c], 0xa0000   (cacodemon shot)
+0115: c7 04 25 cc 85 21 10 00 00 0a 00 ; mov dword [0x102185cc], 0xa0000   (imp shot)
+0120: eb 34                        ; jmp s066.nofast
+; s066.fast:
+0122: b8 b8 3c 21 10               ; mov eax, 0x10213cb8
+0127: b9 0d 00 00 00               ; mov ecx, 13
+; s066.fastl:
+012c: d1 38                        ; sar dword [rax], 1
+012e: 83 c0 20                     ; add eax, 32
+0131: ff c9                        ; dec ecx
+0133: 75 f7                        ; jne s066.fastl
+0135: c7 04 25 2c 80 21 10 00 00 14 00 ; mov dword [0x1021802c], 0x140000
+0140: c7 04 25 2c 86 21 10 00 00 14 00 ; mov dword [0x1021862c], 0x140000
+014b: c7 04 25 cc 85 21 10 00 00 14 00 ; mov dword [0x102185cc], 0x140000
+; s066.nofast:
+0156: b8 02 00 00 00               ; mov eax, 2
+015b: 89 04 25 04 04 00 10         ; mov [0x10000404], eax   (all players wait to be reborn)
+0162: 89 04 25 04 06 00 10         ; mov [0x10000604], eax
+0169: 89 04 25 04 08 00 10         ; mov [0x10000804], eax
+0170: 89 04 25 04 0a 00 10         ; mov [0x10000a04], eax
+0177: 31 c0                        ; xor eax, eax
+0179: 89 04 25 60 00 00 10         ; mov [0x10000060], eax   (paused)
+0180: 89 04 25 50 00 00 10         ; mov [0x10000050], eax   (demoplayback)
+0187: 89 04 25 70 00 00 10         ; mov [0x10000070], eax   (automapactive)
+018e: ff c0                        ; inc eax
+0190: 89 04 25 68 00 00 10         ; mov [0x10000068], eax   (usergame)
+0197: 89 04 25 6c 00 00 10         ; mov [0x1000006c], eax   (viewactive)
+019e: 89 2c 25 14 00 00 10         ; mov [0x10000014], ebp
+01a5: 44 89 24 25 18 00 00 10      ; mov [0x10000018], r12d
+01ad: 89 1c 25 10 00 00 10         ; mov [0x10000010], ebx
+01b4: 83 3c 25 1c 00 00 10 02      ; cmp dword [0x1000001c], 2
+01bc: 75 17                        ; jne s066.sk1
+01be: b8 31 00 00 00               ; mov eax, 0x31
+01c3: 41 83 fc 0c                  ; cmp r12d, 12
+01c7: 7c 1e                        ; jl s066.sk3
+01c9: ff c0                        ; inc eax
+01cb: 41 83 fc 15                  ; cmp r12d, 21
+01cf: 7c 16                        ; jl s066.sk3
+01d1: ff c0                        ; inc eax
+01d3: eb 12                        ; jmp s066.sk3
+; s066.sk1:
+01d5: 8d 45 30                     ; lea eax, [rbp+0x30]
+01d8: 83 fd 01                     ; cmp ebp, 1
+01db: 7c 05                        ; jl s066.sk2
+01dd: 83 fd 04                     ; cmp ebp, 4
+01e0: 7e 05                        ; jle s066.sk3
+; s066.sk2:
+01e2: b8 31 00 00 00               ; mov eax, 0x31
+; s066.sk3:
+01e7: 88 04 25 2b 01 05 10         ; mov [0x1005012b], al   ("SKYn")
+01ee: bf 28 01 05 10               ; mov edi, 0x10050128
+01f3: 41 bb 17 42 00 00            ; mov r11d, 0x4217
+01f9: 41 53                        ; push r11
+01fb: e9 2d 0a fc ff               ; jmp R_TextureNumForName
+; s066.r23:
+0200: 89 04 25 90 00 00 10         ; mov [0x10000090], eax   (skytexture)
+0207: 41 bb 18 42 00 00            ; mov r11d, 0x4218
+020d: 41 53                        ; push r11
+020f: e9 f6 f9 ff ff               ; jmp G_DoLoadLevel
+; s066.r24:
+0214: 41 5c                        ; pop r12
+0216: 5d                           ; pop rbp
+0217: 5b                           ; pop rbx
+0218: e9 e3 e9 fb ff               ; jmp HUB

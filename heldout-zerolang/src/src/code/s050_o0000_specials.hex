@@ -1,0 +1,13 @@
+; s050 — module 3 API (spec 08), base VA 0x35000. Entries 1–11 as docs/API.md "Slot 50".
+0000: e9 fb 0e 00 00             ; jmp s050.ret
+0005: e9 0a 70 00 00             ; P_InitPicAnims: jmp m3.P_InitPicAnims
+000a: e9 0a 70 00 00             ; P_InitSwitchList: jmp m3.P_InitSwitchList
+000f: e9 f1 6f 00 00             ; P_SpawnSpecials: jmp m3.P_SpawnSpecials
+0014: e9 f1 6f 00 00             ; P_UpdateSpecials: jmp m3.P_UpdateSpecials
+0019: e9 e2 00 00 00             ; P_CrossSpecialLine: jmp s050.P_CrossSpecialLine
+001e: e9 dd 02 00 00             ; P_ShootSpecialLine: jmp s050.P_ShootSpecialLine
+0023: e9 d8 03 00 00             ; P_UseSpecialLine: jmp s050.P_UseSpecialLine
+0028: e9 e2 6f 00 00             ; P_PlayerInSpecialSector: jmp m3.P_PlayerInSpecialSector
+002d: e9 ce 05 00 00             ; P_ThinkerSpecial: jmp s050.P_ThinkerSpecial
+0032: e9 ce 1f 00 00             ; EV_DoFloor: jmp EV_DoFloor_
+0037: e9 c9 0f 00 00             ; EV_DoDoor: jmp EV_DoDoor_

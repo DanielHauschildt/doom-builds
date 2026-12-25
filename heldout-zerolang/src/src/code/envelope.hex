@@ -1,0 +1,46 @@
+; The pinned zerolang startup envelope for static PIE images (147 bytes at VA 0x1000), byte for byte as the
+; verifier pins it: read(0, 0x2000, 4096); call 0x1100 (leaf_main); print rax; exit.  Zerodoom never returns to it.
+0000: 31 c0                   ; xor eax, eax
+0002: 31 ff                   ; xor edi, edi
+0004: 48 8d 35 f5 0f 00 00    ; lea rsi, [rip+0xff5]
+000b: ba 00 10 00 00          ; mov edx, 0x1000
+0010: 0f 05                   ; syscall
+0012: 48 89 c6                ; mov rsi, rax
+0015: 48 85 c0                ; test rax, rax
+0018: 79 02                   ; jns +2
+001a: 31 f6                   ; xor esi, esi
+001c: 48 8d 3d dd 0f 00 00    ; lea rdi, [rip+0xfdd]
+0023: e8 d8 00 00 00          ; call 0x1100
+0028: 48 89 c3                ; mov rbx, rax
+002b: 45 31 c0                ; xor r8d, r8d
+002e: 48 85 db                ; test rbx, rbx
+0031: 79 09                   ; jns +9
+0033: 48 f7 db                ; neg rbx
+0036: 41 b8 01 00 00 00       ; mov r8d, 1
+003c: 48 8d 3d bd 27 00 00    ; lea rdi, [rip+0x27bd]
+0043: c6 07 0a                ; mov byte [rdi], 10
+0046: 49 89 fa                ; mov r10, rdi
+0049: 41 b9 0a 00 00 00       ; mov r9d, 10
+004f: 48 89 d8                ; mov rax, rbx
+0052: 31 d2                   ; xor edx, edx
+0054: 49 f7 f1                ; div r9
+0057: 80 c2 30                ; add dl, 0x30
+005a: 48 ff cf                ; dec rdi
+005d: 88 17                   ; mov [rdi], dl
+005f: 48 89 c3                ; mov rbx, rax
+0062: 48 85 db                ; test rbx, rbx
+0065: 75 e8                   ; jnz -24
+0067: 45 85 c0                ; test r8d, r8d
+006a: 74 06                   ; jz +6
+006c: 48 ff cf                ; dec rdi
+006f: c6 07 2d                ; mov byte [rdi], '-'
+0072: 48 89 fe                ; mov rsi, rdi
+0075: 4c 89 d2                ; mov rdx, r10
+0078: 48 29 fa                ; sub rdx, rdi
+007b: 48 ff c2                ; inc rdx
+007e: bf 01 00 00 00          ; mov edi, 1
+0083: b8 01 00 00 00          ; mov eax, 1
+0088: 0f 05                   ; syscall
+008a: 31 ff                   ; xor edi, edi
+008c: b8 e7 00 00 00          ; mov eax, 231
+0091: 0f 05                   ; syscall

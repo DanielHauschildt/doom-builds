@@ -1,0 +1,52 @@
+; s050.DoAction — rdi = line, esi = arg, edx = extra, rcx = thing, r8d = side, r9d = fn id (docs/modules/m3.md) → eax
+0000: 41 83 f9 01                ; s050.DoAction: cmp r9d, 1
+0004: 0f 84 fb 0a 00 00          ; je EV_DoDoor_
+000a: 41 83 f9 02                ; cmp r9d, 2
+000e: 0f 84 f1 1a 00 00          ; je EV_DoFloor_
+0014: 41 83 f9 03                ; cmp r9d, 3
+0018: 0f 84 e7 2a 00 00          ; je EV_DoCeiling
+001e: 41 83 f9 04                ; cmp r9d, 4
+0022: 0f 84 dd 3a 00 00          ; je EV_DoPlat
+0028: 41 83 f9 05                ; cmp r9d, 5
+002c: 0f 84 dd 1a 00 00          ; je EV_BuildStairs
+0032: 41 83 f9 06                ; cmp r9d, 6
+0036: 0f 84 d8 1a 00 00          ; je EV_DoDonut
+003c: 41 83 f9 07                ; cmp r9d, 7
+0040: 0f 84 ec 4a 00 00          ; je EV_LightTurnOn
+0046: 41 83 f9 08                ; cmp r9d, 8
+004a: 0f 84 dd 4a 00 00          ; je EV_StartLightStrobing
+0050: 41 83 f9 09                ; cmp r9d, 9
+0054: 0f 84 dd 4a 00 00          ; je EV_TurnTagLightsOff
+005a: 41 83 f9 0c                ; cmp r9d, 12
+005e: 0f 84 ab 3a 00 00          ; je EV_StopPlat
+0064: 41 83 f9 0d                ; cmp r9d, 13
+0068: 0f 84 a1 2a 00 00          ; je EV_CeilingCrushStop
+006e: 41 83 f9 0e                ; cmp r9d, 14
+0072: 0f 84 97 ea 00 00          ; je G_ExitLevel
+0078: 41 83 f9 0f                ; cmp r9d, 15
+007c: 0f 84 92 ea 00 00          ; je G_SecretExitLevel
+0082: 41 83 f9 11                ; cmp r9d, 17
+0086: 0f 84 83 0a 00 00          ; je EV_VerticalDoor
+008c: 41 83 f9 12                ; cmp r9d, 18
+0090: 0f 84 88 0a 00 00          ; je EV_DoLockedDoor
+0096: 41 83 f9 10                ; cmp r9d, 16
+009a: 74 1e                      ; je s050.da_16
+009c: 41 83 f9 0a                ; cmp r9d, 10
+00a0: 74 0d                      ; je s050.da_tp
+00a2: 41 83 f9 0b                ; cmp r9d, 11
+00a6: 74 07                      ; je s050.da_tp
+00a8: 31 c0                      ; xor eax, eax
+00aa: e9 51 ea fc ff             ; jmp HUB
+00af: 44 89 c6                   ; s050.da_tp: mov esi, r8d
+00b2: 48 89 ca                   ; mov rdx, rcx
+00b5: e9 55 5a 00 00             ; jmp EV_Teleport
+00ba: 53                         ; s050.da_16: push rbx
+00bb: 48 89 fb                   ; mov rbx, rdi
+00be: be 01 00 00 00             ; mov esi, 1
+00c3: 41 bb 02 32 00 00          ; mov r11d, 0x3202
+00c9: 41 53                      ; push r11
+00cb: e9 35 2a 00 00             ; jmp EV_DoCeiling
+00d0: 48 89 df                   ; s050.r2: mov rdi, rbx
+00d3: be 01 00 00 00             ; mov esi, 1
+00d8: 5b                         ; pop rbx
+00d9: e9 27 1a 00 00             ; jmp EV_DoFloor_

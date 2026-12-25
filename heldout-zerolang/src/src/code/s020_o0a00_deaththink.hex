@@ -1,0 +1,59 @@
+; s020.P_DeathThink — rdi player (spec 04 §9.6)
+0000: 53                         ; s020.P_DeathThink: push rbx
+0001: 89 fb                      ; mov ebx, edi
+0003: 41 bb 06 14 00 00          ; mov r11d, 0x1406
+0009: 41 53                      ; push r11
+000b: e9 fa 95 00 00             ; jmp P_MovePsprites
+0010: 8b 43 14                   ; s020.r6: mov eax, [rbx+20]
+0013: 3d 00 00 06 00             ; cmp eax, 0x60000
+0018: 7e 05                      ; jle s020.dt_lo
+001a: 2d 00 00 01 00             ; sub eax, 0x10000
+001f: 3d 00 00 06 00             ; s020.dt_lo: cmp eax, 0x60000
+0024: 7d 05                      ; jge s020.dt_vh
+0026: b8 00 00 06 00             ; mov eax, 0x60000
+002b: 89 43 14                   ; s020.dt_vh: mov [rbx+20], eax
+002e: c7 43 18 00 00 00 00       ; mov dword [rbx+24], 0
+0035: 8b 0b                      ; mov ecx, [rbx]
+0037: 8b 41 14                   ; mov eax, [rcx+20]
+003a: 3b 41 38                   ; cmp eax, [rcx+56]
+003d: 0f 9e c0                   ; setle al
+0040: 0f b6 c0                   ; movzx eax, al
+0043: 89 04 25 64 40 00 10       ; mov [0x10004064], eax
+004a: 89 df                      ; mov edi, ebx
+004c: 41 bb 07 14 00 00          ; mov r11d, 0x1407
+0052: 41 53                      ; push r11
+0054: e9 bf 56 ff ff             ; jmp P_CalcHeight
+0059: 8b 8b e4 00 00 00          ; s020.r7: mov ecx, [rbx+228] (attacker)
+005f: 8b 13                      ; mov edx, [rbx]
+0061: 85 c9                      ; test ecx, ecx
+0063: 74 3f                      ; jz s020.dt_fade
+0065: 39 d1                      ; cmp ecx, edx
+0067: 74 3b                      ; je s020.dt_fade
+0069: 8b 79 0c                   ; mov edi, [rcx+12]
+006c: 2b 7a 0c                   ; sub edi, [rdx+12]
+006f: 8b 71 10                   ; mov esi, [rcx+16]
+0072: 2b 72 10                   ; sub esi, [rdx+16]
+0075: e8 86 06 ff ff             ; call PointToAngle
+007a: 8b 13                      ; mov edx, [rbx]
+007c: 89 c1                      ; mov ecx, eax
+007e: 2b 4a 20                   ; sub ecx, [rdx+32]
+0081: 81 f9 e3 38 8e 03          ; cmp ecx, 0x038e38e3
+0087: 72 18                      ; jb s020.dt_face
+0089: 81 f9 1d c7 71 fc          ; cmp ecx, 0xfc71c71d
+008f: 77 10                      ; ja s020.dt_face
+0091: b8 e3 38 8e 03             ; mov eax, 0x038e38e3
+0096: 85 c9                      ; test ecx, ecx
+0098: 79 02                      ; jns s020.dt_turn
+009a: f7 d8                      ; neg eax
+009c: 01 42 20                   ; s020.dt_turn: add [rdx+32], eax
+009f: eb 13                      ; jmp s020.dt_use
+00a1: 89 42 20                   ; s020.dt_face: mov [rdx+32], eax
+00a4: 8b 83 dc 00 00 00          ; s020.dt_fade: mov eax, [rbx+220]
+00aa: 85 c0                      ; test eax, eax
+00ac: 74 06                      ; jz s020.dt_use
+00ae: ff 8b dc 00 00 00          ; dec dword [rbx+220]
+00b4: f6 43 0f 02                ; s020.dt_use: test byte [rbx+15], 2
+00b8: 74 07                      ; jz s020.dt_out
+00ba: c7 43 04 02 00 00 00       ; mov dword [rbx+4], 2 (reborn)
+00c1: 5b                         ; s020.dt_out: pop rbx
+00c2: e9 39 c5 fe ff             ; jmp HUB

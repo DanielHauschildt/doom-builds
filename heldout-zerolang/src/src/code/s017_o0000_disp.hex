@@ -1,0 +1,19 @@
+; s017 — module 1: P_SlideMove (with P_HitSlideLine inline), PTR_SlideTraverse
+0000: e9 00 00 00 00             ; jmp s017.ret
+0005: 41 80 fb 01                ; s017.ret: cmp r11b, 1
+0009: 0f 84 74 02 00 00          ; je s017.r1
+000f: 41 80 fb 02                ; cmp r11b, 2
+0013: 0f 84 93 02 00 00          ; je s017.r2
+0019: 41 80 fb 03                ; cmp r11b, 3
+001d: 0f 84 b2 02 00 00          ; je s017.r3
+0023: 41 80 fb 04                ; cmp r11b, 4
+0027: 0f 84 ff 02 00 00          ; je s017.r4
+002d: 41 80 fb 05                ; cmp r11b, 5
+0031: 0f 84 54 04 00 00          ; je s017.r5
+0037: 41 80 fb 06                ; cmp r11b, 6
+003b: 0f 84 6c 04 00 00          ; je s017.r6
+0041: 41 80 fb 07                ; cmp r11b, 7
+0045: 0f 84 7e 04 00 00          ; je s017.r7
+004b: 41 80 fb 08                ; cmp r11b, 8
+004f: 0f 84 e1 05 00 00          ; je s017.r8
+0055: e9 fd 07 ff ff             ; jmp BADTOKEN

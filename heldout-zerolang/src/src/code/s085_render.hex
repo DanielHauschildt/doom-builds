@@ -1,0 +1,51 @@
+; s085 — module 5 renderer: API stubs (entries 1-6 fixed by API.md, then the module's internal entries), base VA 0x58000
+; Internal entries 7.. are listed in docs/modules/m5.md. Entries 31-40 are spare (return 0).
+0000: e9 ed 00 00 00             ; jmp s085.ret
+0005: e9 fe 0f 00 00             ; R_Init: jmp s086.R_Init
+000a: e9 01 40 00 00             ; R_RenderPlayerView: jmp s089.R_RenderPlayerView
+000f: e9 b9 00 00 00             ; R_SetViewSize: jmp s085.R_SetViewSize
+0014: e9 f7 df 00 00             ; R_FillBackScreen: jmp s099.R_FillBackScreen
+0019: e9 32 e3 00 00             ; R_DrawViewBorder: jmp s099.R_DrawViewBorder
+001e: e9 c8 00 00 00             ; R_PrecacheLevel: jmp s085.spare
+0023: e9 dd 2f 00 00             ; R_ExecuteSetViewSize: jmp s088.R_ExecuteSetViewSize
+0028: e9 d8 7f 00 00             ; R_DrawColumn: jmp s093.R_DrawColumn
+002d: e9 7c 81 00 00             ; R_DrawSpan: jmp s093.R_DrawSpan
+0032: e9 d1 1f 00 00             ; R_InitTextures: jmp s087.R_InitTextures
+0037: e9 68 13 00 00             ; R_InitSprites: jmp s086.R_InitSprites
+003c: e9 df 41 00 00             ; R_RenderBSPNode: jmp s089.R_RenderBSPNode
+0041: e9 ba 43 00 00             ; R_Subsector: jmp s089.R_Subsector
+0046: e9 a5 44 00 00             ; R_FindPlane: jmp s089.R_FindPlane
+004b: e9 30 45 00 00             ; R_CheckPlane: jmp s089.R_CheckPlane
+0050: e9 bb 4f 00 00             ; R_AddLine: jmp s090.R_AddLine
+0055: e9 06 51 00 00             ; R_ClipSolidWallSegment: jmp s090.R_ClipSolidWallSegment
+005a: e9 21 52 00 00             ; R_ClipPassWallSegment: jmp s090.R_ClipPassWallSegment
+005f: e9 3c 60 00 00             ; R_StoreWallRange: jmp s091.R_StoreWallRange
+0064: e9 9c 5f 00 00             ; R_ScaleFromGlobalAngle: jmp s091.R_ScaleFromGlobalAngle
+0069: e9 97 6f 00 00             ; R_RenderSegLoop: jmp s092.R_RenderSegLoop
+006e: e9 92 8f 00 00             ; R_DrawPlanes: jmp s094.R_DrawPlanes
+0073: e9 c8 91 00 00             ; R_MapPlane: jmp s094.R_MapPlane
+0078: e9 88 9f 00 00             ; R_AddSprites: jmp s095.R_AddSprites
+007d: e9 8e af 00 00             ; R_DrawMasked: jmp s096.R_DrawMasked
+0082: e9 29 b0 00 00             ; R_DrawSprite: jmp s096.R_DrawSprite
+0087: e9 84 bf 00 00             ; R_DrawVisSprite: jmp s097.R_DrawVisSprite
+008c: e9 9f c0 00 00             ; R_DrawMaskedColumn: jmp s097.R_DrawMaskedColumn
+0091: e9 7a c1 00 00             ; R_RenderMaskedSegRange: jmp s097.R_RenderMaskedSegRange
+0096: e9 6a cf 00 00             ; R_DrawPlayerSprites: jmp s098.R_DrawPlayerSprites
+009b: e9 4b 00 00 00             ; jmp s085.spare
+00a0: e9 46 00 00 00             ; jmp s085.spare
+00a5: e9 41 00 00 00             ; jmp s085.spare
+00aa: e9 3c 00 00 00             ; jmp s085.spare
+00af: e9 37 00 00 00             ; jmp s085.spare
+00b4: e9 32 00 00 00             ; jmp s085.spare
+00b9: e9 2d 00 00 00             ; jmp s085.spare
+00be: e9 28 00 00 00             ; jmp s085.spare
+00c3: e9 23 00 00 00             ; jmp s085.spare
+00c8: e9 1e 00 00 00             ; jmp s085.spare
+; s085.R_SetViewSize — edi = blocks, esi = detail; takes effect at the next R_ExecuteSetViewSize
+00cd: 89 3c 25 1c c0 00 10       ; s085.R_SetViewSize: mov [0x1000c01c], edi
+00d4: 89 34 25 20 c0 00 10       ; mov [0x1000c020], esi
+00db: c7 04 25 18 c0 00 10 01 00 00 00 ; mov dword [0x1000c018], 1
+00e6: e9 15 bf fa ff             ; jmp HUB
+00eb: 31 c0                      ; s085.spare: xor eax, eax
+00ed: e9 0e bf fa ff             ; jmp HUB
+00f2: e9 60 c7 fa ff             ; s085.ret: jmp BADTOKEN

@@ -1,0 +1,2 @@
+; leaf_main at VA 0x1100: the envelope calls it; we never return. Jump to Startup (slot 2 entry 31).
+0000: e9 96 3f 00 00             ; (to VA 0x509b) Startup (slot 2 entry 31)

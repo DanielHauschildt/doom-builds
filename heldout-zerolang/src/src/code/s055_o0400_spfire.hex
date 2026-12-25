@@ -1,0 +1,26 @@
+; s055.P_SpawnFireFlicker — rdi = sector (spec 08 §4.3)
+0000: 53                         ; s055.P_SpawnFireFlicker: push rbx
+0001: 41 54                      ; push r12
+0003: 48 89 fb                   ; mov rbx, rdi
+0006: c7 47 14 00 00 00 00       ; mov dword [rdi+0x14], 0
+000d: bf 09 00 00 00             ; mov edi, 9
+0012: 41 bb 07 37 00 00          ; mov r11d, 0x3707
+0018: 41 53                      ; push r11
+001a: e9 eb 0b 00 00             ; jmp P_NewThinker
+001f: 49 89 c4                   ; s055.r7: mov r12, rax
+0022: 89 58 0c                   ; mov [rax+0xc], ebx
+0025: 8b 4b 10                   ; mov ecx, [rbx+0x10]
+0028: 89 48 14                   ; mov [rax+0x14], ecx
+002b: c7 40 10 04 00 00 00       ; mov dword [rax+0x10], 4
+0032: 89 df                      ; mov edi, ebx
+0034: be 10 00 00 00             ; mov esi, 16
+0039: 89 ca                      ; mov edx, ecx
+003b: 31 c9                      ; xor ecx, ecx
+003d: 41 bb 08 37 00 00          ; mov r11d, 0x3708
+0043: 41 53                      ; push r11
+0045: e9 c0 8b 00 00             ; jmp FindSurrounding
+004a: 83 c0 10                   ; s055.r8: add eax, 16
+004d: 41 89 44 24 18             ; mov [r12+0x18], eax
+0052: 41 5c                      ; pop r12
+0054: 5b                         ; pop rbx
+0055: e9 a6 9b fc ff             ; jmp HUB

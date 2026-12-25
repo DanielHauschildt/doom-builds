@@ -1,0 +1,51 @@
+; s013.P_SpawnPuff — edi x, esi y, edx z (spec 04 §6.3)
+0000: 53                         ; s013.P_SpawnPuff: push rbx
+0001: 41 54                      ; push r12
+0003: 41 55                      ; push r13
+0005: 41 56                      ; push r14
+0007: 41 89 fc                   ; mov r12d, edi
+000a: 41 89 f5                   ; mov r13d, esi
+000d: 41 89 d6                   ; mov r14d, edx
+0010: 0f b6 04 25 80 00 00 10    ; movzx eax, byte [0x10000080] (P_Random)
+0018: fe c0                      ; inc al
+001a: 88 04 25 80 00 00 10       ; mov [0x10000080], al
+0021: 0f b6 80 10 00 21 10       ; movzx eax, byte [rax+0x10210010]
+0028: 89 c3                      ; mov ebx, eax
+002a: 0f b6 04 25 80 00 00 10    ; movzx eax, byte [0x10000080] (P_Random)
+0032: fe c0                      ; inc al
+0034: 88 04 25 80 00 00 10       ; mov [0x10000080], al
+003b: 0f b6 80 10 00 21 10       ; movzx eax, byte [rax+0x10210010]
+0042: 29 c3                      ; sub ebx, eax
+0044: c1 e3 0a                   ; shl ebx, 10
+0047: 41 01 de                   ; add r14d, ebx
+004a: 44 89 e7                   ; mov edi, r12d
+004d: 44 89 ee                   ; mov esi, r13d
+0050: 44 89 f2                   ; mov edx, r14d
+0053: b9 25 00 00 00             ; mov ecx, 37 (bullet puff)
+0058: 41 bb 01 0d 00 00          ; mov r11d, 0xd01
+005e: 41 53                      ; push r11
+0060: e9 a5 cd ff ff             ; jmp P_SpawnMobj
+0065: 89 c3                      ; s013.r1: mov ebx, eax
+0067: c7 43 50 00 00 01 00       ; mov dword [rbx+80], 0x10000
+006e: 0f b6 04 25 80 00 00 10    ; movzx eax, byte [0x10000080] (P_Random)
+0076: fe c0                      ; inc al
+0078: 88 04 25 80 00 00 10       ; mov [0x10000080], al
+007f: 0f b6 80 10 00 21 10       ; movzx eax, byte [rax+0x10210010]
+0086: 83 e0 03                   ; and eax, 3
+0089: 29 43 60                   ; sub [rbx+96], eax
+008c: 83 7b 60 01                ; cmp dword [rbx+96], 1
+0090: 7d 07                      ; jge s013.pf_ok
+0092: c7 43 60 01 00 00 00       ; mov dword [rbx+96], 1
+0099: 81 3c 25 50 40 00 10 00 00 40 00 ; s013.pf_ok: cmp dword [0x10004050], 0x400000 (attackrange == melee)
+00a4: 75 14                      ; jne s013.pf_out
+00a6: 89 df                      ; mov edi, ebx
+00a8: be 5f 00 00 00             ; mov esi, 95
+00ad: 41 bb 02 0d 00 00          ; mov r11d, 0xd02
+00b3: 41 53                      ; push r11
+00b5: e9 5a cd ff ff             ; jmp P_SetMobjState
+; s013.pf_out:
+00ba: 41 5e                      ; s013.r2: pop r14
+00bc: 41 5d                      ; pop r13
+00be: 41 5c                      ; pop r12
+00c0: 5b                         ; pop rbx
+00c1: e9 3a 3d ff ff             ; jmp HUB

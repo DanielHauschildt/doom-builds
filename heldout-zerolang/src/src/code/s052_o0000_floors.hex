@@ -1,0 +1,7 @@
+; s052 — module 3 floors, stairs, donut (base VA 0x37000). Internal entries. Floor thinker (func 3): type 12, crush 16,
+; sector 20, direction 24, newspecial 28, texture 32, floordestheight 36, speed 40
+0000: e9 fb 0e 00 00             ; jmp s052.ret
+0005: e9 f6 00 00 00             ; EV_DoFloor_: jmp s052.EV_DoFloor
+000a: e9 f1 03 00 00             ; T_MoveFloor: jmp s052.T_MoveFloor
+000f: e9 ec 04 00 00             ; EV_BuildStairs: jmp s052.EV_BuildStairs
+0014: e9 e7 06 00 00             ; EV_DoDonut: jmp s052.EV_DoDonut

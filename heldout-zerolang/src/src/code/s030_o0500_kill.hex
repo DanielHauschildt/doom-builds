@@ -1,0 +1,115 @@
+; s030_o0500 — P_KillMobj(source rdi, target rsi) (spec 07 §7). rbx target, rbp source, r12 target player
+; draw order — actions of the death state, then 1 (duration), then 1 if an item drops (creation)
+0000: e9 8e 01 00 00              ; s030.o0500: jmp s030.km.ret
+0005: 53                          ; s030.KillMobj: push rbx
+0006: 55                          ; push rbp
+0007: 41 54                       ; push r12
+0009: 48 89 f3                    ; mov rbx, rsi
+000c: 48 89 fd                    ; mov rbp, rdi
+000f: 81 63 68 fb bf ff fe        ; and dword [rbx+0x68], 0xfeffbffb  (~shootable floats charging)
+0016: 83 7b 58 12                 ; cmp dword [rbx+0x58], 18  (lost soul)
+001a: 74 07                       ; je s030.km.sk
+001c: 81 63 68 ff fd ff ff        ; and dword [rbx+0x68], 0xfffffdff  (~no gravity)
+0023: 81 4b 68 00 04 10 00        ; s030.km.sk: or dword [rbx+0x68], 0x100400  (corpse, dropoff)
+002a: c1 7b 44 02                 ; sar dword [rbx+0x44], 2
+002e: 48 85 ed                    ; test rbp, rbp
+0031: 74 32                       ; je s030.km.nosrc
+0033: 8b 85 84 00 00 00           ; mov eax, [rbp+0x84]
+0039: 85 c0                       ; test eax, eax
+003b: 74 28                       ; je s030.km.nosrc
+003d: f7 43 68 00 00 40 00        ; test dword [rbx+0x68], 0x400000  (counts as kill)
+0044: 74 06                       ; je s030.km.nok
+0046: ff 80 cc 00 00 00           ; inc dword [rax+0xcc]  (killcount)
+004c: 8b 8b 84 00 00 00           ; s030.km.nok: mov ecx, [rbx+0x84]
+0052: 85 c9                       ; test ecx, ecx
+0054: 74 29                       ; je s030.km.cd
+0056: 81 e9 00 04 00 10           ; sub ecx, 0x10000400
+005c: c1 e9 09                    ; shr ecx, 9
+005f: ff 44 88 60                 ; inc dword [rax+rcx*4+0x60]  (frags)
+0063: eb 1a                       ; jmp s030.km.cd
+0065: 83 3c 25 24 00 00 10 00     ; s030.km.nosrc: cmp dword [0x10000024], 0  (netgame)
+006d: 75 10                       ; jne s030.km.cd
+006f: f7 43 68 00 00 40 00        ; test dword [rbx+0x68], 0x400000
+0076: 74 07                       ; je s030.km.cd
+0078: ff 04 25 cc 04 00 10        ; inc dword [0x100004cc]  (players[0].killcount)
+007f: 44 8b a3 84 00 00 00        ; s030.km.cd: mov r12d, [rbx+0x84]
+0086: 4d 85 e4                    ; test r12, r12
+0089: 74 5e                       ; je s030.km.noplayer
+008b: 48 85 ed                    ; test rbp, rbp
+008e: 75 11                       ; jne s030.km.hassrc
+0090: 44 89 e1                    ; mov ecx, r12d
+0093: 81 e9 00 04 00 10           ; sub ecx, 0x10000400
+0099: c1 e9 09                    ; shr ecx, 9
+009c: 41 ff 44 8c 60              ; inc dword [r12+rcx*4+0x60]
+00a1: 83 63 68 fd                 ; s030.km.hassrc: and dword [rbx+0x68], 0xfffffffd
+00a5: 41 c7 44 24 04 01 00 00 00  ; mov dword [r12+4], 1  (PST_DEAD)
+00ae: 4c 89 e7                    ; mov rdi, r12
+00b1: 41 bb 20 1e 00 00           ; mov r11d, 0x1e20
+00b7: 41 53                       ; push r11
+00b9: e9 56 1a 00 00              ; jmp s032.DropWeapon
+00be: 44 89 e0                    ; s030.km.r20: mov eax, r12d
+00c1: 2d 00 04 00 10              ; sub eax, 0x10000400
+00c6: c1 e8 09                    ; shr eax, 9
+00c9: 3b 04 25 2c 00 00 10        ; cmp eax, [0x1000002c]  (consoleplayer)
+00d0: 75 17                       ; jne s030.km.noplayer
+00d2: 83 3c 25 70 00 00 10 00     ; cmp dword [0x10000070], 0  (automapactive)
+00da: 74 0d                       ; je s030.km.noplayer
+00dc: 41 bb 21 1e 00 00           ; mov r11d, 0x1e21
+00e2: 41 53                       ; push r11
+00e4: e9 9e fa 04 00              ; jmp AM_Stop
+00e9: 8b 4b 5c                    ; s030.km.noplayer: mov ecx, [rbx+0x5c]
+00ec: 8b 41 08                    ; mov eax, [rcx+8]  (spawnhealth)
+00ef: f7 d8                       ; neg eax
+00f1: 39 43 6c                    ; cmp [rbx+0x6c], eax
+00f4: 7d 07                       ; jge s030.km.normal
+00f6: 8b 71 34                    ; mov esi, [rcx+0x34]  (xdeathstate)
+00f9: 85 f6                       ; test esi, esi
+00fb: 75 03                       ; jne s030.km.set
+00fd: 8b 71 30                    ; s030.km.normal: mov esi, [rcx+0x30]  (deathstate)
+0100: 48 89 df                    ; s030.km.set: mov rdi, rbx
+0103: 41 bb 22 1e 00 00           ; mov r11d, 0x1e22
+0109: 41 53                       ; push r11
+010b: e9 04 ba fe ff              ; jmp P_SetMobjState
+0110: 0f b6 04 25 80 00 00 10     ; s030.km.r22: movzx eax, byte [0x10000080]  (P_Random)
+0118: fe c0                       ; inc al
+011a: 88 04 25 80 00 00 10        ; mov [0x10000080], al
+0121: 0f b6 80 10 00 21 10        ; movzx eax, byte [rax+0x10210010]
+0128: 83 e0 03                    ; and eax, 3
+012b: 29 43 60                    ; sub [rbx+0x60], eax
+012e: 83 7b 60 01                 ; cmp dword [rbx+0x60], 1
+0132: 7d 07                       ; jge s030.km.tok
+0134: c7 43 60 01 00 00 00        ; mov dword [rbx+0x60], 1
+013b: 83 3c 25 20 00 00 10 0b     ; s030.km.tok: cmp dword [0x10000020], 11  (Chex Quest: no drops)
+0143: 74 45                       ; je s030.km.exit
+0145: 8b 43 58                    ; mov eax, [rbx+0x58]
+0148: b9 3f 00 00 00              ; mov ecx, 63  (clip)
+014d: 83 f8 17                    ; cmp eax, 23  (SS)
+0150: 74 19                       ; je s030.km.drop
+0152: 83 f8 01                    ; cmp eax, 1  (zombieman)
+0155: 74 14                       ; je s030.km.drop
+0157: b9 4d 00 00 00              ; mov ecx, 77  (shotgun)
+015c: 83 f8 02                    ; cmp eax, 2
+015f: 74 0a                       ; je s030.km.drop
+0161: b9 49 00 00 00              ; mov ecx, 73  (chaingun)
+0166: 83 f8 0a                    ; cmp eax, 10
+0169: 75 1f                       ; jne s030.km.exit
+016b: 8b 7b 0c                    ; s030.km.drop: mov edi, [rbx+0xc]
+016e: 8b 73 10                    ; mov esi, [rbx+0x10]
+0171: ba 00 00 00 80              ; mov edx, 0x80000000
+0176: 41 bb 23 1e 00 00           ; mov r11d, 0x1e23
+017c: 41 53                       ; push r11
+017e: e9 87 b9 fe ff              ; jmp P_SpawnMobj
+0183: 81 48 68 00 00 02 00        ; s030.km.r23: or dword [rax+0x68], 0x20000  (dropped)
+018a: 41 5c                       ; s030.km.exit: pop r12
+018c: 5d                          ; pop rbp
+018d: 5b                          ; pop rbx
+018e: e9 6d 29 fe ff              ; jmp HUB
+0193: 41 80 fb 20                 ; s030.km.ret: cmp r11b, 0x20
+0197: 0f 84 21 ff ff ff           ; je s030.km.r20
+019d: 41 80 fb 21                 ; cmp r11b, 0x21
+01a1: 0f 84 42 ff ff ff           ; je s030.km.noplayer
+01a7: 41 80 fb 22                 ; cmp r11b, 0x22
+01ab: 0f 84 5f ff ff ff           ; je s030.km.r22
+01b1: 41 80 fb 23                 ; cmp r11b, 0x23
+01b5: 0f 84 c8 ff ff ff           ; je s030.km.r23
+01bb: e9 97 31 fe ff              ; jmp BADTOKEN

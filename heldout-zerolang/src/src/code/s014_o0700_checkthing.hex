@@ -1,0 +1,132 @@
+; s014.PIT_CheckThing — rdi thing -> eax (spec 05 §3.2)
+0000: 53                         ; s014.PIT_CheckThing: push rbx
+0001: 55                         ; push rbp
+0002: 41 54                      ; push r12
+0004: 89 fb                      ; mov ebx, edi
+0006: 8b 2c 25 00 40 00 10       ; mov ebp, [0x10004000] (tmthing)
+000d: f7 43 68 07 00 00 00       ; test dword [rbx+104], 7
+0014: 0f 84 4b 01 00 00          ; jz s014.ct_true
+001a: 8b 4b 40                   ; mov ecx, [rbx+64]
+001d: 03 4d 40                   ; add ecx, [rbp+64]
+0020: 8b 43 0c                   ; mov eax, [rbx+12]
+0023: 2b 04 25 08 40 00 10       ; sub eax, [0x10004008]
+002a: 99                         ; cdq
+002b: 31 d0                      ; xor eax, edx
+002d: 29 d0                      ; sub eax, edx
+002f: 39 c8                      ; cmp eax, ecx
+0031: 0f 8d 2e 01 00 00          ; jge s014.ct_true
+0037: 8b 43 10                   ; mov eax, [rbx+16]
+003a: 2b 04 25 0c 40 00 10       ; sub eax, [0x1000400c]
+0041: 99                         ; cdq
+0042: 31 d0                      ; xor eax, edx
+0044: 29 d0                      ; sub eax, edx
+0046: 39 c8                      ; cmp eax, ecx
+0048: 0f 8d 17 01 00 00          ; jge s014.ct_true
+004e: 39 eb                      ; cmp ebx, ebp
+0050: 0f 84 0f 01 00 00          ; je s014.ct_true
+0056: 8b 45 68                   ; mov eax, [rbp+104]
+0059: a9 00 00 00 01             ; test eax, 0x1000000 (skullfly)
+005e: 74 65                      ; jz s014.ct_noskull
+0060: 0f b6 04 25 80 00 00 10    ; movzx eax, byte [0x10000080] (P_Random)
+0068: fe c0                      ; inc al
+006a: 88 04 25 80 00 00 10       ; mov [0x10000080], al
+0071: 0f b6 80 10 00 21 10       ; movzx eax, byte [rax+0x10210010]
+0078: 83 e0 07                   ; and eax, 7
+007b: ff c0                      ; inc eax
+007d: 8b 4d 5c                   ; mov ecx, [rbp+92]
+0080: 0f af 41 4c                ; imul eax, [rcx+76]
+0084: 89 df                      ; mov edi, ebx
+0086: 89 ee                      ; mov esi, ebp
+0088: 89 ea                      ; mov edx, ebp
+008a: 89 c1                      ; mov ecx, eax
+008c: 41 bb 04 0e 00 00          ; mov r11d, 0xe04
+0092: 41 53                      ; push r11
+0094: e9 7b f8 00 00             ; jmp P_DamageMobj
+0099: 81 65 68 ff ff ff fe       ; s014.r4: and dword [rbp+104], 0xfeffffff
+00a0: 31 c0                      ; xor eax, eax
+00a2: 89 45 48                   ; mov [rbp+72], eax
+00a5: 89 45 4c                   ; mov [rbp+76], eax
+00a8: 89 45 50                   ; mov [rbp+80], eax
+00ab: 8b 45 5c                   ; mov eax, [rbp+92]
+00ae: 8b 70 04                   ; mov esi, [rax+4]
+00b1: 89 ef                      ; mov edi, ebp
+00b3: 41 bb 05 0e 00 00          ; mov r11d, 0xe05
+00b9: 41 53                      ; push r11
+00bb: e9 54 b8 ff ff             ; jmp P_SetMobjState
+00c0: e9 a7 00 00 00             ; s014.r5: jmp s014.ct_false
+00c5: a9 00 00 01 00             ; s014.ct_noskull: test eax, 0x10000 (missile)
+00ca: 0f 84 a7 00 00 00          ; jz s014.ct_nomis
+00d0: 8b 43 14                   ; mov eax, [rbx+20]
+00d3: 03 43 44                   ; add eax, [rbx+68]
+00d6: 39 45 14                   ; cmp [rbp+20], eax
+00d9: 0f 8f 86 00 00 00          ; jg s014.ct_true
+00df: 8b 45 14                   ; mov eax, [rbp+20]
+00e2: 03 45 44                   ; add eax, [rbp+68]
+00e5: 3b 43 14                   ; cmp eax, [rbx+20]
+00e8: 0f 8c 77 00 00 00          ; jl s014.ct_true
+00ee: 8b 4d 78                   ; mov ecx, [rbp+120] (shooter)
+00f1: 85 c9                      ; test ecx, ecx
+00f3: 74 26                      ; jz s014.ct_m2
+00f5: 8b 51 58                   ; mov edx, [rcx+88]
+00f8: 8b 43 58                   ; mov eax, [rbx+88]
+00fb: 39 c2                      ; cmp edx, eax
+00fd: 74 14                      ; je s014.ct_same
+00ff: 83 fa 11                   ; cmp edx, 17 (hell knight)
+0102: 75 05                      ; jne s014.ct_k1
+0104: 83 f8 0f                   ; cmp eax, 15 (baron)
+0107: 74 0a                      ; je s014.ct_same
+0109: 83 fa 0f                   ; s014.ct_k1: cmp edx, 15
+010c: 75 0d                      ; jne s014.ct_m2
+010e: 83 f8 11                   ; cmp eax, 17
+0111: 75 08                      ; jne s014.ct_m2
+0113: 39 cb                      ; s014.ct_same: cmp ebx, ecx
+0115: 74 4e                      ; je s014.ct_true
+0117: 85 c0                      ; test eax, eax
+0119: 75 51                      ; jnz s014.ct_false
+011b: f6 43 68 04                ; s014.ct_m2: test byte [rbx+104], 4 (shootable)
+011f: 75 08                      ; jnz s014.ct_dmg
+0121: f6 43 68 02                ; test byte [rbx+104], 2 (solid)
+0125: 75 45                      ; jnz s014.ct_false
+0127: eb 3c                      ; jmp s014.ct_true
+0129: 0f b6 04 25 80 00 00 10    ; s014.ct_dmg: movzx eax, byte [0x10000080] (P_Random)
+0131: fe c0                      ; inc al
+0133: 88 04 25 80 00 00 10       ; mov [0x10000080], al
+013a: 0f b6 80 10 00 21 10       ; movzx eax, byte [rax+0x10210010]
+0141: 83 e0 07                   ; and eax, 7
+0144: ff c0                      ; inc eax
+0146: 8b 4d 5c                   ; mov ecx, [rbp+92]
+0149: 0f af 41 4c                ; imul eax, [rcx+76]
+014d: 89 df                      ; mov edi, ebx
+014f: 89 ee                      ; mov esi, ebp
+0151: 8b 55 78                   ; mov edx, [rbp+120]
+0154: 89 c1                      ; mov ecx, eax
+0156: 41 bb 06 0e 00 00          ; mov r11d, 0xe06
+015c: 41 53                      ; push r11
+015e: e9 b1 f7 00 00             ; jmp P_DamageMobj
+0163: eb 07                      ; s014.r6: jmp s014.ct_false
+0165: b8 01 00 00 00             ; s014.ct_true: mov eax, 1
+016a: eb 02                      ; jmp s014.ct_out
+016c: 31 c0                      ; s014.ct_false: xor eax, eax
+016e: 41 5c                      ; s014.ct_out: pop r12
+0170: 5d                         ; pop rbp
+0171: 5b                         ; pop rbx
+0172: e9 89 27 ff ff             ; jmp HUB
+0177: 8b 43 68                   ; s014.ct_nomis: mov eax, [rbx+104]
+017a: a8 01                      ; test al, 1 (special)
+017c: 74 28                      ; jz s014.ct_nosp
+017e: 83 e0 02                   ; and eax, 2
+0181: 41 89 c4                   ; mov r12d, eax (solid before touching)
+0184: f6 04 25 05 40 00 10 08    ; test byte [0x10004005], 8 (tmflags pickup)
+018c: 74 11                      ; jz s014.ct_nopick
+018e: 89 df                      ; mov edi, ebx
+0190: 89 ee                      ; mov esi, ebp
+0192: 41 bb 07 0e 00 00          ; mov r11d, 0xe07
+0198: 41 53                      ; push r11
+019a: e9 7a f7 00 00             ; jmp P_TouchSpecialThing
+; s014.ct_nopick:
+019f: 45 85 e4                   ; s014.r7: test r12d, r12d
+01a2: 75 c8                      ; jnz s014.ct_false
+01a4: eb bf                      ; jmp s014.ct_true
+01a6: a8 02                      ; s014.ct_nosp: test al, 2
+01a8: 75 c2                      ; jnz s014.ct_false
+01aa: eb b9                      ; jmp s014.ct_true

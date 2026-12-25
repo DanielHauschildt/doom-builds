@@ -1,0 +1,50 @@
+; s052.T_MoveFloor — rdi = floor thinker (spec 08 §6.1)
+0000: 53                         ; s052.T_MoveFloor: push rbx
+0001: 41 54                      ; push r12
+0003: 48 89 fb                   ; mov rbx, rdi
+0006: 44 8b 67 14                ; mov r12d, [rdi+0x14]
+000a: 44 89 e7                   ; mov edi, r12d
+000d: 8b 73 28                   ; mov esi, [rbx+0x28]
+0010: 8b 53 24                   ; mov edx, [rbx+0x24]
+0013: 8b 4b 10                   ; mov ecx, [rbx+0x10]
+0016: 45 31 c0                   ; xor r8d, r8d
+0019: 44 8b 4b 18                ; mov r9d, [rbx+0x18]
+001d: 41 bb 0a 34 00 00          ; mov r11d, 0x340a
+0023: 41 53                      ; push r11
+0025: e9 db 3b 00 00             ; jmp T_MovePlane
+002a: 50                         ; s052.r10: push rax
+002b: f6 04 25 04 00 00 10 07    ; test byte [0x10000004], 7
+0033: 75 17                      ; jnz s052.r11
+0035: 41 8d 7c 24 34             ; lea edi, [r12+0x34]
+003a: be 16 00 00 00             ; mov esi, 22
+003f: 41 bb 0b 34 00 00          ; mov r11d, 0x340b
+0045: 41 53                      ; push r11
+0047: e9 e6 9b 03 00             ; jmp S_StartSound
+004c: 58                         ; s052.r11: pop rax
+004d: 83 f8 02                   ; cmp eax, 2
+0050: 75 55                      ; jne s052.r13
+0052: 41 c7 44 24 48 00 00 00 00 ; mov dword [r12+0x48], 0
+005b: 8b 4b 0c                   ; mov ecx, [rbx+0xc]
+005e: 83 7b 18 01                ; cmp dword [rbx+0x18], 1
+0062: 75 07                      ; jne s052.mf_dn
+0064: 83 f9 0b                   ; cmp ecx, 11
+0067: 74 07                      ; je s052.mf_chg
+0069: eb 15                      ; jmp s052.mf_rm
+006b: 83 f9 06                   ; s052.mf_dn: cmp ecx, 6
+006e: 75 10                      ; jne s052.mf_rm
+0070: 8b 43 1c                   ; s052.mf_chg: mov eax, [rbx+0x1c]
+0073: 41 89 44 24 14             ; mov [r12+0x14], eax
+0078: 8b 43 20                   ; mov eax, [rbx+0x20]
+007b: 41 89 44 24 08             ; mov [r12+8], eax
+0080: 48 89 df                   ; s052.mf_rm: mov rdi, rbx
+0083: 41 bb 0c 34 00 00          ; mov r11d, 0x340c
+0089: 41 53                      ; push r11
+008b: e9 e8 5b fd ff             ; jmp P_RemoveThinker
+0090: 41 8d 7c 24 34             ; s052.r12: lea edi, [r12+0x34]
+0095: be 13 00 00 00             ; mov esi, 19
+009a: 41 bb 0d 34 00 00          ; mov r11d, 0x340d
+00a0: 41 53                      ; push r11
+00a2: e9 8b 9b 03 00             ; jmp S_StartSound
+00a7: 41 5c                      ; s052.r13: pop r12
+00a9: 5b                         ; pop rbx
+00aa: e9 51 cb fc ff             ; jmp HUB

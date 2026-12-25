@@ -1,0 +1,184 @@
+; core test driver (replaces slot 65): W_* and Z_* checks. argv[1] = IWAD, argv[2] = file for W_AddFile
+0000: e9 0a 00 00 00             ; jmp s065.ret
+0005: e9 06 02 00 00             ; D_DoomMain: jmp s065.main
+000a: e9 f5 01 00 00             ; G_FatalHook: jmp s065.fh
+000f: 41 80 fb 01                ; s065.ret: cmp r11b, 1
+0013: 0f 84 09 02 00 00          ; je s065.r1
+0019: 41 80 fb 02                ; cmp r11b, 2
+001d: 0f 84 0f 02 00 00          ; je s065.r2
+0023: 41 80 fb 03                ; cmp r11b, 3
+0027: 0f 84 19 02 00 00          ; je s065.r3
+002d: 41 80 fb 04                ; cmp r11b, 4
+0031: 0f 84 34 02 00 00          ; je s065.r4
+0037: 41 80 fb 05                ; cmp r11b, 5
+003b: 0f 84 39 02 00 00          ; je s065.r5
+0041: 41 80 fb 06                ; cmp r11b, 6
+0045: 0f 84 41 02 00 00          ; je s065.r6
+004b: 41 80 fb 07                ; cmp r11b, 7
+004f: 0f 84 46 02 00 00          ; je s065.r7
+0055: 41 80 fb 08                ; cmp r11b, 8
+0059: 0f 84 4b 02 00 00          ; je s065.r8
+005f: 41 80 fb 09                ; cmp r11b, 9
+0063: 0f 84 53 02 00 00          ; je s065.r9
+0069: 41 80 fb 0a                ; cmp r11b, 10
+006d: 0f 84 58 02 00 00          ; je s065.r10
+0073: 41 80 fb 0b                ; cmp r11b, 11
+0077: 0f 84 5b 02 00 00          ; je s065.r11
+007d: 41 80 fb 0c                ; cmp r11b, 12
+0081: 0f 84 65 02 00 00          ; je s065.r12
+0087: 41 80 fb 0d                ; cmp r11b, 13
+008b: 0f 84 6f 02 00 00          ; je s065.r13
+0091: 41 80 fb 0e                ; cmp r11b, 14
+0095: 0f 84 72 02 00 00          ; je s065.r14
+009b: 41 80 fb 0f                ; cmp r11b, 15
+009f: 0f 84 75 02 00 00          ; je s065.r15
+00a5: 41 80 fb 10                ; cmp r11b, 16
+00a9: 0f 84 7c 02 00 00          ; je s065.r16
+00af: 41 80 fb 11                ; cmp r11b, 17
+00b3: 0f 84 7f 02 00 00          ; je s065.r17
+00b9: 41 80 fb 12                ; cmp r11b, 18
+00bd: 0f 84 84 02 00 00          ; je s065.r18
+00c3: 41 80 fb 13                ; cmp r11b, 19
+00c7: 0f 84 89 02 00 00          ; je s065.r19
+00cd: 41 80 fb 14                ; cmp r11b, 20
+00d1: 0f 84 8c 02 00 00          ; je s065.r20
+00d7: 41 80 fb 15                ; cmp r11b, 21
+00db: 0f 84 91 02 00 00          ; je s065.r21
+00e1: 41 80 fb 16                ; cmp r11b, 22
+00e5: 0f 84 94 02 00 00          ; je s065.r22
+00eb: 41 80 fb 17                ; cmp r11b, 23
+00ef: 0f 84 9c 02 00 00          ; je s065.r23
+00f5: 41 80 fb 18                ; cmp r11b, 24
+00f9: 0f 84 a2 02 00 00          ; je s065.r24
+00ff: 41 80 fb 19                ; cmp r11b, 25
+0103: 0f 84 a7 02 00 00          ; je s065.r25
+0109: 41 80 fb 1a                ; cmp r11b, 26
+010d: 0f 84 b1 02 00 00          ; je s065.r26
+0113: 41 80 fb 1b                ; cmp r11b, 27
+0117: 0f 84 c4 02 00 00          ; je s065.r27
+011d: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+012d: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+013d: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+014d: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+015d: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+016d: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+017d: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+018d: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+019d: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+01ad: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+01bd: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+01cd: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+01dd: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+01ed: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+01fd: 90 90                      ; nop
+01ff: e9 53 06 fc ff             ; jmp BADTOKEN
+0204: e9 f7 fd fb ff             ; s065.fh: jmp HUB
+0209: 90 90 90 90 90 90 90       ; nop
+0210: bf 01 00 00 00             ; s065.main: mov edi, 1
+0215: 41 bb 01 41 00 00          ; mov r11d, 0x4101
+021b: 41 53                      ; push r11
+021d: e9 60 0e fc ff             ; jmp M_Argv
+0222: 48 89 c7                   ; s065.r1: mov rdi, rax
+0225: 41 bb 02 41 00 00          ; mov r11d, 0x4102
+022b: 41 53                      ; push r11
+022d: e9 d3 1d fc ff             ; jmp W_InitFile
+0232: 8b 3c 25 2c 01 00 10       ; s065.r2: mov edi, [0x1000012c]
+0239: 41 bb 03 41 00 00          ; mov r11d, 0x4103
+023f: 41 53                      ; push r11
+0241: e9 ce 0d fc ff             ; jmp I_PrintDec
+0246: c7 04 25 00 00 05 10 65 31 6d 31 ; s065.r3: mov dword [0x10050000], 0x316d3165   ("e1m1")
+0251: c6 04 25 04 00 05 10 00    ; mov byte [0x10050004], 0
+0259: bf 00 00 05 10             ; mov edi, 0x10050000
+025e: 41 bb 04 41 00 00          ; mov r11d, 0x4104
+0264: 41 53                      ; push r11
+0266: e9 9f 1d fc ff             ; jmp W_CheckNumForName
+026b: 89 c7                      ; s065.r4: mov edi, eax
+026d: 41 bb 05 41 00 00          ; mov r11d, 0x4105
+0273: 41 53                      ; push r11
+0275: e9 9a 0d fc ff             ; jmp I_PrintDec
+027a: bf 38 23 01 10             ; s065.r5: mov edi, 0x10012338   ("PLAYPAL")
+027f: 41 bb 06 41 00 00          ; mov r11d, 0x4106
+0285: 41 53                      ; push r11
+0287: e9 83 1d fc ff             ; jmp W_GetNumForName
+028c: 89 c7                      ; s065.r6: mov edi, eax
+028e: 41 bb 07 41 00 00          ; mov r11d, 0x4107
+0294: 41 53                      ; push r11
+0296: e9 79 1d fc ff             ; jmp W_LumpLength
+029b: 89 c7                      ; s065.r7: mov edi, eax
+029d: 41 bb 08 41 00 00          ; mov r11d, 0x4108
+02a3: 41 53                      ; push r11
+02a5: e9 6a 0d fc ff             ; jmp I_PrintDec
+02aa: bf 38 23 01 10             ; s065.r8: mov edi, 0x10012338
+02af: 41 bb 09 41 00 00          ; mov r11d, 0x4109
+02b5: 41 53                      ; push r11
+02b7: e9 62 1d fc ff             ; jmp W_CacheLumpName
+02bc: 8b 38                      ; s065.r9: mov edi, [rax]
+02be: 41 bb 0a 41 00 00          ; mov r11d, 0x410a
+02c4: 41 53                      ; push r11
+02c6: e9 44 0d fc ff             ; jmp I_PrintHex
+02cb: 41 bb 0b 41 00 00          ; s065.r10: mov r11d, 0x410b
+02d1: 41 53                      ; push r11
+02d3: e9 7d 1d fc ff             ; jmp W_FindSpriteRange
+02d8: 8b 3c 25 24 01 00 10       ; s065.r11: mov edi, [0x10000124]
+02df: 41 bb 0c 41 00 00          ; mov r11d, 0x410c
+02e5: 41 53                      ; push r11
+02e7: e9 28 0d fc ff             ; jmp I_PrintDec
+02ec: 8b 3c 25 28 01 00 10       ; s065.r12: mov edi, [0x10000128]
+02f3: 41 bb 0d 41 00 00          ; mov r11d, 0x410d
+02f9: 41 53                      ; push r11
+02fb: e9 14 0d fc ff             ; jmp I_PrintDec
+0300: 41 bb 0e 41 00 00          ; s065.r13: mov r11d, 0x410e
+0306: 41 53                      ; push r11
+0308: e9 3e 1d fc ff             ; jmp Z_ResetThinkers
+030d: 41 bb 0f 41 00 00          ; s065.r14: mov r11d, 0x410f
+0313: 41 53                      ; push r11
+0315: e9 27 1d fc ff             ; jmp Z_Thinker
+031a: 89 c3                      ; s065.r15: mov ebx, eax
+031c: 89 c7                      ; mov edi, eax
+031e: 41 bb 10 41 00 00          ; mov r11d, 0x4110
+0324: 41 53                      ; push r11
+0326: e9 e4 0c fc ff             ; jmp I_PrintHex
+032b: 41 bb 11 41 00 00          ; s065.r16: mov r11d, 0x4111
+0331: 41 53                      ; push r11
+0333: e9 09 1d fc ff             ; jmp Z_Thinker
+0338: 89 c7                      ; s065.r17: mov edi, eax
+033a: 41 bb 12 41 00 00          ; mov r11d, 0x4112
+0340: 41 53                      ; push r11
+0342: e9 c8 0c fc ff             ; jmp I_PrintHex
+0347: 89 df                      ; s065.r18: mov edi, ebx
+0349: 41 bb 13 41 00 00          ; mov r11d, 0x4113
+034f: 41 53                      ; push r11
+0351: e9 f0 1c fc ff             ; jmp Z_FreeThinker
+0356: 41 bb 14 41 00 00          ; s065.r19: mov r11d, 0x4114
+035c: 41 53                      ; push r11
+035e: e9 de 1c fc ff             ; jmp Z_Thinker
+0363: 89 c7                      ; s065.r20: mov edi, eax
+0365: 41 bb 15 41 00 00          ; mov r11d, 0x4115
+036b: 41 53                      ; push r11
+036d: e9 9d 0c fc ff             ; jmp I_PrintHex
+0372: 41 bb 16 41 00 00          ; s065.r21: mov r11d, 0x4116
+0378: 41 53                      ; push r11
+037a: e9 9a 0c fc ff             ; jmp I_PrintNL
+037f: bf 02 00 00 00             ; s065.r22: mov edi, 2
+0384: 41 bb 17 41 00 00          ; mov r11d, 0x4117
+038a: 41 53                      ; push r11
+038c: e9 f1 0c fc ff             ; jmp M_Argv
+0391: 48 89 c7                   ; s065.r23: mov rdi, rax
+0394: 41 bb 18 41 00 00          ; mov r11d, 0x4118
+039a: 41 53                      ; push r11
+039c: e9 82 1c fc ff             ; jmp W_AddFile
+03a1: 89 c7                      ; s065.r24: mov edi, eax
+03a3: 41 bb 19 41 00 00          ; mov r11d, 0x4119
+03a9: 41 53                      ; push r11
+03ab: e9 64 0c fc ff             ; jmp I_PrintDec
+03b0: 8b 3c 25 2c 01 00 10       ; s065.r25: mov edi, [0x1000012c]
+03b7: 41 bb 1a 41 00 00          ; mov r11d, 0x411a
+03bd: 41 53                      ; push r11
+03bf: e9 50 0c fc ff             ; jmp I_PrintDec
+03c4: c7 04 25 00 00 05 10 4e 4f 50 45 ; s065.r26: mov dword [0x10050000], 0x45504f4e   ("NOPE")
+03cf: bf 00 00 05 10             ; mov edi, 0x10050000
+03d4: 41 bb 1b 41 00 00          ; mov r11d, 0x411b
+03da: 41 53                      ; push r11
+03dc: e9 2e 1c fc ff             ; jmp W_GetNumForName
+03e1: 31 ff                      ; s065.r27: xor edi, edi
+03e3: e9 36 0c fc ff             ; jmp I_Exit

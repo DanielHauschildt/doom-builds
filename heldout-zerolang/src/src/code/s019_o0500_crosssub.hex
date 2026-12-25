@@ -1,0 +1,116 @@
+; s019.P_CrossSubsector — edi subsector number -> eax (spec 05 §13.2); S+0xE4 line divline, S+0x124/0x128 own opening (the last opening stays)
+0000: 53                         ; s019.P_CrossSubsector: push rbx
+0001: 55                         ; push rbp
+0002: 41 54                      ; push r12
+0004: 41 55                      ; push r13
+0006: 41 56                      ; push r14
+0008: c1 e7 04                   ; shl edi, 4
+000b: 03 3c 25 cc 00 00 10       ; add edi, [0x100000cc]
+0012: 8b 6f 04                   ; mov ebp, [rdi+4]
+0015: 8b 5f 08                   ; mov ebx, [rdi+8]
+0018: c1 e3 05                   ; shl ebx, 5
+001b: 03 1c 25 c4 00 00 10       ; add ebx, [0x100000c4]
+0022: eb 05                      ; jmp s019.cx_test
+0024: 83 c3 20                   ; s019.cx_next: add ebx, 32
+0027: ff cd                      ; dec ebp
+0029: 85 ed                      ; s019.cx_test: test ebp, ebp
+002b: 0f 84 96 01 00 00          ; jz s019.cx_true
+0031: 44 8b 63 14                ; mov r12d, [rbx+20]
+0035: 8b 04 25 88 00 00 10       ; mov eax, [0x10000088]
+003c: 41 39 44 24 40             ; cmp [r12+64], eax
+0041: 74 e1                      ; je s019.cx_next
+0043: 41 89 44 24 40             ; mov [r12+64], eax
+0048: 41 8b 04 24                ; mov eax, [r12]
+004c: 8b 38                      ; mov edi, [rax]
+004e: 8b 70 04                   ; mov esi, [rax+4]
+0051: ba cc 40 00 10             ; mov edx, 0x100040cc
+0056: e8 a5 9b 00 00             ; call s029.DivlineSide
+005b: 41 89 c5                   ; mov r13d, eax
+005e: 41 8b 44 24 04             ; mov eax, [r12+4]
+0063: 8b 38                      ; mov edi, [rax]
+0065: 8b 70 04                   ; mov esi, [rax+4]
+0068: ba cc 40 00 10             ; mov edx, 0x100040cc
+006d: e8 8e 9b 00 00             ; call s029.DivlineSide
+0072: 44 39 e8                   ; cmp eax, r13d
+0075: 74 ad                      ; je s019.cx_next
+0077: 41 8b 04 24                ; mov eax, [r12]
+007b: 41 8b 4c 24 04             ; mov ecx, [r12+4]
+0080: 8b 10                      ; mov edx, [rax]
+0082: 89 14 25 e4 40 00 10       ; mov [0x100040e4], edx
+0089: 8b 31                      ; mov esi, [rcx]
+008b: 29 d6                      ; sub esi, edx
+008d: 89 34 25 ec 40 00 10       ; mov [0x100040ec], esi
+0094: 8b 50 04                   ; mov edx, [rax+4]
+0097: 89 14 25 e8 40 00 10       ; mov [0x100040e8], edx
+009e: 8b 71 04                   ; mov esi, [rcx+4]
+00a1: 29 d6                      ; sub esi, edx
+00a3: 89 34 25 f0 40 00 10       ; mov [0x100040f0], esi
+00aa: 8b 3c 25 cc 40 00 10       ; mov edi, [0x100040cc]
+00b1: 8b 34 25 d0 40 00 10       ; mov esi, [0x100040d0]
+00b8: ba e4 40 00 10             ; mov edx, 0x100040e4
+00bd: e8 3e 9b 00 00             ; call s029.DivlineSide
+00c2: 41 89 c5                   ; mov r13d, eax
+00c5: 8b 3c 25 dc 40 00 10       ; mov edi, [0x100040dc]
+00cc: 8b 34 25 e0 40 00 10       ; mov esi, [0x100040e0]
+00d3: ba e4 40 00 10             ; mov edx, 0x100040e4
+00d8: e8 23 9b 00 00             ; call s029.DivlineSide
+00dd: 44 39 e8                   ; cmp eax, r13d
+00e0: 0f 84 3e ff ff ff          ; je s019.cx_next
+00e6: 41 f6 44 24 10 04          ; test byte [r12+16], 4
+00ec: 0f 84 d1 00 00 00          ; jz s019.cx_false
+00f2: 44 8b 6b 18                ; mov r13d, [rbx+24]
+00f6: 44 8b 73 1c                ; mov r14d, [rbx+28]
+00fa: 45 85 f6                   ; test r14d, r14d
+00fd: 0f 84 c0 00 00 00          ; jz s019.cx_false
+0103: 41 8b 45 00                ; mov eax, [r13+0]
+0107: 41 8b 4d 04                ; mov ecx, [r13+4]
+010b: 41 8b 16                   ; mov edx, [r14]
+010e: 41 8b 76 04                ; mov esi, [r14+4]
+0112: 39 d0                      ; cmp eax, edx
+0114: 75 08                      ; jne s019.cx_occ
+0116: 39 f1                      ; cmp ecx, esi
+0118: 0f 84 06 ff ff ff          ; je s019.cx_next
+011e: 39 f1                      ; s019.cx_occ: cmp ecx, esi
+0120: 0f 4f ce                   ; cmovg ecx, esi
+0123: 89 0c 25 24 41 00 10       ; mov [0x10004124], ecx
+012a: 39 d0                      ; cmp eax, edx
+012c: 0f 4c c2                   ; cmovl eax, edx
+012f: 89 04 25 28 41 00 10       ; mov [0x10004128], eax
+0136: 39 c8                      ; cmp eax, ecx
+0138: 0f 8d 85 00 00 00          ; jge s019.cx_false
+013e: bf cc 40 00 10             ; mov edi, 0x100040cc
+0143: be e4 40 00 10             ; mov esi, 0x100040e4
+0148: e8 b3 9b 00 00             ; call s029.InterceptVector
+014d: 41 89 c4                   ; mov r12d, eax
+0150: 41 8b 45 00                ; mov eax, [r13+0]
+0154: 41 3b 06                   ; cmp eax, [r14]
+0157: 74 26                      ; je s019.cx_ceil
+0159: 8b 3c 25 28 41 00 10       ; mov edi, [0x10004128]
+0160: 2b 3c 25 c0 40 00 10       ; sub edi, [0x100040c0]
+0167: 44 89 e6                   ; mov esi, r12d
+016a: e8 91 24 ff ff             ; call FixedDiv
+016f: 3b 04 25 c8 40 00 10       ; cmp eax, [0x100040c8]
+0176: 7e 07                      ; jle s019.cx_ceil
+0178: 89 04 25 c8 40 00 10       ; mov [0x100040c8], eax
+017f: 41 8b 45 04                ; s019.cx_ceil: mov eax, [r13+4]
+0183: 41 3b 46 04                ; cmp eax, [r14+4]
+0187: 74 26                      ; je s019.cx_cmp
+0189: 8b 3c 25 24 41 00 10       ; mov edi, [0x10004124]
+0190: 2b 3c 25 c0 40 00 10       ; sub edi, [0x100040c0]
+0197: 44 89 e6                   ; mov esi, r12d
+019a: e8 61 24 ff ff             ; call FixedDiv
+019f: 3b 04 25 c4 40 00 10       ; cmp eax, [0x100040c4]
+01a6: 7d 07                      ; jge s019.cx_cmp
+01a8: 89 04 25 c4 40 00 10       ; mov [0x100040c4], eax
+01af: 8b 04 25 c4 40 00 10       ; s019.cx_cmp: mov eax, [0x100040c4]
+01b6: 3b 04 25 c8 40 00 10       ; cmp eax, [0x100040c8]
+01bd: 0f 8f 61 fe ff ff          ; jg s019.cx_next
+01c3: 31 c0                      ; s019.cx_false: xor eax, eax
+01c5: eb 05                      ; jmp s019.cx_out
+01c7: b8 01 00 00 00             ; s019.cx_true: mov eax, 1
+01cc: 41 5e                      ; s019.cx_out: pop r14
+01ce: 41 5d                      ; pop r13
+01d0: 41 5c                      ; pop r12
+01d2: 5d                         ; pop rbp
+01d3: 5b                         ; pop rbx
+01d4: e9 27 d9 fe ff             ; jmp HUB

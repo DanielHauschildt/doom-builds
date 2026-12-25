@@ -1,0 +1,45 @@
+; s021 — module 1: P_SetupLevel, P_LoadThings, P_SpawnMapThing, P_SpawnPlayer, P_RespawnSpecials, P_Ticker
+0000: e9 00 00 00 00             ; jmp s021.ret
+0005: 41 80 fb 01                ; s021.ret: cmp r11b, 1
+0009: 0f 84 68 02 00 00          ; je s021.r1
+000f: 41 80 fb 02                ; cmp r11b, 2
+0013: 0f 84 6b 02 00 00          ; je s021.r2
+0019: 41 80 fb 03                ; cmp r11b, 3
+001d: 0f 84 74 02 00 00          ; je s021.r3
+0023: 41 80 fb 04                ; cmp r11b, 4
+0027: 0f 84 92 02 00 00          ; je s021.r4
+002d: 41 80 fb 05                ; cmp r11b, 5
+0031: 0f 84 bc 02 00 00          ; je s021.r5
+0037: 41 80 fb 06                ; cmp r11b, 6
+003b: 0f 84 fa 02 00 00          ; je s021.r6
+0041: 41 80 fb 07                ; cmp r11b, 7
+0045: 0f 84 fd 02 00 00          ; je s021.r7
+004b: 41 80 fb 08                ; cmp r11b, 8
+004f: 0f 84 fa 04 00 00          ; je s021.r8
+0055: 41 80 fb 09                ; cmp r11b, 9
+0059: 0f 84 f4 06 00 00          ; je s021.r9
+005f: 41 80 fb 0a                ; cmp r11b, 10
+0063: 0f 84 d4 08 00 00          ; je s021.r10
+0069: 41 80 fb 0b                ; cmp r11b, 11
+006d: 0f 84 eb 08 00 00          ; je s021.r11
+0073: 41 80 fb 0c                ; cmp r11b, 12
+0077: 0f 84 62 09 00 00          ; je s021.r12
+007d: 41 80 fb 0d                ; cmp r11b, 13
+0081: 0f 84 9b 09 00 00          ; je s021.r13
+0087: 41 80 fb 0e                ; cmp r11b, 14
+008b: 0f 84 9e 09 00 00          ; je s021.r14
+0091: 41 80 fb 0f                ; cmp r11b, 15
+0095: 0f 84 dc 0b 00 00          ; je s021.r15
+009b: 41 80 fb 10                ; cmp r11b, 16
+009f: 0f 84 e6 0b 00 00          ; je s021.r16
+00a5: 41 80 fb 11                ; cmp r11b, 17
+00a9: 0f 84 26 0c 00 00          ; je s021.r17
+00af: 41 80 fb 12                ; cmp r11b, 18
+00b3: 0f 84 ac 0d 00 00          ; je s021.r18
+00b9: 41 80 fb 13                ; cmp r11b, 19
+00bd: 0f 84 b6 0d 00 00          ; je s021.r19
+00c3: 41 80 fb 14                ; cmp r11b, 20
+00c7: 0f 84 b9 0d 00 00          ; je s021.r20
+00cd: 41 80 fb 15                ; cmp r11b, 21
+00d1: 0f 84 bc 0d 00 00          ; je s021.r21
+00d7: e9 7b c7 fe ff             ; jmp BADTOKEN

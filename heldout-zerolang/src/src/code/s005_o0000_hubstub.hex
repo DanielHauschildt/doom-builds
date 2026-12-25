@@ -1,0 +1,2 @@
+; s005 offset 0x000 — the hub dispatches slot-5 tokens to VA 0x8000 (there are none), so this is not a leaf: jmp BADTOKEN.
+0000: e9 52 c8 ff ff             ; jmp BADTOKEN

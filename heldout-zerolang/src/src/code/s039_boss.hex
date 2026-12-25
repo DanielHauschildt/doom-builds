@@ -1,0 +1,516 @@
+; s039 — last boss, Keen, Icon of Sin, BFG spray (spec 06 §7.1, §8; 07; 16 §16.5.2). rdi = actor.
+; globals: dummy line 0x10030080 (tag +0x18), spot x/y/z 0x100302e0/e4/e8, cube targets count 0x100302f0,
+; next 0x100302f4, easy switch 0x100302f8 (never reset), cube targets 0x10030300 + 4i (32).
+; draw order — BossDeath, KeenDie, BrainAwake: none. BrainScream: 65 x (height 1, rocket creation 1, momz 1,
+; duration 1). BrainExplode: 2 for x, then one explosion. BrainSpit: cube launch 1. SpawnFly (arrival): fire
+; creation 1, monster choice 1, monster creation 1, then its see-state / teleport draws. BFGSpray: 40 x (aim; if hit:
+; creation 1, 15 damage draws, damage/pain draws).
+0000: e9 e2 06 00 00              ; jmp s039.ret
+0005: e9 8c 00 00 00              ; s039.BossDeath: jmp s039.bd
+000a: e9 23 00 00 00              ; s039.KeenDie: jmp s039.kd
+000f: e9 6a 02 00 00              ; s039.BrainAwake: jmp s039.ba
+0014: e9 b2 02 00 00              ; s039.BrainScream: jmp s039.bs
+0019: e9 f5 02 00 00              ; s039.BrainExplode: jmp s039.be
+001e: e9 de 03 00 00              ; s039.BrainSpit: jmp s039.sp
+0023: e9 76 04 00 00              ; s039.SpawnSound: jmp s039.ss
+0028: e9 8b 04 00 00              ; s039.SpawnFly: jmp s039.sf
+002d: e9 fc 05 00 00              ; s039.BFGSpray: jmp s039.bf
+; A_KeenDie
+0032: 53                          ; s039.kd: push rbx
+0033: 48 89 fb                    ; mov rbx, rdi
+0036: 41 bb 01 27 00 00           ; mov r11d, 0x2701
+003c: 41 53                       ; push r11
+003e: e9 cc af ff ff              ; jmp s034.Fall
+0043: 8b 04 25 08 01 00 10        ; s039.kd.r1: mov eax, [0x10000108]
+004a: 3d 04 01 00 10              ; s039.kd.lp: cmp eax, 0x10000104
+004f: 74 1d                       ; je s039.kd.none
+0051: 83 78 08 01                 ; cmp dword [rax+8], 1
+0055: 75 12                       ; jne s039.kd.nx
+0057: 39 d8                       ; cmp eax, ebx
+0059: 74 0e                       ; je s039.kd.nx
+005b: 8b 48 58                    ; mov ecx, [rax+0x58]
+005e: 3b 4b 58                    ; cmp ecx, [rbx+0x58]
+0061: 75 06                       ; jne s039.kd.nx
+0063: 83 78 6c 00                 ; cmp dword [rax+0x6c], 0
+0067: 7f 27                       ; jg s039.kd.done
+0069: 8b 40 04                    ; s039.kd.nx: mov eax, [rax+4]
+006c: eb dc                       ; jmp s039.kd.lp
+006e: c7 04 25 98 00 03 10 9a 02 00 00; s039.kd.none: mov dword [0x10030098], 666
+0079: bf 80 00 03 10              ; mov edi, 0x10030080
+007e: be 03 00 00 00              ; mov esi, 3  (open)
+0083: 41 bb 02 27 00 00           ; mov r11d, 0x2702
+0089: 41 53                       ; push r11
+008b: e9 a7 af 00 00              ; jmp EV_DoDoor
+0090: 5b                          ; s039.kd.done: pop rbx
+0091: e9 6a 9f fd ff              ; jmp HUB
+; A_BossDeath
+0096: 53                          ; s039.bd: push rbx
+0097: 48 89 fb                    ; mov rbx, rdi
+009a: 8b 43 58                    ; mov eax, [rbx+0x58]
+009d: 8b 0c 25 18 00 00 10        ; mov ecx, [0x10000018]  (map)
+00a4: 8b 14 25 14 00 00 10        ; mov edx, [0x10000014]  (episode)
+00ab: 83 3c 25 1c 00 00 10 02     ; cmp dword [0x1000001c], 2
+00b3: 75 20                       ; jne s039.bd.doom
+00b5: 83 f9 07                    ; cmp ecx, 7
+00b8: 0f 85 ba 01 00 00           ; jne s039.bd.done
+00be: 83 f8 08                    ; cmp eax, 8
+00c1: 0f 84 c4 00 00 00           ; je s039.bd.chk
+00c7: 83 f8 14                    ; cmp eax, 20
+00ca: 0f 84 bb 00 00 00           ; je s039.bd.chk
+00d0: e9 a3 01 00 00              ; jmp s039.bd.done
+00d5: 83 3c 25 20 00 00 10 08     ; s039.bd.doom: cmp dword [0x10000020], 8
+00dd: 7d 20                       ; jge s039.bd.ult
+00df: 83 f9 08                    ; cmp ecx, 8
+00e2: 0f 85 90 01 00 00           ; jne s039.bd.done
+00e8: 83 f8 0f                    ; cmp eax, 15
+00eb: 0f 85 9a 00 00 00           ; jne s039.bd.chk
+00f1: 83 fa 01                    ; cmp edx, 1
+00f4: 0f 85 7e 01 00 00           ; jne s039.bd.done
+00fa: e9 8c 00 00 00              ; jmp s039.bd.chk
+00ff: 83 fa 01                    ; s039.bd.ult: cmp edx, 1
+0102: 75 17                       ; jne s039.bd.e2
+0104: 83 f9 08                    ; cmp ecx, 8
+0107: 0f 85 6b 01 00 00           ; jne s039.bd.done
+010d: 83 f8 0f                    ; cmp eax, 15
+0110: 0f 84 75 00 00 00           ; je s039.bd.chk
+0116: e9 5d 01 00 00              ; jmp s039.bd.done
+011b: 83 fa 02                    ; s039.bd.e2: cmp edx, 2
+011e: 75 17                       ; jne s039.bd.e3
+0120: 83 f9 08                    ; cmp ecx, 8
+0123: 0f 85 4f 01 00 00           ; jne s039.bd.done
+0129: 83 f8 15                    ; cmp eax, 21
+012c: 0f 84 59 00 00 00           ; je s039.bd.chk
+0132: e9 41 01 00 00              ; jmp s039.bd.done
+0137: 83 fa 03                    ; s039.bd.e3: cmp edx, 3
+013a: 75 17                       ; jne s039.bd.e4
+013c: 83 f9 08                    ; cmp ecx, 8
+013f: 0f 85 33 01 00 00           ; jne s039.bd.done
+0145: 83 f8 13                    ; cmp eax, 19
+0148: 0f 84 3d 00 00 00           ; je s039.bd.chk
+014e: e9 25 01 00 00              ; jmp s039.bd.done
+0153: 83 fa 04                    ; s039.bd.e4: cmp edx, 4
+0156: 75 2a                       ; jne s039.bd.eo
+0158: 83 f9 06                    ; cmp ecx, 6
+015b: 75 0e                       ; jne s039.bd.e48
+015d: 83 f8 15                    ; cmp eax, 21
+0160: 0f 84 25 00 00 00           ; je s039.bd.chk
+0166: e9 0d 01 00 00              ; jmp s039.bd.done
+016b: 83 f9 08                    ; s039.bd.e48: cmp ecx, 8
+016e: 0f 85 04 01 00 00           ; jne s039.bd.done
+0174: 83 f8 13                    ; cmp eax, 19
+0177: 0f 84 0e 00 00 00           ; je s039.bd.chk
+017d: e9 f6 00 00 00              ; jmp s039.bd.done
+0182: 83 f9 08                    ; s039.bd.eo: cmp ecx, 8
+0185: 0f 85 ed 00 00 00           ; jne s039.bd.done
+018b: 31 c9                       ; s039.bd.chk: xor ecx, ecx
+018d: 83 3c 8d 34 00 00 10 00     ; s039.bd.pl: cmp dword [rcx*4+0x10000034], 0
+0195: 74 0e                       ; je s039.bd.pn
+0197: 89 ca                       ; mov edx, ecx
+0199: c1 e2 09                    ; shl edx, 9
+019c: 83 ba 20 04 00 10 00        ; cmp dword [rdx+0x10000420], 0  (player health)
+01a3: 7f 0c                       ; jg s039.bd.alive
+01a5: ff c1                       ; s039.bd.pn: inc ecx
+01a7: 83 f9 04                    ; cmp ecx, 4
+01aa: 7c e1                       ; jl s039.bd.pl
+01ac: e9 c7 00 00 00              ; jmp s039.bd.done
+01b1: 8b 04 25 08 01 00 10        ; s039.bd.alive: mov eax, [0x10000108]
+01b8: 3d 04 01 00 10              ; s039.bd.lp: cmp eax, 0x10000104
+01bd: 74 21                       ; je s039.bd.none
+01bf: 83 78 08 01                 ; cmp dword [rax+8], 1
+01c3: 75 16                       ; jne s039.bd.nx
+01c5: 39 d8                       ; cmp eax, ebx
+01c7: 74 12                       ; je s039.bd.nx
+01c9: 8b 48 58                    ; mov ecx, [rax+0x58]
+01cc: 3b 4b 58                    ; cmp ecx, [rbx+0x58]
+01cf: 75 0a                       ; jne s039.bd.nx
+01d1: 83 78 6c 00                 ; cmp dword [rax+0x6c], 0
+01d5: 0f 8f 9d 00 00 00           ; jg s039.bd.done
+01db: 8b 40 04                    ; s039.bd.nx: mov eax, [rax+4]
+01de: eb d8                       ; jmp s039.bd.lp
+01e0: 8b 43 58                    ; s039.bd.none: mov eax, [rbx+0x58]
+01e3: b9 9a 02 00 00              ; mov ecx, 666
+01e8: 83 3c 25 1c 00 00 10 02     ; cmp dword [0x1000001c], 2
+01f0: 75 1b                       ; jne s039.bd.dm
+01f2: be 01 00 00 00              ; mov esi, 1  (lower to lowest)
+01f7: 83 f8 08                    ; cmp eax, 8
+01fa: 74 56                       ; je s039.bd.floor
+01fc: 83 f8 14                    ; cmp eax, 20
+01ff: 75 6a                       ; jne s039.bd.exit
+0201: b9 9b 02 00 00              ; mov ecx, 667
+0206: be 05 00 00 00              ; mov esi, 5  (raise to texture)
+020b: eb 45                       ; jmp s039.bd.floor
+020d: be 01 00 00 00              ; s039.bd.dm: mov esi, 1
+0212: 8b 14 25 14 00 00 10        ; mov edx, [0x10000014]
+0219: 83 fa 01                    ; cmp edx, 1
+021c: 74 34                       ; je s039.bd.floor
+021e: 83 fa 04                    ; cmp edx, 4
+0221: 75 48                       ; jne s039.bd.exit
+0223: 8b 14 25 18 00 00 10        ; mov edx, [0x10000018]
+022a: 83 fa 08                    ; cmp edx, 8
+022d: 74 23                       ; je s039.bd.floor
+022f: 83 fa 06                    ; cmp edx, 6
+0232: 75 37                       ; jne s039.bd.exit
+0234: 89 0c 25 98 00 03 10        ; mov [0x10030098], ecx
+023b: bf 80 00 03 10              ; mov edi, 0x10030080
+0240: be 06 00 00 00              ; mov esi, 6  (blaze open)
+0245: 41 bb 03 27 00 00           ; mov r11d, 0x2703
+024b: 41 53                       ; push r11
+024d: e9 e5 ad 00 00              ; jmp EV_DoDoor
+0252: 89 0c 25 98 00 03 10        ; s039.bd.floor: mov [0x10030098], ecx
+0259: bf 80 00 03 10              ; mov edi, 0x10030080
+025e: 41 bb 04 27 00 00           ; mov r11d, 0x2704
+0264: 41 53                       ; push r11
+0266: e9 c7 ad 00 00              ; jmp EV_DoFloor
+026b: 41 bb 05 27 00 00           ; s039.bd.exit: mov r11d, 0x2705
+0271: 41 53                       ; push r11
+0273: e9 97 9d 01 00              ; jmp G_ExitLevel
+0278: 5b                          ; s039.bd.done: pop rbx
+0279: e9 82 9d fd ff              ; jmp HUB
+; A_BrainAwake
+027e: 31 c9                       ; s039.ba: xor ecx, ecx
+0280: 8b 04 25 08 01 00 10        ; mov eax, [0x10000108]
+0287: 3d 04 01 00 10              ; s039.ba.lp: cmp eax, 0x10000104
+028c: 74 1f                       ; je s039.ba.end
+028e: 83 78 08 01                 ; cmp dword [rax+8], 1
+0292: 75 14                       ; jne s039.ba.nx
+0294: 83 78 58 1b                 ; cmp dword [rax+0x58], 27  (cube target)
+0298: 75 0e                       ; jne s039.ba.nx
+029a: 83 f9 20                    ; cmp ecx, 32
+029d: 7d 09                       ; jge s039.ba.nx
+029f: 89 04 8d 00 03 03 10        ; mov [rcx*4+0x10030300], eax
+02a6: ff c1                       ; inc ecx
+02a8: 8b 40 04                    ; s039.ba.nx: mov eax, [rax+4]
+02ab: eb da                       ; jmp s039.ba.lp
+02ad: 89 0c 25 f0 02 03 10        ; s039.ba.end: mov [0x100302f0], ecx
+02b4: c7 04 25 f4 02 03 10 00 00 00 00; mov dword [0x100302f4], 0
+02bf: 31 ff                       ; xor edi, edi
+02c1: be 60 00 00 00              ; mov esi, 96  (bossit)
+02c6: e9 67 6d 04 00              ; jmp S_StartSound
+; A_BrainScream
+02cb: 53                          ; s039.bs: push rbx
+02cc: 55                          ; push rbp
+02cd: 48 89 fb                    ; mov rbx, rdi
+02d0: 8b 6b 0c                    ; mov ebp, [rbx+0xc]
+02d3: 81 ed 00 00 c4 00           ; sub ebp, 0xc40000  (196 units)
+02d9: 8b 43 0c                    ; s039.bs.lp: mov eax, [rbx+0xc]
+02dc: 05 00 00 40 01              ; add eax, 0x1400000  (320 units)
+02e1: 39 c5                       ; cmp ebp, eax
+02e3: 7d 20                       ; jge s039.bs.end
+02e5: 89 ef                       ; mov edi, ebp
+02e7: 8b 73 10                    ; mov esi, [rbx+0x10]
+02ea: 81 ee 00 00 40 01           ; sub esi, 0x1400000
+02f0: 41 bb 06 27 00 00           ; mov r11d, 0x2706
+02f6: 41 53                       ; push r11
+02f8: e9 5a 00 00 00              ; jmp s039.ex
+02fd: 81 c5 00 00 08 00           ; s039.bs.r6: add ebp, 0x80000
+0303: eb d4                       ; jmp s039.bs.lp
+0305: 31 ff                       ; s039.bs.end: xor edi, edi
+0307: be 62 00 00 00              ; mov esi, 98  (bosdth)
+030c: 5d                          ; pop rbp
+030d: 5b                          ; pop rbx
+030e: e9 1f 6d 04 00              ; jmp S_StartSound
+; A_BrainExplode: x shift from 2 draws, then one explosion
+0313: 53                          ; s039.be: push rbx
+0314: 48 89 fb                    ; mov rbx, rdi
+0317: 0f b6 04 25 80 00 00 10     ; movzx eax, byte [0x10000080]  (P_Random)
+031f: fe c0                       ; inc al
+0321: 88 04 25 80 00 00 10        ; mov [0x10000080], al
+0328: 0f b6 80 10 00 21 10        ; movzx eax, byte [rax+0x10210010]
+032f: 89 c1                       ; mov ecx, eax
+0331: 0f b6 04 25 80 00 00 10     ; movzx eax, byte [0x10000080]  (P_Random)
+0339: fe c0                       ; inc al
+033b: 88 04 25 80 00 00 10        ; mov [0x10000080], al
+0342: 0f b6 80 10 00 21 10        ; movzx eax, byte [rax+0x10210010]
+0349: 29 c1                       ; sub ecx, eax
+034b: c1 e1 0b                    ; shl ecx, 11
+034e: 03 4b 0c                    ; add ecx, [rbx+0xc]
+0351: 89 cf                       ; mov edi, ecx
+0353: 8b 73 10                    ; mov esi, [rbx+0x10]
+0356: 5b                          ; pop rbx
+; one explosion at edi = x, esi = y (token call)
+0357: 53                          ; s039.ex: push rbx
+0358: 55                          ; push rbp
+0359: 41 54                       ; push r12
+035b: 89 fd                       ; mov ebp, edi
+035d: 41 89 f4                    ; mov r12d, esi
+0360: 0f b6 04 25 80 00 00 10     ; movzx eax, byte [0x10000080]  (P_Random: height)
+0368: fe c0                       ; inc al
+036a: 88 04 25 80 00 00 10        ; mov [0x10000080], al
+0371: 0f b6 80 10 00 21 10        ; movzx eax, byte [rax+0x10210010]
+0378: c1 e0 11                    ; shl eax, 17
+037b: 8d 90 80 00 00 00           ; lea edx, [rax+0x80]
+0381: 89 ef                       ; mov edi, ebp
+0383: 44 89 e6                    ; mov esi, r12d
+0386: b9 21 00 00 00              ; mov ecx, 33  (rocket)
+038b: 41 bb 07 27 00 00           ; mov r11d, 0x2707
+0391: 41 53                       ; push r11
+0393: e9 72 2c fe ff              ; jmp P_SpawnMobj
+0398: 89 c3                       ; s039.ex.r7: mov ebx, eax
+039a: 0f b6 04 25 80 00 00 10     ; movzx eax, byte [0x10000080]  (P_Random: momz)
+03a2: fe c0                       ; inc al
+03a4: 88 04 25 80 00 00 10        ; mov [0x10000080], al
+03ab: 0f b6 80 10 00 21 10        ; movzx eax, byte [rax+0x10210010]
+03b2: c1 e0 09                    ; shl eax, 9
+03b5: 89 43 50                    ; mov [rbx+0x50], eax
+03b8: 48 89 df                    ; mov rdi, rbx
+03bb: be 1f 03 00 00              ; mov esi, 799  (Icon explosion 1)
+03c0: 41 bb 08 27 00 00           ; mov r11d, 0x2708
+03c6: 41 53                       ; push r11
+03c8: e9 47 2c fe ff              ; jmp P_SetMobjState
+03cd: 0f b6 04 25 80 00 00 10     ; s039.ex.r8: movzx eax, byte [0x10000080]  (P_Random: duration)
+03d5: fe c0                       ; inc al
+03d7: 88 04 25 80 00 00 10        ; mov [0x10000080], al
+03de: 0f b6 80 10 00 21 10        ; movzx eax, byte [rax+0x10210010]
+03e5: 83 e0 07                    ; and eax, 7
+03e8: 29 43 60                    ; sub [rbx+0x60], eax
+03eb: 83 7b 60 01                 ; cmp dword [rbx+0x60], 1
+03ef: 7d 07                       ; jge s039.ex.done
+03f1: c7 43 60 01 00 00 00        ; mov dword [rbx+0x60], 1
+03f8: 41 5c                       ; s039.ex.done: pop r12
+03fa: 5d                          ; pop rbp
+03fb: 5b                          ; pop rbx
+03fc: e9 ff 9b fd ff              ; jmp HUB
+; A_BrainSpit
+0401: 80 34 25 f8 02 03 10 01     ; s039.sp: xor byte [0x100302f8], 1
+0409: 83 3c 25 10 00 00 10 01     ; cmp dword [0x10000010], 1
+0411: 7f 0e                       ; jg s039.sp.go
+0413: 80 3c 25 f8 02 03 10 00     ; cmp byte [0x100302f8], 0
+041b: 0f 84 df 9b fd ff           ; je HUB
+0421: 8b 0c 25 f0 02 03 10        ; s039.sp.go: mov ecx, [0x100302f0]
+0428: 85 c9                       ; test ecx, ecx
+042a: 0f 84 d0 9b fd ff           ; je HUB
+0430: 53                          ; push rbx
+0431: 55                          ; push rbp
+0432: 48 89 fb                    ; mov rbx, rdi
+0435: 8b 04 25 f4 02 03 10        ; mov eax, [0x100302f4]
+043c: 8b 2c 85 00 03 03 10        ; mov ebp, [rax*4+0x10030300]
+0443: ff c0                       ; inc eax
+0445: 31 d2                       ; xor edx, edx
+0447: f7 f1                       ; div ecx
+0449: 89 14 25 f4 02 03 10        ; mov [0x100302f4], edx
+0450: 48 89 df                    ; mov rdi, rbx
+0453: 89 ee                       ; mov esi, ebp
+0455: ba 1c 00 00 00              ; mov edx, 28  (spawn cube)
+045a: 41 bb 09 27 00 00           ; mov r11d, 0x2709
+0460: 41 53                       ; push r11
+0462: e9 bc 2b fe ff              ; jmp P_SpawnMissile
+0467: 89 68 78                    ; s039.sp.r9: mov [rax+0x78], ebp
+046a: 89 c6                       ; mov esi, eax
+046c: 8b 48 4c                    ; mov ecx, [rax+0x4c]
+046f: 85 c9                       ; test ecx, ecx
+0471: 74 1d                       ; je s039.sp.snd
+0473: 44 8b 40 64                 ; mov r8d, [rax+0x64]
+0477: 45 8b 40 08                 ; mov r8d, [r8+8]
+047b: 45 85 c0                    ; test r8d, r8d
+047e: 74 10                       ; je s039.sp.snd
+0480: 8b 45 10                    ; mov eax, [rbp+0x10]
+0483: 2b 43 10                    ; sub eax, [rbx+0x10]
+0486: 99                          ; cdq
+0487: f7 f9                       ; idiv ecx
+0489: 99                          ; cdq
+048a: 41 f7 f8                    ; idiv r8d
+048d: 89 46 7c                    ; mov [rsi+0x7c], eax
+0490: 31 ff                       ; s039.sp.snd: xor edi, edi
+0492: be 5e 00 00 00              ; mov esi, 94  (bospit)
+0497: 5d                          ; pop rbp
+0498: 5b                          ; pop rbx
+0499: e9 94 6b 04 00              ; jmp S_StartSound
+; A_SpawnSound: boscub, then A_SpawnFly
+049e: 53                          ; s039.ss: push rbx
+049f: 48 89 fb                    ; mov rbx, rdi
+04a2: be 5f 00 00 00              ; mov esi, 95  (boscub)
+04a7: 41 bb 0a 27 00 00           ; mov r11d, 0x270a
+04ad: 41 53                       ; push r11
+04af: e9 7e 6b 04 00              ; jmp S_StartSound
+04b4: 48 89 df                    ; s039.ss.r10: mov rdi, rbx
+04b7: 5b                          ; pop rbx
+; A_SpawnFly
+04b8: ff 4f 7c                    ; s039.sf: dec dword [rdi+0x7c]
+04bb: 0f 85 3f 9b fd ff           ; jne HUB
+04c1: 53                          ; push rbx
+04c2: 55                          ; push rbp
+04c3: 48 89 fb                    ; mov rbx, rdi
+04c6: 31 c9                       ; xor ecx, ecx
+04c8: 31 d2                       ; xor edx, edx
+04ca: 31 f6                       ; xor esi, esi
+04cc: 8b 43 78                    ; mov eax, [rbx+0x78]
+04cf: 85 c0                       ; test eax, eax
+04d1: 74 09                       ; je s039.sf.st
+04d3: 8b 48 0c                    ; mov ecx, [rax+0xc]
+04d6: 8b 50 10                    ; mov edx, [rax+0x10]
+04d9: 8b 70 14                    ; mov esi, [rax+0x14]
+04dc: 89 0c 25 e0 02 03 10        ; s039.sf.st: mov [0x100302e0], ecx
+04e3: 89 14 25 e4 02 03 10        ; mov [0x100302e4], edx
+04ea: 89 34 25 e8 02 03 10        ; mov [0x100302e8], esi
+04f1: 89 cf                       ; mov edi, ecx
+04f3: 89 d6                       ; mov esi, edx
+04f5: 8b 14 25 e8 02 03 10        ; mov edx, [0x100302e8]
+04fc: b9 1d 00 00 00              ; mov ecx, 29  (spawn fire)
+0501: 41 bb 0b 27 00 00           ; mov r11d, 0x270b
+0507: 41 53                       ; push r11
+0509: e9 fc 2a fe ff              ; jmp P_SpawnMobj
+050e: 89 c7                       ; s039.sf.r11: mov edi, eax
+0510: be 23 00 00 00              ; mov esi, 35  (telept)
+0515: 41 bb 0c 27 00 00           ; mov r11d, 0x270c
+051b: 41 53                       ; push r11
+051d: e9 10 6b 04 00              ; jmp S_StartSound
+0522: 0f b6 04 25 80 00 00 10     ; s039.sf.r12: movzx eax, byte [0x10000080]  (P_Random: monster)
+052a: fe c0                       ; inc al
+052c: 88 04 25 80 00 00 10        ; mov [0x10000080], al
+0533: 0f b6 80 10 00 21 10        ; movzx eax, byte [rax+0x10210010]
+053a: b9 0b 00 00 00              ; mov ecx, 11  (imp)
+053f: 83 f8 32                    ; cmp eax, 50
+0542: 7c 6d                       ; jl s039.sf.sel
+0544: b9 0c 00 00 00              ; mov ecx, 12  (demon)
+0549: 83 f8 5a                    ; cmp eax, 90
+054c: 7c 63                       ; jl s039.sf.sel
+054e: b9 0d 00 00 00              ; mov ecx, 13  (spectre)
+0553: 83 f8 78                    ; cmp eax, 120
+0556: 7c 59                       ; jl s039.sf.sel
+0558: b9 16 00 00 00              ; mov ecx, 22  (pain elemental)
+055d: 3d 82 00 00 00              ; cmp eax, 130
+0562: 7c 4d                       ; jl s039.sf.sel
+0564: b9 0e 00 00 00              ; mov ecx, 14  (cacodemon)
+0569: 3d a0 00 00 00              ; cmp eax, 160
+056e: 7c 41                       ; jl s039.sf.sel
+0570: b9 03 00 00 00              ; mov ecx, 3  (arch-vile)
+0575: 3d a2 00 00 00              ; cmp eax, 162
+057a: 7c 35                       ; jl s039.sf.sel
+057c: b9 05 00 00 00              ; mov ecx, 5  (revenant)
+0581: 3d ac 00 00 00              ; cmp eax, 172
+0586: 7c 29                       ; jl s039.sf.sel
+0588: b9 14 00 00 00              ; mov ecx, 20  (arachnotron)
+058d: 3d c0 00 00 00              ; cmp eax, 192
+0592: 7c 1d                       ; jl s039.sf.sel
+0594: b9 08 00 00 00              ; mov ecx, 8  (mancubus)
+0599: 3d de 00 00 00              ; cmp eax, 222
+059e: 7c 11                       ; jl s039.sf.sel
+05a0: b9 11 00 00 00              ; mov ecx, 17  (hell knight)
+05a5: 3d f6 00 00 00              ; cmp eax, 246
+05aa: 7c 05                       ; jl s039.sf.sel
+05ac: b9 0f 00 00 00              ; mov ecx, 15  (baron)
+05b1: 8b 3c 25 e0 02 03 10        ; s039.sf.sel: mov edi, [0x100302e0]
+05b8: 8b 34 25 e4 02 03 10        ; mov esi, [0x100302e4]
+05bf: 8b 14 25 e8 02 03 10        ; mov edx, [0x100302e8]
+05c6: 41 bb 0d 27 00 00           ; mov r11d, 0x270d
+05cc: 41 53                       ; push r11
+05ce: e9 37 2a fe ff              ; jmp P_SpawnMobj
+05d3: 89 c5                       ; s039.sf.r13: mov ebp, eax
+05d5: 89 c7                       ; mov edi, eax
+05d7: be 01 00 00 00              ; mov esi, 1  (all around)
+05dc: 41 bb 0e 27 00 00           ; mov r11d, 0x270e
+05e2: 41 53                       ; push r11
+05e4: e9 2b ba ff ff              ; jmp s035.LookForPlayers
+05e9: 85 c0                       ; s039.sf.r14: test eax, eax
+05eb: 74 15                       ; je s039.sf.tp
+05ed: 89 ef                       ; mov edi, ebp
+05ef: 8b 4d 5c                    ; mov ecx, [rbp+0x5c]
+05f2: 8b 71 0c                    ; mov esi, [rcx+0xc]
+05f5: 41 bb 0f 27 00 00           ; mov r11d, 0x270f
+05fb: 41 53                       ; push r11
+05fd: e9 12 2a fe ff              ; jmp P_SetMobjState
+0602: 89 ef                       ; s039.sf.tp: mov edi, ebp
+0604: 8b 75 0c                    ; mov esi, [rbp+0xc]
+0607: 8b 55 10                    ; mov edx, [rbp+0x10]
+060a: 41 bb 10 27 00 00           ; mov r11d, 0x2710
+0610: 41 53                       ; push r11
+0612: e9 2a 2a fe ff              ; jmp P_TeleportMove
+0617: 48 89 df                    ; s039.sf.r16: mov rdi, rbx
+061a: 41 bb 11 27 00 00           ; mov r11d, 0x2711
+0620: 41 53                       ; push r11
+0622: e9 e8 29 fe ff              ; jmp P_RemoveMobj
+0627: 5d                          ; s039.sf.done: pop rbp
+0628: 5b                          ; pop rbx
+0629: e9 d2 99 fd ff              ; jmp HUB
+; A_BFGSpray: 40 rays over 90 degrees from the ball's angle, blamed on the shooter
+062e: 53                          ; s039.bf: push rbx
+062f: 55                          ; push rbp
+0630: 41 54                       ; push r12
+0632: 48 89 fb                    ; mov rbx, rdi
+0635: 45 31 e4                    ; xor r12d, r12d
+0638: 83 7b 78 00                 ; cmp dword [rbx+0x78], 0
+063c: 0f 84 9c 00 00 00           ; je s039.bf.done
+0642: 41 69 f4 99 99 99 01        ; s039.bf.lp: imul esi, r12d, 0x1999999
+0649: 03 73 20                    ; add esi, [rbx+0x20]
+064c: 81 ee 00 00 00 20           ; sub esi, 0x20000000
+0652: 8b 7b 78                    ; mov edi, [rbx+0x78]
+0655: ba 00 00 00 04              ; mov edx, 0x4000000  (1024 units)
+065a: 41 bb 12 27 00 00           ; mov r11d, 0x2712
+0660: 41 53                       ; push r11
+0662: e9 e4 29 fe ff              ; jmp P_AimLineAttack
+0667: 8b 2c 25 4c 40 00 10        ; s039.bf.r18: mov ebp, [0x1000404c]  (linetarget)
+066e: 85 ed                       ; test ebp, ebp
+0670: 74 5f                       ; je s039.bf.nx
+0672: 8b 7d 0c                    ; mov edi, [rbp+0xc]
+0675: 8b 75 10                    ; mov esi, [rbp+0x10]
+0678: 8b 55 44                    ; mov edx, [rbp+0x44]
+067b: c1 fa 02                    ; sar edx, 2
+067e: 03 55 14                    ; add edx, [rbp+0x14]
+0681: b9 2a 00 00 00              ; mov ecx, 42  (BFG hit)
+0686: 41 bb 13 27 00 00           ; mov r11d, 0x2713
+068c: 41 53                       ; push r11
+068e: e9 77 29 fe ff              ; jmp P_SpawnMobj
+0693: 31 c9                       ; s039.bf.r19: xor ecx, ecx
+0695: ba 0f 00 00 00              ; mov edx, 15
+069a: 0f b6 04 25 80 00 00 10     ; s039.bf.dl: movzx eax, byte [0x10000080]  (P_Random)
+06a2: fe c0                       ; inc al
+06a4: 88 04 25 80 00 00 10        ; mov [0x10000080], al
+06ab: 0f b6 80 10 00 21 10        ; movzx eax, byte [rax+0x10210010]
+06b2: 83 e0 07                    ; and eax, 7
+06b5: 8d 4c 01 01                 ; lea ecx, [rcx+rax+1]
+06b9: ff ca                       ; dec edx
+06bb: 75 dd                       ; jne s039.bf.dl
+06bd: 89 ef                       ; mov edi, ebp
+06bf: 8b 73 78                    ; mov esi, [rbx+0x78]
+06c2: 89 f2                       ; mov edx, esi
+06c4: 41 bb 14 27 00 00           ; mov r11d, 0x2714
+06ca: 41 53                       ; push r11
+06cc: e9 34 6a ff ff              ; jmp s030.DamageMobj
+06d1: 41 ff c4                    ; s039.bf.nx: inc r12d
+06d4: 41 83 fc 28                 ; cmp r12d, 40
+06d8: 0f 8c 64 ff ff ff           ; jl s039.bf.lp
+06de: 41 5c                       ; s039.bf.done: pop r12
+06e0: 5d                          ; pop rbp
+06e1: 5b                          ; pop rbx
+06e2: e9 19 99 fd ff              ; jmp HUB
+06e7: 41 80 fb 01                 ; s039.ret: cmp r11b, 1
+06eb: 0f 84 52 f9 ff ff           ; je s039.kd.r1
+06f1: 41 80 fb 02                 ; cmp r11b, 2
+06f5: 0f 84 95 f9 ff ff           ; je s039.kd.done
+06fb: 41 80 fb 03                 ; cmp r11b, 3
+06ff: 0f 84 73 fb ff ff           ; je s039.bd.done
+0705: 41 80 fb 04                 ; cmp r11b, 4
+0709: 0f 84 69 fb ff ff           ; je s039.bd.done
+070f: 41 80 fb 05                 ; cmp r11b, 5
+0713: 0f 84 5f fb ff ff           ; je s039.bd.done
+0719: 41 80 fb 06                 ; cmp r11b, 6
+071d: 0f 84 da fb ff ff           ; je s039.bs.r6
+0723: 41 80 fb 07                 ; cmp r11b, 7
+0727: 0f 84 6b fc ff ff           ; je s039.ex.r7
+072d: 41 80 fb 08                 ; cmp r11b, 8
+0731: 0f 84 96 fc ff ff           ; je s039.ex.r8
+0737: 41 80 fb 09                 ; cmp r11b, 9
+073b: 0f 84 26 fd ff ff           ; je s039.sp.r9
+0741: 41 80 fb 0a                 ; cmp r11b, 10
+0745: 0f 84 69 fd ff ff           ; je s039.ss.r10
+074b: 41 80 fb 0b                 ; cmp r11b, 11
+074f: 0f 84 b9 fd ff ff           ; je s039.sf.r11
+0755: 41 80 fb 0c                 ; cmp r11b, 12
+0759: 0f 84 c3 fd ff ff           ; je s039.sf.r12
+075f: 41 80 fb 0d                 ; cmp r11b, 13
+0763: 0f 84 6a fe ff ff           ; je s039.sf.r13
+0769: 41 80 fb 0e                 ; cmp r11b, 14
+076d: 0f 84 76 fe ff ff           ; je s039.sf.r14
+0773: 41 80 fb 0f                 ; cmp r11b, 15
+0777: 0f 84 85 fe ff ff           ; je s039.sf.tp
+077d: 41 80 fb 10                 ; cmp r11b, 16
+0781: 0f 84 90 fe ff ff           ; je s039.sf.r16
+0787: 41 80 fb 11                 ; cmp r11b, 17
+078b: 0f 84 96 fe ff ff           ; je s039.sf.done
+0791: 41 80 fb 12                 ; cmp r11b, 18
+0795: 0f 84 cc fe ff ff           ; je s039.bf.r18
+079b: 41 80 fb 13                 ; cmp r11b, 19
+079f: 0f 84 ee fe ff ff           ; je s039.bf.r19
+07a5: 41 80 fb 14                 ; cmp r11b, 20
+07a9: 0f 84 22 ff ff ff           ; je s039.bf.nx
+07af: e9 a3 a0 fd ff              ; jmp BADTOKEN

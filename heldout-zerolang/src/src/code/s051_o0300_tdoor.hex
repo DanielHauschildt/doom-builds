@@ -1,0 +1,122 @@
+; s051.T_VerticalDoor — rdi = door thinker (spec 08 §5.3). rbx = door, r12 = sector
+0000: 53                         ; s051.T_VerticalDoor: push rbx
+0001: 41 54                      ; push r12
+0003: 48 89 fb                   ; mov rbx, rdi
+0006: 44 8b 67 10                ; mov r12d, [rdi+0x10]
+000a: 8b 47 1c                   ; mov eax, [rdi+0x1c]
+000d: 8b 4f 0c                   ; mov ecx, [rdi+0xc]
+0010: 85 c0                      ; test eax, eax
+0012: 74 1c                      ; jz s051.vd_wait
+0014: 83 f8 02                   ; cmp eax, 2
+0017: 74 65                      ; je s051.vd_init
+0019: 83 f8 01                   ; cmp eax, 1
+001c: 0f 84 38 01 00 00          ; je s051.vd_up
+0022: 83 f8 ff                   ; cmp eax, -1
+0025: 0f 84 7d 00 00 00          ; je s051.vd_down
+002b: e9 91 01 00 00             ; jmp s051.vd_out
+0030: ff 4b 24                   ; s051.vd_wait: dec dword [rbx+0x24]
+0033: 0f 85 88 01 00 00          ; jnz s051.vd_out
+0039: 83 f9 05                   ; cmp ecx, 5
+003c: 74 1e                      ; je s051.vd_wb
+003e: 85 c9                      ; test ecx, ecx
+0040: 74 2b                      ; jz s051.vd_wn
+0042: 83 f9 01                   ; cmp ecx, 1
+0045: 0f 85 76 01 00 00          ; jne s051.vd_out
+004b: c7 43 1c 01 00 00 00       ; mov dword [rbx+0x1c], 1
+0052: be 14 00 00 00             ; mov esi, 20
+0057: e9 53 01 00 00             ; jmp s051.vd_snd
+005c: c7 43 1c ff ff ff ff       ; s051.vd_wb: mov dword [rbx+0x1c], -1
+0063: be 59 00 00 00             ; mov esi, 89
+0068: e9 42 01 00 00             ; jmp s051.vd_snd
+006d: c7 43 1c ff ff ff ff       ; s051.vd_wn: mov dword [rbx+0x1c], -1
+0074: be 15 00 00 00             ; mov esi, 21
+0079: e9 31 01 00 00             ; jmp s051.vd_snd
+007e: ff 4b 24                   ; s051.vd_init: dec dword [rbx+0x24]
+0081: 0f 85 3a 01 00 00          ; jnz s051.vd_out
+0087: 83 f9 04                   ; cmp ecx, 4
+008a: 0f 85 31 01 00 00          ; jne s051.vd_out
+0090: c7 43 1c 01 00 00 00       ; mov dword [rbx+0x1c], 1
+0097: c7 43 0c 00 00 00 00       ; mov dword [rbx+0xc], 0
+009e: be 14 00 00 00             ; mov esi, 20
+00a3: e9 07 01 00 00             ; jmp s051.vd_snd
+00a8: 44 89 e7                   ; s051.vd_down: mov edi, r12d
+00ab: 8b 73 18                   ; mov esi, [rbx+0x18]
+00ae: 41 8b 14 24                ; mov edx, [r12]
+00b2: 31 c9                      ; xor ecx, ecx
+00b4: 41 b8 01 00 00 00          ; mov r8d, 1
+00ba: 41 b9 ff ff ff ff          ; mov r9d, -1
+00c0: 41 bb 05 33 00 00          ; mov r11d, 0x3305
+00c6: 41 53                      ; push r11
+00c8: e9 38 4c 00 00             ; jmp T_MovePlane
+00cd: 8b 4b 0c                   ; s051.r5: mov ecx, [rbx+0xc]
+00d0: 83 f8 02                   ; cmp eax, 2
+00d3: 74 2c                      ; je s051.vd_dpast
+00d5: 83 f8 01                   ; cmp eax, 1
+00d8: 0f 85 e3 00 00 00          ; jne s051.vd_out
+00de: 83 f9 07                   ; cmp ecx, 7
+00e1: 0f 84 da 00 00 00          ; je s051.vd_out
+00e7: 83 f9 02                   ; cmp ecx, 2
+00ea: 0f 84 d1 00 00 00          ; je s051.vd_out
+00f0: c7 43 1c 01 00 00 00       ; mov dword [rbx+0x1c], 1
+00f7: be 14 00 00 00             ; mov esi, 20
+00fc: e9 ae 00 00 00             ; jmp s051.vd_snd
+0101: 83 f9 05                   ; s051.vd_dpast: cmp ecx, 5
+0104: 74 2a                      ; je s051.vd_endb
+0106: 83 f9 07                   ; cmp ecx, 7
+0109: 74 25                      ; je s051.vd_endb
+010b: 85 c9                      ; test ecx, ecx
+010d: 74 28                      ; jz s051.vd_end
+010f: 83 f9 02                   ; cmp ecx, 2
+0112: 74 23                      ; je s051.vd_end
+0114: 83 f9 01                   ; cmp ecx, 1
+0117: 0f 85 a4 00 00 00          ; jne s051.vd_out
+011d: c7 43 1c 00 00 00 00       ; mov dword [rbx+0x1c], 0
+0124: c7 43 24 1a 04 00 00       ; mov dword [rbx+0x24], 1050
+012b: e9 91 00 00 00             ; jmp s051.vd_out
+0130: be 59 00 00 00             ; s051.vd_endb: mov esi, 89
+0135: eb 02                      ; jmp s051.vd_endsnd
+0137: 31 f6                      ; s051.vd_end: xor esi, esi
+0139: 41 c7 44 24 48 00 00 00 00 ; s051.vd_endsnd: mov dword [r12+0x48], 0
+0142: 56                         ; push rsi
+0143: 48 89 df                   ; mov rdi, rbx
+0146: 41 bb 06 33 00 00          ; mov r11d, 0x3306
+014c: 41 53                      ; push r11
+014e: e9 25 6c fd ff             ; jmp P_RemoveThinker
+0153: 5e                         ; s051.r6: pop rsi
+0154: 85 f6                      ; test esi, esi
+0156: 74 69                      ; jz s051.vd_out
+0158: eb 55                      ; jmp s051.vd_snd
+015a: 44 89 e7                   ; s051.vd_up: mov edi, r12d
+015d: 8b 73 18                   ; mov esi, [rbx+0x18]
+0160: 8b 53 14                   ; mov edx, [rbx+0x14]
+0163: 31 c9                      ; xor ecx, ecx
+0165: 41 b8 01 00 00 00          ; mov r8d, 1
+016b: 41 b9 01 00 00 00          ; mov r9d, 1
+0171: 41 bb 07 33 00 00          ; mov r11d, 0x3307
+0177: 41 53                      ; push r11
+0179: e9 87 4b 00 00             ; jmp T_MovePlane
+017e: 83 f8 02                   ; s051.r7: cmp eax, 2
+0181: 75 3e                      ; jne s051.vd_out
+0183: 8b 4b 0c                   ; mov ecx, [rbx+0xc]
+0186: 83 f9 05                   ; cmp ecx, 5
+0189: 74 15                      ; je s051.vd_towait
+018b: 85 c9                      ; test ecx, ecx
+018d: 74 11                      ; jz s051.vd_towait
+018f: 83 f9 01                   ; cmp ecx, 1
+0192: 74 a3                      ; je s051.vd_end
+0194: 83 f9 03                   ; cmp ecx, 3
+0197: 74 9e                      ; je s051.vd_end
+0199: 83 f9 06                   ; cmp ecx, 6
+019c: 74 99                      ; je s051.vd_end
+019e: eb 21                      ; jmp s051.vd_out
+01a0: c7 43 1c 00 00 00 00       ; s051.vd_towait: mov dword [rbx+0x1c], 0
+01a7: 8b 43 20                   ; mov eax, [rbx+0x20]
+01aa: 89 43 24                   ; mov [rbx+0x24], eax
+01ad: eb 12                      ; jmp s051.vd_out
+01af: 41 8d 7c 24 34             ; s051.vd_snd: lea edi, [r12+0x34]
+01b4: 41 bb 08 33 00 00          ; mov r11d, 0x3308
+01ba: 41 53                      ; push r11
+01bc: e9 71 ab 03 00             ; jmp S_StartSound
+01c1: 41 5c                      ; s051.vd_out: pop r12
+01c3: 5b                         ; pop rbx
+01c4: e9 37 db fc ff             ; jmp HUB

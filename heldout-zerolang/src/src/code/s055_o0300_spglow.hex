@@ -1,0 +1,25 @@
+; s055.P_SpawnGlowingLight — rdi = sector (spec 08 §4.4)
+0000: 53                         ; s055.P_SpawnGlowingLight: push rbx
+0001: 41 54                      ; push r12
+0003: 48 89 fb                   ; mov rbx, rdi
+0006: bf 08 00 00 00             ; mov edi, 8
+000b: 41 bb 05 37 00 00          ; mov r11d, 0x3705
+0011: 41 53                      ; push r11
+0013: e9 f2 0c 00 00             ; jmp P_NewThinker
+0018: 49 89 c4                   ; s055.r5: mov r12, rax
+001b: 89 58 0c                   ; mov [rax+0xc], ebx
+001e: 8b 4b 10                   ; mov ecx, [rbx+0x10]
+0021: 89 48 14                   ; mov [rax+0x14], ecx
+0024: c7 40 18 ff ff ff ff       ; mov dword [rax+0x18], -1
+002b: c7 43 14 00 00 00 00       ; mov dword [rbx+0x14], 0
+0032: 89 df                      ; mov edi, ebx
+0034: be 10 00 00 00             ; mov esi, 16
+0039: 89 ca                      ; mov edx, ecx
+003b: 31 c9                      ; xor ecx, ecx
+003d: 41 bb 06 37 00 00          ; mov r11d, 0x3706
+0043: 41 53                      ; push r11
+0045: e9 c0 8c 00 00             ; jmp FindSurrounding
+004a: 41 89 44 24 10             ; s055.r6: mov [r12+0x10], eax
+004f: 41 5c                      ; pop r12
+0051: 5b                         ; pop rbx
+0052: e9 a9 9c fc ff             ; jmp HUB

@@ -1,0 +1,160 @@
+; G_DoCompleted — the level is completed (spec 01 §6.2, §6.3, §6.5). wminfo at 0x10051000
+0000: 53                           ; s066.G_DoCompleted: push rbx
+0001: c7 04 25 0c 00 00 10 00 00 00 00 ; mov dword [0x1000000c], 0
+000c: 31 db                        ; xor ebx, ebx
+; s066.co1:
+000e: 83 3c 9d 34 00 00 10 00      ; cmp dword [rbx*4+0x10000034], 0
+0016: 74 0f                        ; je s066.co2
+0018: 89 df                        ; mov edi, ebx
+001a: 41 bb 28 42 00 00            ; mov r11d, 0x4228
+0020: 41 53                        ; push r11
+0022: e9 c2 06 00 00               ; jmp G_PlayerFinishLevel
+; s066.r40:
+; s066.co2:
+0027: ff c3                        ; inc ebx
+0029: 83 fb 04                     ; cmp ebx, 4
+002c: 7c e0                        ; jl s066.co1
+002e: 83 3c 25 70 00 00 10 00      ; cmp dword [0x10000070], 0
+0036: 74 0d                        ; je s066.co3
+0038: 41 bb 29 42 00 00            ; mov r11d, 0x4229
+003e: 41 53                        ; push r11
+0040: e9 12 b7 02 00               ; jmp AM_Stop
+; s066.r41:
+; s066.co3:
+0045: 8b 04 25 18 00 00 10         ; mov eax, [0x10000018]
+004c: 83 3c 25 1c 00 00 10 02      ; cmp dword [0x1000001c], 2
+0054: 74 3c                        ; je s066.co5
+0056: 83 f8 08                     ; cmp eax, 8
+0059: 75 11                        ; jne s066.co4
+005b: c7 04 25 0c 00 00 10 07 00 00 00 ; mov dword [0x1000000c], 7   (ga_victory)
+0066: 5b                           ; pop rbx
+0067: e9 64 e6 fb ff               ; jmp HUB
+; s066.co4:
+006c: 83 f8 09                     ; cmp eax, 9
+006f: 75 21                        ; jne s066.co5
+0071: b9 01 00 00 00               ; mov ecx, 1
+0076: 89 0c 25 14 05 00 10         ; mov [0x10000514], ecx   (didsecret of all four)
+007d: 89 0c 25 14 07 00 10         ; mov [0x10000714], ecx
+0084: 89 0c 25 14 09 00 10         ; mov [0x10000914], ecx
+008b: 89 0c 25 14 0b 00 10         ; mov [0x10000b14], ecx
+; s066.co5:
+0092: 8b 0c 25 2c 00 00 10         ; mov ecx, [0x1000002c]
+0099: c1 e1 09                     ; shl ecx, 9
+009c: 8b 89 14 05 00 10            ; mov ecx, [rcx+0x10000514]
+00a2: 89 0c 25 04 10 05 10         ; mov [0x10051004], ecx   (wminfo.didsecret)
+00a9: 8b 0c 25 14 00 00 10         ; mov ecx, [0x10000014]
+00b0: ff c9                        ; dec ecx
+00b2: 89 0c 25 00 10 05 10         ; mov [0x10051000], ecx   (epsd)
+00b9: 8d 48 ff                     ; lea ecx, [rax-1]
+00bc: 89 0c 25 08 10 05 10         ; mov [0x10051008], ecx   (last)
+00c3: 83 3c 25 1c 00 00 10 02      ; cmp dword [0x1000001c], 2
+00cb: 75 58                        ; jne s066.co9
+00cd: 83 3c 25 0c 08 05 10 00      ; cmp dword [0x1005080c], 0   (secretexit)
+00d5: 74 2e                        ; je s066.co7
+00d7: 83 f8 0f                     ; cmp eax, 15
+00da: 75 10                        ; jne s066.co6
+00dc: c7 04 25 0c 10 05 10 1e 00 00 00 ; mov dword [0x1005100c], 30
+00e7: e9 94 00 00 00               ; jmp s066.conx
+; s066.co6:
+00ec: 83 f8 1f                     ; cmp eax, 31
+00ef: 0f 85 8b 00 00 00            ; jne s066.conx
+00f5: c7 04 25 0c 10 05 10 1f 00 00 00 ; mov dword [0x1005100c], 31
+0100: e9 7b 00 00 00               ; jmp s066.conx
+; s066.co7:
+0105: 83 f8 1f                     ; cmp eax, 31
+0108: 74 0e                        ; je s066.co8
+010a: 83 f8 20                     ; cmp eax, 32
+010d: 74 09                        ; je s066.co8
+010f: 89 04 25 0c 10 05 10         ; mov [0x1005100c], eax
+0116: eb 68                        ; jmp s066.conx
+; s066.co8:
+0118: c7 04 25 0c 10 05 10 0f 00 00 00 ; mov dword [0x1005100c], 15
+0123: eb 5b                        ; jmp s066.conx
+; s066.co9:
+0125: 83 3c 25 0c 08 05 10 00      ; cmp dword [0x1005080c], 0
+012d: 74 0d                        ; je s066.co10
+012f: c7 04 25 0c 10 05 10 08 00 00 00 ; mov dword [0x1005100c], 8
+013a: eb 44                        ; jmp s066.conx
+; s066.co10:
+013c: 83 f8 09                     ; cmp eax, 9
+013f: 74 09                        ; je s066.co11
+0141: 89 04 25 0c 10 05 10         ; mov [0x1005100c], eax
+0148: eb 36                        ; jmp s066.conx
+; s066.co11: next map after map 9 by episode: 1->4, 2->6, 3->7, 4->3 (0-based 3, 5, 6, 2)
+014a: 8b 0c 25 14 00 00 10         ; mov ecx, [0x10000014]
+0151: ba 03 00 00 00               ; mov edx, 3
+0156: 83 f9 01                     ; cmp ecx, 1
+0159: 74 1e                        ; je s066.co12
+015b: ba 05 00 00 00               ; mov edx, 5
+0160: 83 f9 02                     ; cmp ecx, 2
+0163: 74 14                        ; je s066.co12
+0165: ba 06 00 00 00               ; mov edx, 6
+016a: 83 f9 03                     ; cmp ecx, 3
+016d: 74 0a                        ; je s066.co12
+016f: ba 02 00 00 00               ; mov edx, 2
+0174: 83 f9 04                     ; cmp ecx, 4
+0177: 75 07                        ; jne s066.conx
+; s066.co12:
+0179: 89 14 25 0c 10 05 10         ; mov [0x1005100c], edx
+; s066.conx:
+0180: 8b 0c 25 74 00 00 10         ; mov ecx, [0x10000074]
+0187: 89 0c 25 10 10 05 10         ; mov [0x10051010], ecx   (maxkills)
+018e: 8b 0c 25 78 00 00 10         ; mov ecx, [0x10000078]
+0195: 89 0c 25 14 10 05 10         ; mov [0x10051014], ecx   (maxitems)
+019c: 8b 0c 25 7c 00 00 10         ; mov ecx, [0x1000007c]
+01a3: 89 0c 25 18 10 05 10         ; mov [0x10051018], ecx   (maxsecret)
+01aa: c7 04 25 1c 10 05 10 00 00 00 00 ; mov dword [0x1005101c], 0   (maxfrags)
+01b5: 83 3c 25 1c 00 00 10 02      ; cmp dword [0x1000001c], 2
+01bd: 75 16                        ; jne s066.par1
+01bf: b9 b5 4c f4 f5               ; mov ecx, -168538955   (MAP33)
+01c4: 83 f8 21                     ; cmp eax, 33
+01c7: 74 22                        ; je s066.par2
+01c9: 8b 0c 85 fc 17 05 10         ; mov ecx, [rax*4+0x100517fc]   (cpars[map-1])
+01d0: 6b c9 23                     ; imul ecx, ecx, 35
+01d3: eb 16                        ; jmp s066.par2
+; s066.par1:
+01d5: 8b 0c 25 14 00 00 10         ; mov ecx, [0x10000014]
+01dc: 6b c9 0a                     ; imul ecx, ecx, 10
+01df: 01 c1                        ; add ecx, eax
+01e1: 8b 0c 8d 60 17 05 10         ; mov ecx, [rcx*4+0x10051760]   (pars[episode][map]; pars[4][m] = cpars[m])
+01e8: 6b c9 23                     ; imul ecx, ecx, 35
+; s066.par2:
+01eb: 89 0c 25 20 10 05 10         ; mov [0x10051020], ecx   (partime)
+01f2: 8b 0c 25 2c 00 00 10         ; mov ecx, [0x1000002c]
+01f9: 89 0c 25 24 10 05 10         ; mov [0x10051024], ecx   (pnum)
+0200: 31 db                        ; xor ebx, ebx
+; s066.co13:
+0202: 89 d8                        ; mov eax, ebx
+0204: c1 e0 09                     ; shl eax, 9
+0207: 6b cb 30                     ; imul ecx, ebx, 48
+020a: 8b 14 9d 34 00 00 10         ; mov edx, [rbx*4+0x10000034]
+0211: 89 91 30 10 05 10            ; mov [rcx+0x10051030], edx   (in)
+0217: 8b 90 cc 04 00 10            ; mov edx, [rax+0x100004cc]
+021d: 89 91 34 10 05 10            ; mov [rcx+0x10051034], edx   (kills)
+0223: 8b 90 d0 04 00 10            ; mov edx, [rax+0x100004d0]
+0229: 89 91 38 10 05 10            ; mov [rcx+0x10051038], edx   (items)
+022f: 8b 90 d4 04 00 10            ; mov edx, [rax+0x100004d4]
+0235: 89 91 3c 10 05 10            ; mov [rcx+0x1005103c], edx   (secrets)
+023b: 8b 14 25 04 00 00 10         ; mov edx, [0x10000004]
+0242: 89 91 40 10 05 10            ; mov [rcx+0x10051040], edx   (time)
+0248: 8b 90 60 04 00 10            ; mov edx, [rax+0x10000460]
+024e: 89 91 44 10 05 10            ; mov [rcx+0x10051044], edx   (frags)
+0254: 8b 90 64 04 00 10            ; mov edx, [rax+0x10000464]
+025a: 89 91 48 10 05 10            ; mov [rcx+0x10051048], edx
+0260: 8b 90 68 04 00 10            ; mov edx, [rax+0x10000468]
+0266: 89 91 4c 10 05 10            ; mov [rcx+0x1005104c], edx
+026c: 8b 90 6c 04 00 10            ; mov edx, [rax+0x1000046c]
+0272: 89 91 50 10 05 10            ; mov [rcx+0x10051050], edx
+0278: ff c3                        ; inc ebx
+027a: 83 fb 04                     ; cmp ebx, 4
+027d: 7c 83                        ; jl s066.co13
+027f: c7 04 25 08 00 00 10 01 00 00 00 ; mov dword [0x10000008], 1   (intermission)
+028a: 31 c0                        ; xor eax, eax
+028c: 89 04 25 6c 00 00 10         ; mov [0x1000006c], eax   (viewactive)
+0293: 89 04 25 70 00 00 10         ; mov [0x10000070], eax   (automapactive)
+029a: 41 bb 2a 42 00 00            ; mov r11d, 0x422a
+02a0: 41 53                        ; push r11
+02a2: e9 2e 24 00 00               ; jmp WI_Start
+; s066.r42:
+02a7: 5b                           ; pop rbx
+02a8: e9 23 e4 fb ff               ; jmp HUB

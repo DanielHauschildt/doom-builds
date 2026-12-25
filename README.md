@@ -42,6 +42,7 @@ The code will differ each time. The behavior must not, and the state check of th
 | `heldout-rattle` | Rattle, the Rust dialect (Hellgate) |
 | `heldout-rattle-rt` | Plain Rattle (`.rt`) with machine-checked proofs (Rattlebones) |
 | `heldout-blood` | Blood (blood-lang.org): effects at the edges, overflow traps (ichor) |
+| `heldout-zerolang` | zerolang: x86-64 machine code typed as hex, checked by the zerolang verifier, terminal and X11 (Zerodoom) |
 | `heldout-speedrun` | Rust, the variant Speedrun: a ghost of your best run (Ghostrun) |
 | `heldout-control` | Control built **without** the spec, from the model's memory |
 | `rust` | Development build, tuned against the reference. Not proof of anything |

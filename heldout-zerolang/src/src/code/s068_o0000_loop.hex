@@ -1,0 +1,384 @@
+; s068 — module 4: main loop, tics, display, title loop, screenshots, trace (slot base VA 0x47000)
+0000: e9 7b 0a 00 00               ; jmp s068.ret
+0005: e9 5f 00 00 00               ; D_DoomLoop: jmp s068.D_DoomLoop
+000a: e9 f1 06 00 00               ; D_Display: jmp s068.D_Display
+000f: e9 58 05 00 00               ; D_ProcessEvents: jmp s068.D_ProcessEvents
+0014: e9 ec 5f 00 00               ; G_BuildTiccmd: jmp M4_BuildTiccmd
+0019: e9 ec 5f 00 00               ; G_Responder: jmp M4_Responder
+001e: e9 7f 03 00 00               ; D_PageTicker: jmp s068.D_PageTicker
+0023: e9 93 03 00 00               ; D_PageDrawer: jmp s068.D_PageDrawer
+0028: e9 d6 03 00 00               ; D_DoAdvanceDemo: jmp s068.D_DoAdvanceDemo
+002d: e9 ab 03 00 00               ; D_StartTitle: jmp s068.D_StartTitle
+0032: e9 18 02 00 00               ; M4_TicDone: jmp s068.M4_TicDone
+0037: e9 0f 00 00 00               ; M4_GetTics: jmp s068.M4_GetTics
+003c: e9 c4 01 00 00               ; M4_RunTic: jmp s068.M4_RunTic
+0041: e9 46 01 00 00               ; M4_NetUpdate: jmp s068.M4_NetUpdate
+0046: e9 9d 02 00 00               ; M4_CheckShots: jmp s068.M4_CheckShots
+; M4_GetTics — eax = milliseconds * 35 / 1000
+004b: 41 bb 01 44 00 00            ; s068.M4_GetTics: mov r11d, 0x4401
+0051: 41 53                        ; push r11
+0053: e9 e9 df fb ff               ; jmp I_GetTimeMS
+; s068.r1:
+0058: 6b c0 23                     ; imul eax, eax, 35
+005b: 31 d2                        ; xor edx, edx
+005d: b9 e8 03 00 00               ; mov ecx, 1000
+0062: f7 f1                        ; div ecx
+0064: e9 97 cf fb ff               ; jmp HUB
+; D_DoomLoop — spec 01 §3.5, §3.6. Never returns
+0069: c7 04 25 74 01 00 10 03 00 00 00 ; s068.D_DoomLoop: mov dword [0x10000174], 3   (wipegamestate: title page)
+0074: c7 04 25 54 08 05 10 ff ff ff ff ; mov dword [0x10050854], -1   (oldgamestate)
+007f: 83 3c 25 5c 00 00 10 00      ; cmp dword [0x1000005c], 0   (nodrawers)
+0087: 75 0d                        ; jne s068.dl1
+0089: 41 bb 02 44 00 00            ; mov r11d, 0x4402
+008f: 41 53                        ; push r11
+0091: e9 32 a0 02 00               ; jmp I_InitGraphics
+; s068.r2:
+; s068.dl1:
+0096: 41 bb 03 44 00 00            ; mov r11d, 0x4403
+009c: 41 53                        ; push r11
+009e: e9 94 ff ff ff               ; jmp M4_GetTics
+; s068.r3:
+00a3: 89 04 25 70 08 05 10         ; mov [0x10050870], eax   (time step of the last command)
+; s068.dl2:
+00aa: 83 3c 25 14 08 05 10 00      ; cmp dword [0x10050814], 0   (singletics)
+00b2: 74 4e                        ; je s068.dl3
+00b4: 41 bb 04 44 00 00            ; mov r11d, 0x4404
+00ba: 41 53                        ; push r11
+00bc: e9 02 a0 02 00               ; jmp I_StartTic
+; s068.r4:
+00c1: 41 bb 05 44 00 00            ; mov r11d, 0x4405
+00c7: 41 53                        ; push r11
+00c9: e9 41 ff ff ff               ; jmp D_ProcessEvents
+; s068.r5:
+00ce: 8b 04 25 28 08 05 10         ; mov eax, [0x10050828]   (maketic)
+00d5: 83 e0 0f                     ; and eax, 15
+00d8: 8d 3c c5 00 09 05 10         ; lea edi, [rax*8+0x10050900]
+00df: 41 bb 06 44 00 00            ; mov r11d, 0x4406
+00e5: 41 53                        ; push r11
+00e7: e9 28 ff ff ff               ; jmp G_BuildTiccmd
+; s068.r6:
+00ec: ff 04 25 28 08 05 10         ; inc dword [0x10050828]
+00f3: 41 bb 07 44 00 00            ; mov r11d, 0x4407
+00f9: 41 53                        ; push r11
+00fb: e9 3c ff ff ff               ; jmp M4_RunTic
+; s068.r7:
+0100: eb 4e                        ; jmp s068.dl5
+; s068.dl3:
+0102: 41 bb 08 44 00 00            ; mov r11d, 0x4408
+0108: 41 53                        ; push r11
+010a: e9 32 ff ff ff               ; jmp M4_NetUpdate
+; s068.r8:
+010f: 8b 04 25 28 08 05 10         ; mov eax, [0x10050828]
+0116: 2b 04 25 00 00 00 10         ; sub eax, [0x10000000]
+011d: 7f 14                        ; jg s068.dl4
+011f: bf 01 00 00 00               ; mov edi, 1
+0124: 41 bb 09 44 00 00            ; mov r11d, 0x4409
+012a: 41 53                        ; push r11
+012c: e9 15 df fb ff               ; jmp I_SleepMS
+; s068.r9:
+0131: eb cf                        ; jmp s068.dl3
+; s068.dl4:
+0133: 41 bb 0a 44 00 00            ; mov r11d, 0x440a
+0139: 41 53                        ; push r11
+013b: e9 fc fe ff ff               ; jmp M4_RunTic
+; s068.r10:
+0140: 8b 04 25 28 08 05 10         ; mov eax, [0x10050828]
+0147: 3b 04 25 00 00 00 10         ; cmp eax, [0x10000000]
+014e: 7f e3                        ; jg s068.dl4
+; s068.dl5:
+0150: 8b 04 25 2c 00 00 10         ; mov eax, [0x1000002c]
+0157: c1 e0 09                     ; shl eax, 9
+015a: 8b b8 00 04 00 10            ; mov edi, [rax+0x10000400]
+0160: 41 bb 0b 44 00 00            ; mov r11d, 0x440b
+0166: 41 53                        ; push r11
+0168: e9 d4 9e 02 00               ; jmp S_UpdateSounds
+; s068.r11:
+016d: 41 bb 0c 44 00 00            ; mov r11d, 0x440c
+0173: 41 53                        ; push r11
+0175: e9 90 fe ff ff               ; jmp D_Display
+; s068.r12:
+017a: 41 bb 0d 44 00 00            ; mov r11d, 0x440d
+0180: 41 53                        ; push r11
+0182: e9 bf fe ff ff               ; jmp M4_CheckShots
+; s068.r13:
+0187: e9 1e ff ff ff               ; jmp s068.dl2
+; M4_NetUpdate — one command per new time step, at most 3 waiting (spec 01 §3.5)
+018c: 53                           ; s068.M4_NetUpdate: push rbx
+018d: 41 bb 0e 44 00 00            ; mov r11d, 0x440e
+0193: 41 53                        ; push r11
+0195: e9 9d fe ff ff               ; jmp M4_GetTics
+; s068.r14:
+019a: 89 c3                        ; mov ebx, eax
+019c: 87 04 25 70 08 05 10         ; xchg [0x10050870], eax
+01a3: 29 c3                        ; sub ebx, eax
+; s068.nu1:
+01a5: 85 db                        ; test ebx, ebx
+01a7: 7e 56                        ; jle s068.nu2
+01a9: 41 bb 0f 44 00 00            ; mov r11d, 0x440f
+01af: 41 53                        ; push r11
+01b1: e9 0d 9f 02 00               ; jmp I_StartTic
+; s068.r15:
+01b6: 41 bb 10 44 00 00            ; mov r11d, 0x4410
+01bc: 41 53                        ; push r11
+01be: e9 4c fe ff ff               ; jmp D_ProcessEvents
+; s068.r16:
+01c3: 8b 04 25 28 08 05 10         ; mov eax, [0x10050828]
+01ca: 2b 04 25 00 00 00 10         ; sub eax, [0x10000000]
+01d1: 83 f8 03                     ; cmp eax, 3
+01d4: 7d 29                        ; jge s068.nu2
+01d6: 8b 04 25 28 08 05 10         ; mov eax, [0x10050828]
+01dd: 83 e0 0f                     ; and eax, 15
+01e0: 8d 3c c5 00 09 05 10         ; lea edi, [rax*8+0x10050900]
+01e7: 41 bb 11 44 00 00            ; mov r11d, 0x4411
+01ed: 41 53                        ; push r11
+01ef: e9 20 fe ff ff               ; jmp G_BuildTiccmd
+; s068.r17:
+01f4: ff 04 25 28 08 05 10         ; inc dword [0x10050828]
+01fb: ff cb                        ; dec ebx
+01fd: eb a6                        ; jmp s068.nu1
+; s068.nu2:
+01ff: 5b                           ; pop rbx
+0200: e9 fb cd fb ff               ; jmp HUB
+; M4_RunTic — one tic: title loop step, menu, game, trace, game clock
+0205: 83 3c 25 18 08 05 10 00      ; s068.M4_RunTic: cmp dword [0x10050818], 0   (advancedemo)
+020d: 74 0d                        ; je s068.rt1
+020f: 41 bb 12 44 00 00            ; mov r11d, 0x4412
+0215: 41 53                        ; push r11
+0217: e9 0c fe ff ff               ; jmp D_DoAdvanceDemo
+; s068.r18:
+; s068.rt1:
+021c: 41 bb 13 44 00 00            ; mov r11d, 0x4413
+0222: 41 53                        ; push r11
+0224: e9 77 9e 02 00               ; jmp M_Ticker
+; s068.r19:
+0229: 41 bb 14 44 00 00            ; mov r11d, 0x4414
+022f: 41 53                        ; push r11
+0231: e9 cf dd ff ff               ; jmp G_Ticker
+; s068.r20:
+0236: 41 bb 15 44 00 00            ; mov r11d, 0x4415
+023c: 41 53                        ; push r11
+023e: e9 ef fd ff ff               ; jmp M4_TicDone
+; s068.r21:
+0243: ff 04 25 00 00 00 10         ; inc dword [0x10000000]
+024a: e9 b1 cd fb ff               ; jmp HUB
+; M4_TicDone — -tracetics: gametic, prndindex, player 0 x, y, angle (hex), health
+024f: 83 3c 25 30 08 05 10 00      ; s068.M4_TicDone: cmp dword [0x10050830], 0
+0257: 0f 84 86 00 00 00            ; je s068.td2
+025d: 53                           ; push rbx
+025e: 8b 3c 25 00 00 00 10         ; mov edi, [0x10000000]
+0265: 41 bb 16 44 00 00            ; mov r11d, 0x4416
+026b: 41 53                        ; push r11
+026d: e9 a2 dd fb ff               ; jmp I_PrintDec
+; s068.r22:
+0272: 8b 3c 25 80 00 00 10         ; mov edi, [0x10000080]
+0279: 41 bb 17 44 00 00            ; mov r11d, 0x4417
+027f: 41 53                        ; push r11
+0281: e9 8e dd fb ff               ; jmp I_PrintDec
+; s068.r23:
+0286: 8b 1c 25 00 04 00 10         ; mov ebx, [0x10000400]
+028d: 85 db                        ; test ebx, ebx
+028f: 74 44                        ; je s068.td1
+0291: 8b 7b 0c                     ; mov edi, [rbx+0xc]
+0294: 41 bb 18 44 00 00            ; mov r11d, 0x4418
+029a: 41 53                        ; push r11
+029c: e9 6e dd fb ff               ; jmp I_PrintHex
+; s068.r24:
+02a1: 8b 7b 10                     ; mov edi, [rbx+0x10]
+02a4: 41 bb 19 44 00 00            ; mov r11d, 0x4419
+02aa: 41 53                        ; push r11
+02ac: e9 5e dd fb ff               ; jmp I_PrintHex
+; s068.r25:
+02b1: 8b 7b 20                     ; mov edi, [rbx+0x20]
+02b4: 41 bb 1a 44 00 00            ; mov r11d, 0x441a
+02ba: 41 53                        ; push r11
+02bc: e9 4e dd fb ff               ; jmp I_PrintHex
+; s068.r26:
+02c1: 8b 3c 25 20 04 00 10         ; mov edi, [0x10000420]
+02c8: 41 bb 1b 44 00 00            ; mov r11d, 0x441b
+02ce: 41 53                        ; push r11
+02d0: e9 3f dd fb ff               ; jmp I_PrintDec
+; s068.r27:
+; s068.td1:
+02d5: 41 bb 1c 44 00 00            ; mov r11d, 0x441c
+02db: 41 53                        ; push r11
+02dd: e9 37 dd fb ff               ; jmp I_PrintNL
+; s068.r28:
+02e2: 5b                           ; pop rbx
+; s068.td2:
+02e3: e9 18 cd fb ff               ; jmp HUB
+; M4_CheckShots — -shot T1,T2,... or -shot all: write the screen after these game tics
+02e8: 8b 04 25 34 08 05 10         ; s068.M4_CheckShots: mov eax, [0x10050834]
+02ef: 85 c0                        ; test eax, eax
+02f1: 0f 84 a6 00 00 00            ; je s068.cs9
+02f7: 83 3c 25 5c 00 00 10 00      ; cmp dword [0x1000005c], 0
+02ff: 0f 85 98 00 00 00            ; jne s068.cs9
+0305: 80 38 61                     ; cmp byte [rax], 0x61   ("all")
+0308: 75 12                        ; jne s068.cs1
+030a: 41 bb 1d 44 00 00            ; mov r11d, 0x441d
+0310: 41 53                        ; push r11
+0312: e9 c5 9d 02 00               ; jmp I_ScreenShot
+; s068.r29:
+0317: e9 81 00 00 00               ; jmp s068.cs9
+; s068.cs1:
+031c: 83 3c 25 3c 08 05 10 00      ; cmp dword [0x1005083c], 0   (next tic parsed?)
+0324: 75 42                        ; jne s068.cs3
+0326: 8b 3c 25 34 08 05 10         ; mov edi, [0x10050834]
+032d: 80 3f 00                     ; cmp byte [rdi], 0
+0330: 74 60                        ; je s068.cs4
+0332: 41 bb 1e 44 00 00            ; mov r11d, 0x441e
+0338: 41 53                        ; push r11
+033a: e9 d0 4c 00 00               ; jmp M4_Atoi
+; s068.r30:
+033f: 3b 14 25 34 08 05 10         ; cmp edx, [0x10050834]
+0346: 74 4a                        ; je s068.cs4
+0348: 80 3a 2c                     ; cmp byte [rdx], 0x2c
+034b: 75 02                        ; jne s068.cs2
+034d: ff c2                        ; inc edx
+; s068.cs2:
+034f: 89 14 25 34 08 05 10         ; mov [0x10050834], edx
+0356: 89 04 25 38 08 05 10         ; mov [0x10050838], eax
+035d: c7 04 25 3c 08 05 10 01 00 00 00 ; mov dword [0x1005083c], 1
+; s068.cs3:
+0368: 8b 04 25 38 08 05 10         ; mov eax, [0x10050838]
+036f: 3b 04 25 00 00 00 10         ; cmp eax, [0x10000000]
+0376: 7f 25                        ; jg s068.cs9
+0378: c7 04 25 3c 08 05 10 00 00 00 00 ; mov dword [0x1005083c], 0
+0383: 41 bb 1f 44 00 00            ; mov r11d, 0x441f
+0389: 41 53                        ; push r11
+038b: e9 4c 9d 02 00               ; jmp I_ScreenShot
+; s068.r31:
+0390: eb 8a                        ; jmp s068.cs1
+; s068.cs4:
+0392: c7 04 25 34 08 05 10 00 00 00 00 ; mov dword [0x10050834], 0
+; s068.cs9:
+039d: e9 5e cc fb ff               ; jmp HUB
+; D_PageTicker — the title page counter (spec 01 §7)
+03a2: ff 0c 25 20 08 05 10         ; s068.D_PageTicker: dec dword [0x10050820]
+03a9: 79 0b                        ; jns s068.pt1
+03ab: c7 04 25 18 08 05 10 01 00 00 00 ; mov dword [0x10050818], 1
+; s068.pt1:
+03b6: e9 45 cc fb ff               ; jmp HUB
+; D_PageDrawer — the page at (0, 0)
+03bb: 8b 3c 25 24 08 05 10         ; s068.D_PageDrawer: mov edi, [0x10050824]
+03c2: 41 bb 20 44 00 00            ; mov r11d, 0x4420
+03c8: 41 53                        ; push r11
+03ca: e9 4f ec fb ff               ; jmp W_CacheLumpName
+; s068.r32:
+03cf: 48 89 c1                     ; mov rcx, rax
+03d2: 31 ff                        ; xor edi, edi
+03d4: 31 f6                        ; xor esi, esi
+03d6: 31 d2                        ; xor edx, edx
+03d8: e9 2d 9c 02 00               ; jmp V_DrawPatch
+; D_StartTitle
+03dd: c7 04 25 0c 00 00 10 00 00 00 00 ; s068.D_StartTitle: mov dword [0x1000000c], 0
+03e8: c7 04 25 1c 08 05 10 ff ff ff ff ; mov dword [0x1005081c], -1   (demosequence)
+03f3: c7 04 25 18 08 05 10 01 00 00 00 ; mov dword [0x10050818], 1
+03fe: e9 fd cb fb ff               ; jmp HUB
+; D_DoAdvanceDemo — next step of the title loop (spec 01 §7, 16 §16.5.19)
+0403: 8b 04 25 2c 00 00 10         ; s068.D_DoAdvanceDemo: mov eax, [0x1000002c]
+040a: c1 e0 09                     ; shl eax, 9
+040d: 31 c9                        ; xor ecx, ecx
+040f: 89 88 04 04 00 10            ; mov [rax+0x10000404], ecx   (alive)
+0415: 89 0c 25 18 08 05 10         ; mov [0x10050818], ecx
+041c: 89 0c 25 68 00 00 10         ; mov [0x10000068], ecx
+0423: 89 0c 25 60 00 00 10         ; mov [0x10000060], ecx
+042a: 89 0c 25 0c 00 00 10         ; mov [0x1000000c], ecx
+0431: 8b 04 25 1c 08 05 10         ; mov eax, [0x1005081c]
+0438: ff c0                        ; inc eax
+043a: b9 06 00 00 00               ; mov ecx, 6
+043f: 83 3c 25 20 00 00 10 08      ; cmp dword [0x10000020], 8
+0447: 74 0a                        ; je s068.ad1
+0449: 83 3c 25 20 00 00 10 09      ; cmp dword [0x10000020], 9
+0451: 75 02                        ; jne s068.ad2
+; s068.ad1:
+0453: ff c1                        ; inc ecx
+; s068.ad2:
+0455: 39 c8                        ; cmp eax, ecx
+0457: 7c 02                        ; jl s068.ad3
+0459: 31 c0                        ; xor eax, eax
+; s068.ad3:
+045b: 89 04 25 1c 08 05 10         ; mov [0x1005081c], eax
+0462: 85 c0                        ; test eax, eax
+0464: 75 54                        ; jne s068.ad5
+0466: c7 04 25 20 08 05 10 aa 00 00 00 ; mov dword [0x10050820], 170
+0471: bf 1d 00 00 00               ; mov edi, 29   (intro)
+0476: 83 3c 25 1c 00 00 10 02      ; cmp dword [0x1000001c], 2
+047e: 75 10                        ; jne s068.ad4
+; s068.adtitle2:
+0480: c7 04 25 20 08 05 10 81 01 00 00 ; mov dword [0x10050820], 385
+048b: bf 42 00 00 00               ; mov edi, 66   (dm2ttl)
+; s068.ad4:
+0490: c7 04 25 08 00 00 10 03 00 00 00 ; mov dword [0x10000008], 3
+049b: c7 04 25 24 08 05 10 98 01 05 10 ; mov dword [0x10050824], 0x10050198   ("TITLEPIC")
+04a6: 31 f6                        ; xor esi, esi
+04a8: 41 bb 21 44 00 00            ; mov r11d, 0x4421
+04ae: 41 53                        ; push r11
+04b0: e9 87 9b 02 00               ; jmp S_ChangeMusic
+; s068.r33:
+04b5: e9 46 cb fb ff               ; jmp HUB
+; s068.ad5:
+04ba: 83 f8 02                     ; cmp eax, 2
+04bd: 75 26                        ; jne s068.ad6
+04bf: c7 04 25 20 08 05 10 c8 00 00 00 ; mov dword [0x10050820], 200
+04ca: c7 04 25 08 00 00 10 03 00 00 00 ; mov dword [0x10000008], 3
+04d5: c7 04 25 24 08 05 10 a8 01 05 10 ; mov dword [0x10050824], 0x100501a8   ("CREDIT")
+04e0: e9 1b cb fb ff               ; jmp HUB
+; s068.ad6:
+04e5: 83 f8 04                     ; cmp eax, 4
+04e8: 75 40                        ; jne s068.ad8
+04ea: 83 3c 25 1c 00 00 10 02      ; cmp dword [0x1000001c], 2
+04f2: 74 8c                        ; je s068.adtitle2
+04f4: c7 04 25 20 08 05 10 c8 00 00 00 ; mov dword [0x10050820], 200
+04ff: c7 04 25 08 00 00 10 03 00 00 00 ; mov dword [0x10000008], 3
+050a: b8 a8 01 05 10               ; mov eax, 0x100501a8   ("CREDIT")
+050f: 83 3c 25 20 00 00 10 08      ; cmp dword [0x10000020], 8
+0517: 7d 05                        ; jge s068.ad7
+0519: b8 b0 01 05 10               ; mov eax, 0x100501b0   ("HELP2")
+; s068.ad7:
+051e: 89 04 25 24 08 05 10         ; mov [0x10050824], eax
+0525: e9 d6 ca fb ff               ; jmp HUB
+; s068.ad8: a recording: steps 1, 3, 5, 6 play DEMO1..DEMO4
+052a: 8d 48 01                     ; lea ecx, [rax+1]
+052d: d1 e9                        ; shr ecx, 1
+052f: 83 f8 06                     ; cmp eax, 6
+0532: 75 05                        ; jne s068.ad9
+0534: b9 04 00 00 00               ; mov ecx, 4
+; s068.ad9:
+0539: 83 c1 30                     ; add ecx, 0x30
+053c: 88 0c 25 1c 01 05 10         ; mov [0x1005011c], cl
+0543: bf 18 01 05 10               ; mov edi, 0x10050118   ("DEMOn")
+0548: 41 bb 22 44 00 00            ; mov r11d, 0x4422
+054e: 41 53                        ; push r11
+0550: e9 ba ea fb ff               ; jmp W_GetNumForName
+; s068.r34:
+0555: 89 04 25 2c 08 05 10         ; mov [0x1005082c], eax
+055c: c7 04 25 0c 00 00 10 05 00 00 00 ; mov dword [0x1000000c], 5
+0567: e9 94 ca fb ff               ; jmp HUB
+; D_ProcessEvents — each waiting report: menu first, then the game
+056c: 53                           ; s068.D_ProcessEvents: push rbx
+; s068.pe1:
+056d: 8b 04 25 a4 08 05 10         ; mov eax, [0x100508a4]
+0574: 3b 04 25 a0 08 05 10         ; cmp eax, [0x100508a0]
+057b: 74 3b                        ; je s068.pe2
+057d: 89 c3                        ; mov ebx, eax
+057f: c1 e3 04                     ; shl ebx, 4
+0582: 81 c3 00 0c 05 10            ; add ebx, 0x10050c00
+0588: ff c0                        ; inc eax
+058a: 83 e0 3f                     ; and eax, 63
+058d: 89 04 25 a4 08 05 10         ; mov [0x100508a4], eax
+0594: 89 df                        ; mov edi, ebx
+0596: 41 bb 23 44 00 00            ; mov r11d, 0x4423
+059c: 41 53                        ; push r11
+059e: e9 07 9b 02 00               ; jmp M_Responder
+; s068.r35:
+05a3: 85 c0                        ; test eax, eax
+05a5: 75 c6                        ; jne s068.pe1
+05a7: 89 df                        ; mov edi, ebx
+05a9: 41 bb 24 44 00 00            ; mov r11d, 0x4424
+05af: 41 53                        ; push r11
+05b1: e9 63 fa ff ff               ; jmp G_Responder
+; s068.r36:
+05b6: eb b5                        ; jmp s068.pe1
+; s068.pe2:
+05b8: 5b                           ; pop rbx
+05b9: e9 42 ca fb ff               ; jmp HUB

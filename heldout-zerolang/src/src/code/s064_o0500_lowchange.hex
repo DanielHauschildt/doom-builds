@@ -1,0 +1,32 @@
+; s064.LowerChangeModel — edi = moving sector, esi = goal → eax = new flat, edx = new special (spec 08 §6.2,
+; decision 32: the line count is taken from the sector last looked at; the line lists run on into the next sectors)
+0000: 44 8b 47 4c                ; s064.LowerChangeModel: mov r8d, [rdi+0x4c]
+0004: 44 8b 4f 50                ; mov r9d, [rdi+0x50]
+0008: 31 c9                      ; xor ecx, ecx
+000a: 44 8b 1c 25 fc 00 00 10    ; mov r11d, [0x100000fc]   (linebuffer)
+0012: 8b 04 25 00 01 00 10       ; mov eax, [0x10000100]   (totallinelist)
+0019: 4d 8d 1c 83                ; lea r11, [r11+rax*4]
+001d: 44 39 c1                   ; s064.lc_loop: cmp ecx, r8d
+0020: 7d 38                      ; jge s064.lc_none
+0022: 4d 8d 14 89                ; lea r10, [r9+rcx*4]
+0026: 4d 39 da                   ; cmp r10, r11
+0029: 73 2f                      ; jae s064.lc_none
+002b: 45 8b 12                   ; mov r10d, [r10]
+002e: ff c1                      ; inc ecx
+0030: 41 f6 42 10 04             ; test byte [r10+0x10], 4
+0035: 74 e6                      ; jz s064.lc_loop
+0037: 41 8b 42 38                ; mov eax, [r10+0x38]
+003b: 39 f8                      ; cmp eax, edi
+003d: 75 04                      ; jne s064.lc_other
+003f: 41 8b 42 3c                ; mov eax, [r10+0x3c]
+0043: 85 c0                      ; s064.lc_other: test eax, eax
+0045: 74 d6                      ; jz s064.lc_loop
+0047: 44 8b 40 4c                ; mov r8d, [rax+0x4c]
+004b: 39 30                      ; cmp [rax], esi
+004d: 75 ce                      ; jne s064.lc_loop
+004f: 8b 50 14                   ; mov edx, [rax+0x14]
+0052: 8b 40 08                   ; mov eax, [rax+8]
+0055: e9 a6 0a fc ff             ; jmp HUB
+005a: 8b 47 08                   ; s064.lc_none: mov eax, [rdi+8]
+005d: 31 d2                      ; xor edx, edx
+005f: e9 9c 0a fc ff             ; jmp HUB

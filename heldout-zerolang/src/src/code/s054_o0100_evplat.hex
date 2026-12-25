@@ -1,0 +1,140 @@
+; s054.EV_DoPlat — rdi = line, esi = lift type, edx = amount (24/32) → eax 1 if one started (spec 08 §8.1)
+; rbx = sector, rbp = plat, r12d = tag, r13d = type, r14d = sector index, r15d = result; amount/line at 0x10040030/34
+0000: 53                         ; s054.EV_DoPlat: push rbx
+0001: 55                         ; push rbp
+0002: 41 54                      ; push r12
+0004: 41 55                      ; push r13
+0006: 41 56                      ; push r14
+0008: 41 57                      ; push r15
+000a: 89 3c 25 34 00 04 10       ; mov [0x10040034], edi
+0011: 89 14 25 30 00 04 10       ; mov [0x10040030], edx
+0018: 44 8b 67 18                ; mov r12d, [rdi+0x18]
+001c: 41 89 f5                   ; mov r13d, esi
+001f: 85 f6                      ; test esi, esi
+0021: 75 2f                      ; jnz s054.dp_go
+0023: b9 80 01 04 10             ; mov ecx, 0x10040180
+0028: 8b 01                      ; s054.dp_as: mov eax, [rcx]
+002a: 85 c0                      ; test eax, eax
+002c: 74 19                      ; jz s054.dp_asn
+002e: 44 39 60 30                ; cmp [rax+0x30], r12d
+0032: 75 13                      ; jne s054.dp_asn
+0034: 83 78 24 03                ; cmp dword [rax+0x24], 3
+0038: 75 0d                      ; jne s054.dp_asn
+003a: 8b 50 28                   ; mov edx, [rax+0x28]
+003d: 89 50 24                   ; mov [rax+0x24], edx
+0040: c7 40 08 05 00 00 00       ; mov dword [rax+8], 5
+0047: 83 c1 04                   ; s054.dp_asn: add ecx, 4
+004a: 81 f9 f8 01 04 10          ; cmp ecx, 0x100401f8
+0050: 72 d6                      ; jb s054.dp_as
+0052: 41 be ff ff ff ff          ; s054.dp_go: mov r14d, -1
+0058: 45 31 ff                   ; xor r15d, r15d
+005b: 44 89 e7                   ; s054.dp_loop: mov edi, r12d
+005e: 44 89 f6                   ; mov esi, r14d
+0061: 41 bb 01 36 00 00          ; mov r11d, 0x3601
+0067: 41 53                      ; push r11
+0069: e9 97 9e 00 00             ; jmp FindSectorFromTag
+006e: 85 c0                      ; s054.r1: test eax, eax
+0070: 0f 88 75 01 00 00          ; js s054.dp_out
+0076: 41 89 c6                   ; mov r14d, eax
+0079: c1 e0 07                   ; shl eax, 7
+007c: 03 04 25 ac 00 00 10       ; add eax, [0x100000ac]
+0083: 89 c3                      ; mov ebx, eax
+0085: 83 78 48 00                ; cmp dword [rax+0x48], 0
+0089: 75 d0                      ; jne s054.dp_loop
+008b: 41 bf 01 00 00 00          ; mov r15d, 1
+0091: bf 05 00 00 00             ; mov edi, 5
+0096: 41 bb 02 36 00 00          ; mov r11d, 0x3602
+009c: 41 53                      ; push r11
+009e: e9 67 1e 00 00             ; jmp P_NewThinker
+00a3: 89 c5                      ; s054.r2: mov ebp, eax
+00a5: 89 43 48                   ; mov [rbx+0x48], eax
+00a8: 89 58 0c                   ; mov [rax+0xc], ebx
+00ab: 44 89 68 34                ; mov [rax+0x34], r13d
+00af: 44 89 60 30                ; mov [rax+0x30], r12d
+00b3: 8b 0b                      ; mov ecx, [rbx]
+00b5: 41 83 fd 02                ; cmp r13d, 2
+00b9: 0f 84 a0 00 00 00          ; je s054.dp_rac
+00bf: 41 83 fd 03                ; cmp r13d, 3
+00c3: 0f 84 a7 00 00 00          ; je s054.dp_rnc
+00c9: c7 40 1c 69 00 00 00       ; mov dword [rax+0x1c], 105
+00d0: 89 48 18                   ; mov [rax+0x18], ecx
+00d3: 89 df                      ; mov edi, ebx
+00d5: 31 f6                      ; xor esi, esi
+00d7: 89 ca                      ; mov edx, ecx
+00d9: 31 c9                      ; xor ecx, ecx
+00db: 41 bb 03 36 00 00          ; mov r11d, 0x3603
+00e1: 41 53                      ; push r11
+00e3: e9 22 9e 00 00             ; jmp FindSurrounding
+00e8: 3b 03                      ; s054.r3: cmp eax, [rbx]
+00ea: 0f 4f 03                   ; cmovg eax, [rbx]
+00ed: 89 45 14                   ; mov [rbp+0x14], eax
+00f0: c7 45 10 00 00 04 00       ; mov dword [rbp+0x10], 0x40000
+00f7: c7 45 24 01 00 00 00       ; mov dword [rbp+0x24], 1
+00fe: 41 83 fd 04                ; cmp r13d, 4
+0102: 75 07                      ; jne s054.dp_n4
+0104: c7 45 10 00 00 08 00       ; mov dword [rbp+0x10], 0x80000
+010b: 45 85 ed                   ; s054.dp_n4: test r13d, r13d
+010e: 75 48                      ; jnz s054.dp_pst
+0110: c7 45 10 00 00 01 00       ; mov dword [rbp+0x10], 0x10000
+0117: 89 df                      ; mov edi, ebx
+0119: 31 f6                      ; xor esi, esi
+011b: ba 00 00 0c fe             ; mov edx, 0xfe0c0000
+0120: b9 01 00 00 00             ; mov ecx, 1
+0125: 41 bb 04 36 00 00          ; mov r11d, 0x3604
+012b: 41 53                      ; push r11
+012d: e9 d8 9d 00 00             ; jmp FindSurrounding
+0132: 3b 03                      ; s054.r4: cmp eax, [rbx]
+0134: 0f 4c 03                   ; cmovl eax, [rbx]
+0137: 89 45 18                   ; mov [rbp+0x18], eax
+013a: 0f b6 04 25 80 00 00 10    ; movzx eax, byte [0x10000080]
+0142: fe c0                      ; inc al
+0144: 88 04 25 80 00 00 10       ; mov byte [0x10000080], al
+014b: 0f b6 80 10 00 21 10       ; movzx eax, byte [rax+0x10210010]
+0152: 83 e0 01                   ; and eax, 1
+0155: 89 45 24                   ; mov [rbp+0x24], eax
+0158: be 12 00 00 00             ; s054.dp_pst: mov esi, 18
+015d: eb 56                      ; jmp s054.dp_snd
+015f: 8b 04 25 30 00 04 10       ; s054.dp_rac: mov eax, [0x10040030]
+0166: c1 e0 10                   ; shl eax, 16
+0169: 01 c8                      ; add eax, ecx
+016b: 89 45 18                   ; mov [rbp+0x18], eax
+016e: eb 29                      ; jmp s054.dp_chg
+0170: c7 43 14 00 00 00 00       ; s054.dp_rnc: mov dword [rbx+0x14], 0
+0177: 89 df                      ; mov edi, ebx
+0179: 89 ce                      ; mov esi, ecx
+017b: 41 bb 05 36 00 00          ; mov r11d, 0x3605
+0181: 41 53                      ; push r11
+0183: e9 87 9d 00 00             ; jmp NextHighestFloor
+0188: 85 d2                      ; s054.r5: test edx, edx
+018a: 74 0a                      ; jz s054.dp_nok
+018c: bf 20 0a 04 10             ; mov edi, 0x10040a20
+0191: e9 6f bd fc ff             ; jmp I_Fatal
+0196: 89 45 18                   ; s054.dp_nok: mov [rbp+0x18], eax
+0199: c7 45 10 00 80 00 00       ; s054.dp_chg: mov dword [rbp+0x10], 0x8000
+01a0: 8b 04 25 34 00 04 10       ; mov eax, [0x10040034]
+01a7: 8b 40 38                   ; mov eax, [rax+0x38]
+01aa: 8b 40 08                   ; mov eax, [rax+8]
+01ad: 89 43 08                   ; mov [rbx+8], eax
+01b0: be 16 00 00 00             ; mov esi, 22
+01b5: 8d 7b 34                   ; s054.dp_snd: lea edi, [rbx+0x34]
+01b8: 41 bb 06 36 00 00          ; mov r11d, 0x3606
+01be: 41 53                      ; push r11
+01c0: e9 6d 7d 03 00             ; jmp S_StartSound
+01c5: b9 80 01 04 10             ; s054.r6: mov ecx, 0x10040180
+01ca: 83 39 00                   ; s054.dp_ad: cmp dword [rcx], 0
+01cd: 74 15                      ; je s054.dp_adf
+01cf: 83 c1 04                   ; add ecx, 4
+01d2: 81 f9 f8 01 04 10          ; cmp ecx, 0x100401f8
+01d8: 72 f0                      ; jb s054.dp_ad
+01da: bf 40 0a 04 10             ; mov edi, 0x10040a40
+01df: e9 21 bd fc ff             ; jmp I_Fatal
+01e4: 89 29                      ; s054.dp_adf: mov [rcx], ebp
+01e6: e9 70 fe ff ff             ; jmp s054.dp_loop
+01eb: 44 89 f8                   ; s054.dp_out: mov eax, r15d
+01ee: 41 5f                      ; pop r15
+01f0: 41 5e                      ; pop r14
+01f2: 41 5d                      ; pop r13
+01f4: 41 5c                      ; pop r12
+01f6: 5d                         ; pop rbp
+01f7: 5b                         ; pop rbx
+01f8: e9 03 ad fc ff             ; jmp HUB

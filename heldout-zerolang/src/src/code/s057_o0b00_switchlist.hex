@@ -1,0 +1,39 @@
+; s057.P_InitSwitchList — switch texture pairs into 0x10040c00 (int32 off, on, ..., −1), decision 10
+0000: 53                         ; s057.P_InitSwitchList: push rbx
+0001: 55                         ; push rbp
+0002: 41 54                      ; push r12
+0004: 8b 04 25 1c 00 00 10       ; mov eax, [0x1000001c]   (gamemode)
+000b: 41 bc 01 00 00 00          ; mov r12d, 1
+0011: b9 02 00 00 00             ; mov ecx, 2
+0016: 83 f8 01                   ; cmp eax, 1
+0019: 44 0f 44 e1                ; cmove r12d, ecx
+001d: 83 f8 03                   ; cmp eax, 3
+0020: 44 0f 44 e1                ; cmove r12d, ecx
+0024: b9 03 00 00 00             ; mov ecx, 3
+0029: 83 f8 02                   ; cmp eax, 2
+002c: 44 0f 44 e1                ; cmove r12d, ecx
+0030: bb 40 c7 21 10             ; mov ebx, 0x1021c740
+0035: bd 00 0c 04 10             ; mov ebp, 0x10040c00
+003a: 8b 43 10                   ; s057.is_loop: mov eax, [rbx+0x10]
+003d: 85 c0                      ; test eax, eax
+003f: 74 33                      ; jz s057.is_end
+0041: 44 39 e0                   ; cmp eax, r12d
+0044: 7f 29                      ; jg s057.is_next
+0046: 48 89 df                   ; mov rdi, rbx
+0049: 41 bb 18 39 00 00          ; mov r11d, 0x3918
+004f: 41 53                      ; push r11
+0051: e9 d7 94 fc ff             ; jmp R_TextureNumForName
+0056: 89 45 00                   ; s057.r24: mov [rbp+0x0], eax
+0059: 8d 7b 08                   ; lea edi, [rbx+8]
+005c: 41 bb 19 39 00 00          ; mov r11d, 0x3919
+0062: 41 53                      ; push r11
+0064: e9 c4 94 fc ff             ; jmp R_TextureNumForName
+0069: 89 45 04                   ; s057.r25: mov [rbp+4], eax
+006c: 83 c5 08                   ; add ebp, 8
+006f: 83 c3 20                   ; s057.is_next: add ebx, 32
+0072: eb c6                      ; jmp s057.is_loop
+0074: c7 45 00 ff ff ff ff       ; s057.is_end: mov dword [rbp+0x0], -1
+007b: 41 5c                      ; pop r12
+007d: 5d                         ; pop rbp
+007e: 5b                         ; pop rbx
+007f: e9 7c 74 fc ff             ; jmp HUB

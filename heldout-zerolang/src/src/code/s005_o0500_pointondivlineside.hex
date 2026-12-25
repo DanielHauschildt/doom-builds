@@ -1,0 +1,49 @@
+; s005 offset 0x500 — P_PointOnDivlineSide (pure leaf): edi = x, esi = y, rdx = divline {x,y,dx,dy} -> eax (spec 05 §1.2)
+0000: 44 8b 42 08                ; P_PointOnDivlineSide: mov r8d, [rdx+8]
+0004: 44 8b 4a 0c                ; mov r9d, [rdx+12]
+0008: 31 c0                      ; xor eax, eax
+000a: 45 85 c0                   ; test r8d, r8d
+000d: 75 12                      ; jne s005.pd_nv
+000f: 3b 3a                      ; cmp edi, [rdx]
+0011: 7f 07                      ; jg s005.pd_vg
+0013: 45 85 c9                   ; test r9d, r9d
+0016: 0f 9f c0                   ; setg al
+0019: c3                         ; ret
+001a: 45 85 c9                   ; s005.pd_vg: test r9d, r9d
+001d: 0f 9c c0                   ; setl al
+0020: c3                         ; ret
+0021: 45 85 c9                   ; s005.pd_nv: test r9d, r9d
+0024: 75 13                      ; jne s005.pd_diag
+0026: 3b 72 04                   ; cmp esi, [rdx+4]
+0029: 7f 07                      ; jg s005.pd_hg
+002b: 45 85 c0                   ; test r8d, r8d
+002e: 0f 9c c0                   ; setl al
+0031: c3                         ; ret
+0032: 45 85 c0                   ; s005.pd_hg: test r8d, r8d
+0035: 0f 9f c0                   ; setg al
+0038: c3                         ; ret
+0039: 2b 3a                      ; s005.pd_diag: sub edi, [rdx]
+003b: 2b 72 04                   ; sub esi, [rdx+4]
+003e: 44 89 c1                   ; mov ecx, r8d
+0041: 44 31 c9                   ; xor ecx, r9d
+0044: 31 f9                      ; xor ecx, edi
+0046: 31 f1                      ; xor ecx, esi
+0048: 79 07                      ; jns s005.pd_mul
+004a: 44 31 cf                   ; xor edi, r9d
+004d: 0f 98 c0                   ; sets al
+0050: c3                         ; ret
+0051: 41 c1 f9 08                ; s005.pd_mul: sar r9d, 8
+0055: 4d 63 c9                   ; movsxd r9, r9d
+0058: c1 ff 08                   ; sar edi, 8
+005b: 48 63 ff                   ; movsxd rdi, edi
+005e: 4c 0f af cf                ; imul r9, rdi
+0062: 49 c1 f9 10                ; sar r9, 16            (left)
+0066: c1 fe 08                   ; sar esi, 8
+0069: 48 63 f6                   ; movsxd rsi, esi
+006c: 41 c1 f8 08                ; sar r8d, 8
+0070: 4d 63 c0                   ; movsxd r8, r8d
+0073: 4c 0f af c6                ; imul r8, rsi
+0077: 49 c1 f8 10                ; sar r8, 16            (right)
+007b: 45 39 c8                   ; cmp r8d, r9d
+007e: 0f 9d c0                   ; setge al
+0081: c3                         ; ret

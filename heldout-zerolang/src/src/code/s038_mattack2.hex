@@ -1,0 +1,450 @@
+; s038 — Arch-vile fire, Mancubus, Lost Soul, Pain Elemental (spec 06 §6.5–6.8). rdi = actor.
+; draw order — VileTarget: face, fire creation 1. VileAttack: face, damage/pain draws of the target, radius attack draws.
+; Fire/StartFire/FireCrackle: none. FatRaise: face. FatAttack1-3: face, 2 missile launches (1 each, spread).
+; SkullAttack: face. PainAttack: face, skull creation 1, then its move/damage. PainDie: 3 x skull shooting.
+0000: e9 60 05 00 00              ; jmp s038.ret
+0005: e9 37 00 00 00              ; s038.VileTarget: jmp s038.vt
+000a: e9 87 00 00 00              ; s038.VileAttack: jmp s038.va
+000f: e9 82 01 00 00              ; s038.Fire: jmp s038.fi
+0014: e9 5c 01 00 00              ; s038.StartFire: jmp s038.stf
+0019: e9 5e 01 00 00              ; s038.FireCrackle: jmp s038.fcr
+001e: e9 0d 02 00 00              ; s038.FatRaise: jmp s038.fr
+0023: e9 27 02 00 00              ; s038.FatAttack1: jmp s038.f1
+0028: e9 3d 02 00 00              ; s038.FatAttack2: jmp s038.f2
+002d: e9 53 02 00 00              ; s038.FatAttack3: jmp s038.f3
+0032: e9 10 03 00 00              ; s038.SkullAttack: jmp s038.sk
+0037: e9 9e 04 00 00              ; s038.PainAttack: jmp s038.pa
+003c: e9 c2 04 00 00              ; s038.PainDie: jmp s038.pd
+; A_VileTarget
+0041: 53                          ; s038.vt: push rbx
+0042: 48 89 fb                    ; mov rbx, rdi
+0045: 83 7b 78 00                 ; cmp dword [rbx+0x78], 0
+0049: 74 45                       ; je s038.vt.done
+004b: 41 bb 01 26 00 00           ; mov r11d, 0x2601
+0051: 41 53                       ; push r11
+0053: e9 cb cf ff ff              ; jmp s035.FaceTarget
+0058: 8b 43 78                    ; s038.vt.r1: mov eax, [rbx+0x78]
+005b: 8b 78 0c                    ; mov edi, [rax+0xc]
+005e: 8b 70 0c                    ; mov esi, [rax+0xc]  (x twice, as the original)
+0061: 8b 50 14                    ; mov edx, [rax+0x14]
+0064: b9 04 00 00 00              ; mov ecx, 4  (fire)
+0069: 41 bb 02 26 00 00           ; mov r11d, 0x2602
+006f: 41 53                       ; push r11
+0071: e9 94 3f fe ff              ; jmp P_SpawnMobj
+0076: 89 83 98 00 00 00           ; s038.vt.r2: mov [rbx+0x98], eax
+007c: 89 58 78                    ; mov [rax+0x78], ebx
+007f: 8b 4b 78                    ; mov ecx, [rbx+0x78]
+0082: 89 88 98 00 00 00           ; mov [rax+0x98], ecx
+0088: 89 c7                       ; mov edi, eax
+008a: 5b                          ; pop rbx
+008b: e9 06 01 00 00              ; jmp s038.fi
+0090: 5b                          ; s038.vt.done: pop rbx
+0091: e9 6a af fd ff              ; jmp HUB
+; A_VileAttack
+0096: 53                          ; s038.va: push rbx
+0097: 55                          ; push rbp
+0098: 48 89 fb                    ; mov rbx, rdi
+009b: 8b 6b 78                    ; mov ebp, [rbx+0x78]
+009e: 85 ed                       ; test ebp, ebp
+00a0: 0f 84 c8 00 00 00           ; je s038.va.done
+00a6: 41 bb 03 26 00 00           ; mov r11d, 0x2603
+00ac: 41 53                       ; push r11
+00ae: e9 70 cf ff ff              ; jmp s035.FaceTarget
+00b3: 48 89 df                    ; s038.va.r3: mov rdi, rbx
+00b6: 89 ee                       ; mov esi, ebp
+00b8: 41 bb 04 26 00 00           ; mov r11d, 0x2604
+00be: 41 53                       ; push r11
+00c0: e9 9f 3f fe ff              ; jmp P_CheckSight
+00c5: 85 c0                       ; s038.va.r4: test eax, eax
+00c7: 0f 84 a1 00 00 00           ; je s038.va.done
+00cd: 48 89 df                    ; mov rdi, rbx
+00d0: be 52 00 00 00              ; mov esi, 82  (barexp)
+00d5: 41 bb 05 26 00 00           ; mov r11d, 0x2605
+00db: 41 53                       ; push r11
+00dd: e9 50 7f 04 00              ; jmp S_StartSound
+00e2: 89 ef                       ; s038.va.r5: mov edi, ebp
+00e4: 48 89 de                    ; mov rsi, rbx
+00e7: 48 89 da                    ; mov rdx, rbx
+00ea: b9 14 00 00 00              ; mov ecx, 20
+00ef: 41 bb 06 26 00 00           ; mov r11d, 0x2606
+00f5: 41 53                       ; push r11
+00f7: e9 09 80 ff ff              ; jmp s030.DamageMobj
+00fc: 8b 4d 5c                    ; s038.va.r6: mov ecx, [rbp+0x5c]
+00ff: 83 79 48 00                 ; cmp dword [rcx+0x48], 0
+0103: 74 0c                       ; je s038.va.nm
+0105: b8 00 00 e8 03              ; mov eax, 0x3e80000  (1000 units)
+010a: 99                          ; cdq
+010b: f7 79 48                    ; idiv dword [rcx+0x48]
+010e: 89 45 50                    ; mov [rbp+0x50], eax
+0111: 8b 43 20                    ; s038.va.nm: mov eax, [rbx+0x20]
+0114: c1 e8 13                    ; shr eax, 19
+0117: 8b 8b 98 00 00 00           ; mov ecx, [rbx+0x98]
+011d: 85 c9                       ; test ecx, ecx
+011f: 74 4d                       ; je s038.va.done
+0121: 48 63 14 85 00 60 20 10     ; movsxd rdx, dword [rax*4+0x10206000]
+0129: 48 69 d2 00 00 18 00        ; imul rdx, rdx, 0x180000
+0130: 48 c1 fa 10                 ; sar rdx, 16
+0134: 8b 75 0c                    ; mov esi, [rbp+0xc]
+0137: 29 d6                       ; sub esi, edx
+0139: 89 71 0c                    ; mov [rcx+0xc], esi
+013c: 48 63 14 85 00 40 20 10     ; movsxd rdx, dword [rax*4+0x10204000]
+0144: 48 69 d2 00 00 18 00        ; imul rdx, rdx, 0x180000
+014b: 48 c1 fa 10                 ; sar rdx, 16
+014f: 8b 75 10                    ; mov esi, [rbp+0x10]
+0152: 29 d6                       ; sub esi, edx
+0154: 89 71 10                    ; mov [rcx+0x10], esi
+0157: 89 cf                       ; mov edi, ecx
+0159: 48 89 de                    ; mov rsi, rbx
+015c: ba 46 00 00 00              ; mov edx, 70
+0161: 41 bb 07 26 00 00           ; mov r11d, 0x2607
+0167: 41 53                       ; push r11
+0169: e9 ec 3e fe ff              ; jmp P_RadiusAttack
+016e: 5d                          ; s038.va.done: pop rbp
+016f: 5b                          ; pop rbx
+0170: e9 8b ae fd ff              ; jmp HUB
+; A_StartFire / A_FireCrackle: sound, then A_Fire
+0175: be 5c 00 00 00              ; s038.stf: mov esi, 92  (flamst)
+017a: eb 05                       ; jmp s038.fsc
+017c: be 5b 00 00 00              ; s038.fcr: mov esi, 91  (flame)
+0181: 53                          ; s038.fsc: push rbx
+0182: 48 89 fb                    ; mov rbx, rdi
+0185: 41 bb 08 26 00 00           ; mov r11d, 0x2608
+018b: 41 53                       ; push r11
+018d: e9 a0 7e 04 00              ; jmp S_StartSound
+0192: 48 89 df                    ; s038.fs.r8: mov rdi, rbx
+0195: 5b                          ; pop rbx
+; A_Fire: keep the fire in front of the victim
+0196: 53                          ; s038.fi: push rbx
+0197: 55                          ; push rbp
+0198: 48 89 fb                    ; mov rbx, rdi
+019b: 8b ab 98 00 00 00           ; mov ebp, [rbx+0x98]
+01a1: 85 ed                       ; test ebp, ebp
+01a3: 0f 84 80 00 00 00           ; je s038.fi.done
+01a9: 8b 7b 78                    ; mov edi, [rbx+0x78]
+01ac: 85 ff                       ; test edi, edi
+01ae: 0f 84 75 00 00 00           ; je s038.fi.done
+01b4: 89 ee                       ; mov esi, ebp
+01b6: 41 bb 09 26 00 00           ; mov r11d, 0x2609
+01bc: 41 53                       ; push r11
+01be: e9 a1 3e fe ff              ; jmp P_CheckSight
+01c3: 85 c0                       ; s038.fi.r9: test eax, eax
+01c5: 0f 84 5e 00 00 00           ; je s038.fi.done
+01cb: 48 89 df                    ; mov rdi, rbx
+01ce: 41 bb 0a 26 00 00           ; mov r11d, 0x260a
+01d4: 41 53                       ; push r11
+01d6: e9 93 3e fe ff              ; jmp P_UnsetThingPosition
+01db: 8b 45 20                    ; s038.fi.r10: mov eax, [rbp+0x20]
+01de: c1 e8 13                    ; shr eax, 19
+01e1: 48 63 14 85 00 60 20 10     ; movsxd rdx, dword [rax*4+0x10206000]
+01e9: 48 69 d2 00 00 18 00        ; imul rdx, rdx, 0x180000
+01f0: 48 c1 fa 10                 ; sar rdx, 16
+01f4: 03 55 0c                    ; add edx, [rbp+0xc]
+01f7: 89 53 0c                    ; mov [rbx+0xc], edx
+01fa: 48 63 14 85 00 40 20 10     ; movsxd rdx, dword [rax*4+0x10204000]
+0202: 48 69 d2 00 00 18 00        ; imul rdx, rdx, 0x180000
+0209: 48 c1 fa 10                 ; sar rdx, 16
+020d: 03 55 10                    ; add edx, [rbp+0x10]
+0210: 89 53 10                    ; mov [rbx+0x10], edx
+0213: 8b 55 14                    ; mov edx, [rbp+0x14]
+0216: 89 53 14                    ; mov [rbx+0x14], edx
+0219: 48 89 df                    ; mov rdi, rbx
+021c: 41 bb 0b 26 00 00           ; mov r11d, 0x260b
+0222: 41 53                       ; push r11
+0224: e9 40 3e fe ff              ; jmp P_SetThingPosition
+0229: 5d                          ; s038.fi.done: pop rbp
+022a: 5b                          ; pop rbx
+022b: e9 d0 ad fd ff              ; jmp HUB
+; A_FatRaise
+0230: 53                          ; s038.fr: push rbx
+0231: 48 89 fb                    ; mov rbx, rdi
+0234: 41 bb 0c 26 00 00           ; mov r11d, 0x260c
+023a: 41 53                       ; push r11
+023c: e9 e2 cd ff ff              ; jmp s035.FaceTarget
+0241: 48 89 df                    ; s038.fr.r12: mov rdi, rbx
+0244: be 63 00 00 00              ; mov esi, 99  (manatk)
+0249: 5b                          ; pop rbx
+024a: e9 e3 7d 04 00              ; jmp S_StartSound
+; A_FatAttack1-3: r12d actor turn, r13d first shot turn (0 = none), r14d second shot turn
+024f: 53                          ; s038.f1: push rbx
+0250: 41 54                       ; push r12
+0252: 41 55                       ; push r13
+0254: 41 56                       ; push r14
+0256: 41 bc 00 00 00 02           ; mov r12d, 0x2000000
+025c: 45 31 ed                    ; xor r13d, r13d
+025f: 41 be 00 00 00 02           ; mov r14d, 0x2000000
+0265: e9 31 00 00 00              ; jmp s038.fac
+026a: 53                          ; s038.f2: push rbx
+026b: 41 54                       ; push r12
+026d: 41 55                       ; push r13
+026f: 41 56                       ; push r14
+0271: 41 bc 00 00 00 fe           ; mov r12d, -0x2000000
+0277: 45 31 ed                    ; xor r13d, r13d
+027a: 41 be 00 00 00 fc           ; mov r14d, -0x4000000
+0280: e9 16 00 00 00              ; jmp s038.fac
+0285: 53                          ; s038.f3: push rbx
+0286: 41 54                       ; push r12
+0288: 41 55                       ; push r13
+028a: 41 56                       ; push r14
+028c: 45 31 e4                    ; xor r12d, r12d
+028f: 41 bd 00 00 00 ff           ; mov r13d, -0x1000000
+0295: 41 be 00 00 00 01           ; mov r14d, 0x1000000
+029b: 48 89 fb                    ; s038.fac: mov rbx, rdi
+029e: 83 7b 78 00                 ; cmp dword [rbx+0x78], 0
+02a2: 0f 84 93 00 00 00           ; je s038.fa.done
+02a8: 41 bb 0d 26 00 00           ; mov r11d, 0x260d
+02ae: 41 53                       ; push r11
+02b0: e9 6e cd ff ff              ; jmp s035.FaceTarget
+02b5: 44 01 63 20                 ; s038.fa.r13: add [rbx+0x20], r12d
+02b9: 48 89 df                    ; mov rdi, rbx
+02bc: 8b 73 78                    ; mov esi, [rbx+0x78]
+02bf: ba 09 00 00 00              ; mov edx, 9  (fatshot)
+02c4: 41 bb 0e 26 00 00           ; mov r11d, 0x260e
+02ca: 41 53                       ; push r11
+02cc: e9 52 3d fe ff              ; jmp P_SpawnMissile
+02d1: 45 85 ed                    ; s038.fa.r14: test r13d, r13d
+02d4: 74 0a                       ; je s038.fa.two
+02d6: 89 c7                       ; mov edi, eax
+02d8: 44 89 ee                    ; mov esi, r13d
+02db: 45 31 ed                    ; xor r13d, r13d
+02de: eb 20                       ; jmp s038.fa.adj
+02e0: 48 89 df                    ; s038.fa.two: mov rdi, rbx
+02e3: 8b 73 78                    ; mov esi, [rbx+0x78]
+02e6: ba 09 00 00 00              ; mov edx, 9
+02eb: 41 bb 0f 26 00 00           ; mov r11d, 0x260f
+02f1: 41 53                       ; push r11
+02f3: e9 2b 3d fe ff              ; jmp P_SpawnMissile
+02f8: 89 c7                       ; s038.fa.r15: mov edi, eax
+02fa: 44 89 f6                    ; mov esi, r14d
+02fd: 45 31 f6                    ; xor r14d, r14d
+; shared: turn missile rdi by esi, set momx/momy from its speed; then the second shot or done
+0300: 01 77 20                    ; s038.fa.adj: add [rdi+0x20], esi
+0303: 8b 47 20                    ; mov eax, [rdi+0x20]
+0306: c1 e8 13                    ; shr eax, 19
+0309: 8b 4f 5c                    ; mov ecx, [rdi+0x5c]
+030c: 48 63 49 3c                 ; movsxd rcx, dword [rcx+0x3c]
+0310: 48 63 14 85 00 60 20 10     ; movsxd rdx, dword [rax*4+0x10206000]
+0318: 48 0f af d1                 ; imul rdx, rcx
+031c: 48 c1 fa 10                 ; sar rdx, 16
+0320: 89 57 48                    ; mov [rdi+0x48], edx
+0323: 48 63 14 85 00 40 20 10     ; movsxd rdx, dword [rax*4+0x10204000]
+032b: 48 0f af d1                 ; imul rdx, rcx
+032f: 48 c1 fa 10                 ; sar rdx, 16
+0333: 89 57 4c                    ; mov [rdi+0x4c], edx
+0336: 45 85 f6                    ; test r14d, r14d
+0339: 75 a5                       ; jne s038.fa.two
+033b: 41 5e                       ; s038.fa.done: pop r14
+033d: 41 5d                       ; pop r13
+033f: 41 5c                       ; pop r12
+0341: 5b                          ; pop rbx
+0342: e9 b9 ac fd ff              ; jmp HUB
+; A_SkullAttack
+0347: 53                          ; s038.sk: push rbx
+0348: 55                          ; push rbp
+0349: 48 89 fb                    ; mov rbx, rdi
+034c: 8b 6b 78                    ; mov ebp, [rbx+0x78]
+034f: 85 ed                       ; test ebp, ebp
+0351: 0f 84 92 00 00 00           ; je s038.sk.done
+0357: 81 4b 68 00 00 00 01        ; or dword [rbx+0x68], 0x1000000  (skullfly)
+035e: 8b 4b 5c                    ; mov ecx, [rbx+0x5c]
+0361: 8b 71 18                    ; mov esi, [rcx+0x18]  (attacksound)
+0364: 41 bb 10 26 00 00           ; mov r11d, 0x2610
+036a: 41 53                       ; push r11
+036c: e9 c1 7c 04 00              ; jmp S_StartSound
+0371: 48 89 df                    ; s038.sk.r16: mov rdi, rbx
+0374: 41 bb 11 26 00 00           ; mov r11d, 0x2611
+037a: 41 53                       ; push r11
+037c: e9 a2 cc ff ff              ; jmp s035.FaceTarget
+0381: 8b 43 20                    ; s038.sk.r17: mov eax, [rbx+0x20]
+0384: c1 e8 13                    ; shr eax, 19
+0387: 48 63 14 85 00 60 20 10     ; movsxd rdx, dword [rax*4+0x10206000]
+038f: 48 69 d2 00 00 14 00        ; imul rdx, rdx, 0x140000
+0396: 48 c1 fa 10                 ; sar rdx, 16
+039a: 89 53 48                    ; mov [rbx+0x48], edx
+039d: 48 63 14 85 00 40 20 10     ; movsxd rdx, dword [rax*4+0x10204000]
+03a5: 48 69 d2 00 00 14 00        ; imul rdx, rdx, 0x140000
+03ac: 48 c1 fa 10                 ; sar rdx, 16
+03b0: 89 53 4c                    ; mov [rbx+0x4c], edx
+03b3: 8b 7d 0c                    ; mov edi, [rbp+0xc]
+03b6: 2b 7b 0c                    ; sub edi, [rbx+0xc]
+03b9: 8b 75 10                    ; mov esi, [rbp+0x10]
+03bc: 2b 73 10                    ; sub esi, [rbx+0x10]
+03bf: e8 3c ee fd ff              ; call P_AproxDistance
+03c4: 99                          ; cdq
+03c5: b9 00 00 14 00              ; mov ecx, 0x140000
+03ca: f7 f9                       ; idiv ecx
+03cc: 83 f8 01                    ; cmp eax, 1
+03cf: 7d 05                       ; jge s038.sk.d1
+03d1: b8 01 00 00 00              ; mov eax, 1
+03d6: 89 c1                       ; s038.sk.d1: mov ecx, eax
+03d8: 8b 45 44                    ; mov eax, [rbp+0x44]
+03db: d1 f8                       ; sar eax, 1
+03dd: 03 45 14                    ; add eax, [rbp+0x14]
+03e0: 2b 43 14                    ; sub eax, [rbx+0x14]
+03e3: 99                          ; cdq
+03e4: f7 f9                       ; idiv ecx
+03e6: 89 43 50                    ; mov [rbx+0x50], eax
+03e9: 5d                          ; s038.sk.done: pop rbp
+03ea: 5b                          ; pop rbx
+03eb: e9 10 ac fd ff              ; jmp HUB
+; A_PainShootSkull: rdi = actor, esi = angle (internal, token call)
+03f0: 53                          ; s038.ps: push rbx
+03f1: 55                          ; push rbp
+03f2: 41 54                       ; push r12
+03f4: 48 89 fb                    ; mov rbx, rdi
+03f7: 41 89 f4                    ; mov r12d, esi
+03fa: 31 c9                       ; xor ecx, ecx
+03fc: 8b 04 25 08 01 00 10        ; mov eax, [0x10000108]  (thinkercap.next)
+0403: 3d 04 01 00 10              ; s038.ps.lp: cmp eax, 0x10000104
+0408: 74 13                       ; je s038.ps.cnt
+040a: 83 78 08 01                 ; cmp dword [rax+8], 1
+040e: 75 08                       ; jne s038.ps.nx
+0410: 83 78 58 12                 ; cmp dword [rax+0x58], 18  (lost soul)
+0414: 75 02                       ; jne s038.ps.nx
+0416: ff c1                       ; inc ecx
+0418: 8b 40 04                    ; s038.ps.nx: mov eax, [rax+4]
+041b: eb e6                       ; jmp s038.ps.lp
+041d: 83 f9 14                    ; s038.ps.cnt: cmp ecx, 20
+0420: 0f 8f ab 00 00 00           ; jg s038.ps.done
+0426: 8b 43 5c                    ; mov eax, [rbx+0x5c]
+0429: 8b 40 40                    ; mov eax, [rax+0x40]
+042c: 03 04 25 f0 80 21 10        ; add eax, [0x102180f0]  (mobjinfo[18].radius)
+0433: 8d 04 40                    ; lea eax, [rax+rax*2]
+0436: d1 f8                       ; sar eax, 1
+0438: 05 00 00 04 00              ; add eax, 0x40000
+043d: 48 63 e8                    ; movsxd rbp, eax  (prestep)
+0440: 44 89 e1                    ; mov ecx, r12d
+0443: c1 e9 13                    ; shr ecx, 19
+0446: 48 63 04 8d 00 60 20 10     ; movsxd rax, dword [rcx*4+0x10206000]
+044e: 48 0f af c5                 ; imul rax, rbp
+0452: 48 c1 f8 10                 ; sar rax, 16
+0456: 03 43 0c                    ; add eax, [rbx+0xc]
+0459: 89 c7                       ; mov edi, eax
+045b: 48 63 04 8d 00 40 20 10     ; movsxd rax, dword [rcx*4+0x10204000]
+0463: 48 0f af c5                 ; imul rax, rbp
+0467: 48 c1 f8 10                 ; sar rax, 16
+046b: 03 43 10                    ; add eax, [rbx+0x10]
+046e: 89 c6                       ; mov esi, eax
+0470: 8b 53 14                    ; mov edx, [rbx+0x14]
+0473: 81 c2 00 00 08 00           ; add edx, 0x80000
+0479: b9 12 00 00 00              ; mov ecx, 18
+047e: 41 bb 12 26 00 00           ; mov r11d, 0x2612
+0484: 41 53                       ; push r11
+0486: e9 7f 3b fe ff              ; jmp P_SpawnMobj
+048b: 89 c5                       ; s038.ps.r18: mov ebp, eax
+048d: 89 c7                       ; mov edi, eax
+048f: 8b 70 0c                    ; mov esi, [rax+0xc]
+0492: 8b 50 10                    ; mov edx, [rax+0x10]
+0495: 41 bb 13 26 00 00           ; mov r11d, 0x2613
+049b: 41 53                       ; push r11
+049d: e9 95 3b fe ff              ; jmp P_TryMove
+04a2: 85 c0                       ; s038.ps.r19: test eax, eax
+04a4: 75 1a                       ; jne s038.ps.ok
+04a6: 89 ef                       ; mov edi, ebp
+04a8: 48 89 de                    ; mov rsi, rbx
+04ab: 48 89 da                    ; mov rdx, rbx
+04ae: b9 10 27 00 00              ; mov ecx, 10000
+04b3: 41 bb 14 26 00 00           ; mov r11d, 0x2614
+04b9: 41 53                       ; push r11
+04bb: e9 45 7c ff ff              ; jmp s030.DamageMobj
+04c0: 8b 43 78                    ; s038.ps.ok: mov eax, [rbx+0x78]
+04c3: 89 45 78                    ; mov [rbp+0x78], eax
+04c6: 89 ef                       ; mov edi, ebp
+04c8: 41 5c                       ; pop r12
+04ca: 5d                          ; pop rbp
+04cb: 5b                          ; pop rbx
+04cc: e9 76 fe ff ff              ; jmp s038.sk
+04d1: 41 5c                       ; s038.ps.done: pop r12
+04d3: 5d                          ; pop rbp
+04d4: 5b                          ; pop rbx
+04d5: e9 26 ab fd ff              ; jmp HUB
+; A_PainAttack
+04da: 53                          ; s038.pa: push rbx
+04db: 48 89 fb                    ; mov rbx, rdi
+04de: 83 7b 78 00                 ; cmp dword [rbx+0x78], 0
+04e2: 74 19                       ; je s038.pa.done
+04e4: 41 bb 15 26 00 00           ; mov r11d, 0x2615
+04ea: 41 53                       ; push r11
+04ec: e9 32 cb ff ff              ; jmp s035.FaceTarget
+04f1: 48 89 df                    ; s038.pa.r21: mov rdi, rbx
+04f4: 8b 73 20                    ; mov esi, [rbx+0x20]
+04f7: 5b                          ; pop rbx
+04f8: e9 f3 fe ff ff              ; jmp s038.ps
+04fd: 5b                          ; s038.pa.done: pop rbx
+04fe: e9 fd aa fd ff              ; jmp HUB
+; A_PainDie: fall, then three skulls at +90, +180, +270 degrees
+0503: 53                          ; s038.pd: push rbx
+0504: 48 89 fb                    ; mov rbx, rdi
+0507: 41 bb 16 26 00 00           ; mov r11d, 0x2616
+050d: 41 53                       ; push r11
+050f: e9 fb ba ff ff              ; jmp s034.Fall
+0514: 48 89 df                    ; s038.pd.r22: mov rdi, rbx
+0517: 8b 73 20                    ; mov esi, [rbx+0x20]
+051a: 81 c6 00 00 00 40           ; add esi, 0x40000000
+0520: 41 bb 17 26 00 00           ; mov r11d, 0x2617
+0526: 41 53                       ; push r11
+0528: e9 c3 fe ff ff              ; jmp s038.ps
+052d: 48 89 df                    ; s038.pd.r23: mov rdi, rbx
+0530: 8b 73 20                    ; mov esi, [rbx+0x20]
+0533: 81 c6 00 00 00 80           ; add esi, 0x80000000
+0539: 41 bb 18 26 00 00           ; mov r11d, 0x2618
+053f: 41 53                       ; push r11
+0541: e9 aa fe ff ff              ; jmp s038.ps
+0546: 48 89 df                    ; s038.pd.r24: mov rdi, rbx
+0549: 8b 73 20                    ; mov esi, [rbx+0x20]
+054c: 81 c6 00 00 00 c0           ; add esi, 0xc0000000
+0552: 41 bb 19 26 00 00           ; mov r11d, 0x2619
+0558: 41 53                       ; push r11
+055a: e9 91 fe ff ff              ; jmp s038.ps
+055f: 5b                          ; s038.pd.done: pop rbx
+0560: e9 9b aa fd ff              ; jmp HUB
+0565: 41 80 fb 01                 ; s038.ret: cmp r11b, 1
+0569: 0f 84 e9 fa ff ff           ; je s038.vt.r1
+056f: 41 80 fb 02                 ; cmp r11b, 2
+0573: 0f 84 fd fa ff ff           ; je s038.vt.r2
+0579: 41 80 fb 03                 ; cmp r11b, 3
+057d: 0f 84 30 fb ff ff           ; je s038.va.r3
+0583: 41 80 fb 04                 ; cmp r11b, 4
+0587: 0f 84 38 fb ff ff           ; je s038.va.r4
+058d: 41 80 fb 05                 ; cmp r11b, 5
+0591: 0f 84 4b fb ff ff           ; je s038.va.r5
+0597: 41 80 fb 06                 ; cmp r11b, 6
+059b: 0f 84 5b fb ff ff           ; je s038.va.r6
+05a1: 41 80 fb 07                 ; cmp r11b, 7
+05a5: 0f 84 c3 fb ff ff           ; je s038.va.done
+05ab: 41 80 fb 08                 ; cmp r11b, 8
+05af: 0f 84 dd fb ff ff           ; je s038.fs.r8
+05b5: 41 80 fb 09                 ; cmp r11b, 9
+05b9: 0f 84 04 fc ff ff           ; je s038.fi.r9
+05bf: 41 80 fb 0a                 ; cmp r11b, 10
+05c3: 0f 84 12 fc ff ff           ; je s038.fi.r10
+05c9: 41 80 fb 0b                 ; cmp r11b, 11
+05cd: 0f 84 56 fc ff ff           ; je s038.fi.done
+05d3: 41 80 fb 0c                 ; cmp r11b, 12
+05d7: 0f 84 64 fc ff ff           ; je s038.fr.r12
+05dd: 41 80 fb 0d                 ; cmp r11b, 13
+05e1: 0f 84 ce fc ff ff           ; je s038.fa.r13
+05e7: 41 80 fb 0e                 ; cmp r11b, 14
+05eb: 0f 84 e0 fc ff ff           ; je s038.fa.r14
+05f1: 41 80 fb 0f                 ; cmp r11b, 15
+05f5: 0f 84 fd fc ff ff           ; je s038.fa.r15
+05fb: 41 80 fb 10                 ; cmp r11b, 16
+05ff: 0f 84 6c fd ff ff           ; je s038.sk.r16
+0605: 41 80 fb 11                 ; cmp r11b, 17
+0609: 0f 84 72 fd ff ff           ; je s038.sk.r17
+060f: 41 80 fb 12                 ; cmp r11b, 18
+0613: 0f 84 72 fe ff ff           ; je s038.ps.r18
+0619: 41 80 fb 13                 ; cmp r11b, 19
+061d: 0f 84 7f fe ff ff           ; je s038.ps.r19
+0623: 41 80 fb 14                 ; cmp r11b, 20
+0627: 0f 84 a4 fe ff ff           ; je s038.ps.done
+062d: 41 80 fb 15                 ; cmp r11b, 21
+0631: 0f 84 ba fe ff ff           ; je s038.pa.r21
+0637: 41 80 fb 16                 ; cmp r11b, 22
+063b: 0f 84 d3 fe ff ff           ; je s038.pd.r22
+0641: 41 80 fb 17                 ; cmp r11b, 23
+0645: 0f 84 e2 fe ff ff           ; je s038.pd.r23
+064b: 41 80 fb 18                 ; cmp r11b, 24
+064f: 0f 84 f1 fe ff ff           ; je s038.pd.r24
+0655: 41 80 fb 19                 ; cmp r11b, 25
+0659: 0f 84 00 ff ff ff           ; je s038.pd.done
+065f: e9 f3 b1 fd ff              ; jmp BADTOKEN

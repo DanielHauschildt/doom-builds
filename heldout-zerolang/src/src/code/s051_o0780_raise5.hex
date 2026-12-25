@@ -1,0 +1,29 @@
+; s051.P_SpawnDoorRaiseIn5Mins — rdi = sector (sector special 14)
+0000: 53                         ; s051.P_SpawnDoorRaiseIn5Mins: push rbx
+0001: 41 54                      ; push r12
+0003: 48 89 fb                   ; mov rbx, rdi
+0006: bf 02 00 00 00             ; mov edi, 2
+000b: 41 bb 10 33 00 00          ; mov r11d, 0x3310
+0011: 41 53                      ; push r11
+0013: e9 72 48 00 00             ; jmp P_NewThinker
+0018: 49 89 c4                   ; s051.r16: mov r12, rax
+001b: 89 43 48                   ; mov [rbx+0x48], eax
+001e: c7 43 14 00 00 00 00       ; mov dword [rbx+0x14], 0
+0025: 89 58 10                   ; mov [rax+0x10], ebx
+0028: c7 40 1c 02 00 00 00       ; mov dword [rax+0x1c], 2
+002f: c7 40 0c 04 00 00 00       ; mov dword [rax+0xc], 4
+0036: c7 40 18 00 00 02 00       ; mov dword [rax+0x18], 0x20000
+003d: c7 40 20 96 00 00 00       ; mov dword [rax+0x20], 150
+0044: c7 40 24 04 29 00 00       ; mov dword [rax+0x24], 10500
+004b: 89 df                      ; mov edi, ebx
+004d: be 04 00 00 00             ; mov esi, 4
+0052: ba ff ff ff 7f             ; mov edx, 0x7fffffff
+0057: 31 c9                      ; xor ecx, ecx
+0059: 41 bb 11 33 00 00          ; mov r11d, 0x3311
+005f: 41 53                      ; push r11
+0061: e9 24 c8 00 00             ; jmp FindSurrounding
+0066: 2d 00 00 04 00             ; s051.r17: sub eax, 0x40000
+006b: 41 89 44 24 14             ; mov [r12+0x14], eax
+0070: 41 5c                      ; pop r12
+0072: 5b                         ; pop rbx
+0073: e9 08 d8 fc ff             ; jmp HUB

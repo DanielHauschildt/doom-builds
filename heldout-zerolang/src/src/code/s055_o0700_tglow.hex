@@ -1,0 +1,21 @@
+; s055.T_Glow — rdi = thinker
+0000: 8b 57 0c                   ; s055.T_Glow: mov edx, [rdi+0xc]
+0003: 8b 4a 10                   ; mov ecx, [rdx+0x10]
+0006: 8b 47 18                   ; mov eax, [rdi+0x18]
+0009: 83 f8 ff                   ; cmp eax, -1
+000c: 75 14                      ; jne s055.gl_up
+000e: 83 e9 08                   ; sub ecx, 8
+0011: 3b 4f 10                   ; cmp ecx, [rdi+0x10]
+0014: 7f 23                      ; jg s055.gl_set
+0016: 83 c1 08                   ; add ecx, 8
+0019: c7 47 18 01 00 00 00       ; mov dword [rdi+0x18], 1
+0020: eb 17                      ; jmp s055.gl_set
+0022: 83 f8 01                   ; s055.gl_up: cmp eax, 1
+0025: 75 15                      ; jne s055.gl_out
+0027: 83 c1 08                   ; add ecx, 8
+002a: 3b 4f 14                   ; cmp ecx, [rdi+0x14]
+002d: 7c 0a                      ; jl s055.gl_set
+002f: 83 e9 08                   ; sub ecx, 8
+0032: c7 47 18 ff ff ff ff       ; mov dword [rdi+0x18], -1
+0039: 89 4a 10                   ; s055.gl_set: mov [rdx+0x10], ecx
+003c: e9 bf 98 fc ff             ; s055.gl_out: jmp HUB

@@ -1,0 +1,201 @@
+; s077 — module 4: demo recording, -record NAME (spec 12 §2) (slot base VA 0x50000)
+; data used: path 0x1005e000 (NAME.lmp), message 0x1005e100, "-maxdemo" 0x1005e300, turn rest 0x1005e310, fd 0x1005e314;
+; buffer 0x18000000, demo_p 0x10050800, end of the space 0x10050804
+0000: e9 5b 03 00 00               ; jmp s077.ret
+0005: e9 16 00 00 00               ; M4_RecordInit: jmp s077.M4_RecordInit
+000a: e9 e1 00 00 00               ; M4_BeginRecording: jmp s077.M4_BeginRecording
+000f: e9 bc 01 00 00               ; M4_DemoCmd: jmp s077.M4_DemoCmd
+0014: e9 67 02 00 00               ; M4_RecEnd: jmp s077.M4_RecEnd
+0019: 90 90 90 90 90 90 90         ; nop
+; M4_RecordInit — ST_Init, then -record NAME [-maxdemo n] (called from D_DoomMain before the autostart check)
+0020: 41 bb 01 4d 00 00            ; s077.M4_RecordInit: mov r11d, 0x4d01
+0026: 41 53                        ; push r11
+0028: e9 23 10 02 00               ; jmp ST_Init
+; s077.r1:
+002d: bf 38 00 05 10               ; mov edi, 0x10050038   ("-record")
+0032: 41 bb 02 4d 00 00            ; mov r11d, 0x4d02
+0038: 41 53                        ; push r11
+003a: e9 c6 bf ff ff               ; jmp M4_ArgValue
+; s077.r2:
+003f: 85 c0                        ; test eax, eax
+0041: 0f 84 99 00 00 00            ; je s077.ri9
+0047: 89 c6                        ; mov esi, eax
+0049: bf 00 e0 05 10               ; mov edi, 0x1005e000
+004e: 41 bb 03 4d 00 00            ; mov r11d, 0x4d03
+0054: 41 53                        ; push r11
+0056: e9 36 50 fb ff               ; jmp M_StrCpy
+; s077.r3:
+005b: c7 00 2e 6c 6d 70            ; mov dword [rax], 0x706d6c2e   (".lmp")
+0061: c6 40 04 00                  ; mov byte [rax+0x4], 0
+0065: c7 04 25 54 00 00 10 01 00 00 00 ; mov dword [0x10000054], 1   (demorecording)
+0070: c7 04 25 50 08 05 10 01 00 00 00 ; mov dword [0x10050850], 1   (autostart)
+007b: c7 04 25 04 08 05 10 00 00 02 18 ; mov dword [0x10050804], 0x18020000   (space 131072)
+0086: 48 b8 2d 6d 61 78 64 65 6d 6f ; mov rax, 0x6f6d656478616d2d   ("-maxdemo")
+0090: 48 89 04 25 00 e3 05 10      ; mov [0x1005e300], rax
+0098: c6 04 25 08 e3 05 10 00      ; mov byte [0x1005e308], 0
+00a0: bf 00 e3 05 10               ; mov edi, 0x1005e300
+00a5: 41 bb 04 4d 00 00            ; mov r11d, 0x4d04
+00ab: 41 53                        ; push r11
+00ad: e9 53 bf ff ff               ; jmp M4_ArgValue
+; s077.r4:
+00b2: 85 c0                        ; test eax, eax
+00b4: 74 2a                        ; je s077.ri9
+00b6: 89 c7                        ; mov edi, eax
+00b8: 41 bb 05 4d 00 00            ; mov r11d, 0x4d05
+00be: 41 53                        ; push r11
+00c0: e9 4a bf ff ff               ; jmp M4_Atoi
+; s077.r5:
+00c5: c1 e0 0a                     ; shl eax, 10
+00c8: 3d 00 00 40 00               ; cmp eax, 0x400000   (the buffer holds 4 MiB)
+00cd: 76 05                        ; jbe s077.ri5
+00cf: b8 00 00 40 00               ; mov eax, 0x400000
+; s077.ri5:
+00d4: 05 00 00 00 18               ; add eax, 0x18000000
+00d9: 89 04 25 04 08 05 10         ; mov [0x10050804], eax
+; s077.ri9:
+00e0: c7 04 25 34 00 00 10 01 00 00 00 ; mov dword [0x10000034], 1   (playeringame[0], single player as D_CheckNetGame)
+00eb: e9 10 3f fb ff               ; jmp HUB
+; M4_BeginRecording — header (spec 12 §1.1) if recording, then D_DoomLoop (noret)
+00f0: 83 3c 25 54 00 00 10 00      ; s077.M4_BeginRecording: cmp dword [0x10000054], 0
+00f8: 0f 84 c6 00 00 00            ; je s077.br9
+00fe: c6 04 25 00 00 00 18 6d      ; mov byte [0x18000000], 0x6d   (version 109)
+0106: 8a 04 25 10 00 00 10         ; mov al, [0x10000010]   (gameskill)
+010d: 88 04 25 01 00 00 18         ; mov [0x18000001], al
+0114: 8a 04 25 14 00 00 10         ; mov al, [0x10000014]   (gameepisode)
+011b: 88 04 25 02 00 00 18         ; mov [0x18000002], al
+0122: 8a 04 25 18 00 00 10         ; mov al, [0x10000018]   (gamemap)
+0129: 88 04 25 03 00 00 18         ; mov [0x18000003], al
+0130: 8a 04 25 28 00 00 10         ; mov al, [0x10000028]   (deathmatch)
+0137: 88 04 25 04 00 00 18         ; mov [0x18000004], al
+013e: 8a 04 25 98 00 00 10         ; mov al, [0x10000098]   (respawnparm)
+0145: 88 04 25 05 00 00 18         ; mov [0x18000005], al
+014c: 8a 04 25 48 00 00 10         ; mov al, [0x10000048]   (fastparm)
+0153: 88 04 25 06 00 00 18         ; mov [0x18000006], al
+015a: 8a 04 25 4c 00 00 10         ; mov al, [0x1000004c]   (nomonsters)
+0161: 88 04 25 07 00 00 18         ; mov [0x18000007], al
+0168: 8a 04 25 2c 00 00 10         ; mov al, [0x1000002c]   (consoleplayer)
+016f: 88 04 25 08 00 00 18         ; mov [0x18000008], al
+0176: 8a 04 25 34 00 00 10         ; mov al, [0x10000034]   (playeringame)
+017d: 88 04 25 09 00 00 18         ; mov [0x18000009], al
+0184: 8a 04 25 38 00 00 10         ; mov al, [0x10000038]
+018b: 88 04 25 0a 00 00 18         ; mov [0x1800000a], al
+0192: 8a 04 25 3c 00 00 10         ; mov al, [0x1000003c]
+0199: 88 04 25 0b 00 00 18         ; mov [0x1800000b], al
+01a0: 8a 04 25 40 00 00 10         ; mov al, [0x10000040]
+01a7: 88 04 25 0c 00 00 18         ; mov [0x1800000c], al
+01ae: c7 04 25 00 08 05 10 0d 00 00 18 ; mov dword [0x10050800], 0x1800000d   (demo_p)
+01b9: c7 04 25 10 e3 05 10 00 00 00 00 ; mov dword [0x1005e310], 0   (turn rest)
+; s077.br9:
+01c4: e9 3c 6e ff ff               ; jmp D_DoomLoop
+01c9: 90 90 90 90 90 90 90         ; nop
+; M4_DemoCmd — rdi = command of player ebx in G_Ticker: playback reads it, recording rounds the turn
+; (local player), writes 4 bytes and gives the game what a playback would read (spec 12 §2)
+01d0: 83 3c 25 50 00 00 10 00      ; s077.M4_DemoCmd: cmp dword [0x10000050], 0   (demoplayback)
+01d8: 0f 85 3b 4e ff ff            ; jne G_ReadDemoTiccmd
+01de: 83 3c 25 54 00 00 10 00      ; cmp dword [0x10000054], 0   (demorecording)
+01e6: 0f 84 8e 00 00 00            ; je s077.dc9
+01ec: 3b 1c 25 2c 00 00 10         ; cmp ebx, [0x1000002c]   (consoleplayer)
+01f3: 75 27                        ; jne s077.dc2
+01f5: 0f bf 47 02                  ; movsx eax, word [rdi+0x2]
+01f9: 03 04 25 10 e3 05 10         ; add eax, [0x1005e310]   (+ rest)
+0200: 8d 88 80 00 00 00            ; lea ecx, [rax+0x80]
+0206: 81 e1 00 ff 00 00            ; and ecx, 0xff00
+020c: 66 89 4f 02                  ; mov [rdi+0x2], cx
+0210: 0f bf c9                     ; movsx ecx, cx
+0213: 29 c8                        ; sub eax, ecx
+0215: 89 04 25 10 e3 05 10         ; mov [0x1005e310], eax
+; s077.dc2:
+021c: 80 3c 25 71 0a 05 10 00      ; cmp byte [0x10050a71], 0   (key q held)
+0224: 0f 85 56 00 00 00            ; jne s077.M4_RecEnd
+022a: 8b 04 25 00 08 05 10         ; mov eax, [0x10050800]
+0231: 8b 0c 25 04 08 05 10         ; mov ecx, [0x10050804]
+0238: 83 e9 10                     ; sub ecx, 0x10
+023b: 39 c8                        ; cmp eax, ecx
+023d: 0f 87 3d 00 00 00            ; ja s077.M4_RecEnd
+0243: 8a 0f                        ; mov cl, [rdi]
+0245: 88 08                        ; mov [rax], cl
+0247: 80 f9 80                     ; cmp cl, 0x80
+024a: 0f 84 30 00 00 00            ; je s077.M4_RecEnd
+0250: 8a 4f 01                     ; mov cl, [rdi+0x1]
+0253: 88 48 01                     ; mov [rax+0x1], cl
+0256: 0f b7 4f 02                  ; movzx ecx, word [rdi+0x2]
+025a: 81 c1 80 00 00 00            ; add ecx, 0x80
+0260: 88 68 02                     ; mov [rax+0x2], ch
+0263: c6 47 02 00                  ; mov byte [rdi+0x2], 0
+0267: 88 6f 03                     ; mov [rdi+0x3], ch
+026a: 8a 4f 07                     ; mov cl, [rdi+0x7]
+026d: 88 48 03                     ; mov [rax+0x3], cl
+0270: 83 c0 04                     ; add eax, 4
+0273: 89 04 25 00 08 05 10         ; mov [0x10050800], eax
+; s077.dc9:
+027a: e9 81 3d fb ff               ; jmp HUB
+027f: 90                           ; nop
+; M4_RecEnd — if recording: end marker, write NAME.lmp, "Demo NAME.lmp recorded" through I_Fatal (noret); else returns
+0280: 83 3c 25 54 00 00 10 00      ; s077.M4_RecEnd: cmp dword [0x10000054], 0
+0288: 0f 84 c0 00 00 00            ; je s077.re9
+028e: c7 04 25 54 00 00 10 00 00 00 00 ; mov dword [0x10000054], 0
+0299: 8b 04 25 00 08 05 10         ; mov eax, [0x10050800]
+02a0: c6 00 80                     ; mov byte [rax], 0x80
+02a3: ff c0                        ; inc eax
+02a5: 89 04 25 00 08 05 10         ; mov [0x10050800], eax
+02ac: bf 00 e0 05 10               ; mov edi, 0x1005e000
+02b1: 41 bb 06 4d 00 00            ; mov r11d, 0x4d06
+02b7: 41 53                        ; push r11
+02b9: e9 6a 4d fb ff               ; jmp I_Create
+; s077.r6:
+02be: 89 04 25 14 e3 05 10         ; mov [0x1005e314], eax
+02c5: 89 c7                        ; mov edi, eax
+02c7: be 00 00 00 18               ; mov esi, 0x18000000
+02cc: 8b 14 25 00 08 05 10         ; mov edx, [0x10050800]
+02d3: 81 ea 00 00 00 18            ; sub edx, 0x18000000
+02d9: 41 bb 07 4d 00 00            ; mov r11d, 0x4d07
+02df: 41 53                        ; push r11
+02e1: e9 4c 4d fb ff               ; jmp I_Write
+; s077.r7:
+02e6: 8b 3c 25 14 e3 05 10         ; mov edi, [0x1005e314]
+02ed: 41 bb 08 4d 00 00            ; mov r11d, 0x4d08
+02f3: 41 53                        ; push r11
+02f5: e9 3d 4d fb ff               ; jmp I_Close
+; s077.r8:
+02fa: c7 04 25 00 e1 05 10 44 65 6d 6f ; mov dword [0x1005e100], 0x6f6d6544   ("Demo")
+0305: c6 04 25 04 e1 05 10 20      ; mov byte [0x1005e104], 0x20
+030d: bf 05 e1 05 10               ; mov edi, 0x1005e105
+0312: be 00 e0 05 10               ; mov esi, 0x1005e000
+0317: 41 bb 09 4d 00 00            ; mov r11d, 0x4d09
+031d: 41 53                        ; push r11
+031f: e9 6d 4d fb ff               ; jmp M_StrCpy
+; s077.r9:
+0324: c7 00 20 72 65 63            ; mov dword [rax], 0x63657220   (" rec")
+032a: c7 40 04 6f 72 64 65         ; mov dword [rax+0x4], 0x6564726f   ("orde")
+0331: 66 c7 40 08 64 00            ; mov word [rax+0x8], 0x64   ("d")
+0337: 41 bb 0a 4d 00 00            ; mov r11d, 0x4d0a
+033d: 41 53                        ; push r11
+033f: e9 89 0d 02 00               ; jmp I_ShutdownGraphics
+; s077.r10:
+0344: bf 00 e1 05 10               ; mov edi, 0x1005e100
+0349: e9 b7 4c fb ff               ; jmp I_Fatal
+; s077.re9:
+034e: e9 ad 3c fb ff               ; jmp HUB
+0353: 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+; s077 return dispatcher
+0360: 41 80 fb 01                  ; s077.ret: cmp r11b, 1
+0364: 0f 84 c3 fc ff ff            ; je s077.r1
+036a: 41 80 fb 02                  ; cmp r11b, 2
+036e: 0f 84 cb fc ff ff            ; je s077.r2
+0374: 41 80 fb 03                  ; cmp r11b, 3
+0378: 0f 84 dd fc ff ff            ; je s077.r3
+037e: 41 80 fb 04                  ; cmp r11b, 4
+0382: 0f 84 2a fd ff ff            ; je s077.r4
+0388: 41 80 fb 05                  ; cmp r11b, 5
+038c: 0f 84 33 fd ff ff            ; je s077.r5
+0392: 41 80 fb 06                  ; cmp r11b, 6
+0396: 0f 84 22 ff ff ff            ; je s077.r6
+039c: 41 80 fb 07                  ; cmp r11b, 7
+03a0: 0f 84 40 ff ff ff            ; je s077.r7
+03a6: 41 80 fb 08                  ; cmp r11b, 8
+03aa: 0f 84 4a ff ff ff            ; je s077.r8
+03b0: 41 80 fb 09                  ; cmp r11b, 9
+03b4: 0f 84 6a ff ff ff            ; je s077.r9
+03ba: 41 80 fb 0a                  ; cmp r11b, 10
+03be: 0f 84 80 ff ff ff            ; je s077.r10
+03c4: e9 8e 44 fb ff               ; jmp BADTOKEN

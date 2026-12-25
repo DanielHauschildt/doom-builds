@@ -1,0 +1,15 @@
+; s064.FindSectorFromTag — edi = tag, esi = start index → eax = next sector index > start with that tag, or -1
+0000: 8b 0c 25 a8 00 00 10       ; s064.FindSectorFromTag: mov ecx, [0x100000a8]   (numsectors)
+0007: 8b 14 25 ac 00 00 10       ; mov edx, [0x100000ac]   (sectors)
+000e: 8d 46 01                   ; lea eax, [rsi+1]
+0011: 39 c8                      ; s064.ft_loop: cmp eax, ecx
+0013: 7d 14                      ; jge s064.ft_none
+0015: 89 c6                      ; mov esi, eax
+0017: c1 e6 07                   ; shl esi, 7
+001a: 39 7c 32 18                ; cmp [rdx+rsi+0x18], edi   (sector tag)
+001e: 74 04                      ; je s064.ft_ret
+0020: ff c0                      ; inc eax
+0022: eb ed                      ; jmp s064.ft_loop
+0024: e9 d7 0e fc ff             ; s064.ft_ret: jmp HUB
+0029: b8 ff ff ff ff             ; s064.ft_none: mov eax, -1
+002e: e9 cd 0e fc ff             ; jmp HUB

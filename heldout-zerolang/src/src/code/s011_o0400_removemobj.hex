@@ -1,0 +1,43 @@
+; s011.P_RemoveMobj — rdi mobj (spec 04 §3.2): item queue, unlink, stop sound, mark removed
+0000: 53                         ; s011.P_RemoveMobj: push rbx
+0001: 89 fb                      ; mov ebx, edi
+0003: 8b 43 68                   ; mov eax, [rbx+104]
+0006: a8 01                      ; test al, 1 (special)
+0008: 74 7c                      ; jz s011.rm_skip
+000a: a9 00 00 02 00             ; test eax, 0x20000 (dropped)
+000f: 75 75                      ; jnz s011.rm_skip
+0011: 8b 43 58                   ; mov eax, [rbx+88]
+0014: 83 f8 38                   ; cmp eax, 56 (invulnerability)
+0017: 74 6d                      ; je s011.rm_skip
+0019: 83 f8 3a                   ; cmp eax, 58 (partial invisibility)
+001c: 74 68                      ; je s011.rm_skip
+001e: 8b 04 25 b0 40 00 10       ; mov eax, [0x100040b0] (iquehead)
+0025: 8d 0c 40                   ; lea ecx, [rax+rax*2]
+0028: 8b 93 8c 00 00 00          ; mov edx, [rbx+140]
+002e: 89 14 8d 00 42 00 10       ; mov [rcx*4+0x10004200], edx
+0035: 8b 93 90 00 00 00          ; mov edx, [rbx+144]
+003b: 89 14 8d 04 42 00 10       ; mov [rcx*4+0x10004204], edx
+0042: 0f b7 93 94 00 00 00       ; movzx edx, word [rbx+148]
+0049: 89 14 8d 08 42 00 10       ; mov [rcx*4+0x10004208], edx
+0050: 8b 14 25 04 00 00 10       ; mov edx, [0x10000004] (leveltime)
+0057: 89 14 85 00 48 00 10       ; mov [rax*4+0x10004800], edx
+005e: ff c0                      ; inc eax
+0060: 83 e0 7f                   ; and eax, 127
+0063: 89 04 25 b0 40 00 10       ; mov [0x100040b0], eax
+006a: 3b 04 25 b4 40 00 10       ; cmp eax, [0x100040b4] (iquetail)
+0071: 75 13                      ; jne s011.rm_skip
+0073: 8b 04 25 b4 40 00 10       ; mov eax, [0x100040b4]
+007a: ff c0                      ; inc eax
+007c: 83 e0 7f                   ; and eax, 127
+007f: 89 04 25 b4 40 00 10       ; mov [0x100040b4], eax
+0086: 89 df                      ; s011.rm_skip: mov edi, ebx
+0088: 41 bb 04 0b 00 00          ; mov r11d, 0xb04
+008e: 41 53                      ; push r11
+0090: e9 d9 eb ff ff             ; jmp P_UnsetThingPosition
+0095: 89 df                      ; s011.r4: mov edi, ebx
+0097: 41 bb 05 0b 00 00          ; mov r11d, 0xb05
+009d: 41 53                      ; push r11
+009f: e9 93 2b 06 00             ; jmp S_StopSound
+00a4: c7 43 08 ff ff ff ff       ; s011.r5: mov dword [rbx+8], 0xffffffff (removed)
+00ab: 5b                         ; pop rbx
+00ac: e9 4f 5b ff ff             ; jmp HUB

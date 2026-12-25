@@ -1,0 +1,37 @@
+; s064.NextHighestFloor — edi = sector, esi = own floor → eax = next higher floor (decision 9), edx = 1 on the 23rd
+; noted floor (caller: fatal error), else 0
+0000: 44 8b 47 4c                ; s064.NextHighestFloor: mov r8d, [rdi+0x4c]
+0004: 44 8b 4f 50                ; mov r9d, [rdi+0x50]
+0008: 31 c9                      ; xor ecx, ecx
+000a: b8 ff ff ff 7f             ; mov eax, 0x7fffffff
+000f: 45 85 c0                   ; s064.nh_loop: test r8d, r8d
+0012: 74 3f                      ; jz s064.nh_done
+0014: 45 8b 11                   ; mov r10d, [r9]
+0017: 49 83 c1 04                ; add r9, 4
+001b: 41 ff c8                   ; dec r8d
+001e: 41 f6 42 10 04             ; test byte [r10+0x10], 4
+0023: 74 ea                      ; jz s064.nh_loop
+0025: 45 8b 5a 38                ; mov r11d, [r10+0x38]
+0029: 41 39 fb                   ; cmp r11d, edi
+002c: 75 04                      ; jne s064.nh_have
+002e: 45 8b 5a 3c                ; mov r11d, [r10+0x3c]
+0032: 45 85 db                   ; s064.nh_have: test r11d, r11d
+0035: 74 d8                      ; jz s064.nh_loop
+0037: 41 8b 13                   ; mov edx, [r11]
+003a: 39 f2                      ; cmp edx, esi
+003c: 7e d1                      ; jle s064.nh_loop
+003e: ff c1                      ; inc ecx
+0040: 83 f9 17                   ; cmp ecx, 23
+0043: 74 1a                      ; je s064.nh_over
+0045: 39 c2                      ; cmp edx, eax
+0047: 0f 4c c2                   ; cmovl eax, edx
+004a: 83 f9 16                   ; cmp ecx, 22
+004d: 75 c0                      ; jne s064.nh_loop
+004f: 89 d6                      ; mov esi, edx   (the 22nd becomes the comparison height)
+0051: eb bc                      ; jmp s064.nh_loop
+0053: 85 c9                      ; s064.nh_done: test ecx, ecx
+0055: 0f 44 c6                   ; cmove eax, esi
+0058: 31 d2                      ; xor edx, edx
+005a: e9 a1 0c fc ff             ; jmp HUB
+005f: ba 01 00 00 00             ; s064.nh_over: mov edx, 1
+0064: e9 97 0c fc ff             ; jmp HUB

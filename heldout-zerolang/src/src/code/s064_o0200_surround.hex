@@ -1,0 +1,28 @@
+; s064.FindSurrounding — edi = sector, esi = field offset (0 floor, 4 ceiling, 16 light), edx = start value,
+; ecx = 0 lowest / 1 highest → eax = min/max over the neighbors (two-sided lines, other sector) and the start value
+0000: 89 d0                      ; s064.FindSurrounding: mov eax, edx
+0002: 44 8b 47 4c                ; mov r8d, [rdi+0x4c]   (linecount)
+0006: 44 8b 4f 50                ; mov r9d, [rdi+0x50]   (lines)
+000a: 45 85 c0                   ; s064.fs_loop: test r8d, r8d
+000d: 74 39                      ; jz s064.fs_done
+000f: 45 8b 11                   ; mov r10d, [r9]
+0012: 49 83 c1 04                ; add r9, 4
+0016: 41 ff c8                   ; dec r8d
+0019: 41 f6 42 10 04             ; test byte [r10+0x10], 4
+001e: 74 ea                      ; jz s064.fs_loop
+0020: 45 8b 5a 38                ; mov r11d, [r10+0x38]   (frontsector)
+0024: 41 39 fb                   ; cmp r11d, edi
+0027: 75 04                      ; jne s064.fs_have
+0029: 45 8b 5a 3c                ; mov r11d, [r10+0x3c]   (backsector)
+002d: 45 85 db                   ; s064.fs_have: test r11d, r11d
+0030: 74 d8                      ; jz s064.fs_loop
+0032: 41 8b 14 33                ; mov edx, [r11+rsi]
+0036: 85 c9                      ; test ecx, ecx
+0038: 75 07                      ; jnz s064.fs_max
+003a: 39 c2                      ; cmp edx, eax
+003c: 0f 4c c2                   ; cmovl eax, edx
+003f: eb c9                      ; jmp s064.fs_loop
+0041: 39 c2                      ; s064.fs_max: cmp edx, eax
+0043: 0f 4f c2                   ; cmovg eax, edx
+0046: eb c2                      ; jmp s064.fs_loop
+0048: e9 b3 0d fc ff             ; s064.fs_done: jmp HUB

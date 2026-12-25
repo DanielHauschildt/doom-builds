@@ -1,0 +1,236 @@
+; s087 — module 5: R_InitTextures (m5.md "R_InitTextures"), base VA 0x5A000
+; Builds PATCHLOOKUP, TEXCOLS/TEXCOMP/TEXCOMPEND and the composites. Uses the temp name buffer 0x100611C0.
+; Registers in the texture loop: r15 = t, r14 = descriptor, r13 = width, r12 = height, rbp = column ptr table.
+0000: e9 ec 02 00 00             ; jmp s087.ret
+0005: 90                         ; nop
+0006: 90                         ; nop
+0007: 90                         ; nop
+0008: 53                         ; s087.R_InitTextures: push rbx
+0009: 55                         ; push rbp
+000a: 41 54                      ; push r12
+000c: 41 55                      ; push r13
+000e: 41 56                      ; push r14
+0010: 41 57                      ; push r15
+0012: 48 b8 50 4e 41 4d 45 53 00 00 ; mov rax, 0x53454d414e50   (PNAMES)
+001c: 48 89 04 25 c0 11 06 10    ; mov qword [0x100611c0], rax
+0024: bf c0 11 06 10             ; mov edi, 0x100611c0
+0029: 41 bb 01 57 00 00          ; mov r11d, 0x5701
+002f: 41 53                      ; push r11
+0031: e9 e8 bf fa ff             ; jmp W_CacheLumpName
+; s087.r1:
+0036: 89 c5                      ; mov ebp, eax
+0038: 44 8b 65 00                ; mov r12d, dword [rbp+0x0]   (numpatches)
+003c: 83 c5 04                   ; add ebp, 4
+003f: 31 db                      ; xor ebx, ebx
+; s087.pn:
+0041: 44 39 e3                   ; cmp ebx, r12d
+0044: 7d 2c                      ; jge s087.pnd
+0046: 48 8b 45 00                ; mov rax, qword [rbp+0x0]
+004a: 48 89 04 25 c0 11 06 10    ; mov qword [0x100611c0], rax
+0052: bf c0 11 06 10             ; mov edi, 0x100611c0
+0057: 41 bb 02 57 00 00          ; mov r11d, 0x5702
+005d: 41 53                      ; push r11
+005f: e9 a6 bf fa ff             ; jmp W_CheckNumForName
+; s087.r2:
+0064: 89 04 9d 00 00 4a 10       ; mov dword [rbx*4+0x104a0000], eax   (PATCHLOOKUP[i])
+006b: 83 c5 08                   ; add ebp, 8
+006e: ff c3                      ; inc ebx
+0070: eb cf                      ; jmp s087.pn
+; s087.pnd:
+0072: 45 31 ff                   ; xor r15d, r15d
+; s087.t:
+0075: 44 3b 3c 25 14 01 00 10    ; cmp r15d, dword [0x10000114]
+007d: 0f 8d 5c 02 00 00          ; jge s087.tdone
+0083: 45 89 fe                   ; mov r14d, r15d
+0086: 41 c1 e6 05                ; shl r14d, 5
+008a: 44 03 34 25 18 01 00 10    ; add r14d, dword [0x10000118]
+0092: 45 8b 6e 08                ; mov r13d, dword [r14+0x8]   (width)
+0096: 45 8b 66 0c                ; mov r12d, dword [r14+0xc]   (height)
+009a: 8b 2c 25 b4 01 06 10       ; mov ebp, dword [0x100601b4]   (alloc 4w)
+00a1: 42 8d 04 ad 0f 00 00 00    ; lea eax, [r13*4+0xf]
+00a9: 83 e0 f0                   ; and eax, 0xfffffff0
+00ac: 01 04 25 b4 01 06 10       ; add dword [0x100601b4], eax
+00b3: 42 89 2c bd 00 00 4b 10    ; mov dword [r15*4+0x104b0000], ebp   (TEXCOLS[t])
+00bb: 31 c0                      ; xor eax, eax
+; s087.c0:
+00bd: 44 39 e8                   ; cmp eax, r13d
+00c0: 7d 21                      ; jge s087.c0d
+00c2: c6 80 00 80 4d 10 00       ; mov byte [rax+0x104d8000], 0
+00c9: c7 04 85 00 80 4c 10 ff ff ff ff ; mov dword [rax*4+0x104c8000], 0xffffffff
+00d4: c7 04 85 00 00 4d 10 00 00 00 00 ; mov dword [rax*4+0x104d0000], 0
+00df: ff c0                      ; inc eax
+00e1: eb da                      ; jmp s087.c0
+; s087.c0d:
+00e3: 41 8b 5e 14                ; mov ebx, dword [r14+0x14]   (patch records)
+00e7: 45 8b 5e 10                ; mov r11d, dword [r14+0x10]   (patchcount)
+; s087.p1:
+00eb: 45 85 db                   ; test r11d, r11d
+00ee: 7e 64                      ; jle s087.p1d
+00f0: 0f bf 43 04                ; movsx eax, word [rbx+0x4]
+00f4: 44 8b 14 85 00 00 4a 10    ; mov r10d, dword [rax*4+0x104a0000]   (lump)
+00fc: 46 8b 0c 95 00 00 48 10    ; mov r9d, dword [r10*4+0x10480000]   (rp)
+0104: 0f bf 0b                   ; movsx ecx, word [rbx]   (x1)
+0107: 41 0f bf 11                ; movsx edx, word [r9]
+010b: 01 ca                      ; add edx, ecx   (x2)
+010d: 44 39 ea                   ; cmp edx, r13d
+0110: 41 0f 4f d5                ; cmovg edx, r13d
+0114: 89 c8                      ; mov eax, ecx
+0116: 31 f6                      ; xor esi, esi
+0118: 85 c0                      ; test eax, eax
+011a: 0f 48 c6                   ; cmovs eax, esi
+; s087.p1x:
+011d: 39 d0                      ; cmp eax, edx
+011f: 7d 2b                      ; jge s087.p1n
+0121: fe 80 00 80 4d 10          ; inc byte [rax+0x104d8000]
+0127: 44 89 14 85 00 80 4c 10    ; mov dword [rax*4+0x104c8000], r10d
+012f: 89 c6                      ; mov esi, eax
+0131: 29 ce                      ; sub esi, ecx
+0133: 41 8b 74 b1 08             ; mov esi, dword [r9+rsi*4+0x8]
+0138: 83 c6 03                   ; add esi, 3
+013b: 81 e6 ff ff 00 00          ; and esi, 0xffff
+0141: 89 34 85 00 00 4d 10       ; mov dword [rax*4+0x104d0000], esi
+0148: ff c0                      ; inc eax
+014a: eb d1                      ; jmp s087.p1x
+; s087.p1n:
+014c: 83 c3 0a                   ; add ebx, 10
+014f: 41 ff cb                   ; dec r11d
+0152: eb 97                      ; jmp s087.p1
+; s087.p1d:
+0154: 31 f6                      ; xor esi, esi   (size)
+0156: 31 c0                      ; xor eax, eax
+; s087.s:
+0158: 44 39 e8                   ; cmp eax, r13d
+015b: 7d 29                      ; jge s087.sd
+015d: 0f b6 88 00 80 4d 10       ; movzx ecx, byte [rax+0x104d8000]
+0164: 85 c9                      ; test ecx, ecx
+0166: 74 1e                      ; je s087.sd
+0168: 83 f9 01                   ; cmp ecx, 1
+016b: 76 15                      ; jbe s087.sn
+016d: c7 04 85 00 80 4c 10 ff ff ff ff ; mov dword [rax*4+0x104c8000], 0xffffffff
+0178: 89 34 85 00 00 4d 10       ; mov dword [rax*4+0x104d0000], esi
+017f: 44 01 e6                   ; add esi, r12d
+; s087.sn:
+0182: ff c0                      ; inc eax
+0184: eb d2                      ; jmp s087.s
+; s087.sd:
+0186: 8d 4e 07                   ; lea ecx, [rsi+0x7]
+0189: 83 e1 f8                   ; and ecx, 0xfffffff8   (n)
+018c: 8b 3c 25 b4 01 06 10       ; mov edi, dword [0x100601b4]   (comp = alloc(n+320))
+0193: 42 89 3c bd 00 80 4b 10    ; mov dword [r15*4+0x104b8000], edi   (TEXCOMP[t])
+019b: 8d 81 4f 01 00 00          ; lea eax, [rcx+0x14f]
+01a1: 83 e0 f0                   ; and eax, 0xfffffff0
+01a4: 01 04 25 b4 01 06 10       ; add dword [0x100601b4], eax
+01ab: 8d 41 28                   ; lea eax, [rcx+0x28]
+01ae: 89 04 0f                   ; mov dword [rdi+rcx*1], eax
+01b1: c7 44 0f 10 01 00 00 00    ; mov dword [rdi+rcx*1+0x10], 1
+01b9: c7 44 0f 14 11 4a 1d 00    ; mov dword [rdi+rcx*1+0x14], 0x1d4a11
+01c1: 8d 04 37                   ; lea eax, [rdi+rsi*1]
+01c4: 42 89 04 bd 00 00 4c 10    ; mov dword [r15*4+0x104c0000], eax   (TEXCOMPEND[t])
+01cc: 41 8b 5e 14                ; mov ebx, dword [r14+0x14]
+01d0: 45 8b 5e 10                ; mov r11d, dword [r14+0x10]
+; s087.q:
+01d4: 45 85 db                   ; test r11d, r11d
+01d7: 0f 8e c7 00 00 00          ; jle s087.qd
+01dd: 0f bf 43 04                ; movsx eax, word [rbx+0x4]
+01e1: 44 8b 14 85 00 00 4a 10    ; mov r10d, dword [rax*4+0x104a0000]
+01e9: 46 8b 0c 95 00 00 48 10    ; mov r9d, dword [r10*4+0x10480000]   (rp)
+01f1: 0f bf 0b                   ; movsx ecx, word [rbx]   (x1)
+01f4: 41 0f bf 11                ; movsx edx, word [r9]
+01f8: 01 ca                      ; add edx, ecx
+01fa: 44 39 ea                   ; cmp edx, r13d
+01fd: 41 0f 4f d5                ; cmovg edx, r13d
+0201: 89 c8                      ; mov eax, ecx
+0203: 31 f6                      ; xor esi, esi
+0205: 85 c0                      ; test eax, eax
+0207: 0f 48 c6                   ; cmovs eax, esi
+; s087.qx:
+020a: 39 d0                      ; cmp eax, edx
+020c: 0f 8d 87 00 00 00          ; jge s087.qn
+0212: 83 3c 85 00 80 4c 10 00    ; cmp dword [rax*4+0x104c8000], 0
+021a: 0f 8d 72 00 00 00          ; jge s087.qc
+0220: 89 c6                      ; mov esi, eax
+0222: 29 ce                      ; sub esi, ecx
+0224: 41 8b 74 b1 08             ; mov esi, dword [r9+rsi*4+0x8]
+0229: 44 01 ce                   ; add esi, r9d   (col)
+022c: 8b 3c 85 00 00 4d 10       ; mov edi, dword [rax*4+0x104d0000]
+0233: 42 03 3c bd 00 80 4b 10    ; add edi, dword [r15*4+0x104b8000]   (dst)
+023b: 51                         ; push rcx
+023c: 52                         ; push rdx
+; s087.pp:
+023d: 0f b6 0e                   ; movzx ecx, byte [rsi]
+0240: 81 f9 ff 00 00 00          ; cmp ecx, 0xff
+0246: 74 48                      ; je s087.pe
+0248: 44 0f bf 53 02             ; movsx r10d, word [rbx+0x2]
+024d: 41 01 ca                   ; add r10d, ecx   (pos)
+0250: 44 0f b6 46 01             ; movzx r8d, byte [rsi+0x1]   (cnt)
+0255: 45 85 d2                   ; test r10d, r10d
+0258: 79 06                      ; jns s087.pa
+025a: 45 01 d0                   ; add r8d, r10d
+025d: 45 31 d2                   ; xor r10d, r10d
+; s087.pa:
+0260: 43 8d 0c 02                ; lea ecx, [r10+r8*1]
+0264: 44 39 e1                   ; cmp ecx, r12d
+0267: 7e 06                      ; jle s087.pb
+0269: 45 89 e0                   ; mov r8d, r12d
+026c: 45 29 d0                   ; sub r8d, r10d
+; s087.pb:
+026f: 41 01 fa                   ; add r10d, edi
+0272: 31 c9                      ; xor ecx, ecx
+; s087.pc:
+0274: 44 39 c1                   ; cmp ecx, r8d
+0277: 7d 0d                      ; jge s087.pd
+0279: 0f b6 54 0e 03             ; movzx edx, byte [rsi+rcx*1+0x3]
+027e: 41 88 14 0a                ; mov byte [r10+rcx*1], dl
+0282: ff c1                      ; inc ecx
+0284: eb ee                      ; jmp s087.pc
+; s087.pd:
+0286: 0f b6 4e 01                ; movzx ecx, byte [rsi+0x1]
+028a: 8d 74 0e 04                ; lea esi, [rsi+rcx*1+0x4]
+028e: eb ad                      ; jmp s087.pp
+; s087.pe:
+0290: 5a                         ; pop rdx
+0291: 59                         ; pop rcx
+; s087.qc:
+0292: ff c0                      ; inc eax
+0294: e9 71 ff ff ff             ; jmp s087.qx
+; s087.qn:
+0299: 83 c3 0a                   ; add ebx, 10
+029c: 41 ff cb                   ; dec r11d
+029f: e9 30 ff ff ff             ; jmp s087.q
+; s087.qd:
+02a4: 31 c0                      ; xor eax, eax
+; s087.f:
+02a6: 44 39 e8                   ; cmp eax, r13d
+02a9: 7d 2c                      ; jge s087.fd
+02ab: 8b 0c 85 00 80 4c 10       ; mov ecx, dword [rax*4+0x104c8000]
+02b2: 8b 14 85 00 00 4d 10       ; mov edx, dword [rax*4+0x104d0000]
+02b9: 83 f9 ff                   ; cmp ecx, 0xffffffff
+02bc: 75 0a                      ; jne s087.fl
+02be: 42 03 14 bd 00 80 4b 10    ; add edx, dword [r15*4+0x104b8000]
+02c6: eb 07                      ; jmp s087.fs
+; s087.fl:
+02c8: 03 14 8d 00 00 48 10       ; add edx, dword [rcx*4+0x10480000]
+; s087.fs:
+02cf: 89 54 85 00                ; mov dword [rbp+rax*4+0x0], edx
+02d3: ff c0                      ; inc eax
+02d5: eb cf                      ; jmp s087.f
+; s087.fd:
+02d7: 41 ff c7                   ; inc r15d
+02da: e9 96 fd ff ff             ; jmp s087.t
+; s087.tdone:
+02df: 41 5f                      ; pop r15
+02e1: 41 5e                      ; pop r14
+02e3: 41 5d                      ; pop r13
+02e5: 41 5c                      ; pop r12
+02e7: 5d                         ; pop rbp
+02e8: 5b                         ; pop rbx
+02e9: e9 12 9d fa ff             ; jmp HUB
+02ee: 90                         ; nop
+02ef: 90                         ; nop
+02f0: 90                         ; nop
+; s087.ret:
+02f1: 41 80 fb 01                ; cmp r11b, 1
+02f5: 0f 84 3b fd ff ff          ; je s087.r1
+02fb: 41 80 fb 02                ; cmp r11b, 2
+02ff: 0f 84 5f fd ff ff          ; je s087.r2
+0305: e9 4d a5 fa ff             ; jmp BADTOKEN

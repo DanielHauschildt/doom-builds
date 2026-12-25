@@ -1,0 +1,181 @@
+; s016.P_PathTraverse — edi x1, esi y1, edx x2, ecx y2, r8d flags (1 lines, 2 things), r9d traverser id (1 slide, 2 aim, 3 shoot, 4 use) -> eax (spec 05 §7.1)
+; S+0x108 xt2, 0x10C yt2, 0x110 xstep, 0x114 ystep, 0x118 mapxstep, 0x11C mapystep; ebx mapx, ebp mapy, r12d xintercept, r13d yintercept, r14d count
+0000: 53                         ; s016.P_PathTraverse: push rbx
+0001: 55                         ; push rbp
+0002: 41 54                      ; push r12
+0004: 41 55                      ; push r13
+0006: 41 56                      ; push r14
+0008: 41 57                      ; push r15
+000a: 44 89 04 25 04 41 00 10    ; mov [0x10004104], r8d (flags)
+0012: 44 89 0c 25 bc 40 00 10    ; mov [0x100040bc], r9d (traverser)
+001a: ff 04 25 88 00 00 10       ; inc dword [0x10000088] (validcount)
+0021: c7 04 25 b8 40 00 10 00 00 00 00 ; mov dword [0x100040b8], 0 (crossings)
+002c: 89 f8                      ; mov eax, edi
+002e: 2b 04 25 d8 00 00 10       ; sub eax, [0x100000d8]
+0035: a9 ff ff 7f 00             ; test eax, 0x7fffff
+003a: 75 06                      ; jnz s016.pt_y
+003c: 81 c7 00 00 01 00          ; add edi, 0x10000
+0042: 89 f0                      ; s016.pt_y: mov eax, esi
+0044: 2b 04 25 dc 00 00 10       ; sub eax, [0x100000dc]
+004b: a9 ff ff 7f 00             ; test eax, 0x7fffff
+0050: 75 06                      ; jnz s016.pt_tr
+0052: 81 c6 00 00 01 00          ; add esi, 0x10000
+0058: 89 3c 25 80 40 00 10       ; s016.pt_tr: mov [0x10004080], edi (trace.x)
+005f: 89 34 25 84 40 00 10       ; mov [0x10004084], esi (trace.y)
+0066: 89 d0                      ; mov eax, edx
+0068: 29 f8                      ; sub eax, edi
+006a: 89 04 25 88 40 00 10       ; mov [0x10004088], eax (trace.dx)
+0071: 89 c8                      ; mov eax, ecx
+0073: 29 f0                      ; sub eax, esi
+0075: 89 04 25 8c 40 00 10       ; mov [0x1000408c], eax (trace.dy)
+007c: 2b 3c 25 d8 00 00 10       ; sub edi, [0x100000d8]
+0083: 2b 34 25 dc 00 00 10       ; sub esi, [0x100000dc]
+008a: 2b 14 25 d8 00 00 10       ; sub edx, [0x100000d8]
+0091: 2b 0c 25 dc 00 00 10       ; sub ecx, [0x100000dc]
+0098: 41 89 fc                   ; mov r12d, edi (x1)
+009b: 41 89 f5                   ; mov r13d, esi (y1)
+009e: 41 89 d6                   ; mov r14d, edx (x2)
+00a1: 41 89 cf                   ; mov r15d, ecx (y2)
+00a4: 89 fb                      ; mov ebx, edi
+00a6: c1 fb 17                   ; sar ebx, 23 (mapx = xt1)
+00a9: 89 f5                      ; mov ebp, esi
+00ab: c1 fd 17                   ; sar ebp, 23 (mapy = yt1)
+00ae: c1 fa 17                   ; sar edx, 23
+00b1: 89 14 25 08 41 00 10       ; mov [0x10004108], edx (xt2)
+00b8: c1 f9 17                   ; sar ecx, 23
+00bb: 89 0c 25 0c 41 00 10       ; mov [0x1000410c], ecx (yt2)
+00c2: 39 da                      ; cmp edx, ebx
+00c4: 7f 19                      ; jg s016.px_pos
+00c6: 7c 35                      ; jl s016.px_neg
+00c8: c7 04 25 18 41 00 10 00 00 00 00 ; mov dword [0x10004118], 0
+00d3: b9 00 00 01 00             ; mov ecx, 0x10000 (part)
+00d8: b8 00 00 00 01             ; mov eax, 0x1000000 (rate)
+00dd: eb 4e                      ; jmp s016.px_done
+00df: c7 04 25 18 41 00 10 01 00 00 00 ; s016.px_pos: mov dword [0x10004118], 1
+00ea: 44 89 e1                   ; mov ecx, r12d
+00ed: c1 f9 07                   ; sar ecx, 7
+00f0: 0f b7 c9                   ; movzx ecx, cx
+00f3: f7 d9                      ; neg ecx
+00f5: 81 c1 00 00 01 00          ; add ecx, 0x10000
+00fb: eb 14                      ; jmp s016.px_div
+00fd: c7 04 25 18 41 00 10 ff ff ff ff ; s016.px_neg: mov dword [0x10004118], -1
+0108: 44 89 e1                   ; mov ecx, r12d
+010b: c1 f9 07                   ; sar ecx, 7
+010e: 0f b7 c9                   ; movzx ecx, cx
+0111: 51                         ; s016.px_div: push rcx
+0112: 44 89 ff                   ; mov edi, r15d
+0115: 44 29 ef                   ; sub edi, r13d
+0118: 44 89 f6                   ; mov esi, r14d
+011b: 44 29 e6                   ; sub esi, r12d
+011e: 89 f0                      ; mov eax, esi
+0120: 99                         ; cdq
+0121: 31 d0                      ; xor eax, edx
+0123: 29 d0                      ; sub eax, edx
+0125: 89 c6                      ; mov esi, eax
+0127: e8 d4 57 ff ff             ; call FixedDiv
+012c: 59                         ; pop rcx
+012d: 89 04 25 14 41 00 10       ; s016.px_done: mov [0x10004114], eax (ystep)
+0134: f7 e9                      ; imul ecx
+0136: c1 e8 10                   ; shr eax, 16
+0139: c1 e2 10                   ; shl edx, 16
+013c: 09 d0                      ; or eax, edx
+013e: 44 89 e9                   ; mov ecx, r13d
+0141: c1 f9 07                   ; sar ecx, 7
+0144: 01 c8                      ; add eax, ecx
+0146: 50                         ; push rax (yintercept)
+0147: 8b 14 25 0c 41 00 10       ; mov edx, [0x1000410c]
+014e: 39 ea                      ; cmp edx, ebp
+0150: 7f 19                      ; jg s016.py_pos
+0152: 7c 35                      ; jl s016.py_neg
+0154: c7 04 25 1c 41 00 10 00 00 00 00 ; mov dword [0x1000411c], 0
+015f: b9 00 00 01 00             ; mov ecx, 0x10000
+0164: b8 00 00 00 01             ; mov eax, 0x1000000
+0169: eb 4e                      ; jmp s016.py_done
+016b: c7 04 25 1c 41 00 10 01 00 00 00 ; s016.py_pos: mov dword [0x1000411c], 1
+0176: 44 89 e9                   ; mov ecx, r13d
+0179: c1 f9 07                   ; sar ecx, 7
+017c: 0f b7 c9                   ; movzx ecx, cx
+017f: f7 d9                      ; neg ecx
+0181: 81 c1 00 00 01 00          ; add ecx, 0x10000
+0187: eb 14                      ; jmp s016.py_div
+0189: c7 04 25 1c 41 00 10 ff ff ff ff ; s016.py_neg: mov dword [0x1000411c], -1
+0194: 44 89 e9                   ; mov ecx, r13d
+0197: c1 f9 07                   ; sar ecx, 7
+019a: 0f b7 c9                   ; movzx ecx, cx
+019d: 51                         ; s016.py_div: push rcx
+019e: 44 89 f7                   ; mov edi, r14d
+01a1: 44 29 e7                   ; sub edi, r12d
+01a4: 44 89 fe                   ; mov esi, r15d
+01a7: 44 29 ee                   ; sub esi, r13d
+01aa: 89 f0                      ; mov eax, esi
+01ac: 99                         ; cdq
+01ad: 31 d0                      ; xor eax, edx
+01af: 29 d0                      ; sub eax, edx
+01b1: 89 c6                      ; mov esi, eax
+01b3: e8 48 57 ff ff             ; call FixedDiv
+01b8: 59                         ; pop rcx
+01b9: 89 04 25 10 41 00 10       ; s016.py_done: mov [0x10004110], eax (xstep)
+01c0: f7 e9                      ; imul ecx
+01c2: c1 e8 10                   ; shr eax, 16
+01c5: c1 e2 10                   ; shl edx, 16
+01c8: 09 d0                      ; or eax, edx
+01ca: 44 89 e1                   ; mov ecx, r12d
+01cd: c1 f9 07                   ; sar ecx, 7
+01d0: 01 c8                      ; add eax, ecx
+01d2: 41 89 c4                   ; mov r12d, eax (xintercept)
+01d5: 41 5d                      ; pop r13 (yintercept)
+01d7: 45 31 f6                   ; xor r14d, r14d (count)
+01da: f6 04 25 04 41 00 10 01    ; s016.pt_loop: test byte [0x10004104], 1
+01e2: 74 1e                      ; jz s016.pt_things
+01e4: 89 df                      ; mov edi, ebx
+01e6: 89 ee                      ; mov esi, ebp
+01e8: ba 02 00 00 00             ; mov edx, 2 (PIT_AddLineIntercepts)
+01ed: 41 bb 01 10 00 00          ; mov r11d, 0x1001
+01f3: 41 53                      ; push r11
+01f5: e9 a1 9c ff ff             ; jmp P_BlockLinesIterator
+01fa: 85 c0                      ; s016.r1: test eax, eax
+01fc: 0f 84 92 00 00 00          ; jz s016.pt_false
+0202: f6 04 25 04 41 00 10 02    ; s016.pt_things: test byte [0x10004104], 2
+020a: 74 1a                      ; jz s016.pt_next
+020c: 89 df                      ; mov edi, ebx
+020e: 89 ee                      ; mov esi, ebp
+0210: ba 03 00 00 00             ; mov edx, 3 (PIT_AddThingIntercepts)
+0215: 41 bb 02 10 00 00          ; mov r11d, 0x1002
+021b: 41 53                      ; push r11
+021d: e9 7e 9c ff ff             ; jmp P_BlockThingsIterator
+0222: 85 c0                      ; s016.r2: test eax, eax
+0224: 74 6e                      ; jz s016.pt_false
+0226: 3b 1c 25 08 41 00 10       ; s016.pt_next: cmp ebx, [0x10004108]
+022d: 75 09                      ; jne s016.pt_step
+022f: 3b 2c 25 0c 41 00 10       ; cmp ebp, [0x1000410c]
+0236: 74 41                      ; je s016.pt_end
+0238: 44 89 e8                   ; s016.pt_step: mov eax, r13d
+023b: c1 f8 10                   ; sar eax, 16
+023e: 39 e8                      ; cmp eax, ebp
+0240: 75 11                      ; jne s016.pt_col
+0242: 44 03 2c 25 14 41 00 10    ; add r13d, [0x10004114]
+024a: 03 1c 25 18 41 00 10       ; add ebx, [0x10004118]
+0251: eb 19                      ; jmp s016.pt_cnt
+0253: 44 89 e0                   ; s016.pt_col: mov eax, r12d
+0256: c1 f8 10                   ; sar eax, 16
+0259: 39 d8                      ; cmp eax, ebx
+025b: 75 0f                      ; jne s016.pt_cnt
+025d: 44 03 24 25 10 41 00 10    ; add r12d, [0x10004110]
+0265: 03 2c 25 1c 41 00 10       ; add ebp, [0x1000411c]
+026c: 41 ff c6                   ; s016.pt_cnt: inc r14d
+026f: 41 83 fe 40                ; cmp r14d, 64
+0273: 0f 8c 61 ff ff ff          ; jl s016.pt_loop
+0279: be 00 00 01 00             ; s016.pt_end: mov esi, 0x10000
+027e: 8b 3c 25 bc 40 00 10       ; mov edi, [0x100040bc]
+0285: 41 bb 03 10 00 00          ; mov r11d, 0x1003
+028b: 41 53                      ; push r11
+028d: e9 3b 9c ff ff             ; jmp P_TraverseIntercepts
+0292: eb 02                      ; s016.r3: jmp s016.pt_out
+0294: 31 c0                      ; s016.pt_false: xor eax, eax
+0296: 41 5f                      ; s016.pt_out: pop r15
+0298: 41 5e                      ; pop r14
+029a: 41 5d                      ; pop r13
+029c: 41 5c                      ; pop r12
+029e: 5d                         ; pop rbp
+029f: 5b                         ; pop rbx
+02a0: e9 5b 0b ff ff             ; jmp HUB

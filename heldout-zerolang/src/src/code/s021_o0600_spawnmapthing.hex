@@ -1,0 +1,138 @@
+; s021.P_SpawnMapThing — rdi map entry {x, y, angle, type, options int16} (spec 04 §5.2)
+0000: 53                         ; s021.P_SpawnMapThing: push rbx
+0001: 55                         ; push rbp
+0002: 41 54                      ; push r12
+0004: 89 fb                      ; mov ebx, edi
+0006: 0f bf 43 06                ; movsx eax, word [rbx+6]
+000a: 83 f8 0b                   ; cmp eax, 11
+000d: 75 2f                      ; jne s021.smt_p
+000f: 8b 0c 25 10 01 00 10       ; mov ecx, [0x10000110] (deathmatch_p)
+0016: 81 f9 78 02 00 10          ; cmp ecx, 0x10000278 (10 starts)
+001c: 73 1b                      ; jae s021.smt_x
+001e: 8b 03                      ; mov eax, [rbx]
+0020: 89 01                      ; mov [rcx], eax
+0022: 8b 43 04                   ; mov eax, [rbx+4]
+0025: 89 41 04                   ; mov [rcx+4], eax
+0028: 0f b7 43 08                ; movzx eax, word [rbx+8]
+002c: 89 41 08                   ; mov [rcx+8], eax
+002f: 83 c1 0c                   ; add ecx, 12
+0032: 89 0c 25 10 01 00 10       ; mov [0x10000110], ecx
+0039: e9 a7 01 00 00             ; s021.smt_x: jmp s021.smt_out
+003e: 85 c0                      ; s021.smt_p: test eax, eax
+0040: 0f 8e 9f 01 00 00          ; jle s021.smt_out
+0046: 83 f8 04                   ; cmp eax, 4
+0049: 7f 45                      ; jg s021.smt_skill
+004b: 8d 48 ff                   ; lea ecx, [rax-1]
+004e: ba 01 00 00 00             ; mov edx, 1
+0053: d3 e2                      ; shl edx, cl
+0055: 09 14 25 2c 41 00 10       ; or [0x1000412c], edx
+005c: 8d 0c 49                   ; lea ecx, [rcx+rcx*2]
+005f: 8d 0c 8d 80 01 00 10       ; lea ecx, [rcx*4+0x10000180]
+0066: 8b 03                      ; mov eax, [rbx]
+0068: 89 01                      ; mov [rcx], eax
+006a: 8b 43 04                   ; mov eax, [rbx+4]
+006d: 89 41 04                   ; mov [rcx+4], eax
+0070: 0f b7 43 08                ; movzx eax, word [rbx+8]
+0074: 89 41 08                   ; mov [rcx+8], eax
+0077: 83 3c 25 28 00 00 10 00    ; cmp dword [0x10000028], 0
+007f: 0f 85 60 01 00 00          ; jne s021.smt_out
+0085: 89 df                      ; mov edi, ebx
+0087: 41 5c                      ; pop r12
+0089: 5d                         ; pop rbp
+008a: 5b                         ; pop rbx
+008b: e9 f7 49 ff ff             ; jmp P_SpawnPlayer   (tail call)
+0090: 0f bf 73 08                ; s021.smt_skill: movsx esi, word [rbx+8]
+0094: f7 c6 10 00 00 00          ; test esi, 16 (not in single player)
+009a: 74 0a                      ; jz s021.smt_sk
+009c: 83 3c 25 24 00 00 10 00    ; cmp dword [0x10000024], 0 (netgame)
+00a4: 74 93                      ; je s021.smt_x
+00a6: 8b 0c 25 30 41 00 10       ; s021.smt_sk: mov ecx, [0x10004130] (skill)
+00ad: ba 01 00 00 00             ; mov edx, 1
+00b2: 85 c9                      ; test ecx, ecx
+00b4: 74 0d                      ; je s021.smt_bit
+00b6: b2 04                      ; mov dl, 4
+00b8: 83 f9 04                   ; cmp ecx, 4
+00bb: 74 06                      ; je s021.smt_bit
+00bd: ff c9                      ; dec ecx
+00bf: b2 01                      ; mov dl, 1
+00c1: d3 e2                      ; shl edx, cl
+00c3: 85 f2                      ; s021.smt_bit: test edx, esi
+00c5: 0f 84 1a 01 00 00          ; jz s021.smt_out
+00cb: 0f bf 43 06                ; movsx eax, word [rbx+6]
+00cf: b9 f0 79 21 10             ; mov ecx, 0x102179f0 (MOBJINFO)
+00d4: 31 ed                      ; xor ebp, ebp
+00d6: 3b 01                      ; s021.smt_find: cmp eax, [rcx]
+00d8: 74 12                      ; je s021.smt_found
+00da: 83 c1 60                   ; add ecx, 96
+00dd: ff c5                      ; inc ebp
+00df: 81 fd 89 00 00 00          ; cmp ebp, 137
+00e5: 7c ef                      ; jl s021.smt_find
+00e7: e9 02 01 00 00             ; jmp s021.fatal_type
+00ec: 8b 51 54                   ; s021.smt_found: mov edx, [rcx+84]
+00ef: 83 3c 25 28 00 00 10 00    ; cmp dword [0x10000028], 0
+00f7: 74 0c                      ; je s021.smt_nm
+00f9: f7 c2 00 00 00 02          ; test edx, 0x2000000 (not in deathmatch)
+00ff: 0f 85 e0 00 00 00          ; jnz s021.smt_out
+0105: 83 3c 25 4c 00 00 10 00    ; s021.smt_nm: cmp dword [0x1000004c], 0 (nomonsters)
+010d: 74 15                      ; je s021.smt_sp
+010f: 83 fd 12                   ; cmp ebp, 18 (lost soul)
+0112: 0f 84 cd 00 00 00          ; je s021.smt_out
+0118: f7 c2 00 00 40 00          ; test edx, 0x400000 (counts as kill)
+011e: 0f 85 c1 00 00 00          ; jnz s021.smt_out
+0124: 0f bf 3b                   ; s021.smt_sp: movsx edi, word [rbx]
+0127: c1 e7 10                   ; shl edi, 16
+012a: 0f bf 73 02                ; movsx esi, word [rbx+2]
+012e: c1 e6 10                   ; shl esi, 16
+0131: ba 00 00 00 80             ; mov edx, 0x80000000 (floor)
+0136: f7 41 54 00 01 00 00       ; test dword [rcx+84], 0x100 (hangs from ceiling)
+013d: 74 05                      ; jz s021.smt_z
+013f: ba ff ff ff 7f             ; mov edx, 0x7fffffff
+0144: 89 e9                      ; s021.smt_z: mov ecx, ebp
+0146: 41 bb 09 15 00 00          ; mov r11d, 0x1509
+014c: 41 53                      ; push r11
+014e: e9 b7 48 ff ff             ; jmp P_SpawnMobj
+0153: 41 89 c4                   ; s021.r9: mov r12d, eax
+0156: 8b 03                      ; mov eax, [rbx]
+0158: 41 89 84 24 8c 00 00 00    ; mov [r12+140], eax
+0160: 8b 43 04                   ; mov eax, [rbx+4]
+0163: 41 89 84 24 90 00 00 00    ; mov [r12+144], eax
+016b: 0f b7 43 08                ; movzx eax, word [rbx+8]
+016f: 66 41 89 84 24 94 00 00 00 ; mov [r12+148], ax
+0178: 41 8b 4c 24 60             ; mov ecx, [r12+96]
+017d: 85 c9                      ; test ecx, ecx
+017f: 7e 23                      ; jle s021.smt_cnt
+0181: 0f b6 04 25 80 00 00 10    ; movzx eax, byte [0x10000080]
+0189: fe c0                      ; inc al
+018b: 88 04 25 80 00 00 10       ; mov [0x10000080], al
+0192: 0f b6 80 10 00 21 10       ; movzx eax, byte [rax+0x10210010]
+0199: 31 d2                      ; xor edx, edx
+019b: f7 f1                      ; div ecx
+019d: ff c2                      ; inc edx
+019f: 41 89 54 24 60             ; mov [r12+96], edx
+01a4: 41 8b 44 24 68             ; s021.smt_cnt: mov eax, [r12+104]
+01a9: a9 00 00 40 00             ; test eax, 0x400000
+01ae: 74 07                      ; jz s021.smt_ci
+01b0: ff 04 25 74 00 00 10       ; inc dword [0x10000074]
+01b7: a9 00 00 80 00             ; s021.smt_ci: test eax, 0x800000
+01bc: 74 07                      ; jz s021.smt_an
+01be: ff 04 25 78 00 00 10       ; inc dword [0x10000078]
+01c5: 0f bf 43 04                ; s021.smt_an: movsx eax, word [rbx+4]
+01c9: b9 2d 00 00 00             ; mov ecx, 45
+01ce: 99                         ; cdq
+01cf: f7 f9                      ; idiv ecx
+01d1: c1 e0 1d                   ; shl eax, 29
+01d4: 41 89 44 24 20             ; mov [r12+32], eax
+01d9: f6 43 08 08                ; test byte [rbx+8], 8 (ambush)
+01dd: 74 06                      ; jz s021.smt_out
+01df: 41 80 4c 24 68 20          ; or byte [r12+104], 0x20
+01e5: 41 5c                      ; s021.smt_out: pop r12
+01e7: 5d                         ; pop rbp
+01e8: 5b                         ; pop rbx
+01e9: e9 12 b8 fe ff             ; jmp HUB
+01ee: c7 04 25 40 41 00 10 55 6e 6b 6e ; s021.fatal_type: mov dword [0x10004140], "Unkn"
+01f9: c7 04 25 44 41 00 10 6f 77 6e 20 ; mov dword [0x10004144], "own "
+0204: c7 04 25 48 41 00 10 74 68 69 6e ; mov dword [0x10004148], "thin"
+020f: c7 04 25 4c 41 00 10 67 20 74 79 ; mov dword [0x1000414c], "g ty"
+021a: c7 04 25 50 41 00 10 70 65 00 00 ; mov dword [0x10004150], "pe"
+0225: bf 40 41 00 10             ; mov edi, 0x10004140
+022a: e9 d6 c7 fe ff             ; jmp I_Fatal

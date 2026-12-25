@@ -1,0 +1,50 @@
+; s050.P_CrossSpecialLine — edi = line number, esi = side, rdx = thing (spec 08 §1.1)
+; rbx = line, rbp = thing, r12d = side, r13d = table entry
+0000: 53                         ; s050.P_CrossSpecialLine: push rbx
+0001: 55                         ; push rbp
+0002: 41 54                      ; push r12
+0004: 41 55                      ; push r13
+0006: 89 f8                      ; mov eax, edi
+0008: c1 e0 07                   ; shl eax, 7
+000b: 03 04 25 bc 00 00 10       ; add eax, [0x100000bc]
+0012: 89 c3                      ; mov ebx, eax
+0014: 41 89 f4                   ; mov r12d, esi
+0017: 48 89 d5                   ; mov rbp, rdx
+001a: 8b 43 14                   ; mov eax, [rbx+0x14]
+001d: 3d ff 00 00 00             ; cmp eax, 255
+0022: 0f 87 85 00 00 00          ; ja s050.cl_out
+0028: 44 8b 2c 85 00 10 04 10    ; mov r13d, [rax*4+0x10041000]
+0030: 41 f7 c5 00 00 10 00       ; test r13d, 0x100000   (crossing special)
+0037: 0f 84 70 00 00 00          ; jz s050.cl_out
+003d: 83 bd 84 00 00 00 00       ; cmp dword [rbp+0x84], 0
+0044: 75 27                      ; jne s050.cl_go
+0046: 8b 45 58                   ; mov eax, [rbp+0x58]
+0049: 83 f8 10                   ; cmp eax, 16   (baron shot)
+004c: 0f 84 5b 00 00 00          ; je s050.cl_out
+0052: 8d 48 e1                   ; lea ecx, [rax-31]
+0055: 83 f9 04                   ; cmp ecx, 4   (imp shot .. BFG shot)
+0058: 0f 86 4f 00 00 00          ; jbe s050.cl_out
+005e: 41 f7 c5 00 00 02 00       ; test r13d, 0x20000   (others may trigger)
+0065: 0f 84 42 00 00 00          ; jz s050.cl_out
+006b: eb 0a                      ; jmp s050.cl_go2
+006d: 41 80 fd 0b                ; s050.cl_go: cmp r13b, 11   (not for players)
+0071: 0f 84 36 00 00 00          ; je s050.cl_out
+0077: 48 89 df                   ; s050.cl_go2: mov rdi, rbx
+007a: 44 89 e8                   ; mov eax, r13d
+007d: 0f b6 f4                   ; movzx esi, ah
+0080: 44 89 ea                   ; mov edx, r13d
+0083: c1 ea 18                   ; shr edx, 24
+0086: 48 89 e9                   ; mov rcx, rbp
+0089: 45 89 e0                   ; mov r8d, r12d
+008c: 45 0f b6 cd                ; movzx r9d, r13b
+0090: 41 bb 01 32 00 00          ; mov r11d, 0x3201
+0096: 41 53                      ; push r11
+0098: e9 63 03 00 00             ; jmp s050.DoAction
+009d: 41 f7 c5 00 00 01 00       ; s050.r1: test r13d, 0x10000   (once)
+00a4: 74 07                      ; jz s050.cl_out
+00a6: c7 43 14 00 00 00 00       ; mov dword [rbx+0x14], 0
+00ad: 41 5d                      ; s050.cl_out: pop r13
+00af: 41 5c                      ; pop r12
+00b1: 5d                         ; pop rbp
+00b2: 5b                         ; pop rbx
+00b3: e9 48 ee fc ff             ; jmp HUB

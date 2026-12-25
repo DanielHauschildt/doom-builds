@@ -1,0 +1,17 @@
+; s005 offset 0xA00 — W_NameKey (pure leaf, core internal): rdi = name -> rax = 8-byte key (upper case, stops at NUL, zero padded)
+0000: 31 c0                      ; W_NameKey: xor eax, eax
+0002: 31 c9                      ; xor ecx, ecx
+0004: 0f b6 17                   ; s005.nk_loop: movzx edx, byte [rdi]
+0007: 85 d2                      ; test edx, edx
+0009: 74 1e                      ; je s005.nk_done
+000b: 44 8d 42 9f                ; lea r8d, [rdx-0x61]
+000f: 41 83 f8 19                ; cmp r8d, 25
+0013: 77 03                      ; ja s005.nk_up
+0015: 83 ea 20                   ; sub edx, 32
+0018: 48 d3 e2                   ; s005.nk_up: shl rdx, cl
+001b: 48 09 d0                   ; or rax, rdx
+001e: 48 ff c7                   ; inc rdi
+0021: 83 c1 08                   ; add ecx, 8
+0024: 83 f9 40                   ; cmp ecx, 64
+0027: 72 db                      ; jb s005.nk_loop
+0029: c3                         ; s005.nk_done: ret

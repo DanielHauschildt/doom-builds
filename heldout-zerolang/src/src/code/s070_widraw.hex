@@ -1,0 +1,477 @@
+; s070 — module 4: intermission drawing (spec 10 §5.3, 5.4; cooperative and deathmatch tables, map marks and animations are not drawn yet) (slot base VA 0x49000)
+; names at 0x10051d40 (8 each): WIF, WIENTER, WIOSTK, WIOSTI, WISCRT2, WITIME, WIPAR, WIPCNT, WICOLON, WISUCKS, WIMINUS, WINUM0, WIMAP0, WILV00, CWILV00
+0000: e9 15 05 00 00               ; jmp s070.ret
+0005: e9 c0 02 00 00               ; M4_WIDrawer: jmp s070.M4_WIDrawer
+000a: e9 14 00 00 00               ; M4_WIPatch: jmp s070.M4_WIPatch
+000f: e9 b3 00 00 00               ; M4_WINum: jmp s070.M4_WINum
+0014: e9 9c 01 00 00               ; M4_WIPercent: jmp s070.M4_WIPercent
+0019: e9 d6 01 00 00               ; M4_WITime: jmp s070.M4_WITime
+001e: e9 52 00 00 00               ; M4_WIMapName: jmp s070.M4_WIMapName
+; M4_WIPatch — rdi = lump name, esi = x (-1: centered), edx = y -> eax = patch
+0023: 53                           ; s070.M4_WIPatch: push rbx
+0024: 55                           ; push rbp
+0025: 41 54                        ; push r12
+0027: 89 f3                        ; mov ebx, esi
+0029: 89 d5                        ; mov ebp, edx
+002b: 41 bb 01 46 00 00            ; mov r11d, 0x4601
+0031: 41 53                        ; push r11
+0033: e9 e6 cf fb ff               ; jmp W_CacheLumpName
+; s070.r1:
+0038: 41 89 c4                     ; mov r12d, eax
+003b: 83 fb ff                     ; cmp ebx, -1
+003e: 75 13                        ; jne s070.p1
+0040: 41 0f bf 0c 24               ; movsx ecx, word [r12]
+0045: b8 40 01 00 00               ; mov eax, 320
+004a: 29 c8                        ; sub eax, ecx
+004c: 99                           ; cdq
+004d: 29 d0                        ; sub eax, edx
+004f: d1 f8                        ; sar eax, 1
+0051: 89 c3                        ; mov ebx, eax
+; s070.p1:
+0053: 89 df                        ; mov edi, ebx
+0055: 89 ee                        ; mov esi, ebp
+0057: 31 d2                        ; xor edx, edx
+0059: 44 89 e1                     ; mov ecx, r12d
+005c: 41 bb 02 46 00 00            ; mov r11d, 0x4602
+0062: 41 53                        ; push r11
+0064: e9 a1 7f 02 00               ; jmp V_DrawPatch
+; s070.r2:
+0069: 44 89 e0                     ; mov eax, r12d
+006c: 41 5c                        ; pop r12
+006e: 5d                           ; pop rbp
+006f: 5b                           ; pop rbx
+0070: e9 8b af fb ff               ; jmp HUB
+; M4_WIMapName — edi = map counted from 0 -> eax = name of its graphic (episode from wminfo)
+0075: 83 3c 25 1c 00 00 10 02      ; s070.M4_WIMapName: cmp dword [0x1000001c], 2
+007d: 75 23                        ; jne s070.mn1
+007f: 89 f8                        ; mov eax, edi
+0081: b1 0a                        ; mov cl, 10
+0083: f6 f1                        ; div cl
+0085: 04 30                        ; add al, 0x30
+0087: 80 c4 30                     ; add ah, 0x30
+008a: 88 04 25 b5 1d 05 10         ; mov [0x10051db5], al
+0091: 88 24 25 b6 1d 05 10         ; mov [0x10051db6], ah
+0098: b8 b0 1d 05 10               ; mov eax, 0x10051db0
+009d: e9 5e af fb ff               ; jmp HUB
+; s070.mn1:
+00a2: 8b 04 25 00 10 05 10         ; mov eax, [0x10051000]
+00a9: 04 30                        ; add al, 0x30
+00ab: 88 04 25 ac 1d 05 10         ; mov [0x10051dac], al
+00b2: 89 f8                        ; mov eax, edi
+00b4: 04 30                        ; add al, 0x30
+00b6: 88 04 25 ad 1d 05 10         ; mov [0x10051dad], al
+00bd: b8 a8 1d 05 10               ; mov eax, 0x10051da8
+00c2: e9 39 af fb ff               ; jmp HUB
+; M4_WINum — edi = x (right end), esi = y, edx = n, ecx = digits (-1: as many as needed) -> eax = x of the leftmost graphic
+00c7: 53                           ; s070.M4_WINum: push rbx
+00c8: 55                           ; push rbp
+00c9: 41 54                        ; push r12
+00cb: 41 55                        ; push r13
+00cd: 41 56                        ; push r14
+00cf: 41 57                        ; push r15
+00d1: 41 89 fc                     ; mov r12d, edi
+00d4: 41 89 f5                     ; mov r13d, esi
+00d7: 89 d3                        ; mov ebx, edx
+00d9: 89 cd                        ; mov ebp, ecx
+00db: c6 04 25 9d 1d 05 10 30      ; mov byte [0x10051d9d], 0x30
+00e3: bf 98 1d 05 10               ; mov edi, 0x10051d98   ("WINUM0")
+00e8: 41 bb 03 46 00 00            ; mov r11d, 0x4603
+00ee: 41 53                        ; push r11
+00f0: e9 29 cf fb ff               ; jmp W_CacheLumpName
+; s070.r3:
+00f5: 44 0f bf 30                  ; movsx r14d, word [rax]   (width of a digit)
+00f9: 85 ed                        ; test ebp, ebp
+00fb: 79 1b                        ; jns s070.n3
+00fd: bd 01 00 00 00               ; mov ebp, 1
+0102: 85 db                        ; test ebx, ebx
+0104: 74 12                        ; je s070.n3
+0106: 31 ed                        ; xor ebp, ebp
+0108: 89 d8                        ; mov eax, ebx
+010a: b9 0a 00 00 00               ; mov ecx, 10
+; s070.n2:
+010f: 99                           ; cdq
+0110: f7 f9                        ; idiv ecx
+0112: ff c5                        ; inc ebp
+0114: 85 c0                        ; test eax, eax
+0116: 75 f7                        ; jne s070.n2
+; s070.n3:
+0118: 45 31 ff                     ; xor r15d, r15d
+011b: 85 db                        ; test ebx, ebx
+011d: 79 08                        ; jns s070.n4
+011f: 41 bf 01 00 00 00            ; mov r15d, 1
+0125: f7 db                        ; neg ebx
+; s070.n4:
+0127: 81 fb ca 07 00 00            ; cmp ebx, 1994
+012d: 0f 84 70 00 00 00            ; je s070.n9
+; s070.n5:
+0133: 85 ed                        ; test ebp, ebp
+0135: 7e 35                        ; jle s070.n6
+0137: ff cd                        ; dec ebp
+0139: 45 29 f4                     ; sub r12d, r14d
+013c: 89 d8                        ; mov eax, ebx
+013e: b9 0a 00 00 00               ; mov ecx, 10
+0143: 99                           ; cdq
+0144: f7 f9                        ; idiv ecx
+0146: 89 c3                        ; mov ebx, eax
+0148: 80 c2 30                     ; add dl, 0x30
+014b: 88 14 25 9d 1d 05 10         ; mov [0x10051d9d], dl
+0152: bf 98 1d 05 10               ; mov edi, 0x10051d98
+0157: 44 89 e6                     ; mov esi, r12d
+015a: 44 89 ea                     ; mov edx, r13d
+015d: 41 bb 04 46 00 00            ; mov r11d, 0x4604
+0163: 41 53                        ; push r11
+0165: e9 a0 fe ff ff               ; jmp M4_WIPatch
+; s070.r4:
+016a: eb c7                        ; jmp s070.n5
+; s070.n6:
+016c: 45 85 ff                     ; test r15d, r15d
+016f: 74 32                        ; je s070.n9
+0171: bf 90 1d 05 10               ; mov edi, 0x10051d90   ("WIMINUS")
+0176: 41 bb 05 46 00 00            ; mov r11d, 0x4605
+017c: 41 53                        ; push r11
+017e: e9 87 ce fb ff               ; jmp W_CheckNumForName
+; s070.r5:
+0183: 85 c0                        ; test eax, eax
+0185: 78 1c                        ; js s070.n9
+0187: 41 83 ec 08                  ; sub r12d, 8
+018b: bf 90 1d 05 10               ; mov edi, 0x10051d90
+0190: 44 89 e6                     ; mov esi, r12d
+0193: 44 89 ea                     ; mov edx, r13d
+0196: 41 bb 06 46 00 00            ; mov r11d, 0x4606
+019c: 41 53                        ; push r11
+019e: e9 67 fe ff ff               ; jmp M4_WIPatch
+; s070.r6:
+; s070.n9:
+01a3: 44 89 e0                     ; mov eax, r12d
+01a6: 41 5f                        ; pop r15
+01a8: 41 5e                        ; pop r14
+01aa: 41 5d                        ; pop r13
+01ac: 41 5c                        ; pop r12
+01ae: 5d                           ; pop rbp
+01af: 5b                           ; pop rbx
+01b0: e9 4b ae fb ff               ; jmp HUB
+; M4_WIPercent — edi = x, esi = y, edx = value
+01b5: 85 d2                        ; s070.M4_WIPercent: test edx, edx
+01b7: 78 36                        ; js s070.pc9
+01b9: 53                           ; push rbx
+01ba: 55                           ; push rbp
+01bb: 41 54                        ; push r12
+01bd: 89 fb                        ; mov ebx, edi
+01bf: 89 f5                        ; mov ebp, esi
+01c1: 41 89 d4                     ; mov r12d, edx
+01c4: bf 78 1d 05 10               ; mov edi, 0x10051d78   ("WIPCNT")
+01c9: 89 de                        ; mov esi, ebx
+01cb: 89 ea                        ; mov edx, ebp
+01cd: 41 bb 07 46 00 00            ; mov r11d, 0x4607
+01d3: 41 53                        ; push r11
+01d5: e9 30 fe ff ff               ; jmp M4_WIPatch
+; s070.r7:
+01da: 89 df                        ; mov edi, ebx
+01dc: 89 ee                        ; mov esi, ebp
+01de: 44 89 e2                     ; mov edx, r12d
+01e1: b9 ff ff ff ff               ; mov ecx, -1
+01e6: 41 5c                        ; pop r12
+01e8: 5d                           ; pop rbp
+01e9: 5b                           ; pop rbx
+01ea: e9 20 fe ff ff               ; jmp M4_WINum   (tail call)
+; s070.pc9:
+01ef: e9 0c ae fb ff               ; jmp HUB
+; M4_WITime — edi = x (right end), esi = y, edx = seconds
+01f4: 85 d2                        ; s070.M4_WITime: test edx, edx
+01f6: 0f 88 c9 00 00 00            ; js s070.tm99
+01fc: 53                           ; push rbx
+01fd: 55                           ; push rbp
+01fe: 41 54                        ; push r12
+0200: 41 55                        ; push r13
+0202: 41 89 fc                     ; mov r12d, edi
+0205: 41 89 f5                     ; mov r13d, esi
+0208: 89 d3                        ; mov ebx, edx
+020a: 81 fb 0f 0e 00 00            ; cmp ebx, 3599
+0210: 0f 8f 79 00 00 00            ; jg s070.tm8
+0216: bd 01 00 00 00               ; mov ebp, 1   (divisor)
+; s070.tm1:
+021b: 89 d8                        ; mov eax, ebx
+021d: 99                           ; cdq
+021e: f7 fd                        ; idiv ebp
+0220: b9 3c 00 00 00               ; mov ecx, 60
+0225: 99                           ; cdq
+0226: f7 f9                        ; idiv ecx
+0228: 44 89 e7                     ; mov edi, r12d
+022b: 44 89 ee                     ; mov esi, r13d
+022e: b9 02 00 00 00               ; mov ecx, 2
+0233: 41 bb 08 46 00 00            ; mov r11d, 0x4608
+0239: 41 53                        ; push r11
+023b: e9 cf fd ff ff               ; jmp M4_WINum
+; s070.r8:
+0240: 41 89 c4                     ; mov r12d, eax
+0243: bf 80 1d 05 10               ; mov edi, 0x10051d80   ("WICOLON")
+0248: 41 bb 09 46 00 00            ; mov r11d, 0x4609
+024e: 41 53                        ; push r11
+0250: e9 c9 cd fb ff               ; jmp W_CacheLumpName
+; s070.r9:
+0255: 0f bf 00                     ; movsx eax, word [rax]
+0258: 41 29 c4                     ; sub r12d, eax
+025b: 6b ed 3c                     ; imul ebp, ebp, 60
+025e: 83 fd 3c                     ; cmp ebp, 60
+0261: 74 09                        ; je s070.tm2
+0263: 89 d8                        ; mov eax, ebx
+0265: 99                           ; cdq
+0266: f7 fd                        ; idiv ebp
+0268: 85 c0                        ; test eax, eax
+026a: 74 18                        ; je s070.tm3
+; s070.tm2:
+026c: bf 80 1d 05 10               ; mov edi, 0x10051d80
+0271: 44 89 e6                     ; mov esi, r12d
+0274: 44 89 ea                     ; mov edx, r13d
+0277: 41 bb 0a 46 00 00            ; mov r11d, 0x460a
+027d: 41 53                        ; push r11
+027f: e9 86 fd ff ff               ; jmp M4_WIPatch
+; s070.r10:
+; s070.tm3:
+0284: 89 d8                        ; mov eax, ebx
+0286: 99                           ; cdq
+0287: f7 fd                        ; idiv ebp
+0289: 85 c0                        ; test eax, eax
+028b: 75 8e                        ; jne s070.tm1
+028d: eb 30                        ; jmp s070.tm9
+; s070.tm8:
+028f: bf 88 1d 05 10               ; mov edi, 0x10051d88   ("WISUCKS")
+0294: 41 bb 0b 46 00 00            ; mov r11d, 0x460b
+029a: 41 53                        ; push r11
+029c: e9 7d cd fb ff               ; jmp W_CacheLumpName
+; s070.r11:
+02a1: 0f bf 00                     ; movsx eax, word [rax]
+02a4: 41 29 c4                     ; sub r12d, eax
+02a7: bf 88 1d 05 10               ; mov edi, 0x10051d88
+02ac: 44 89 e6                     ; mov esi, r12d
+02af: 44 89 ea                     ; mov edx, r13d
+02b2: 41 bb 0c 46 00 00            ; mov r11d, 0x460c
+02b8: 41 53                        ; push r11
+02ba: e9 4b fd ff ff               ; jmp M4_WIPatch
+; s070.r12:
+; s070.tm9:
+02bf: 41 5d                        ; pop r13
+02c1: 41 5c                        ; pop r12
+02c3: 5d                           ; pop rbp
+02c4: 5b                           ; pop rbx
+; s070.tm99:
+02c5: e9 36 ad fb ff               ; jmp HUB
+; M4_WIDrawer
+02ca: 53                           ; s070.M4_WIDrawer: push rbx
+02cb: 55                           ; push rbp
+02cc: 41 54                        ; push r12
+02ce: 41 55                        ; push r13
+02d0: bf e0 01 05 10               ; mov edi, 0x100501e0   ("INTERPIC")
+02d5: 83 3c 25 1c 00 00 10 02      ; cmp dword [0x1000001c], 2
+02dd: 74 1a                        ; je s070.d1
+02df: 8b 04 25 00 10 05 10         ; mov eax, [0x10051000]
+02e6: 83 f8 02                     ; cmp eax, 2
+02e9: 77 0e                        ; ja s070.d1
+02eb: 04 30                        ; add al, 0x30
+02ed: 88 04 25 a5 1d 05 10         ; mov [0x10051da5], al
+02f4: bf a0 1d 05 10               ; mov edi, 0x10051da0   ("WIMAPn")
+; s070.d1:
+02f9: 31 f6                        ; xor esi, esi
+02fb: 31 d2                        ; xor edx, edx
+02fd: 41 bb 0d 46 00 00            ; mov r11d, 0x460d
+0303: 41 53                        ; push r11
+0305: e9 00 fd ff ff               ; jmp M4_WIPatch
+; s070.r13:
+030a: 83 3c 25 00 11 05 10 00      ; cmp dword [0x10051100], 0
+0312: 0f 85 7d 01 00 00            ; jne s070.enter
+; finished
+0318: bb 02 00 00 00               ; mov ebx, 2   (y of "finished")
+031d: 8b 3c 25 08 10 05 10         ; mov edi, [0x10051008]
+0324: 83 3c 25 1c 00 00 10 02      ; cmp dword [0x1000001c], 2
+032c: 75 05                        ; jne s070.d2
+032e: 83 ff 20                     ; cmp edi, 32
+0331: 7d 2f                        ; jge s070.d3
+; s070.d2:
+0333: 41 bb 0e 46 00 00            ; mov r11d, 0x460e
+0339: 41 53                        ; push r11
+033b: e9 de fc ff ff               ; jmp M4_WIMapName
+; s070.r14:
+0340: 89 c7                        ; mov edi, eax
+0342: be ff ff ff ff               ; mov esi, -1
+0347: 89 da                        ; mov edx, ebx
+0349: 41 bb 0f 46 00 00            ; mov r11d, 0x460f
+034f: 41 53                        ; push r11
+0351: e9 b4 fc ff ff               ; jmp M4_WIPatch
+; s070.r15:
+0356: 0f bf 40 02                  ; movsx eax, word [rax+2]
+035a: 8d 04 80                     ; lea eax, [rax+rax*4]
+035d: c1 f8 02                     ; sar eax, 2
+0360: 01 c3                        ; add ebx, eax
+; s070.d3:
+0362: bf 40 1d 05 10               ; mov edi, 0x10051d40   ("WIF")
+0367: be ff ff ff ff               ; mov esi, -1
+036c: 89 da                        ; mov edx, ebx
+036e: 41 bb 10 46 00 00            ; mov r11d, 0x4610
+0374: 41 53                        ; push r11
+0376: e9 8f fc ff ff               ; jmp M4_WIPatch
+; s070.r16:
+037b: 83 3c 25 2c 11 05 10 00      ; cmp dword [0x1005112c], 0
+0383: 0f 85 86 01 00 00            ; jne s070.dx
+; single player statistics
+0389: 8b 1c 25 10 11 05 10         ; mov ebx, [0x10051110]   (me)
+0390: c6 04 25 9d 1d 05 10 30      ; mov byte [0x10051d9d], 0x30
+0398: bf 98 1d 05 10               ; mov edi, 0x10051d98
+039d: 41 bb 11 46 00 00            ; mov r11d, 0x4611
+03a3: 41 53                        ; push r11
+03a5: e9 74 cc fb ff               ; jmp W_CacheLumpName
+; s070.r17:
+03aa: 0f bf 40 02                  ; movsx eax, word [rax+2]
+03ae: 8d 04 40                     ; lea eax, [rax+rax*2]
+03b1: d1 f8                        ; sar eax, 1
+03b3: 41 89 c5                     ; mov r13d, eax   (row distance)
+03b6: bd 32 00 00 00               ; mov ebp, 50   (y)
+03bb: 41 bc 50 1d 05 10            ; mov r12d, 0x10051d50   ("WIOSTK", "WIOSTI", "WISCRT2")
+; s070.d4:
+03c1: 44 89 e7                     ; mov edi, r12d
+03c4: be 32 00 00 00               ; mov esi, 50
+03c9: 89 ea                        ; mov edx, ebp
+03cb: 41 bb 12 46 00 00            ; mov r11d, 0x4612
+03d1: 41 53                        ; push r11
+03d3: e9 32 fc ff ff               ; jmp M4_WIPatch
+; s070.r18:
+03d8: 44 89 e0                     ; mov eax, r12d
+03db: 2d 50 1d 05 10               ; sub eax, 0x10051d50
+03e0: c1 e0 01                     ; shl eax, 1   (8 per name -> 16 per counter row)
+03e3: 8b 94 98 30 11 05 10         ; mov edx, [rax+rbx*4+0x10051130]
+03ea: bf 0e 01 00 00               ; mov edi, 270
+03ef: 89 ee                        ; mov esi, ebp
+03f1: 41 bb 13 46 00 00            ; mov r11d, 0x4613
+03f7: 41 53                        ; push r11
+03f9: e9 16 fc ff ff               ; jmp M4_WIPercent
+; s070.r19:
+03fe: 44 01 ed                     ; add ebp, r13d
+0401: 41 83 c4 08                  ; add r12d, 8
+0405: 41 81 fc 68 1d 05 10         ; cmp r12d, 0x10051d68
+040c: 72 b3                        ; jb s070.d4
+040e: bf 68 1d 05 10               ; mov edi, 0x10051d68   ("WITIME")
+0413: be 10 00 00 00               ; mov esi, 16
+0418: ba a8 00 00 00               ; mov edx, 168
+041d: 41 bb 14 46 00 00            ; mov r11d, 0x4614
+0423: 41 53                        ; push r11
+0425: e9 e0 fb ff ff               ; jmp M4_WIPatch
+; s070.r20:
+042a: bf 90 00 00 00               ; mov edi, 144
+042f: be a8 00 00 00               ; mov esi, 168
+0434: 8b 14 25 1c 11 05 10         ; mov edx, [0x1005111c]
+043b: 41 bb 15 46 00 00            ; mov r11d, 0x4615
+0441: 41 53                        ; push r11
+0443: e9 d1 fb ff ff               ; jmp M4_WITime
+; s070.r21:
+0448: 83 3c 25 00 10 05 10 03      ; cmp dword [0x10051000], 3
+0450: 0f 8d b9 00 00 00            ; jge s070.dx
+0456: bf 70 1d 05 10               ; mov edi, 0x10051d70   ("WIPAR")
+045b: be b0 00 00 00               ; mov esi, 176
+0460: ba a8 00 00 00               ; mov edx, 168
+0465: 41 bb 16 46 00 00            ; mov r11d, 0x4616
+046b: 41 53                        ; push r11
+046d: e9 98 fb ff ff               ; jmp M4_WIPatch
+; s070.r22:
+0472: bf 30 01 00 00               ; mov edi, 304
+0477: be a8 00 00 00               ; mov esi, 168
+047c: 8b 14 25 20 11 05 10         ; mov edx, [0x10051120]
+0483: 41 bb 17 46 00 00            ; mov r11d, 0x4617
+0489: 41 53                        ; push r11
+048b: e9 89 fb ff ff               ; jmp M4_WITime
+; s070.r23:
+0490: e9 7a 00 00 00               ; jmp s070.dx
+; s070.enter: "entering" (map and end phase)
+0495: 83 3c 25 1c 00 00 10 02      ; cmp dword [0x1000001c], 2
+049d: 75 0e                        ; jne s070.e1
+049f: 83 3c 25 0c 10 05 10 1e      ; cmp dword [0x1005100c], 30
+04a7: 0f 84 62 00 00 00            ; je s070.dx
+; s070.e1:
+04ad: bf 48 1d 05 10               ; mov edi, 0x10051d48   ("WIENTER")
+04b2: be ff ff ff ff               ; mov esi, -1
+04b7: ba 02 00 00 00               ; mov edx, 2
+04bc: 41 bb 18 46 00 00            ; mov r11d, 0x4618
+04c2: 41 53                        ; push r11
+04c4: e9 41 fb ff ff               ; jmp M4_WIPatch
+; s070.r24:
+04c9: 8b 3c 25 0c 10 05 10         ; mov edi, [0x1005100c]
+04d0: 41 bb 19 46 00 00            ; mov r11d, 0x4619
+04d6: 41 53                        ; push r11
+04d8: e9 41 fb ff ff               ; jmp M4_WIMapName
+; s070.r25:
+04dd: 89 c3                        ; mov ebx, eax
+04df: 89 c7                        ; mov edi, eax
+04e1: 41 bb 1a 46 00 00            ; mov r11d, 0x461a
+04e7: 41 53                        ; push r11
+04e9: e9 30 cb fb ff               ; jmp W_CacheLumpName
+; s070.r26:
+04ee: 0f bf 50 02                  ; movsx edx, word [rax+2]
+04f2: 8d 14 92                     ; lea edx, [rdx+rdx*4]
+04f5: c1 fa 02                     ; sar edx, 2
+04f8: 83 c2 02                     ; add edx, 2
+04fb: 89 df                        ; mov edi, ebx
+04fd: be ff ff ff ff               ; mov esi, -1
+0502: 41 bb 1b 46 00 00            ; mov r11d, 0x461b
+0508: 41 53                        ; push r11
+050a: e9 fb fa ff ff               ; jmp M4_WIPatch
+; s070.r27:
+; s070.dx:
+050f: 41 5d                        ; pop r13
+0511: 41 5c                        ; pop r12
+0513: 5d                           ; pop rbp
+0514: 5b                           ; pop rbx
+0515: e9 e6 aa fb ff               ; jmp HUB
+; s070 return dispatcher
+051a: 41 80 fb 01                  ; s070.ret: cmp r11b, 1
+051e: 0f 84 14 fb ff ff            ; je s070.r1
+0524: 41 80 fb 02                  ; cmp r11b, 2
+0528: 0f 84 3b fb ff ff            ; je s070.r2
+052e: 41 80 fb 03                  ; cmp r11b, 3
+0532: 0f 84 bd fb ff ff            ; je s070.r3
+0538: 41 80 fb 04                  ; cmp r11b, 4
+053c: 0f 84 28 fc ff ff            ; je s070.r4
+0542: 41 80 fb 05                  ; cmp r11b, 5
+0546: 0f 84 37 fc ff ff            ; je s070.r5
+054c: 41 80 fb 06                  ; cmp r11b, 6
+0550: 0f 84 4d fc ff ff            ; je s070.r6
+0556: 41 80 fb 07                  ; cmp r11b, 7
+055a: 0f 84 7a fc ff ff            ; je s070.r7
+0560: 41 80 fb 08                  ; cmp r11b, 8
+0564: 0f 84 d6 fc ff ff            ; je s070.r8
+056a: 41 80 fb 09                  ; cmp r11b, 9
+056e: 0f 84 e1 fc ff ff            ; je s070.r9
+0574: 41 80 fb 0a                  ; cmp r11b, 10
+0578: 0f 84 06 fd ff ff            ; je s070.r10
+057e: 41 80 fb 0b                  ; cmp r11b, 11
+0582: 0f 84 19 fd ff ff            ; je s070.r11
+0588: 41 80 fb 0c                  ; cmp r11b, 12
+058c: 0f 84 2d fd ff ff            ; je s070.r12
+0592: 41 80 fb 0d                  ; cmp r11b, 13
+0596: 0f 84 6e fd ff ff            ; je s070.r13
+059c: 41 80 fb 0e                  ; cmp r11b, 14
+05a0: 0f 84 9a fd ff ff            ; je s070.r14
+05a6: 41 80 fb 0f                  ; cmp r11b, 15
+05aa: 0f 84 a6 fd ff ff            ; je s070.r15
+05b0: 41 80 fb 10                  ; cmp r11b, 16
+05b4: 0f 84 c1 fd ff ff            ; je s070.r16
+05ba: 41 80 fb 11                  ; cmp r11b, 17
+05be: 0f 84 e6 fd ff ff            ; je s070.r17
+05c4: 41 80 fb 12                  ; cmp r11b, 18
+05c8: 0f 84 0a fe ff ff            ; je s070.r18
+05ce: 41 80 fb 13                  ; cmp r11b, 19
+05d2: 0f 84 26 fe ff ff            ; je s070.r19
+05d8: 41 80 fb 14                  ; cmp r11b, 20
+05dc: 0f 84 48 fe ff ff            ; je s070.r20
+05e2: 41 80 fb 15                  ; cmp r11b, 21
+05e6: 0f 84 5c fe ff ff            ; je s070.r21
+05ec: 41 80 fb 16                  ; cmp r11b, 22
+05f0: 0f 84 7c fe ff ff            ; je s070.r22
+05f6: 41 80 fb 17                  ; cmp r11b, 23
+05fa: 0f 84 90 fe ff ff            ; je s070.r23
+0600: 41 80 fb 18                  ; cmp r11b, 24
+0604: 0f 84 bf fe ff ff            ; je s070.r24
+060a: 41 80 fb 19                  ; cmp r11b, 25
+060e: 0f 84 c9 fe ff ff            ; je s070.r25
+0614: 41 80 fb 1a                  ; cmp r11b, 26
+0618: 0f 84 d0 fe ff ff            ; je s070.r26
+061e: 41 80 fb 1b                  ; cmp r11b, 27
+0622: 0f 84 e7 fe ff ff            ; je s070.r27
+0628: e9 2a b2 fb ff               ; jmp BADTOKEN

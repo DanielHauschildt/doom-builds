@@ -1,0 +1,62 @@
+; G_DoLoadLevel — spec 01 §4.2
+0000: 53                           ; s066.G_DoLoadLevel: push rbx
+0001: bf 20 01 05 10               ; mov edi, 0x10050120   ("F_SKY1")
+0006: 41 bb 12 42 00 00            ; mov r11d, 0x4212
+000c: 41 53                        ; push r11
+000e: e9 44 0d fc ff               ; jmp R_FlatNumForName
+; s066.r18:
+0013: 89 04 25 8c 00 00 10         ; mov [0x1000008c], eax   (skyflatnum)
+001a: 8b 04 25 00 00 00 10         ; mov eax, [0x10000000]
+0021: 89 04 25 94 00 00 10         ; mov [0x10000094], eax   (levelstarttic)
+0028: 83 3c 25 74 01 00 10 00      ; cmp dword [0x10000174], 0   (wipegamestate == level?)
+0030: 75 0b                        ; jne s066.dl1
+0032: c7 04 25 74 01 00 10 ff ff ff ff ; mov dword [0x10000174], -1
+; s066.dl1:
+003d: c7 04 25 08 00 00 10 00 00 00 00 ; mov dword [0x10000008], 0
+0048: 31 db                        ; xor ebx, ebx
+; s066.dl2:
+004a: 89 d8                        ; mov eax, ebx
+004c: c1 e0 09                     ; shl eax, 9
+004f: 83 3c 9d 34 00 00 10 00      ; cmp dword [rbx*4+0x10000034], 0
+0057: 74 13                        ; je s066.dl3
+0059: 83 b8 04 04 00 10 01         ; cmp dword [rax+0x10000404], 1
+0060: 75 0a                        ; jne s066.dl3
+0062: c7 80 04 04 00 10 02 00 00 00 ; mov dword [rax+0x10000404], 2
+; s066.dl3:
+006c: 31 c9                        ; xor ecx, ecx
+006e: 89 88 60 04 00 10            ; mov [rax+0x10000460], ecx   (frags)
+0074: 89 88 64 04 00 10            ; mov [rax+0x10000464], ecx
+007a: 89 88 68 04 00 10            ; mov [rax+0x10000468], ecx
+0080: 89 88 6c 04 00 10            ; mov [rax+0x1000046c], ecx
+0086: 89 88 18 05 00 10            ; mov [rax+0x10000518], ecx   (turbo mark)
+008c: ff c3                        ; inc ebx
+008e: 83 fb 04                     ; cmp ebx, 4
+0091: 7c b7                        ; jl s066.dl2
+0093: 8b 3c 25 14 00 00 10         ; mov edi, [0x10000014]
+009a: 8b 34 25 18 00 00 10         ; mov esi, [0x10000018]
+00a1: 8b 14 25 10 00 00 10         ; mov edx, [0x10000010]
+00a8: 41 bb 13 42 00 00            ; mov r11d, 0x4213
+00ae: 41 53                        ; push r11
+00b0: e9 70 7c fc ff               ; jmp P_SetupLevel
+; s066.r19:
+00b5: 8b 04 25 2c 00 00 10         ; mov eax, [0x1000002c]
+00bc: 89 04 25 30 00 00 10         ; mov [0x10000030], eax   (displayplayer)
+00c3: 41 bb 14 42 00 00            ; mov r11d, 0x4214
+00c9: 41 53                        ; push r11
+00cb: e9 87 1c 00 00               ; jmp M4_GetTics
+; s066.r20:
+00d0: 89 04 25 10 08 05 10         ; mov [0x10050810], eax   (starttime)
+00d7: c7 04 25 0c 00 00 10 00 00 00 00 ; mov dword [0x1000000c], 0
+00e2: bf 00 0a 05 10               ; mov edi, 0x10050a00   (keys, mouse, joystick state)
+00e7: 31 f6                        ; xor esi, esi
+00e9: ba 40 01 00 00               ; mov edx, 0x140
+00ee: 41 bb 15 42 00 00            ; mov r11d, 0x4215
+00f4: 41 53                        ; push r11
+00f6: e9 8e fc fb ff               ; jmp M_Memset
+; s066.r21:
+00fb: 31 c0                        ; xor eax, eax
+00fd: 89 04 25 7c 08 05 10         ; mov [0x1005087c], eax   (sendpause)
+0104: 89 04 25 80 08 05 10         ; mov [0x10050880], eax   (sendsave)
+010b: 89 04 25 60 00 00 10         ; mov [0x10000060], eax   (paused)
+0112: 5b                           ; pop rbx
+0113: e9 08 ec fb ff               ; jmp HUB

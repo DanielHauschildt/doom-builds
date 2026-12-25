@@ -1,0 +1,20 @@
+; s030_o0000 — module 2 API slot 30: entry stubs (API.md order) and the return router of slot 30.
+; site ids: 0x01-0x1f o0100 damage, 0x20-0x3f o0500 kill, 0x40-0x7f o0900 give
+0000: e9 32 00 00 00              ; jmp s030.router
+0005: e9 05 20 00 00              ; P_SetupPsprites: jmp s032.SetupPsprites
+000a: e9 fb 1f 00 00              ; P_MovePsprites: jmp s032.MovePsprites
+000f: e9 00 20 00 00              ; P_DropWeapon: jmp s032.DropWeapon
+0014: e9 ec 00 00 00              ; P_DamageMobj: jmp s030.DamageMobj
+0019: e9 e7 0f 00 00              ; P_TouchSpecialThing: jmp s031.Touch
+001e: e9 e2 3f 00 00              ; P_ActionMobj: jmp s034.ActionMobj
+0023: e9 e2 3f 00 00              ; P_NoiseAlert: jmp s034.NoiseAlert
+0028: e9 d8 08 00 00              ; P_GivePower: jmp s030.GivePower
+002d: e9 d3 1f 00 00              ; P_SetPsprite: jmp s032.SetPsprite
+0032: e9 ce 04 00 00              ; P_KillMobj: jmp s030.KillMobj
+0037: 41 80 fb 1f                 ; s030.router: cmp r11b, 0x1f
+003b: 0f 86 bf 00 00 00           ; jbe s030.o0100
+0041: 41 80 fb 3f                 ; cmp r11b, 0x3f
+0045: 0f 86 b5 04 00 00           ; jbe s030.o0500
+004b: 41 80 fb 7f                 ; cmp r11b, 0x7f
+004f: 0f 86 ab 08 00 00           ; jbe s030.o0900
+0055: e9 fd 37 fe ff              ; jmp BADTOKEN

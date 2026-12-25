@@ -1,0 +1,10 @@
+; s051 — module 3 doors (base VA 0x36000). Internal entries. Door thinker (func 2): type 12, sector 16, topheight 20,
+; speed 24, direction 28, topwait 32, topcountdown 36
+0000: e9 fb 0e 00 00             ; jmp s051.ret
+0005: e9 f6 00 00 00             ; EV_DoDoor_: jmp s051.EV_DoDoor
+000a: e9 f1 02 00 00             ; T_VerticalDoor: jmp s051.T_VerticalDoor
+000f: e9 ec 04 00 00             ; EV_VerticalDoor: jmp s051.EV_VerticalDoor
+0014: e9 e7 06 00 00             ; P_SpawnDoorCloseIn30: jmp s051.P_SpawnDoorCloseIn30
+0019: e9 62 07 00 00             ; P_SpawnDoorRaiseIn5Mins: jmp s051.P_SpawnDoorRaiseIn5Mins
+001e: e9 dd 07 00 00             ; EV_DoLockedDoor: jmp s051.EV_DoLockedDoor
+0023: e9 d8 08 00 00             ; P_CheckKey: jmp s051.P_CheckKey

@@ -1,0 +1,68 @@
+; s057.P_PlayerInSpecialSector — rdi = player (spec 08 §3.2)
+0000: 53                         ; s057.P_PlayerInSpecialSector: push rbx
+0001: 48 89 fb                   ; mov rbx, rdi
+0004: 8b 07                      ; mov eax, [rdi]
+0006: 8b 48 34                   ; mov ecx, [rax+0x34]
+0009: 8b 09                      ; mov ecx, [rcx]
+000b: 8b 50 14                   ; mov edx, [rax+0x14]
+000e: 3b 11                      ; cmp edx, [rcx]
+0010: 0f 85 8c 00 00 00          ; jne s057.r14
+0016: 8b 51 14                   ; mov edx, [rcx+0x14]
+0019: 85 d2                      ; test edx, edx
+001b: 0f 84 81 00 00 00          ; jz s057.r14
+0021: 83 fa 05                   ; cmp edx, 5
+0024: 74 23                      ; je s057.ps_5
+0026: 83 fa 07                   ; cmp edx, 7
+0029: 74 25                      ; je s057.ps_7
+002b: 83 fa 04                   ; cmp edx, 4
+002e: 74 2d                      ; je s057.ps_4
+0030: 83 fa 10                   ; cmp edx, 16
+0033: 74 28                      ; je s057.ps_4
+0035: 83 fa 09                   ; cmp edx, 9
+0038: 74 6e                      ; je s057.ps_9
+003a: 83 fa 0b                   ; cmp edx, 11
+003d: 74 78                      ; je s057.ps_11
+003f: bf 00 0a 04 10             ; mov edi, 0x10040a00
+0044: e9 bc 89 fc ff             ; jmp I_Fatal
+0049: b9 0a 00 00 00             ; s057.ps_5: mov ecx, 10
+004e: eb 05                      ; jmp s057.ps_suit
+0050: b9 05 00 00 00             ; s057.ps_7: mov ecx, 5
+0055: 83 7b 38 00                ; s057.ps_suit: cmp dword [rbx+0x38], 0   (radiation suit)
+0059: 75 47                      ; jne s057.r14
+005b: eb 28                      ; jmp s057.ps_dmg
+005d: b9 14 00 00 00             ; s057.ps_4: mov ecx, 20
+0062: 83 7b 38 00                ; cmp dword [rbx+0x38], 0
+0066: 74 1d                      ; je s057.ps_dmg
+0068: 0f b6 04 25 80 00 00 10    ; movzx eax, byte [0x10000080]
+0070: fe c0                      ; inc al
+0072: 88 04 25 80 00 00 10       ; mov byte [0x10000080], al
+0079: 0f b6 80 10 00 21 10       ; movzx eax, byte [rax+0x10210010]
+0080: 83 f8 05                   ; cmp eax, 5
+0083: 73 1d                      ; jae s057.r14
+0085: f6 04 25 04 00 00 10 1f    ; s057.ps_dmg: test byte [0x10000004], 31
+008d: 75 13                      ; jnz s057.r14
+008f: 8b 3b                      ; mov edi, [rbx]
+0091: 31 f6                      ; xor esi, esi
+0093: 31 d2                      ; xor edx, edx
+0095: 41 bb 0e 39 00 00          ; mov r11d, 0x390e
+009b: 41 53                      ; push r11
+009d: e9 72 49 fe ff             ; jmp P_DamageMobj
+00a2: 5b                         ; s057.r14: pop rbx
+00a3: e9 58 79 fc ff             ; jmp HUB
+00a8: ff 83 d4 00 00 00          ; s057.ps_9: inc dword [rbx+0xd4]
+00ae: c7 41 14 00 00 00 00       ; mov dword [rcx+0x14], 0
+00b5: eb eb                      ; jmp s057.r14
+00b7: 83 a3 c4 00 00 00 fd       ; s057.ps_11: and dword [rbx+0xc4], -3
+00be: f6 04 25 04 00 00 10 1f    ; test byte [0x10000004], 31
+00c6: 75 18                      ; jnz s057.r16
+00c8: 8b 3b                      ; mov edi, [rbx]
+00ca: 31 f6                      ; xor esi, esi
+00cc: 31 d2                      ; xor edx, edx
+00ce: b9 14 00 00 00             ; mov ecx, 20
+00d3: 41 bb 10 39 00 00          ; mov r11d, 0x3910
+00d9: 41 53                      ; push r11
+00db: e9 34 49 fe ff             ; jmp P_DamageMobj
+00e0: 83 7b 20 0a                ; s057.r16: cmp dword [rbx+0x20], 10
+00e4: 7f bc                      ; jg s057.r14
+00e6: 5b                         ; pop rbx
+00e7: e9 23 79 00 00             ; jmp G_ExitLevel

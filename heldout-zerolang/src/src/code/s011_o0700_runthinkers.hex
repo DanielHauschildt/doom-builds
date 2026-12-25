@@ -1,0 +1,40 @@
+; s011.P_RunThinkers — every thinker in order; removed ones are unlinked and freed
+0000: 53                         ; s011.P_RunThinkers: push rbx
+0001: 55                         ; push rbp
+0002: 8b 1c 25 08 01 00 10       ; mov ebx, [0x10000108]
+0009: 81 fb 04 01 00 10          ; s011.rt_loop: cmp ebx, 0x10000104
+000f: 74 57                      ; je s011.rt_done
+0011: 8b 43 08                   ; mov eax, [rbx+8]
+0014: 83 f8 ff                   ; cmp eax, -1
+0017: 75 1f                      ; jne s011.rt_live
+0019: 8b 4b 04                   ; mov ecx, [rbx+4]
+001c: 8b 13                      ; mov edx, [rbx]
+001e: 89 11                      ; mov [rcx], edx
+0020: 89 4a 04                   ; mov [rdx+4], ecx
+0023: 89 cd                      ; mov ebp, ecx
+0025: 89 df                      ; mov edi, ebx
+0027: 41 bb 08 0b 00 00          ; mov r11d, 0xb08
+002d: 41 53                      ; push r11
+002f: e9 12 79 ff ff             ; jmp Z_FreeThinker
+0034: 89 eb                      ; s011.r8: mov ebx, ebp
+0036: eb d1                      ; jmp s011.rt_loop
+0038: 85 c0                      ; s011.rt_live: test eax, eax
+003a: 74 27                      ; jz s011.rt_next
+003c: 83 f8 01                   ; cmp eax, 1
+003f: 75 11                      ; jne s011.rt_spec
+0041: 89 df                      ; mov edi, ebx
+0043: 41 bb 09 0b 00 00          ; mov r11d, 0xb09
+0049: 41 53                      ; push r11
+004b: e9 aa e9 ff ff             ; jmp P_MobjThinker
+0050: eb 11                      ; s011.r9: jmp s011.rt_next
+0052: 89 df                      ; s011.rt_spec: mov edi, ebx
+0054: 89 c6                      ; mov esi, eax
+0056: 41 bb 0a 0b 00 00          ; mov r11d, 0xb0a
+005c: 41 53                      ; push r11
+005e: e9 ca 68 02 00             ; jmp P_ThinkerSpecial
+; s011.rt_next:
+0063: 8b 5b 04                   ; s011.r10: mov ebx, [rbx+4]
+0066: eb a1                      ; jmp s011.rt_loop
+0068: 5d                         ; s011.rt_done: pop rbp
+0069: 5b                         ; pop rbx
+006a: e9 91 58 ff ff             ; jmp HUB

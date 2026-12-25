@@ -1,0 +1,442 @@
+; s032 — weapon pictures (spec 07 §1–2): SetPsprite, MovePsprites, SetupPsprites, DropWeapon, BringUpWeapon,
+; CheckAmmo, FireWeapon, the weapon-action dispatcher and the simple weapon actions. psp = player+0xf4+16*pos
+; (state ptr 0, tics 4, sx 8, sy 12). Draws only in the attack actions (slot 33).
+0000: e9 26 06 00 00              ; jmp s032.ret
+0005: e9 23 00 00 00              ; s032.SetPsprite: jmp s032.sp
+000a: e9 a0 00 00 00              ; s032.MovePsprites: jmp s032.mp
+000f: e9 fb 00 00 00              ; s032.SetupPsprites: jmp s032.su
+0014: e9 12 01 00 00              ; s032.DropWeapon: jmp s032.dw
+0019: e9 1e 01 00 00              ; s032.BringUpWeapon: jmp s032.bu
+001e: e9 69 01 00 00              ; s032.CheckAmmo: jmp s032.ca
+0023: e9 ac 02 00 00              ; s032.FireWeapon: jmp s032.fw
+0028: e9 37 05 00 00              ; s032.ReFire: jmp s032.rf
+; P_SetPsprite(player rdi, position esi, state edx)
+002d: 53                          ; s032.sp: push rbx
+002e: 55                          ; push rbp
+002f: 41 54                       ; push r12
+0031: 48 89 fb                    ; mov rbx, rdi
+0034: c1 e6 04                    ; shl esi, 4
+0037: 8d ac 37 f4 00 00 00        ; lea ebp, [rdi+rsi+0xf4]
+003e: 41 89 d4                    ; mov r12d, edx
+0041: 45 85 e4                    ; s032.sp.loop: test r12d, r12d
+0044: 75 09                       ; jne s032.sp.st
+0046: c7 45 00 00 00 00 00        ; mov dword [rbp+0], 0
+004d: eb 57                       ; jmp s032.sp.done
+004f: 44 89 e0                    ; s032.sp.st: mov eax, r12d
+0052: c1 e0 05                    ; shl eax, 5
+0055: 05 10 01 21 10              ; add eax, 0x10210110
+005a: 89 45 00                    ; mov [rbp+0], eax
+005d: 8b 48 08                    ; mov ecx, [rax+8]
+0060: 89 4d 04                    ; mov [rbp+4], ecx
+0063: 8b 48 14                    ; mov ecx, [rax+0x14]  (x offset)
+0066: 85 c9                       ; test ecx, ecx
+0068: 74 0f                       ; je s032.sp.nomisc
+006a: c1 e1 10                    ; shl ecx, 16
+006d: 89 4d 08                    ; mov [rbp+8], ecx
+0070: 8b 48 18                    ; mov ecx, [rax+0x18]
+0073: c1 e1 10                    ; shl ecx, 16
+0076: 89 4d 0c                    ; mov [rbp+0xc], ecx
+0079: 8b 50 0c                    ; s032.sp.nomisc: mov edx, [rax+0xc]  (action)
+007c: 85 d2                       ; test edx, edx
+007e: 74 19                       ; je s032.sp.next
+0080: 48 89 df                    ; mov rdi, rbx
+0083: 48 89 ee                    ; mov rsi, rbp
+0086: 41 bb 01 20 00 00           ; mov r11d, 0x2001
+008c: 41 53                       ; push r11
+008e: e9 9d 02 00 00              ; jmp s032.wact
+0093: 83 7d 00 00                 ; s032.sp.r1: cmp dword [rbp+0], 0
+0097: 74 0d                       ; je s032.sp.done
+0099: 8b 45 00                    ; s032.sp.next: mov eax, [rbp+0]
+009c: 44 8b 60 10                 ; mov r12d, [rax+0x10]  (next state of the current state)
+00a0: 83 7d 04 00                 ; cmp dword [rbp+4], 0
+00a4: 74 9b                       ; je s032.sp.loop
+00a6: 41 5c                       ; s032.sp.done: pop r12
+00a8: 5d                          ; pop rbp
+00a9: 5b                          ; pop rbx
+00aa: e9 51 0f fe ff              ; jmp HUB
+; P_MovePsprites(player rdi)
+00af: 53                          ; s032.mp: push rbx
+00b0: 55                          ; push rbp
+00b1: 48 89 fb                    ; mov rbx, rdi
+00b4: 31 ed                       ; xor ebp, ebp
+00b6: 89 e8                       ; s032.mp.loop: mov eax, ebp
+00b8: c1 e0 04                    ; shl eax, 4
+00bb: 48 8d 8c 03 f4 00 00 00     ; lea rcx, [rbx+rax+0xf4]
+00c3: 8b 11                       ; mov edx, [rcx]
+00c5: 85 d2                       ; test edx, edx
+00c7: 74 20                       ; je s032.mp.next
+00c9: 83 79 04 ff                 ; cmp dword [rcx+4], -1
+00cd: 74 1a                       ; je s032.mp.next
+00cf: ff 49 04                    ; dec dword [rcx+4]
+00d2: 75 15                       ; jne s032.mp.next
+00d4: 48 89 df                    ; mov rdi, rbx
+00d7: 89 ee                       ; mov esi, ebp
+00d9: 8b 52 10                    ; mov edx, [rdx+0x10]
+00dc: 41 bb 02 20 00 00           ; mov r11d, 0x2002
+00e2: 41 53                       ; push r11
+00e4: e9 44 ff ff ff              ; jmp s032.sp
+00e9: ff c5                       ; s032.mp.next: inc ebp
+00eb: 83 fd 02                    ; cmp ebp, 2
+00ee: 7c c6                       ; jl s032.mp.loop
+00f0: 8b 83 fc 00 00 00           ; mov eax, [rbx+0xfc]
+00f6: 89 83 0c 01 00 00           ; mov [rbx+0x10c], eax
+00fc: 8b 83 00 01 00 00           ; mov eax, [rbx+0x100]
+0102: 89 83 10 01 00 00           ; mov [rbx+0x110], eax
+0108: 5d                          ; pop rbp
+0109: 5b                          ; pop rbx
+010a: e9 f1 0e fe ff              ; jmp HUB
+; P_SetupPsprites(player rdi)
+010f: c7 87 f4 00 00 00 00 00 00 00; s032.su: mov dword [rdi+0xf4], 0
+0119: c7 87 04 01 00 00 00 00 00 00; mov dword [rdi+0x104], 0
+0123: 8b 47 70                    ; mov eax, [rdi+0x70]
+0126: 89 47 74                    ; mov [rdi+0x74], eax
+0129: eb 11                       ; jmp s032.bu
+; P_DropWeapon(player rdi)
+012b: 6b 47 70 18                 ; s032.dw: imul eax, [rdi+0x70], 24
+012f: 8b 90 58 ad 21 10           ; mov edx, [rax+0x1021ad58]  (downstate)
+0135: 31 f6                       ; xor esi, esi
+0137: e9 f1 fe ff ff              ; jmp s032.sp
+; P_BringUpWeapon(player rdi)
+013c: 53                          ; s032.bu: push rbx
+013d: 48 89 fb                    ; mov rbx, rdi
+0140: 83 7b 74 0a                 ; cmp dword [rbx+0x74], 10
+0144: 75 06                       ; jne s032.bu.1
+0146: 8b 43 70                    ; mov eax, [rbx+0x70]
+0149: 89 43 74                    ; mov [rbx+0x74], eax
+014c: 83 7b 74 07                 ; s032.bu.1: cmp dword [rbx+0x74], 7
+0150: 75 14                       ; jne s032.bu.2
+0152: 8b 3b                       ; mov edi, [rbx]
+0154: be 0a 00 00 00              ; mov esi, 10  (sawup)
+0159: 41 bb 03 20 00 00           ; mov r11d, 0x2003
+015f: 41 53                       ; push r11
+0161: e9 cc de 04 00              ; jmp S_StartSound
+0166: 6b 43 74 18                 ; s032.bu.2: imul eax, [rbx+0x74], 24
+016a: 8b 90 54 ad 21 10           ; mov edx, [rax+0x1021ad54]  (upstate)
+0170: c7 43 74 0a 00 00 00        ; mov dword [rbx+0x74], 10
+0177: c7 83 00 01 00 00 00 00 80 00; mov dword [rbx+0x100], 0x800000
+0181: 48 89 df                    ; mov rdi, rbx
+0184: 31 f6                       ; xor esi, esi
+0186: 5b                          ; pop rbx
+0187: e9 a1 fe ff ff              ; jmp s032.sp
+; P_CheckAmmo(player rdi) -> eax
+018c: 53                          ; s032.ca: push rbx
+018d: 48 89 fb                    ; mov rbx, rdi
+0190: 8b 4b 70                    ; mov ecx, [rbx+0x70]
+0193: 6b c1 18                    ; imul eax, ecx, 24
+0196: 8b 80 50 ad 21 10           ; mov eax, [rax+0x1021ad50]  (ammo type)
+019c: ba 01 00 00 00              ; mov edx, 1
+01a1: 83 f9 06                    ; cmp ecx, 6
+01a4: 75 05                       ; jne s032.ca.1
+01a6: ba 28 00 00 00              ; mov edx, 40
+01ab: 83 f9 08                    ; s032.ca.1: cmp ecx, 8
+01ae: 75 05                       ; jne s032.ca.2
+01b0: ba 02 00 00 00              ; mov edx, 2
+01b5: 83 f8 05                    ; s032.ca.2: cmp eax, 5
+01b8: 0f 84 0b 01 00 00           ; je s032.ca.yes
+01be: 39 94 83 9c 00 00 00        ; cmp [rbx+rax*4+0x9c], edx
+01c5: 0f 8d fe 00 00 00           ; jge s032.ca.yes
+01cb: 83 bb 8c 00 00 00 00        ; cmp dword [rbx+0x8c], 0  (plasma owned)
+01d2: 74 1d                       ; je s032.ca.s1
+01d4: 83 bb a4 00 00 00 00        ; cmp dword [rbx+0xa4], 0  (cells)
+01db: 74 14                       ; je s032.ca.s1
+01dd: 83 3c 25 1c 00 00 10 00     ; cmp dword [0x1000001c], 0  (shareware)
+01e5: 74 0a                       ; je s032.ca.s1
+01e7: b9 05 00 00 00              ; mov ecx, 5
+01ec: e9 b1 00 00 00              ; jmp s032.ca.set
+01f1: 83 bb 98 00 00 00 00        ; s032.ca.s1: cmp dword [rbx+0x98], 0  (super shotgun owned)
+01f8: 74 1d                       ; je s032.ca.s2
+01fa: 83 bb a0 00 00 00 02        ; cmp dword [rbx+0xa0], 2  (shells)
+0201: 7e 14                       ; jle s032.ca.s2
+0203: 83 3c 25 1c 00 00 10 02     ; cmp dword [0x1000001c], 2
+020b: 75 0a                       ; jne s032.ca.s2
+020d: b9 08 00 00 00              ; mov ecx, 8
+0212: e9 8b 00 00 00              ; jmp s032.ca.set
+0217: 83 bb 84 00 00 00 00        ; s032.ca.s2: cmp dword [rbx+0x84], 0  (chaingun)
+021e: 74 13                       ; je s032.ca.s3
+0220: 83 bb 9c 00 00 00 00        ; cmp dword [rbx+0x9c], 0  (bullets)
+0227: 74 0a                       ; je s032.ca.s3
+0229: b9 03 00 00 00              ; mov ecx, 3
+022e: e9 6f 00 00 00              ; jmp s032.ca.set
+0233: 83 bb 80 00 00 00 00        ; s032.ca.s3: cmp dword [rbx+0x80], 0  (shotgun)
+023a: 74 10                       ; je s032.ca.s4
+023c: 83 bb a0 00 00 00 00        ; cmp dword [rbx+0xa0], 0
+0243: 74 07                       ; je s032.ca.s4
+0245: b9 02 00 00 00              ; mov ecx, 2
+024a: eb 56                       ; jmp s032.ca.set
+024c: b9 01 00 00 00              ; s032.ca.s4: mov ecx, 1  (pistol, need not be owned)
+0251: 83 bb 9c 00 00 00 00        ; cmp dword [rbx+0x9c], 0
+0258: 75 48                       ; jne s032.ca.set
+025a: b9 07 00 00 00              ; mov ecx, 7
+025f: 83 bb 94 00 00 00 00        ; cmp dword [rbx+0x94], 0  (chainsaw)
+0266: 75 3a                       ; jne s032.ca.set
+0268: b9 04 00 00 00              ; mov ecx, 4
+026d: 83 bb 88 00 00 00 00        ; cmp dword [rbx+0x88], 0  (rocket launcher)
+0274: 74 09                       ; je s032.ca.s7
+0276: 83 bb a8 00 00 00 00        ; cmp dword [rbx+0xa8], 0  (rockets)
+027d: 75 23                       ; jne s032.ca.set
+027f: b9 06 00 00 00              ; s032.ca.s7: mov ecx, 6
+0284: 83 bb 90 00 00 00 00        ; cmp dword [rbx+0x90], 0  (BFG)
+028b: 74 13                       ; je s032.ca.fist
+028d: 83 bb a4 00 00 00 28        ; cmp dword [rbx+0xa4], 40
+0294: 7e 0a                       ; jle s032.ca.fist
+0296: 83 3c 25 1c 00 00 10 00     ; cmp dword [0x1000001c], 0
+029e: 75 02                       ; jne s032.ca.set
+02a0: 31 c9                       ; s032.ca.fist: xor ecx, ecx
+02a2: 89 4b 74                    ; s032.ca.set: mov [rbx+0x74], ecx
+02a5: 6b 43 70 18                 ; imul eax, [rbx+0x70], 24
+02a9: 8b 90 58 ad 21 10           ; mov edx, [rax+0x1021ad58]
+02af: 48 89 df                    ; mov rdi, rbx
+02b2: 31 f6                       ; xor esi, esi
+02b4: 41 bb 04 20 00 00           ; mov r11d, 0x2004
+02ba: 41 53                       ; push r11
+02bc: e9 6c fd ff ff              ; jmp s032.sp
+02c1: 31 c0                       ; s032.ca.r4: xor eax, eax
+02c3: 5b                          ; pop rbx
+02c4: e9 37 0d fe ff              ; jmp HUB
+02c9: b8 01 00 00 00              ; s032.ca.yes: mov eax, 1
+02ce: 5b                          ; pop rbx
+02cf: e9 2c 0d fe ff              ; jmp HUB
+; P_FireWeapon(player rdi)
+02d4: 53                          ; s032.fw: push rbx
+02d5: 48 89 fb                    ; mov rbx, rdi
+02d8: 41 bb 05 20 00 00           ; mov r11d, 0x2005
+02de: 41 53                       ; push r11
+02e0: e9 a7 fe ff ff              ; jmp s032.ca
+02e5: 85 c0                       ; s032.fw.r5: test eax, eax
+02e7: 74 41                       ; je s032.fw.done
+02e9: 8b 3b                       ; mov edi, [rbx]
+02eb: be 9a 00 00 00              ; mov esi, 154  (player attack 1)
+02f0: 41 bb 06 20 00 00           ; mov r11d, 0x2006
+02f6: 41 53                       ; push r11
+02f8: e9 17 9d fe ff              ; jmp P_SetMobjState
+02fd: 6b 43 70 18                 ; s032.fw.r6: imul eax, [rbx+0x70], 24
+0301: 8b 90 60 ad 21 10           ; mov edx, [rax+0x1021ad60]  (atkstate)
+0307: 48 89 df                    ; mov rdi, rbx
+030a: 31 f6                       ; xor esi, esi
+030c: 41 bb 07 20 00 00           ; mov r11d, 0x2007
+0312: 41 53                       ; push r11
+0314: e9 14 fd ff ff              ; jmp s032.sp
+0319: 8b 3b                       ; s032.fw.r7: mov edi, [rbx]
+031b: 89 fe                       ; mov esi, edi
+031d: 41 bb 08 20 00 00           ; mov r11d, 0x2008
+0323: 41 53                       ; push r11
+0325: e9 e0 1c 00 00              ; jmp s034.NoiseAlert
+032a: 5b                          ; s032.fw.done: pop rbx
+032b: e9 d0 0c fe ff              ; jmp HUB
+; weapon action dispatcher: rdi player, rsi psp, edx action id
+0330: 83 fa 49                    ; s032.wact: cmp edx, 73
+0333: 0f 84 c2 00 00 00           ; je s032.wr
+0339: 83 fa 41                    ; cmp edx, 65
+033c: 0f 84 f6 01 00 00           ; je s032.ra
+0342: 83 fa 35                    ; cmp edx, 53
+0345: 0f 84 ad 01 00 00           ; je s032.lw
+034b: 83 fa 42                    ; cmp edx, 66
+034e: 0f 84 10 02 00 00           ; je s032.rf
+0354: 83 fa 16                    ; cmp edx, 22
+0357: 0f 84 2f fe ff ff           ; je s032.ca
+035d: 83 fa 2a                    ; cmp edx, 42
+0360: 0f 84 2a 02 00 00           ; je s032.gf
+0366: 83 fa 31                    ; cmp edx, 49
+0369: 0f 84 51 02 00 00           ; je s032.l0
+036f: 83 fa 2f                    ; cmp edx, 47
+0372: 0f 84 57 02 00 00           ; je s032.l1
+0378: 83 fa 30                    ; cmp edx, 48
+037b: 0f 84 5d 02 00 00           ; je s032.l2
+0381: 83 fa 3b                    ; cmp edx, 59
+0384: 0f 84 63 02 00 00           ; je s032.open
+038a: 83 fa 32                    ; cmp edx, 50
+038d: 0f 84 61 02 00 00           ; je s032.load
+0393: 83 fa 17                    ; cmp edx, 23
+0396: 0f 84 6e 02 00 00           ; je s032.close
+039c: 83 fa 01                    ; cmp edx, 1
+039f: 0f 84 56 02 00 00           ; je s032.bfgs
+03a5: 83 fa 40                    ; cmp edx, 64
+03a8: 0f 84 57 0c 00 00           ; je s033.Punch
+03ae: 83 fa 46                    ; cmp edx, 70
+03b1: 0f 84 53 0c 00 00           ; je s033.Saw
+03b7: 83 fa 23                    ; cmp edx, 35
+03ba: 0f 84 4f 0c 00 00           ; je s033.FirePistol
+03c0: 83 fa 26                    ; cmp edx, 38
+03c3: 0f 84 4b 0c 00 00           ; je s033.FireShotgun
+03c9: 83 fa 28                    ; cmp edx, 40
+03cc: 0f 84 47 0c 00 00           ; je s033.FireShotgun2
+03d2: 83 fa 20                    ; cmp edx, 32
+03d5: 0f 84 43 0c 00 00           ; je s033.FireCGun
+03db: 83 fa 25                    ; cmp edx, 37
+03de: 0f 84 3f 0c 00 00           ; je s033.FireMissile
+03e4: 83 fa 1f                    ; cmp edx, 31
+03e7: 0f 84 3b 0c 00 00           ; je s033.FireBFG
+03ed: 83 fa 24                    ; cmp edx, 36
+03f0: 0f 84 37 0c 00 00           ; je s033.FirePlasma
+03f6: e9 05 0c fe ff              ; jmp HUB
+; A_WeaponReady
+03fb: 53                          ; s032.wr: push rbx
+03fc: 55                          ; push rbp
+03fd: 48 89 fb                    ; mov rbx, rdi
+0400: 48 89 f5                    ; mov rbp, rsi
+0403: 8b 3b                       ; mov edi, [rbx]
+0405: 8b 47 64                    ; mov eax, [rdi+0x64]
+0408: 3d 50 14 21 10              ; cmp eax, 0x10211450  (player attack 1)
+040d: 74 07                       ; je s032.wr.s
+040f: 3d 70 14 21 10              ; cmp eax, 0x10211470  (player attack 2)
+0414: 75 12                       ; jne s032.wr.1
+0416: be 95 00 00 00              ; s032.wr.s: mov esi, 149  (player)
+041b: 41 bb 09 20 00 00           ; mov r11d, 0x2009
+0421: 41 53                       ; push r11
+0423: e9 ec 9b fe ff              ; jmp P_SetMobjState
+0428: 83 7b 70 07                 ; s032.wr.1: cmp dword [rbx+0x70], 7
+042c: 75 1d                       ; jne s032.wr.2
+042e: 81 7d 00 70 09 21 10        ; cmp dword [rbp+0], 0x10210970  (chainsaw ready)
+0435: 75 14                       ; jne s032.wr.2
+0437: 8b 3b                       ; mov edi, [rbx]
+0439: be 0b 00 00 00              ; mov esi, 11  (sawidl)
+043e: 41 bb 0a 20 00 00           ; mov r11d, 0x200a
+0444: 41 53                       ; push r11
+0446: e9 e7 db 04 00              ; jmp S_StartSound
+044b: 83 7b 74 0a                 ; s032.wr.2: cmp dword [rbx+0x74], 10
+044f: 75 06                       ; jne s032.wr.lower
+0451: 83 7b 20 00                 ; cmp dword [rbx+0x20], 0
+0455: 75 16                       ; jne s032.wr.3
+0457: 6b 43 70 18                 ; s032.wr.lower: imul eax, [rbx+0x70], 24
+045b: 8b 90 58 ad 21 10           ; mov edx, [rax+0x1021ad58]
+0461: 48 89 df                    ; mov rdi, rbx
+0464: 31 f6                       ; xor esi, esi
+0466: 5d                          ; pop rbp
+0467: 5b                          ; pop rbx
+0468: e9 c0 fb ff ff              ; jmp s032.sp
+046d: f6 43 0f 01                 ; s032.wr.3: test byte [rbx+0xf], 1
+0471: 74 2a                       ; je s032.wr.nofire
+0473: 83 bb bc 00 00 00 00        ; cmp dword [rbx+0xbc], 0  (attackdown)
+047a: 74 0d                       ; je s032.wr.fire
+047c: 8b 43 70                    ; mov eax, [rbx+0x70]
+047f: 83 f8 04                    ; cmp eax, 4
+0482: 74 23                       ; je s032.wr.bob
+0484: 83 f8 06                    ; cmp eax, 6
+0487: 74 1e                       ; je s032.wr.bob
+0489: c7 83 bc 00 00 00 01 00 00 00; s032.wr.fire: mov dword [rbx+0xbc], 1
+0493: 48 89 df                    ; mov rdi, rbx
+0496: 5d                          ; pop rbp
+0497: 5b                          ; pop rbx
+0498: e9 37 fe ff ff              ; jmp s032.fw
+049d: c7 83 bc 00 00 00 00 00 00 00; s032.wr.nofire: mov dword [rbx+0xbc], 0
+04a7: 8b 04 25 04 00 00 10        ; s032.wr.bob: mov eax, [0x10000004]  (leveltime)
+04ae: c1 e0 07                    ; shl eax, 7
+04b1: 25 ff 1f 00 00              ; and eax, 8191
+04b6: 48 63 4b 1c                 ; movsxd rcx, dword [rbx+0x1c]  (bob)
+04ba: 48 63 14 85 00 60 20 10     ; movsxd rdx, dword [rax*4+0x10206000]
+04c2: 48 0f af d1                 ; imul rdx, rcx
+04c6: 48 c1 fa 10                 ; sar rdx, 16
+04ca: 81 c2 00 00 01 00           ; add edx, 0x10000
+04d0: 89 55 08                    ; mov [rbp+8], edx
+04d3: 25 ff 0f 00 00              ; and eax, 4095
+04d8: 48 63 14 85 00 40 20 10     ; movsxd rdx, dword [rax*4+0x10204000]
+04e0: 48 0f af d1                 ; imul rdx, rcx
+04e4: 48 c1 fa 10                 ; sar rdx, 16
+04e8: 81 c2 00 00 20 00           ; add edx, 0x200000
+04ee: 89 55 0c                    ; mov [rbp+0xc], edx
+04f1: 5d                          ; pop rbp
+04f2: 5b                          ; pop rbx
+04f3: e9 08 0b fe ff              ; jmp HUB
+; A_Lower
+04f8: 81 46 0c 00 00 06 00        ; s032.lw: add dword [rsi+0xc], 0x60000
+04ff: 81 7e 0c 00 00 80 00        ; cmp dword [rsi+0xc], 0x800000
+0506: 0f 8c f4 0a fe ff           ; jl HUB
+050c: 83 7f 04 01                 ; cmp dword [rdi+4], 1  (dead)
+0510: 75 0c                       ; jne s032.lw.1
+0512: c7 46 0c 00 00 80 00        ; mov dword [rsi+0xc], 0x800000
+0519: e9 e2 0a fe ff              ; jmp HUB
+051e: 83 7f 20 00                 ; s032.lw.1: cmp dword [rdi+0x20], 0
+0522: 75 09                       ; jne s032.lw.2
+0524: 31 f6                       ; xor esi, esi
+0526: 31 d2                       ; xor edx, edx
+0528: e9 00 fb ff ff              ; jmp s032.sp
+052d: 8b 47 74                    ; s032.lw.2: mov eax, [rdi+0x74]
+0530: 89 47 70                    ; mov [rdi+0x70], eax
+0533: e9 04 fc ff ff              ; jmp s032.bu
+; A_Raise
+0538: 81 6e 0c 00 00 06 00        ; s032.ra: sub dword [rsi+0xc], 0x60000
+053f: 81 7e 0c 00 00 20 00        ; cmp dword [rsi+0xc], 0x200000
+0546: 0f 8f b4 0a fe ff           ; jg HUB
+054c: c7 46 0c 00 00 20 00        ; mov dword [rsi+0xc], 0x200000
+0553: 6b 47 70 18                 ; imul eax, [rdi+0x70], 24
+0557: 8b 90 5c ad 21 10           ; mov edx, [rax+0x1021ad5c]  (readystate)
+055d: 31 f6                       ; xor esi, esi
+055f: e9 c9 fa ff ff              ; jmp s032.sp
+; A_ReFire
+0564: f6 47 0f 01                 ; s032.rf: test byte [rdi+0xf], 1
+0568: 74 17                       ; je s032.rf.no
+056a: 83 7f 74 0a                 ; cmp dword [rdi+0x74], 10
+056e: 75 11                       ; jne s032.rf.no
+0570: 83 7f 20 00                 ; cmp dword [rdi+0x20], 0
+0574: 74 0b                       ; je s032.rf.no
+0576: ff 87 c8 00 00 00           ; inc dword [rdi+0xc8]  (refire)
+057c: e9 53 fd ff ff              ; jmp s032.fw
+0581: c7 87 c8 00 00 00 00 00 00 00; s032.rf.no: mov dword [rdi+0xc8], 0
+058b: e9 fc fb ff ff              ; jmp s032.ca
+; A_GunFlash
+0590: 53                          ; s032.gf: push rbx
+0591: 48 89 fb                    ; mov rbx, rdi
+0594: 8b 3b                       ; mov edi, [rbx]
+0596: be 9b 00 00 00              ; mov esi, 155  (player attack 2)
+059b: 41 bb 0b 20 00 00           ; mov r11d, 0x200b
+05a1: 41 53                       ; push r11
+05a3: e9 6c 9a fe ff              ; jmp P_SetMobjState
+05a8: 6b 43 70 18                 ; s032.gf.r11: imul eax, [rbx+0x70], 24
+05ac: 8b 90 64 ad 21 10           ; mov edx, [rax+0x1021ad64]  (flashstate)
+05b2: 48 89 df                    ; mov rdi, rbx
+05b5: be 01 00 00 00              ; mov esi, 1
+05ba: 5b                          ; pop rbx
+05bb: e9 6d fa ff ff              ; jmp s032.sp
+; A_Light0/1/2
+05c0: c7 87 e8 00 00 00 00 00 00 00; s032.l0: mov dword [rdi+0xe8], 0
+05ca: e9 31 0a fe ff              ; jmp HUB
+05cf: c7 87 e8 00 00 00 01 00 00 00; s032.l1: mov dword [rdi+0xe8], 1
+05d9: e9 22 0a fe ff              ; jmp HUB
+05de: c7 87 e8 00 00 00 02 00 00 00; s032.l2: mov dword [rdi+0xe8], 2
+05e8: e9 13 0a fe ff              ; jmp HUB
+; super shotgun sounds, BFG sound
+05ed: be 05 00 00 00              ; s032.open: mov esi, 5  (dbopn)
+05f2: eb 0f                       ; jmp s032.snd
+05f4: be 07 00 00 00              ; s032.load: mov esi, 7  (dbload)
+05f9: eb 08                       ; jmp s032.snd
+05fb: be 09 00 00 00              ; s032.bfgs: mov esi, 9  (bfg)
+0600: eb 01                       ; jmp s032.snd
+0602: 90                          ; nop
+0603: 8b 3f                       ; s032.snd: mov edi, [rdi]
+0605: e9 28 da 04 00              ; jmp S_StartSound
+060a: 53                          ; s032.close: push rbx
+060b: 48 89 fb                    ; mov rbx, rdi
+060e: 8b 3f                       ; mov edi, [rdi]
+0610: be 06 00 00 00              ; mov esi, 6  (dbcls)
+0615: 41 bb 0c 20 00 00           ; mov r11d, 0x200c
+061b: 41 53                       ; push r11
+061d: e9 10 da 04 00              ; jmp S_StartSound
+0622: 48 89 df                    ; s032.close.r12: mov rdi, rbx
+0625: 5b                          ; pop rbx
+0626: e9 39 ff ff ff              ; jmp s032.rf
+; return dispatcher
+062b: 41 80 fb 01                 ; s032.ret: cmp r11b, 1
+062f: 0f 84 5e fa ff ff           ; je s032.sp.r1
+0635: 41 80 fb 02                 ; cmp r11b, 2
+0639: 0f 84 aa fa ff ff           ; je s032.mp.next
+063f: 41 80 fb 03                 ; cmp r11b, 3
+0643: 0f 84 1d fb ff ff           ; je s032.bu.2
+0649: 41 80 fb 04                 ; cmp r11b, 4
+064d: 0f 84 6e fc ff ff           ; je s032.ca.r4
+0653: 41 80 fb 05                 ; cmp r11b, 5
+0657: 0f 84 88 fc ff ff           ; je s032.fw.r5
+065d: 41 80 fb 06                 ; cmp r11b, 6
+0661: 0f 84 96 fc ff ff           ; je s032.fw.r6
+0667: 41 80 fb 07                 ; cmp r11b, 7
+066b: 0f 84 a8 fc ff ff           ; je s032.fw.r7
+0671: 41 80 fb 08                 ; cmp r11b, 8
+0675: 0f 84 af fc ff ff           ; je s032.fw.done
+067b: 41 80 fb 09                 ; cmp r11b, 9
+067f: 0f 84 a3 fd ff ff           ; je s032.wr.1
+0685: 41 80 fb 0a                 ; cmp r11b, 10
+0689: 0f 84 bc fd ff ff           ; je s032.wr.2
+068f: 41 80 fb 0b                 ; cmp r11b, 11
+0693: 0f 84 0f ff ff ff           ; je s032.gf.r11
+0699: 41 80 fb 0c                 ; cmp r11b, 12
+069d: 0f 84 7f ff ff ff           ; je s032.close.r12
+06a3: e9 af 11 fe ff              ; jmp BADTOKEN

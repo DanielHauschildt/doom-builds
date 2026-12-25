@@ -1,0 +1,314 @@
+; s122 — module 6: HU_* messages and map title (spec 10 §2), single-player part (base VA 0x7d000)
+0000: e9 2b 00 00 00             ; jmp s122.ret
+0005: e9 76 00 00 00             ; s122.E_Init: jmp s122.Init
+000a: e9 e1 00 00 00             ; s122.E_Start: jmp s122.Start
+000f: e9 fc 01 00 00             ; s122.E_Ticker: jmp s122.Ticker
+0014: e9 e7 02 00 00             ; s122.E_Drawer: jmp s122.Drawer
+0019: e9 b2 03 00 00             ; s122.E_Responder: jmp s122.Responder
+001e: e9 1d 03 00 00             ; s122.E_Erase: jmp s122.Erase
+0023: e9 e8 03 00 00             ; s122.E_DrawLine: jmp s122.DrawLine
+0028: e9 73 04 00 00             ; s122.E_EraseLine: jmp s122.EraseLine
+002d: 90 90 90                   ; nop
+0030: 41 80 fb 01                ; s122.ret: cmp r11b, 1
+0034: 0f 84 35 04 00 00          ; je s122.r1
+003a: 41 80 fb 02                ; cmp r11b, 2
+003e: 0f 84 97 00 00 00          ; je s122.r2
+0044: 41 80 fb 03                ; cmp r11b, 3
+0048: 0f 84 ce 02 00 00          ; je s122.r3
+004e: 41 80 fb 04                ; cmp r11b, 4
+0052: 0f 84 e0 02 00 00          ; je s122.r4
+0058: 41 80 fb 05                ; cmp r11b, 5
+005c: 0f 84 17 03 00 00          ; je s122.r5
+0062: 41 80 fb 06                ; cmp r11b, 6
+0066: 0f 84 46 03 00 00          ; je s122.r6
+006c: 41 80 fb 07                ; cmp r11b, 7
+0070: 0f 84 4e 03 00 00          ; je s122.r7
+0076: e9 dc 77 f8 ff             ; jmp BADTOKEN
+007b: 90 90 90 90 90             ; nop
+; HU_Init — font stcfn033..095 -> 0x10073000
+0080: 53                         ; s122.Init: push rbx
+0081: 48 b8 53 54 43 46 4e 30 33 33 ; mov rax, "STCFN033"
+008b: 48 89 04 25 00 34 07 10    ; mov [0x10073400], rax
+0093: bb 21 00 00 00             ; mov ebx, 33
+0098: 83 fb 5f                   ; s122.hil: cmp ebx, 95
+009b: 7f 49                      ; jg s122.hid
+009d: 89 d8                      ; mov eax, ebx
+009f: 31 d2                      ; xor edx, edx
+00a1: b9 0a 00 00 00             ; mov ecx, 10
+00a6: f7 f1                      ; div ecx
+00a8: 80 c2 30                   ; add dl, 0x30
+00ab: 88 14 25 07 34 07 10       ; mov [0x10073407], dl
+00b2: 31 d2                      ; xor edx, edx
+00b4: f7 f1                      ; div ecx
+00b6: 80 c2 30                   ; add dl, 0x30
+00b9: 88 14 25 06 34 07 10       ; mov [0x10073406], dl
+00c0: 04 30                      ; add al, 0x30
+00c2: 88 04 25 05 34 07 10       ; mov [0x10073405], al
+00c9: bf 00 34 07 10             ; mov edi, 0x10073400
+00ce: 41 bb 02 7a 00 00          ; mov r11d, 0x7a02
+00d4: 41 53                      ; push r11
+00d6: e9 43 8f f8 ff             ; jmp W_CacheLumpName
+00db: 89 04 9d 7c 2f 07 10       ; s122.r2: mov [rbx*4+0x10072f7c], eax
+00e2: ff c3                      ; inc ebx
+00e4: eb b2                      ; jmp s122.hil
+00e6: 5b                         ; s122.hid: pop rbx
+00e7: e9 14 6f f8 ff             ; jmp HUB
+00ec: 90 90 90 90                ; nop
+; HU_Start — message/chat/title lines (x 0, y, len 8, needsupdate 12, text 16), flags, map title
+00f0: 53                         ; s122.Start: push rbx
+00f1: 8b 04 25 00 30 07 10       ; mov eax, [0x10073000]
+00f8: 0f bf 58 02                ; movsx ebx, word [rax+2]
+00fc: 31 c0                      ; xor eax, eax
+00fe: 89 04 25 00 31 07 10       ; mov [0x10073100], eax
+0105: 89 04 25 04 31 07 10       ; mov [0x10073104], eax
+010c: 89 04 25 08 31 07 10       ; mov [0x10073108], eax
+0113: 89 04 25 80 31 07 10       ; mov [0x10073180], eax
+011a: 89 04 25 88 31 07 10       ; mov [0x10073188], eax
+0121: 89 04 25 00 32 07 10       ; mov [0x10073200], eax
+0128: 89 04 25 08 32 07 10       ; mov [0x10073208], eax
+012f: 89 04 25 00 33 07 10       ; mov [0x10073300], eax
+0136: 89 04 25 08 33 07 10       ; mov [0x10073308], eax
+013d: 89 04 25 0c 33 07 10       ; mov [0x1007330c], eax
+0144: 89 04 25 10 33 07 10       ; mov [0x10073310], eax
+014b: ff c0                      ; inc eax
+014d: 89 04 25 0c 31 07 10       ; mov [0x1007310c], eax
+0154: 89 04 25 8c 31 07 10       ; mov [0x1007318c], eax
+015b: 89 04 25 0c 32 07 10       ; mov [0x1007320c], eax
+0162: 89 04 25 14 33 07 10       ; mov [0x10073314], eax
+0169: 89 04 25 18 33 07 10       ; mov [0x10073318], eax
+0170: 8d 43 01                   ; lea eax, [rbx+1]
+0173: 89 04 25 84 31 07 10       ; mov [0x10073184], eax
+017a: b8 a7 00 00 00             ; mov eax, 167
+017f: 29 d8                      ; sub eax, ebx
+0181: 89 04 25 04 32 07 10       ; mov [0x10073204], eax
+0188: 8b 04 25 18 00 00 10       ; mov eax, [0x10000018]
+018f: 83 3c 25 1c 00 00 10 02    ; cmp dword [0x1000001c], 2
+0197: 75 0c                      ; jne s122.d1t
+0199: 83 f8 20                   ; cmp eax, 32
+019c: 7f 62                      ; jg s122.notitle
+019e: 05 a0 00 00 00             ; add eax, 160
+01a3: eb 1b                      ; jmp s122.gott
+01a5: 8b 0c 25 14 00 00 10       ; s122.d1t: mov ecx, [0x10000014]
+01ac: 83 f9 05                   ; cmp ecx, 5
+01af: 75 07                      ; jne s122.d1n
+01b1: b8 a0 00 00 00             ; mov eax, 160
+01b6: eb 08                      ; jmp s122.gott
+01b8: 6b c9 09                   ; s122.d1n: imul ecx, ecx, 9
+01bb: 01 c8                      ; add eax, ecx
+01bd: 83 c0 6a                   ; add eax, 106
+01c0: 8b 34 85 60 d1 21 10       ; s122.gott: mov esi, [rax*4+0x1021d160]
+01c7: 0f b6 06                   ; s122.addc: movzx eax, byte [rsi]
+01ca: 84 c0                      ; test al, al
+01cc: 74 32                      ; je s122.notitle
+01ce: 8b 0c 25 08 32 07 10       ; mov ecx, [0x10073208]
+01d5: 83 f9 50                   ; cmp ecx, 80
+01d8: 7d 21                      ; jge s122.addn
+01da: 88 81 10 32 07 10          ; mov [rcx+0x10073210], al
+01e0: ff c1                      ; inc ecx
+01e2: c6 81 10 32 07 10 00       ; mov byte [rcx+0x10073210], 0
+01e9: 89 0c 25 08 32 07 10       ; mov [0x10073208], ecx
+01f0: c7 04 25 0c 32 07 10 04 00 00 00 ; mov dword [0x1007320c], 4
+01fb: 48 ff c6                   ; s122.addn: inc rsi
+01fe: eb c7                      ; jmp s122.addc
+0200: 5b                         ; s122.notitle: pop rbx
+0201: e9 fa 6d f8 ff             ; jmp HUB
+0206: 90 90 90 90 90             ; nop
+020b: e9 f0 6d f8 ff             ; s122.tret: jmp HUB
+; HU_Ticker — countdown, take the local player's waiting message (spec 10 §2.2)
+0210: 8b 04 25 04 33 07 10       ; s122.Ticker: mov eax, [0x10073304]
+0217: 85 c0                      ; test eax, eax
+0219: 74 19                      ; je s122.t1
+021b: ff c8                      ; dec eax
+021d: 89 04 25 04 33 07 10       ; mov [0x10073304], eax
+0224: 75 0e                      ; jne s122.t1
+0226: 89 04 25 00 33 07 10       ; mov [0x10073300], eax
+022d: 89 04 25 0c 33 07 10       ; mov [0x1007330c], eax
+0234: 8b 04 25 bc 01 00 10       ; s122.t1: mov eax, [0x100001bc]
+023b: 0b 04 25 08 33 07 10       ; or eax, [0x10073308]
+0242: 74 c7                      ; je s122.tret
+0244: 8b 14 25 2c 00 00 10       ; mov edx, [0x1000002c]
+024b: c1 e2 09                   ; shl edx, 9
+024e: 81 c2 00 04 00 10          ; add edx, 0x10000400
+0254: 8b b2 d8 00 00 00          ; mov esi, [rdx+216]
+025a: 85 f6                      ; test esi, esi
+025c: 74 ad                      ; je s122.tret
+025e: 83 3c 25 0c 33 07 10 00    ; cmp dword [0x1007330c], 0
+0266: 74 0a                      ; je s122.tadd
+0268: 83 3c 25 08 33 07 10 00    ; cmp dword [0x10073308], 0
+0270: 74 99                      ; je s122.tret
+0272: c7 04 25 08 31 07 10 00 00 00 00 ; s122.tadd: mov dword [0x10073108], 0
+027d: c6 04 25 10 31 07 10 00    ; mov byte [0x10073110], 0
+0285: c7 04 25 0c 31 07 10 04 00 00 00 ; mov dword [0x1007310c], 4
+0290: 0f b6 06                   ; s122.tac: movzx eax, byte [rsi]
+0293: 84 c0                      ; test al, al
+0295: 74 27                      ; je s122.tacd
+0297: 8b 0c 25 08 31 07 10       ; mov ecx, [0x10073108]
+029e: 83 f9 50                   ; cmp ecx, 80
+02a1: 7d 16                      ; jge s122.tacn
+02a3: 88 81 10 31 07 10          ; mov [rcx+0x10073110], al
+02a9: ff c1                      ; inc ecx
+02ab: c6 81 10 31 07 10 00       ; mov byte [rcx+0x10073110], 0
+02b2: 89 0c 25 08 31 07 10       ; mov [0x10073108], ecx
+02b9: 48 ff c6                   ; s122.tacn: inc rsi
+02bc: eb d2                      ; jmp s122.tac
+02be: c7 82 d8 00 00 00 00 00 00 00 ; s122.tacd: mov dword [rdx+216], 0
+02c8: c7 04 25 00 33 07 10 01 00 00 00 ; mov dword [0x10073300], 1
+02d3: c7 04 25 04 33 07 10 8c 00 00 00 ; mov dword [0x10073304], 140
+02de: 8b 04 25 08 33 07 10       ; mov eax, [0x10073308]
+02e5: 89 04 25 0c 33 07 10       ; mov [0x1007330c], eax
+02ec: c7 04 25 08 33 07 10 00 00 00 00 ; mov dword [0x10073308], 0
+02f7: e9 04 6d f8 ff             ; jmp HUB
+02fc: 90 90 90 90                ; nop
+; HU_Drawer — message line, map title with the automap
+0300: 83 3c 25 00 33 07 10 00    ; s122.Drawer: cmp dword [0x10073300], 0
+0308: 74 12                      ; je s122.d1
+030a: bf 00 31 07 10             ; mov edi, 0x10073100
+030f: 41 bb 03 7a 00 00          ; mov r11d, 0x7a03
+0315: 41 53                      ; push r11
+0317: e9 07 fd ff ff             ; jmp s122.E_DrawLine
+; s122.d1:
+031c: 83 3c 25 70 00 00 10 00    ; s122.r3: cmp dword [0x10000070], 0
+0324: 74 12                      ; je s122.r4
+0326: bf 00 32 07 10             ; mov edi, 0x10073200
+032b: 41 bb 04 7a 00 00          ; mov r11d, 0x7a04
+0331: 41 53                      ; push r11
+0333: e9 eb fc ff ff             ; jmp s122.E_DrawLine
+0338: e9 c3 6c f8 ff             ; s122.r4: jmp HUB
+033d: 90 90 90                   ; nop
+; HU_Erase — restore the border behind message, chat and title lines
+0340: 8b 04 25 00 33 07 10       ; s122.Erase: mov eax, [0x10073300]
+0347: 83 3c 25 14 33 07 10 00    ; cmp dword [0x10073314], 0
+034f: 74 0f                      ; je s122.e1
+0351: 85 c0                      ; test eax, eax
+0353: 75 0b                      ; jne s122.e1
+0355: c7 04 25 0c 31 07 10 04 00 00 00 ; mov dword [0x1007310c], 4
+0360: 89 04 25 14 33 07 10       ; s122.e1: mov [0x10073314], eax
+0367: bf 00 31 07 10             ; mov edi, 0x10073100
+036c: 41 bb 05 7a 00 00          ; mov r11d, 0x7a05
+0372: 41 53                      ; push r11
+0374: e9 af fc ff ff             ; jmp s122.E_EraseLine
+0379: 8b 04 25 10 33 07 10       ; s122.r5: mov eax, [0x10073310]
+0380: 83 3c 25 18 33 07 10 00    ; cmp dword [0x10073318], 0
+0388: 74 0f                      ; je s122.e2
+038a: 85 c0                      ; test eax, eax
+038c: 75 0b                      ; jne s122.e2
+038e: c7 04 25 8c 31 07 10 04 00 00 00 ; mov dword [0x1007318c], 4
+0399: 89 04 25 18 33 07 10       ; s122.e2: mov [0x10073318], eax
+03a0: bf 80 31 07 10             ; mov edi, 0x10073180
+03a5: 41 bb 06 7a 00 00          ; mov r11d, 0x7a06
+03ab: 41 53                      ; push r11
+03ad: e9 76 fc ff ff             ; jmp s122.E_EraseLine
+03b2: bf 00 32 07 10             ; s122.r6: mov edi, 0x10073200
+03b7: 41 bb 07 7a 00 00          ; mov r11d, 0x7a07
+03bd: 41 53                      ; push r11
+03bf: e9 64 fc ff ff             ; jmp s122.E_EraseLine
+03c4: e9 37 6c f8 ff             ; s122.r7: jmp HUB
+03c9: 90 90 90 90 90 90 90       ; nop
+; HU_Responder — rdi = event; Enter shows the last message again
+03d0: 31 c0                      ; s122.Responder: xor eax, eax
+03d2: 83 3f 00                   ; cmp dword [rdi], 0
+03d5: 75 2b                      ; jne s122.rret
+03d7: 83 7f 04 0d                ; cmp dword [rdi+4], 13
+03db: 75 25                      ; jne s122.rret
+03dd: 83 3c 25 10 33 07 10 00    ; cmp dword [0x10073310], 0
+03e5: 75 1b                      ; jne s122.rret
+03e7: c7 04 25 00 33 07 10 01 00 00 00 ; mov dword [0x10073300], 1
+03f2: c7 04 25 04 33 07 10 8c 00 00 00 ; mov dword [0x10073304], 140
+03fd: b8 01 00 00 00             ; mov eax, 1
+0402: e9 f9 6b f8 ff             ; s122.rret: jmp HUB
+0407: 90 90 90 90 90 90 90 90 90 ; nop
+; DrawLine — rdi = text line (HUlib_drawTextLine without cursor)
+0410: 53                         ; s122.DrawLine: push rbx
+0411: 41 54                      ; push r12
+0413: 41 55                      ; push r13
+0415: 41 56                      ; push r14
+0417: 48 89 fb                   ; mov rbx, rdi
+041a: 44 8b 23                   ; mov r12d, [rbx]
+041d: 45 31 ed                   ; xor r13d, r13d
+0420: 44 3b 6b 08                ; s122.dll: cmp r13d, [rbx+8]
+0424: 7d 60                      ; jge s122.dld
+0426: 42 0f b6 44 2b 10          ; movzx eax, byte [rbx+r13+16]
+042c: 8d 48 9f                   ; lea ecx, [rax-0x61]
+042f: 83 f9 19                   ; cmp ecx, 25
+0432: 77 03                      ; ja s122.dlnu
+0434: 83 e8 20                   ; sub eax, 32
+0437: 83 f8 21                   ; s122.dlnu: cmp eax, 0x21
+043a: 7c 38                      ; jl s122.dlsp
+043c: 83 f8 5f                   ; cmp eax, 0x5f
+043f: 7f 33                      ; jg s122.dlsp
+0441: 8b 0c 85 7c 2f 07 10       ; mov ecx, [rax*4+0x10072f7c]
+0448: 0f bf 01                   ; movsx eax, word [rcx]
+044b: 41 8d 14 04                ; lea edx, [r12+rax]
+044f: 81 fa 40 01 00 00          ; cmp edx, 320
+0455: 7f 2f                      ; jg s122.dld
+0457: 41 89 c6                   ; mov r14d, eax
+045a: 44 89 e7                   ; mov edi, r12d
+045d: 8b 73 04                   ; mov esi, [rbx+4]
+0460: 31 d2                      ; xor edx, edx
+0462: 41 bb 01 7a 00 00          ; mov r11d, 0x7a01
+0468: 41 53                      ; push r11
+046a: e9 9b 3b ff ff             ; jmp V_DrawPatch
+046f: 45 01 f4                   ; s122.r1: add r12d, r14d
+0472: eb 0d                      ; jmp s122.dlnext
+0474: 41 83 c4 04                ; s122.dlsp: add r12d, 4
+0478: 41 81 fc 40 01 00 00       ; cmp r12d, 320
+047f: 7d 05                      ; jge s122.dld
+0481: 41 ff c5                   ; s122.dlnext: inc r13d
+0484: eb 9a                      ; jmp s122.dll
+0486: 41 5e                      ; s122.dld: pop r14
+0488: 41 5d                      ; pop r13
+048a: 41 5c                      ; pop r12
+048c: 5b                         ; pop rbx
+048d: e9 6e 6b f8 ff             ; jmp HUB
+0492: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+; EraseLine — rdi = text line (HUlib_eraseTextLine: border from screen 1 outside the view)
+04a0: 83 3c 25 70 00 00 10 00    ; s122.EraseLine: cmp dword [0x10000070], 0
+04a8: 0f 85 a0 00 00 00          ; jne s122.eldec
+04ae: 83 3c 25 00 c0 00 10 00    ; cmp dword [0x1000c000], 0
+04b6: 0f 84 92 00 00 00          ; je s122.eldec
+04bc: 83 7f 0c 00                ; cmp dword [rdi+12], 0
+04c0: 0f 84 88 00 00 00          ; je s122.eldec
+04c6: 8b 04 25 00 30 07 10       ; mov eax, [0x10073000]
+04cd: 44 0f bf 40 02             ; movsx r8d, word [rax+2]
+04d2: 41 ff c0                   ; inc r8d
+04d5: 8b 4f 04                   ; mov ecx, [rdi+4]
+04d8: 41 01 c8                   ; add r8d, ecx
+04db: 44 39 c1                   ; s122.elrow: cmp ecx, r8d
+04de: 7d 6e                      ; jge s122.eldec
+04e0: 69 d1 40 01 00 00          ; imul edx, ecx, 320
+04e6: 8b 04 25 04 c0 00 10       ; mov eax, [0x1000c004]
+04ed: 39 c1                      ; cmp ecx, eax
+04ef: 7c 26                      ; jl s122.elfull
+04f1: 03 04 25 0c c0 00 10       ; add eax, [0x1000c00c]
+04f8: 39 c1                      ; cmp ecx, eax
+04fa: 7d 1b                      ; jge s122.elfull
+04fc: 44 8b 0c 25 00 c0 00 10    ; mov r9d, [0x1000c000]
+0504: 89 d6                      ; mov esi, edx
+0506: 45 89 cb                   ; mov r11d, r9d
+0509: 46 8d 14 0a                ; lea r10d, [rdx+r9]
+050d: 44 03 14 25 10 c0 00 10    ; add r10d, [0x1000c010]
+0515: eb 0b                      ; jmp s122.elseg
+0517: 89 d6                      ; s122.elfull: mov esi, edx
+0519: 41 b9 40 01 00 00          ; mov r9d, 320
+051f: 45 31 db                   ; xor r11d, r11d
+0522: 45 85 c9                   ; s122.elseg: test r9d, r9d
+0525: 74 13                      ; je s122.els2
+0527: 8a 86 00 00 31 10          ; mov al, [rsi+0x10310000]
+052d: 88 86 00 00 30 10          ; mov [rsi+0x10300000], al
+0533: ff c6                      ; inc esi
+0535: 41 ff c9                   ; dec r9d
+0538: eb e8                      ; jmp s122.elseg
+053a: 45 85 db                   ; s122.els2: test r11d, r11d
+053d: 74 0b                      ; je s122.elnext
+053f: 44 89 d6                   ; mov esi, r10d
+0542: 45 89 d9                   ; mov r9d, r11d
+0545: 45 31 db                   ; xor r11d, r11d
+0548: eb d8                      ; jmp s122.elseg
+054a: ff c1                      ; s122.elnext: inc ecx
+054c: eb 8d                      ; jmp s122.elrow
+054e: 8b 47 0c                   ; s122.eldec: mov eax, [rdi+12]
+0551: 85 c0                      ; test eax, eax
+0553: 74 05                      ; je s122.elret
+0555: ff c8                      ; dec eax
+0557: 89 47 0c                   ; mov [rdi+12], eax
+055a: e9 a1 6a f8 ff             ; s122.elret: jmp HUB

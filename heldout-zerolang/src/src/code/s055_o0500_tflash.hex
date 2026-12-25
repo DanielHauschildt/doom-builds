@@ -1,0 +1,21 @@
+; s055.T_LightFlash — rdi = thinker
+0000: ff 4f 10                   ; s055.T_LightFlash: dec dword [rdi+0x10]
+0003: 75 3c                      ; jnz s055.lf_out
+0005: 8b 57 0c                   ; mov edx, [rdi+0xc]
+0008: 0f b6 04 25 80 00 00 10    ; movzx eax, byte [0x10000080]
+0010: fe c0                      ; inc al
+0012: 88 04 25 80 00 00 10       ; mov byte [0x10000080], al
+0019: 0f b6 80 10 00 21 10       ; movzx eax, byte [rax+0x10210010]
+0020: 8b 4a 10                   ; mov ecx, [rdx+0x10]
+0023: 3b 4f 14                   ; cmp ecx, [rdi+0x14]
+0026: 75 0b                      ; jne s055.lf_bright
+0028: 8b 4f 18                   ; mov ecx, [rdi+0x18]
+002b: 89 4a 10                   ; mov [rdx+0x10], ecx
+002e: 23 47 20                   ; and eax, [rdi+0x20]
+0031: eb 09                      ; jmp s055.lf_cnt
+0033: 8b 4f 14                   ; s055.lf_bright: mov ecx, [rdi+0x14]
+0036: 89 4a 10                   ; mov [rdx+0x10], ecx
+0039: 23 47 1c                   ; and eax, [rdi+0x1c]
+003c: ff c0                      ; s055.lf_cnt: inc eax
+003e: 89 47 10                   ; mov [rdi+0x10], eax
+0041: e9 ba 9a fc ff             ; s055.lf_out: jmp HUB

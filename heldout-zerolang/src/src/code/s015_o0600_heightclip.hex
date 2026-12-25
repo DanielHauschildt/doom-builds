@@ -1,0 +1,38 @@
+; s015.P_ThingHeightClip — rdi thing -> eax 1 fits (spec 05 §12 steps 1-3)
+0000: 53                         ; s015.P_ThingHeightClip: push rbx
+0001: 55                         ; push rbp
+0002: 89 fb                      ; mov ebx, edi
+0004: 8b 43 14                   ; mov eax, [rbx+20]
+0007: 31 ed                      ; xor ebp, ebp
+0009: 3b 43 38                   ; cmp eax, [rbx+56]
+000c: 75 02                      ; jne s015.hc_a
+000e: ff c5                      ; inc ebp
+0010: 89 df                      ; s015.hc_a: mov edi, ebx
+0012: 8b 73 0c                   ; mov esi, [rbx+12]
+0015: 8b 53 10                   ; mov edx, [rbx+16]
+0018: 41 bb 05 0f 00 00          ; mov r11d, 0xf05
+001e: 41 53                      ; push r11
+0020: e9 17 aa ff ff             ; jmp P_CheckPosition
+0025: 8b 04 25 10 40 00 10       ; s015.r5: mov eax, [0x10004010]
+002c: 89 43 38                   ; mov [rbx+56], eax
+002f: 8b 0c 25 14 40 00 10       ; mov ecx, [0x10004014]
+0036: 89 4b 3c                   ; mov [rbx+60], ecx
+0039: 85 ed                      ; test ebp, ebp
+003b: 74 05                      ; jz s015.hc_nf
+003d: 89 43 14                   ; mov [rbx+20], eax
+0040: eb 12                      ; jmp s015.hc_chk
+0042: 8b 53 14                   ; s015.hc_nf: mov edx, [rbx+20]
+0045: 03 53 44                   ; add edx, [rbx+68]
+0048: 39 ca                      ; cmp edx, ecx
+004a: 7e 08                      ; jle s015.hc_chk
+004c: 89 ca                      ; mov edx, ecx
+004e: 2b 53 44                   ; sub edx, [rbx+68]
+0051: 89 53 14                   ; mov [rbx+20], edx
+0054: 29 c1                      ; s015.hc_chk: sub ecx, eax
+0056: 31 c0                      ; xor eax, eax
+0058: 3b 4b 44                   ; cmp ecx, [rbx+68]
+005b: 7c 02                      ; jl s015.hc_out
+005d: ff c0                      ; inc eax
+005f: 5d                         ; s015.hc_out: pop rbp
+0060: 5b                         ; pop rbx
+0061: e9 9a 19 ff ff             ; jmp HUB

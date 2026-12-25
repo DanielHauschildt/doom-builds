@@ -1,0 +1,25 @@
+; s014 — module 1: P_CheckPosition, PIT_CheckLine (spechit overflow, decision 4), PIT_CheckThing, P_TryMove
+0000: e9 00 00 00 00             ; jmp s014.ret
+0005: 41 80 fb 01                ; s014.ret: cmp r11b, 1
+0009: 0f 84 2c 03 00 00          ; je s014.r1
+000f: 41 80 fb 02                ; cmp r11b, 2
+0013: 0f 84 a8 03 00 00          ; je s014.r2
+0019: 41 80 fb 03                ; cmp r11b, 3
+001d: 0f 84 78 05 00 00          ; je s014.r3
+0023: 41 80 fb 04                ; cmp r11b, 4
+0027: 0f 84 6c 07 00 00          ; je s014.r4
+002d: 41 80 fb 05                ; cmp r11b, 5
+0031: 0f 84 89 07 00 00          ; je s014.r5
+0037: 41 80 fb 06                ; cmp r11b, 6
+003b: 0f 84 22 08 00 00          ; je s014.r6
+0041: 41 80 fb 07                ; cmp r11b, 7
+0045: 0f 84 54 08 00 00          ; je s014.r7
+004b: 41 80 fb 08                ; cmp r11b, 8
+004f: 0f 84 d3 09 00 00          ; je s014.r8
+0055: 41 80 fb 09                ; cmp r11b, 9
+0059: 0f 84 5d 0a 00 00          ; je s014.r9
+005f: 41 80 fb 0a                ; cmp r11b, 10
+0063: 0f 84 85 0a 00 00          ; je s014.r10
+0069: 41 80 fb 0b                ; cmp r11b, 11
+006d: 0f 84 ed 0a 00 00          ; je s014.r11
+0073: e9 df 37 ff ff             ; jmp BADTOKEN

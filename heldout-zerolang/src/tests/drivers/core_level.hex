@@ -1,0 +1,147 @@
+; core test driver (replaces slot 65): R_InitData + every map through P_LoadLevelData.
+; argv[1] = IWAD, argv[2] = dump file (textures, patchlookup, then per map: G[0..0x400], level size, level area),
+; argv[3] present = Doom II numbering (MAP01..MAP32). Prints vertexes lines sectors things per map.
+0000: e9 0a 00 00 00             ; jmp s065.ret
+0005: e9 c6 00 00 00             ; D_DoomMain: jmp s065.main
+000a: e9 b9 00 00 00             ; G_FatalHook: jmp s065.fh
+000f: 41 80 fb 01                ; s065.ret: cmp r11b, 1
+0013: 0f 84 c9 00 00 00          ; je s065.r1
+0019: 41 80 fb 02                ; cmp r11b, 2
+001d: 0f 84 cf 00 00 00          ; je s065.r2
+0023: 41 80 fb 03                ; cmp r11b, 3
+0027: 0f 84 d2 00 00 00          ; je s065.r3
+002d: 41 80 fb 04                ; cmp r11b, 4
+0031: 0f 84 da 00 00 00          ; je s065.r4
+0037: 41 80 fb 05                ; cmp r11b, 5
+003b: 0f 84 e0 00 00 00          ; je s065.r5
+0041: 41 80 fb 06                ; cmp r11b, 6
+0045: 0f 84 f6 00 00 00          ; je s065.r6
+004b: 41 80 fb 07                ; cmp r11b, 7
+004f: 0f 84 0a 01 00 00          ; je s065.r7
+0055: 41 80 fb 08                ; cmp r11b, 8
+0059: 0f 84 12 01 00 00          ; je s065.r8
+005f: 41 80 fb 09                ; cmp r11b, 9
+0063: 0f 84 4f 01 00 00          ; je s065.r9
+0069: 41 80 fb 0a                ; cmp r11b, 10
+006d: 0f 84 59 01 00 00          ; je s065.r10
+0073: 41 80 fb 0b                ; cmp r11b, 11
+0077: 0f 84 63 01 00 00          ; je s065.r11
+007d: 41 80 fb 0c                ; cmp r11b, 12
+0081: 0f 84 6d 01 00 00          ; je s065.r12
+0087: 41 80 fb 0d                ; cmp r11b, 13
+008b: 0f 84 77 01 00 00          ; je s065.r13
+0091: 41 80 fb 0e                ; cmp r11b, 14
+0095: 0f 84 7a 01 00 00          ; je s065.r14
+009b: 41 80 fb 0f                ; cmp r11b, 15
+009f: 0f 84 89 01 00 00          ; je s065.r15
+00a5: 41 80 fb 10                ; cmp r11b, 16
+00a9: 0f 84 98 01 00 00          ; je s065.r16
+00af: 41 80 fb 11                ; cmp r11b, 17
+00b3: 0f 84 a9 01 00 00          ; je s065.r17
+00b9: 41 80 fb 12                ; cmp r11b, 18
+00bd: 0f 84 cc 01 00 00          ; je s065.r18
+00c3: e9 8f 07 fc ff             ; jmp BADTOKEN
+00c8: e9 33 ff fb ff             ; s065.fh: jmp HUB
+00cd: 90 90 90                   ; nop
+00d0: bf 01 00 00 00             ; s065.main: mov edi, 1
+00d5: 41 bb 01 41 00 00          ; mov r11d, 0x4101
+00db: 41 53                      ; push r11
+00dd: e9 a0 0f fc ff             ; jmp M_Argv
+00e2: 48 89 c7                   ; s065.r1: mov rdi, rax
+00e5: 41 bb 02 41 00 00          ; mov r11d, 0x4102
+00eb: 41 53                      ; push r11
+00ed: e9 13 1f fc ff             ; jmp W_InitFile
+00f2: 41 bb 03 41 00 00          ; s065.r2: mov r11d, 0x4103
+00f8: 41 53                      ; push r11
+00fa: e9 29 1f fc ff             ; jmp R_InitData
+00ff: bf 02 00 00 00             ; s065.r3: mov edi, 2
+0104: 41 bb 04 41 00 00          ; mov r11d, 0x4104
+010a: 41 53                      ; push r11
+010c: e9 71 0f fc ff             ; jmp M_Argv
+0111: 48 89 c7                   ; s065.r4: mov rdi, rax
+0114: 41 bb 05 41 00 00          ; mov r11d, 0x4105
+011a: 41 53                      ; push r11
+011c: e9 07 0f fc ff             ; jmp I_Create
+0121: 89 c3                      ; s065.r5: mov ebx, eax
+0123: 89 df                      ; mov edi, ebx
+0125: be 00 00 f4 13             ; mov esi, 0x13f40000
+012a: 8b 14 25 14 01 00 10       ; mov edx, [0x10000114]
+0131: c1 e2 05                   ; shl edx, 5
+0134: 41 bb 06 41 00 00          ; mov r11d, 0x4106
+013a: 41 53                      ; push r11
+013c: e9 f1 0e fc ff             ; jmp I_Write
+0141: 89 df                      ; s065.r6: mov edi, ebx
+0143: be 00 00 f0 13             ; mov esi, 0x13f00000
+0148: 8b 14 25 04 10 01 10       ; mov edx, [0x10011004]
+014f: c1 e2 02                   ; shl edx, 2
+0152: 41 bb 07 41 00 00          ; mov r11d, 0x4107
+0158: 41 53                      ; push r11
+015a: e9 d3 0e fc ff             ; jmp I_Write
+015f: bf 03 00 00 00             ; s065.r7: mov edi, 3
+0164: 41 bb 08 41 00 00          ; mov r11d, 0x4108
+016a: 41 53                      ; push r11
+016c: e9 11 0f fc ff             ; jmp M_Argv
+0171: 41 bc 01 00 00 00          ; s065.r8: mov r12d, 1
+0177: 41 bd 01 00 00 00          ; mov r13d, 1
+017d: 41 be 09 00 00 00          ; mov r14d, 9
+0183: 41 bf 04 00 00 00          ; mov r15d, 4
+0189: 48 85 c0                   ; test rax, rax
+018c: 74 17                      ; je s065.loop
+018e: c7 04 25 1c 00 00 10 02 00 00 00 ; mov dword [0x1000001c], 2
+0199: 41 be 20 00 00 00          ; mov r14d, 32
+019f: 41 bf 01 00 00 00          ; mov r15d, 1
+01a5: 44 89 e7                   ; s065.loop: mov edi, r12d
+01a8: 44 89 ee                   ; mov esi, r13d
+01ab: 41 bb 09 41 00 00          ; mov r11d, 0x4109
+01b1: 41 53                      ; push r11
+01b3: e9 84 1e fc ff             ; jmp P_LoadLevelData
+01b8: 8b 3c 25 a0 00 00 10       ; s065.r9: mov edi, [0x100000a0]
+01bf: 41 bb 0a 41 00 00          ; mov r11d, 0x410a
+01c5: 41 53                      ; push r11
+01c7: e9 48 0e fc ff             ; jmp I_PrintDec
+01cc: 8b 3c 25 b8 00 00 10       ; s065.r10: mov edi, [0x100000b8]
+01d3: 41 bb 0b 41 00 00          ; mov r11d, 0x410b
+01d9: 41 53                      ; push r11
+01db: e9 34 0e fc ff             ; jmp I_PrintDec
+01e0: 8b 3c 25 a8 00 00 10       ; s065.r11: mov edi, [0x100000a8]
+01e7: 41 bb 0c 41 00 00          ; mov r11d, 0x410c
+01ed: 41 53                      ; push r11
+01ef: e9 20 0e fc ff             ; jmp I_PrintDec
+01f4: 8b 3c 25 f8 00 00 10       ; s065.r12: mov edi, [0x100000f8]
+01fb: 41 bb 0d 41 00 00          ; mov r11d, 0x410d
+0201: 41 53                      ; push r11
+0203: e9 0c 0e fc ff             ; jmp I_PrintDec
+0208: 41 bb 0e 41 00 00          ; s065.r13: mov r11d, 0x410e
+020e: 41 53                      ; push r11
+0210: e9 04 0e fc ff             ; jmp I_PrintNL
+0215: 89 df                      ; s065.r14: mov edi, ebx
+0217: be 00 00 00 10             ; mov esi, 0x10000000
+021c: ba 00 04 00 00             ; mov edx, 0x400
+0221: 41 bb 0f 41 00 00          ; mov r11d, 0x410f
+0227: 41 53                      ; push r11
+0229: e9 04 0e fc ff             ; jmp I_Write
+022e: 89 df                      ; s065.r15: mov edi, ebx
+0230: be 0c 20 01 10             ; mov esi, 0x1001200c
+0235: ba 04 00 00 00             ; mov edx, 4
+023a: 41 bb 10 41 00 00          ; mov r11d, 0x4110
+0240: 41 53                      ; push r11
+0242: e9 eb 0d fc ff             ; jmp I_Write
+0247: 89 df                      ; s065.r16: mov edi, ebx
+0249: be 00 00 c0 10             ; mov esi, 0x10c00000
+024e: 8b 14 25 0c 20 01 10       ; mov edx, [0x1001200c]
+0255: 41 bb 11 41 00 00          ; mov r11d, 0x4111
+025b: 41 53                      ; push r11
+025d: e9 d0 0d fc ff             ; jmp I_Write
+0262: 41 ff c5                   ; s065.r17: inc r13d
+0265: 45 39 f5                   ; cmp r13d, r14d
+0268: 0f 8e 37 ff ff ff          ; jle s065.loop
+026e: 41 bd 01 00 00 00          ; mov r13d, 1
+0274: 41 ff c4                   ; inc r12d
+0277: 45 39 fc                   ; cmp r12d, r15d
+027a: 0f 8e 25 ff ff ff          ; jle s065.loop
+0280: 89 df                      ; mov edi, ebx
+0282: 41 bb 12 41 00 00          ; mov r11d, 0x4112
+0288: 41 53                      ; push r11
+028a: e9 a8 0d fc ff             ; jmp I_Close
+028f: 31 ff                      ; s065.r18: xor edi, edi
+0291: e9 88 0d fc ff             ; jmp I_Exit

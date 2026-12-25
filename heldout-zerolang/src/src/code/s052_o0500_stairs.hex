@@ -1,0 +1,77 @@
+; s052.EV_BuildStairs — rdi = line, esi = 0 slow / 1 fast (spec 08 §6.3, decision 26: steps type 0, crush 10)
+; rbx = step sector, ebp = goal, r12d = tag, r13d = search index (last step), r14d = stair flat, r15d = result
+0000: 53                         ; s052.EV_BuildStairs: push rbx
+0001: 55                         ; push rbp
+0002: 41 54                      ; push r12
+0004: 41 55                      ; push r13
+0006: 41 56                      ; push r14
+0008: 41 57                      ; push r15
+000a: 44 8b 67 18                ; mov r12d, [rdi+0x18]
+000e: b8 00 40 00 00             ; mov eax, 0x4000
+0013: b9 00 00 08 00             ; mov ecx, 0x80000
+0018: 85 f6                      ; test esi, esi
+001a: 74 0a                      ; jz s052.bs_set
+001c: b8 00 00 04 00             ; mov eax, 0x40000
+0021: b9 00 00 10 00             ; mov ecx, 0x100000
+0026: 89 04 25 24 00 04 10       ; s052.bs_set: mov [0x10040024], eax
+002d: 89 0c 25 28 00 04 10       ; mov [0x10040028], ecx
+0034: 41 bd ff ff ff ff          ; mov r13d, -1
+003a: 45 31 ff                   ; xor r15d, r15d
+003d: 44 89 e7                   ; s052.bs_loop: mov edi, r12d
+0040: 44 89 ee                   ; mov esi, r13d
+0043: 41 bb 0e 34 00 00          ; mov r11d, 0x340e
+0049: 41 53                      ; push r11
+004b: e9 b5 ba 00 00             ; jmp FindSectorFromTag
+0050: 85 c0                      ; s052.r14: test eax, eax
+0052: 0f 88 99 00 00 00          ; js s052.bs_out
+0058: 41 89 c5                   ; mov r13d, eax
+005b: c1 e0 07                   ; shl eax, 7
+005e: 03 04 25 ac 00 00 10       ; add eax, [0x100000ac]
+0065: 89 c3                      ; mov ebx, eax
+0067: 83 78 48 00                ; cmp dword [rax+0x48], 0
+006b: 75 d0                      ; jne s052.bs_loop
+006d: 41 bf 01 00 00 00          ; mov r15d, 1
+0073: 8b 2b                      ; mov ebp, [rbx]
+0075: 03 2c 25 28 00 04 10       ; add ebp, [0x10040028]
+007c: 44 8b 73 08                ; mov r14d, [rbx+8]
+0080: bf 03 00 00 00             ; s052.bs_step: mov edi, 3
+0085: 41 bb 13 34 00 00          ; mov r11d, 0x3413   (site 19: 0x0f would form 0f 34)
+008b: 41 53                      ; push r11
+008d: e9 78 3a 00 00             ; jmp P_NewThinker
+0092: 89 43 48                   ; s052.r19: mov [rbx+0x48], eax
+0095: 89 58 14                   ; mov [rax+0x14], ebx
+0098: c7 40 18 01 00 00 00       ; mov dword [rax+0x18], 1
+009f: c7 40 10 0a 00 00 00       ; mov dword [rax+0x10], 10
+00a6: 89 68 24                   ; mov [rax+0x24], ebp
+00a9: 8b 0c 25 24 00 04 10       ; mov ecx, [0x10040024]
+00b0: 89 48 28                   ; mov [rax+0x28], ecx
+00b3: 8b 4b 4c                   ; mov ecx, [rbx+0x4c]
+00b6: 8b 53 50                   ; mov edx, [rbx+0x50]
+00b9: 85 c9                      ; s052.bs_ln: test ecx, ecx
+00bb: 74 80                      ; jz s052.bs_loop
+00bd: 8b 02                      ; mov eax, [rdx]
+00bf: 83 c2 04                   ; add edx, 4
+00c2: ff c9                      ; dec ecx
+00c4: f6 40 10 04                ; test byte [rax+0x10], 4
+00c8: 74 ef                      ; jz s052.bs_ln
+00ca: 39 58 38                   ; cmp [rax+0x38], ebx
+00cd: 75 ea                      ; jne s052.bs_ln
+00cf: 8b 40 3c                   ; mov eax, [rax+0x3c]
+00d2: 85 c0                      ; test eax, eax
+00d4: 74 e3                      ; jz s052.bs_ln
+00d6: 44 39 70 08                ; cmp [rax+8], r14d
+00da: 75 dd                      ; jne s052.bs_ln
+00dc: 03 2c 25 28 00 04 10       ; add ebp, [0x10040028]
+00e3: 83 78 48 00                ; cmp dword [rax+0x48], 0
+00e7: 75 d0                      ; jne s052.bs_ln
+00e9: 89 c3                      ; mov ebx, eax
+00eb: 44 8b 6b 54                ; mov r13d, [rbx+0x54]
+00ef: eb 8f                      ; jmp s052.bs_step
+00f1: 44 89 f8                   ; s052.bs_out: mov eax, r15d
+00f4: 41 5f                      ; pop r15
+00f6: 41 5e                      ; pop r14
+00f8: 41 5d                      ; pop r13
+00fa: 41 5c                      ; pop r12
+00fc: 5d                         ; pop rbp
+00fd: 5b                         ; pop rbx
+00fe: e9 fd c9 fc ff             ; jmp HUB

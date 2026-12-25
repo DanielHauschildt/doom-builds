@@ -1,0 +1,28 @@
+; s018.P_LineAttack — rdi shooter, esi angle, edx range, ecx slope, r8d damage (spec 05 §9)
+0000: 53                         ; s018.P_LineAttack: push rbx
+0001: 89 fb                      ; mov ebx, edi
+0003: 89 3c 25 54 40 00 10       ; mov [0x10004054], edi (shootthing)
+000a: 44 89 04 25 90 40 00 10    ; mov [0x10004090], r8d (la_damage)
+0012: 89 0c 25 5c 40 00 10       ; mov [0x1000405c], ecx (aimslope)
+0019: 89 14 25 50 40 00 10       ; mov [0x10004050], edx (attackrange)
+0020: c1 ee 13                   ; shr esi, 19
+0023: c1 fa 10                   ; sar edx, 16
+0026: 8b 0c b5 00 40 20 10       ; mov ecx, [rsi*4+0x10204000]
+002d: 0f af ca                   ; imul ecx, edx
+0030: 03 4b 10                   ; add ecx, [rbx+16]
+0033: 0f af 14 b5 00 60 20 10    ; imul edx, [rsi*4+0x10206000]
+003b: 03 53 0c                   ; add edx, [rbx+12]
+003e: 8b 43 44                   ; mov eax, [rbx+68]
+0041: d1 f8                      ; sar eax, 1
+0043: 03 43 14                   ; add eax, [rbx+20]
+0046: 05 00 00 08 00             ; add eax, 0x80000
+004b: 89 04 25 58 40 00 10       ; mov [0x10004058], eax (shootz)
+0052: 8b 7b 0c                   ; mov edi, [rbx+12]
+0055: 8b 73 10                   ; mov esi, [rbx+16]
+0058: 41 b8 03 00 00 00          ; mov r8d, 3
+005e: 41 b9 03 00 00 00          ; mov r9d, 3 (PTR_ShootTraverse)
+0064: 41 bb 02 12 00 00          ; mov r11d, 0x1202
+006a: 41 53                      ; push r11
+006c: e9 57 7d ff ff             ; jmp P_PathTraverse
+0071: 5b                         ; s018.r2: pop rbx
+0072: e9 89 ec fe ff             ; jmp HUB

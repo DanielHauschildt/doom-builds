@@ -1,0 +1,86 @@
+; s012.P_NightmareRespawn — rdi mobj (spec 04 §8.1 steps 5-10)
+0000: 53                         ; s012.P_NightmareRespawn: push rbx
+0001: 55                         ; push rbp
+0002: 41 54                      ; push r12
+0004: 41 55                      ; push r13
+0006: 89 fb                      ; mov ebx, edi
+0008: 44 0f bf a3 8c 00 00 00    ; movsx r12d, word [rbx+140]
+0010: 41 c1 e4 10                ; shl r12d, 16
+0014: 44 0f bf ab 8e 00 00 00    ; movsx r13d, word [rbx+142]
+001c: 41 c1 e5 10                ; shl r13d, 16
+0020: 89 df                      ; mov edi, ebx
+0022: 44 89 e6                   ; mov esi, r12d
+0025: 44 89 ea                   ; mov edx, r13d
+0028: 41 bb 0e 0c 00 00          ; mov r11d, 0xc0e
+002e: 41 53                      ; push r11
+0030: e9 07 d5 ff ff             ; jmp P_CheckPosition
+0035: 85 c0                      ; s012.r14: test eax, eax
+0037: 0f 84 f7 00 00 00          ; jz s012.nr_out
+003d: 8b 43 34                   ; mov eax, [rbx+52]
+0040: 8b 00                      ; mov eax, [rax]
+0042: 8b 10                      ; mov edx, [rax]
+0044: 8b 7b 0c                   ; mov edi, [rbx+12]
+0047: 8b 73 10                   ; mov esi, [rbx+16]
+004a: b9 27 00 00 00             ; mov ecx, 39 (teleport fog)
+004f: 41 bb 0f 0c 00 00          ; mov r11d, 0xc0f
+0055: 41 53                      ; push r11
+0057: e9 ae d4 ff ff             ; jmp P_SpawnMobj
+005c: 89 c7                      ; s012.r15: mov edi, eax
+005e: be 23 00 00 00             ; mov esi, 35 (telept)
+0063: 41 bb 10 0c 00 00          ; mov r11d, 0xc10
+0069: 41 53                      ; push r11
+006b: e9 c2 14 06 00             ; jmp S_StartSound
+0070: 44 89 e7                   ; s012.r16: mov edi, r12d
+0073: 44 89 ee                   ; mov esi, r13d
+0076: e8 85 8b ff ff             ; call R_PointInSubsector
+007b: 8b 00                      ; mov eax, [rax]
+007d: 8b 10                      ; mov edx, [rax]
+007f: 44 89 e7                   ; mov edi, r12d
+0082: 44 89 ee                   ; mov esi, r13d
+0085: b9 27 00 00 00             ; mov ecx, 39
+008a: 41 bb 11 0c 00 00          ; mov r11d, 0xc11
+0090: 41 53                      ; push r11
+0092: e9 73 d4 ff ff             ; jmp P_SpawnMobj
+0097: 89 c7                      ; s012.r17: mov edi, eax
+0099: be 23 00 00 00             ; mov esi, 35
+009e: 41 bb 12 0c 00 00          ; mov r11d, 0xc12
+00a4: 41 53                      ; push r11
+00a6: e9 87 14 06 00             ; jmp S_StartSound
+00ab: 8b 43 5c                   ; s012.r18: mov eax, [rbx+92]
+00ae: ba 00 00 00 80             ; mov edx, 0x80000000
+00b3: f6 40 55 01                ; test byte [rax+85], 1 (spawnceiling)
+00b7: 74 05                      ; jz s012.nr_f
+00b9: ba ff ff ff 7f             ; mov edx, 0x7fffffff
+00be: 44 89 e7                   ; s012.nr_f: mov edi, r12d
+00c1: 44 89 ee                   ; mov esi, r13d
+00c4: 8b 4b 58                   ; mov ecx, [rbx+88]
+00c7: 41 bb 13 0c 00 00          ; mov r11d, 0xc13
+00cd: 41 53                      ; push r11
+00cf: e9 36 d4 ff ff             ; jmp P_SpawnMobj
+00d4: 89 c5                      ; s012.r19: mov ebp, eax
+00d6: 8b 83 8c 00 00 00          ; mov eax, [rbx+140]
+00dc: 89 85 8c 00 00 00          ; mov [rbp+140], eax
+00e2: 8b 83 90 00 00 00          ; mov eax, [rbx+144]
+00e8: 89 85 90 00 00 00          ; mov [rbp+144], eax
+00ee: 66 8b 83 94 00 00 00       ; mov ax, [rbx+148]
+00f5: 66 89 85 94 00 00 00       ; mov [rbp+148], ax
+00fc: 0f bf 83 90 00 00 00       ; movsx eax, word [rbx+144]
+0103: 99                         ; cdq
+0104: b9 2d 00 00 00             ; mov ecx, 45
+0109: f7 f9                      ; idiv ecx
+010b: c1 e0 1d                   ; shl eax, 29
+010e: 89 45 20                   ; mov [rbp+32], eax
+0111: f6 83 94 00 00 00 08       ; test byte [rbx+148], 8
+0118: 74 04                      ; jz s012.nr_na
+011a: 83 4d 68 20                ; or dword [rbp+104], 0x20 (ambush)
+011e: c7 45 7c 12 00 00 00       ; s012.nr_na: mov dword [rbp+124], 18
+0125: 89 df                      ; mov edi, ebx
+0127: 41 bb 14 0c 00 00          ; mov r11d, 0xc14
+012d: 41 53                      ; push r11
+012f: e9 db d3 ff ff             ; jmp P_RemoveMobj
+; s012.nr_out:
+0134: 41 5d                      ; s012.r20: pop r13
+0136: 41 5c                      ; pop r12
+0138: 5d                         ; pop rbp
+0139: 5b                         ; pop rbx
+013a: e9 c1 43 ff ff             ; jmp HUB

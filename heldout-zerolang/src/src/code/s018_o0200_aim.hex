@@ -1,0 +1,36 @@
+; s018.P_AimLineAttack — rdi shooter (0: zero dummy at S+0xA00), esi angle, edx range -> eax slope (spec 05 §8)
+0000: 53                         ; s018.P_AimLineAttack: push rbx
+0001: 85 ff                      ; test edi, edi
+0003: 75 05                      ; jnz s018.aa_t
+0005: bf 00 4a 00 10             ; mov edi, 0x10004a00
+000a: 89 fb                      ; s018.aa_t: mov ebx, edi
+000c: 89 3c 25 54 40 00 10       ; mov [0x10004054], edi (shootthing)
+0013: 89 14 25 50 40 00 10       ; mov [0x10004050], edx (attackrange)
+001a: c1 ee 13                   ; shr esi, 19
+001d: c1 fa 10                   ; sar edx, 16
+0020: 8b 0c b5 00 40 20 10       ; mov ecx, [rsi*4+0x10204000]
+0027: 0f af ca                   ; imul ecx, edx
+002a: 03 4b 10                   ; add ecx, [rbx+16] (y2)
+002d: 0f af 14 b5 00 60 20 10    ; imul edx, [rsi*4+0x10206000]
+0035: 03 53 0c                   ; add edx, [rbx+12] (x2)
+0038: 8b 43 44                   ; mov eax, [rbx+68]
+003b: d1 f8                      ; sar eax, 1
+003d: 03 43 14                   ; add eax, [rbx+20]
+0040: 05 00 00 08 00             ; add eax, 0x80000
+0045: 89 04 25 58 40 00 10       ; mov [0x10004058], eax (shootz)
+004c: c7 04 25 78 40 00 10 00 a0 00 00 ; mov dword [0x10004078], 40960 (topslope)
+0057: c7 04 25 7c 40 00 10 00 60 ff ff ; mov dword [0x1000407c], -40960 (bottomslope)
+0062: c7 04 25 4c 40 00 10 00 00 00 00 ; mov dword [0x1000404c], 0 (linetarget)
+006d: 8b 7b 0c                   ; mov edi, [rbx+12]
+0070: 8b 73 10                   ; mov esi, [rbx+16]
+0073: 41 b8 03 00 00 00          ; mov r8d, 3 (lines and things)
+0079: 41 b9 02 00 00 00          ; mov r9d, 2 (PTR_AimTraverse)
+007f: 41 bb 01 12 00 00          ; mov r11d, 0x1201
+0085: 41 53                      ; push r11
+0087: e9 3c 7e ff ff             ; jmp P_PathTraverse
+008c: 31 c0                      ; s018.r1: xor eax, eax
+008e: 83 3c 25 4c 40 00 10 00    ; cmp dword [0x1000404c], 0
+0096: 74 07                      ; je s018.aa_out
+0098: 8b 04 25 5c 40 00 10       ; mov eax, [0x1000405c] (aimslope)
+009f: 5b                         ; s018.aa_out: pop rbx
+00a0: e9 5b ed fe ff             ; jmp HUB

@@ -1,0 +1,3 @@
+; s011.P_RemoveThinker — rdi thinker: marked removed, freed by P_RunThinkers
+0000: c7 47 08 ff ff ff ff       ; s011.P_RemoveThinker: mov dword [rdi+8], 0xffffffff
+0007: e9 74 59 ff ff             ; jmp HUB

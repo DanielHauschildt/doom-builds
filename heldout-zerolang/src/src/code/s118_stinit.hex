@@ -1,0 +1,339 @@
+; s118 — module 6: ST_Init (status bar graphics), lump-series loader (base VA 0x79000)
+0000: e9 1b 00 00 00             ; jmp s118.ret
+0005: e9 b6 01 00 00             ; s118.E_Init: jmp s118.Init
+000a: e9 31 01 00 00             ; s118.E_LoadSeries: jmp s118.LoadSeries
+000f: e9 7c 01 00 00             ; s118.E_CacheOpt: jmp s118.CacheOpt
+0014: 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+0020: 41 80 fb 01                ; s118.ret: cmp r11b, 1
+0024: 0f 84 49 01 00 00          ; je s118.r1
+002a: 41 80 fb 02                ; cmp r11b, 2
+002e: 0f 84 6a 01 00 00          ; je s118.r2
+0034: 41 80 fb 03                ; cmp r11b, 3
+0038: 0f 84 74 01 00 00          ; je s118.r3
+003e: 41 80 fb 04                ; cmp r11b, 4
+0042: 0f 84 b7 01 00 00          ; je s118.r4
+0048: 41 80 fb 05                ; cmp r11b, 5
+004c: 0f 84 ec 01 00 00          ; je s118.r5
+0052: 41 80 fb 06                ; cmp r11b, 6
+0056: 0f 84 21 02 00 00          ; je s118.r6
+005c: 41 80 fb 07                ; cmp r11b, 7
+0060: 0f 84 56 02 00 00          ; je s118.r7
+0066: 41 80 fb 08                ; cmp r11b, 8
+006a: 0f 84 8b 02 00 00          ; je s118.r8
+0070: 41 80 fb 09                ; cmp r11b, 9
+0074: 0f 84 c0 02 00 00          ; je s118.r9
+007a: 41 80 fb 0a                ; cmp r11b, 10
+007e: 0f 84 f5 02 00 00          ; je s118.r10
+0084: 41 80 fb 0b                ; cmp r11b, 11
+0088: 0f 84 2a 03 00 00          ; je s118.r11
+008e: 41 80 fb 0c                ; cmp r11b, 12
+0092: 0f 84 5f 03 00 00          ; je s118.r12
+0098: 41 80 fb 0d                ; cmp r11b, 13
+009c: 0f 84 94 03 00 00          ; je s118.r13
+00a2: 41 80 fb 0e                ; cmp r11b, 14
+00a6: 0f 84 c9 03 00 00          ; je s118.r14
+00ac: 41 80 fb 0f                ; cmp r11b, 15
+00b0: 0f 84 fe 03 00 00          ; je s118.r15
+00b6: 41 80 fb 10                ; cmp r11b, 16
+00ba: 0f 84 33 04 00 00          ; je s118.r16
+00c0: 41 80 fb 11                ; cmp r11b, 17
+00c4: 0f 84 68 04 00 00          ; je s118.r17
+00ca: 41 80 fb 12                ; cmp r11b, 18
+00ce: 0f 84 9d 04 00 00          ; je s118.r18
+00d4: 41 80 fb 13                ; cmp r11b, 19
+00d8: 0f 84 d2 04 00 00          ; je s118.r19
+00de: 41 80 fb 14                ; cmp r11b, 20
+00e2: 0f 84 ec 04 00 00          ; je s118.r20
+00e8: 41 80 fb 15                ; cmp r11b, 21
+00ec: 0f 84 0d 05 00 00          ; je s118.r21
+00f2: 41 80 fb 16                ; cmp r11b, 22
+00f6: 0f 84 4d 05 00 00          ; je s118.r22
+00fc: 41 80 fb 17                ; cmp r11b, 23
+0100: 0f 84 82 05 00 00          ; je s118.r23
+0106: 41 80 fb 18                ; cmp r11b, 24
+010a: 0f 84 b3 05 00 00          ; je s118.r24
+0110: e9 42 b7 f8 ff             ; jmp BADTOKEN
+0115: 90 90 90                   ; nop
+0118: 90 90 90 90 90 90 90 90    ; nop
+0120: 90 90 90 90 90 90 90 90    ; nop
+0128: 90 90 90 90 90 90 90 90    ; nop
+0130: 90 90 90 90 90 90 90 90    ; nop
+0138: 90 90 90 90 90 90 90 90    ; nop
+; LoadSeries — rdi = 8-byte name template, esi = digit position, edx = first char, ecx = count, r8 = dest, r9d = stride
+0140: 53                         ; s118.LoadSeries: push rbx
+0141: 55                         ; push rbp
+0142: 41 54                      ; push r12
+0144: 41 55                      ; push r13
+0146: 41 56                      ; push r14
+0148: 41 57                      ; push r15
+014a: 49 89 fc                   ; mov r12, rdi
+014d: 41 89 f5                   ; mov r13d, esi
+0150: 41 89 d6                   ; mov r14d, edx
+0153: 89 cb                      ; mov ebx, ecx
+0155: 4c 89 c5                   ; mov rbp, r8
+0158: 45 89 cf                   ; mov r15d, r9d
+015b: 85 db                      ; s118.lsloop: test ebx, ebx
+015d: 7e 21                      ; jle s118.lsdone
+015f: 47 88 34 2c                ; mov [r12+r13], r14b
+0163: 4c 89 e7                   ; mov rdi, r12
+0166: 41 bb 01 76 00 00          ; mov r11d, 0x7601
+016c: 41 53                      ; push r11
+016e: e9 ab ce f8 ff             ; jmp W_CacheLumpName
+0173: 89 45 00                   ; s118.r1: mov [rbp+0], eax
+0176: 4c 01 fd                   ; add rbp, r15
+0179: 41 ff c6                   ; inc r14d
+017c: ff cb                      ; dec ebx
+017e: eb db                      ; jmp s118.lsloop
+0180: 41 5f                      ; s118.lsdone: pop r15
+0182: 41 5e                      ; pop r14
+0184: 41 5d                      ; pop r13
+0186: 41 5c                      ; pop r12
+0188: 5d                         ; pop rbp
+0189: 5b                         ; pop rbx
+018a: e9 71 ae f8 ff             ; jmp HUB
+018f: 90                         ; nop
+; CacheOpt — rdi = name -> eax = lump data or 0 if the lump is missing
+0190: 57                         ; s118.CacheOpt: push rdi
+0191: 41 bb 02 76 00 00          ; mov r11d, 0x7602
+0197: 41 53                      ; push r11
+0199: e9 6c ce f8 ff             ; jmp W_CheckNumForName
+019e: 5f                         ; s118.r2: pop rdi
+019f: 85 c0                      ; test eax, eax
+01a1: 78 14                      ; js s118.conone
+01a3: 89 c7                      ; mov edi, eax
+01a5: 41 bb 03 76 00 00          ; mov r11d, 0x7603
+01ab: 41 53                      ; push r11
+01ad: e9 67 ce f8 ff             ; jmp W_CacheLumpNum
+01b2: e9 49 ae f8 ff             ; s118.r3: jmp HUB
+01b7: 31 c0                      ; s118.conone: xor eax, eax
+01b9: e9 42 ae f8 ff             ; jmp HUB
+01be: 90 90                      ; nop
+; ST_Init — load all status bar graphics (ST block 0x10072000, DESIGN of m6.md)
+01c0: 48 b8 53 54 54 4e 55 4d 30 00 ; s118.Init: mov rax, "STTNUM0"
+01ca: 48 89 04 25 00 24 07 10    ; mov [0x10072400], rax
+01d2: bf 00 24 07 10             ; mov edi, 0x10072400
+01d7: be 06 00 00 00             ; mov esi, 6
+01dc: ba 30 00 00 00             ; mov edx, 0x30
+01e1: b9 0a 00 00 00             ; mov ecx, 10
+01e6: 41 b8 00 20 07 10          ; mov r8d, 0x10072000
+01ec: 41 b9 04 00 00 00          ; mov r9d, 4
+01f2: 41 bb 04 76 00 00          ; mov r11d, 0x7604
+01f8: 41 53                      ; push r11
+01fa: e9 0b fe ff ff             ; jmp s118.E_LoadSeries
+01ff: 48 b8 53 54 59 53 4e 55 4d 30 ; s118.r4: mov rax, "STYSNUM0"
+0209: 48 89 04 25 00 24 07 10    ; mov [0x10072400], rax
+0211: bf 00 24 07 10             ; mov edi, 0x10072400
+0216: be 07 00 00 00             ; mov esi, 7
+021b: ba 30 00 00 00             ; mov edx, 0x30
+0220: b9 0a 00 00 00             ; mov ecx, 10
+0225: 41 b8 30 20 07 10          ; mov r8d, 0x10072030
+022b: 41 b9 04 00 00 00          ; mov r9d, 4
+0231: 41 bb 05 76 00 00          ; mov r11d, 0x7605
+0237: 41 53                      ; push r11
+0239: e9 cc fd ff ff             ; jmp s118.E_LoadSeries
+023e: 48 b8 53 54 4b 45 59 53 30 00 ; s118.r5: mov rax, "STKEYS0"
+0248: 48 89 04 25 00 24 07 10    ; mov [0x10072400], rax
+0250: bf 00 24 07 10             ; mov edi, 0x10072400
+0255: be 06 00 00 00             ; mov esi, 6
+025a: ba 30 00 00 00             ; mov edx, 0x30
+025f: b9 06 00 00 00             ; mov ecx, 6
+0264: 41 b8 58 20 07 10          ; mov r8d, 0x10072058
+026a: 41 b9 04 00 00 00          ; mov r9d, 4
+0270: 41 bb 06 76 00 00          ; mov r11d, 0x7606
+0276: 41 53                      ; push r11
+0278: e9 8d fd ff ff             ; jmp s118.E_LoadSeries
+027d: 48 b8 53 54 47 4e 55 4d 32 00 ; s118.r6: mov rax, "STGNUM2"
+0287: 48 89 04 25 00 24 07 10    ; mov [0x10072400], rax
+028f: bf 00 24 07 10             ; mov edi, 0x10072400
+0294: be 06 00 00 00             ; mov esi, 6
+0299: ba 32 00 00 00             ; mov edx, 0x32
+029e: b9 06 00 00 00             ; mov ecx, 6
+02a3: 41 b8 70 20 07 10          ; mov r8d, 0x10072070
+02a9: 41 b9 08 00 00 00          ; mov r9d, 8
+02af: 41 bb 07 76 00 00          ; mov r11d, 0x7607
+02b5: 41 53                      ; push r11
+02b7: e9 4e fd ff ff             ; jmp s118.E_LoadSeries
+02bc: 48 b8 53 54 54 50 52 43 4e 54 ; s118.r7: mov rax, "STTPRCNT"
+02c6: 48 89 04 25 00 24 07 10    ; mov [0x10072400], rax
+02ce: bf 00 24 07 10             ; mov edi, 0x10072400
+02d3: be 00 00 00 00             ; mov esi, 0
+02d8: ba 53 00 00 00             ; mov edx, 0x53
+02dd: b9 01 00 00 00             ; mov ecx, 1
+02e2: 41 b8 28 20 07 10          ; mov r8d, 0x10072028
+02e8: 41 b9 04 00 00 00          ; mov r9d, 4
+02ee: 41 bb 08 76 00 00          ; mov r11d, 0x7608
+02f4: 41 53                      ; push r11
+02f6: e9 0f fd ff ff             ; jmp s118.E_LoadSeries
+02fb: 48 b8 53 54 41 52 4d 53 00 00 ; s118.r8: mov rax, "STARMS"
+0305: 48 89 04 25 00 24 07 10    ; mov [0x10072400], rax
+030d: bf 00 24 07 10             ; mov edi, 0x10072400
+0312: be 00 00 00 00             ; mov esi, 0
+0317: ba 53 00 00 00             ; mov edx, 0x53
+031c: b9 01 00 00 00             ; mov ecx, 1
+0321: 41 b8 a8 20 07 10          ; mov r8d, 0x100720a8
+0327: 41 b9 04 00 00 00          ; mov r9d, 4
+032d: 41 bb 09 76 00 00          ; mov r11d, 0x7609
+0333: 41 53                      ; push r11
+0335: e9 d0 fc ff ff             ; jmp s118.E_LoadSeries
+033a: 48 b8 53 54 46 53 54 30 30 00 ; s118.r9: mov rax, "STFST00"
+0344: 48 89 04 25 00 24 07 10    ; mov [0x10072400], rax
+034c: bf 00 24 07 10             ; mov edi, 0x10072400
+0351: be 05 00 00 00             ; mov esi, 5
+0356: ba 30 00 00 00             ; mov edx, 0x30
+035b: b9 05 00 00 00             ; mov ecx, 5
+0360: 41 b8 00 21 07 10          ; mov r8d, 0x10072100
+0366: 41 b9 20 00 00 00          ; mov r9d, 32
+036c: 41 bb 0a 76 00 00          ; mov r11d, 0x760a
+0372: 41 53                      ; push r11
+0374: e9 91 fc ff ff             ; jmp s118.E_LoadSeries
+0379: 48 b8 53 54 46 53 54 30 31 00 ; s118.r10: mov rax, "STFST01"
+0383: 48 89 04 25 00 24 07 10    ; mov [0x10072400], rax
+038b: bf 00 24 07 10             ; mov edi, 0x10072400
+0390: be 05 00 00 00             ; mov esi, 5
+0395: ba 30 00 00 00             ; mov edx, 0x30
+039a: b9 05 00 00 00             ; mov ecx, 5
+039f: 41 b8 04 21 07 10          ; mov r8d, 0x10072104
+03a5: 41 b9 20 00 00 00          ; mov r9d, 32
+03ab: 41 bb 0b 76 00 00          ; mov r11d, 0x760b
+03b1: 41 53                      ; push r11
+03b3: e9 52 fc ff ff             ; jmp s118.E_LoadSeries
+03b8: 48 b8 53 54 46 53 54 30 32 00 ; s118.r11: mov rax, "STFST02"
+03c2: 48 89 04 25 00 24 07 10    ; mov [0x10072400], rax
+03ca: bf 00 24 07 10             ; mov edi, 0x10072400
+03cf: be 05 00 00 00             ; mov esi, 5
+03d4: ba 30 00 00 00             ; mov edx, 0x30
+03d9: b9 05 00 00 00             ; mov ecx, 5
+03de: 41 b8 08 21 07 10          ; mov r8d, 0x10072108
+03e4: 41 b9 20 00 00 00          ; mov r9d, 32
+03ea: 41 bb 0c 76 00 00          ; mov r11d, 0x760c
+03f0: 41 53                      ; push r11
+03f2: e9 13 fc ff ff             ; jmp s118.E_LoadSeries
+03f7: 48 b8 53 54 46 54 52 30 30 00 ; s118.r12: mov rax, "STFTR00"
+0401: 48 89 04 25 00 24 07 10    ; mov [0x10072400], rax
+0409: bf 00 24 07 10             ; mov edi, 0x10072400
+040e: be 05 00 00 00             ; mov esi, 5
+0413: ba 30 00 00 00             ; mov edx, 0x30
+0418: b9 05 00 00 00             ; mov ecx, 5
+041d: 41 b8 0c 21 07 10          ; mov r8d, 0x1007210c
+0423: 41 b9 20 00 00 00          ; mov r9d, 32
+0429: 41 bb 0d 76 00 00          ; mov r11d, 0x760d
+042f: 41 53                      ; push r11
+0431: e9 d4 fb ff ff             ; jmp s118.E_LoadSeries
+0436: 48 b8 53 54 46 54 4c 30 30 00 ; s118.r13: mov rax, "STFTL00"
+0440: 48 89 04 25 00 24 07 10    ; mov [0x10072400], rax
+0448: bf 00 24 07 10             ; mov edi, 0x10072400
+044d: be 05 00 00 00             ; mov esi, 5
+0452: ba 30 00 00 00             ; mov edx, 0x30
+0457: b9 05 00 00 00             ; mov ecx, 5
+045c: 41 b8 10 21 07 10          ; mov r8d, 0x10072110
+0462: 41 b9 20 00 00 00          ; mov r9d, 32
+0468: 41 bb 0e 76 00 00          ; mov r11d, 0x760e
+046e: 41 53                      ; push r11
+0470: e9 95 fb ff ff             ; jmp s118.E_LoadSeries
+0475: 48 b8 53 54 46 4f 55 43 48 30 ; s118.r14: mov rax, "STFOUCH0"
+047f: 48 89 04 25 00 24 07 10    ; mov [0x10072400], rax
+0487: bf 00 24 07 10             ; mov edi, 0x10072400
+048c: be 07 00 00 00             ; mov esi, 7
+0491: ba 30 00 00 00             ; mov edx, 0x30
+0496: b9 05 00 00 00             ; mov ecx, 5
+049b: 41 b8 14 21 07 10          ; mov r8d, 0x10072114
+04a1: 41 b9 20 00 00 00          ; mov r9d, 32
+04a7: 41 bb 0f 76 00 00          ; mov r11d, 0x760f
+04ad: 41 53                      ; push r11
+04af: e9 56 fb ff ff             ; jmp s118.E_LoadSeries
+04b4: 48 b8 53 54 46 45 56 4c 30 00 ; s118.r15: mov rax, "STFEVL0"
+04be: 48 89 04 25 00 24 07 10    ; mov [0x10072400], rax
+04c6: bf 00 24 07 10             ; mov edi, 0x10072400
+04cb: be 06 00 00 00             ; mov esi, 6
+04d0: ba 30 00 00 00             ; mov edx, 0x30
+04d5: b9 05 00 00 00             ; mov ecx, 5
+04da: 41 b8 18 21 07 10          ; mov r8d, 0x10072118
+04e0: 41 b9 20 00 00 00          ; mov r9d, 32
+04e6: 41 bb 10 76 00 00          ; mov r11d, 0x7610
+04ec: 41 53                      ; push r11
+04ee: e9 17 fb ff ff             ; jmp s118.E_LoadSeries
+04f3: 48 b8 53 54 46 4b 49 4c 4c 30 ; s118.r16: mov rax, "STFKILL0"
+04fd: 48 89 04 25 00 24 07 10    ; mov [0x10072400], rax
+0505: bf 00 24 07 10             ; mov edi, 0x10072400
+050a: be 07 00 00 00             ; mov esi, 7
+050f: ba 30 00 00 00             ; mov edx, 0x30
+0514: b9 05 00 00 00             ; mov ecx, 5
+0519: 41 b8 1c 21 07 10          ; mov r8d, 0x1007211c
+051f: 41 b9 20 00 00 00          ; mov r9d, 32
+0525: 41 bb 11 76 00 00          ; mov r11d, 0x7611
+052b: 41 53                      ; push r11
+052d: e9 d8 fa ff ff             ; jmp s118.E_LoadSeries
+0532: 48 b8 53 54 46 47 4f 44 30 00 ; s118.r17: mov rax, "STFGOD0"
+053c: 48 89 04 25 00 24 07 10    ; mov [0x10072400], rax
+0544: bf 00 24 07 10             ; mov edi, 0x10072400
+0549: be 00 00 00 00             ; mov esi, 0
+054e: ba 53 00 00 00             ; mov edx, 0x53
+0553: b9 01 00 00 00             ; mov ecx, 1
+0558: 41 b8 a0 21 07 10          ; mov r8d, 0x100721a0
+055e: 41 b9 04 00 00 00          ; mov r9d, 4
+0564: 41 bb 12 76 00 00          ; mov r11d, 0x7612
+056a: 41 53                      ; push r11
+056c: e9 99 fa ff ff             ; jmp s118.E_LoadSeries
+0571: 48 b8 53 54 46 44 45 41 44 30 ; s118.r18: mov rax, "STFDEAD0"
+057b: 48 89 04 25 00 24 07 10    ; mov [0x10072400], rax
+0583: bf 00 24 07 10             ; mov edi, 0x10072400
+0588: be 00 00 00 00             ; mov esi, 0
+058d: ba 53 00 00 00             ; mov edx, 0x53
+0592: b9 01 00 00 00             ; mov ecx, 1
+0597: 41 b8 a4 21 07 10          ; mov r8d, 0x100721a4
+059d: 41 b9 04 00 00 00          ; mov r9d, 4
+05a3: 41 bb 13 76 00 00          ; mov r11d, 0x7613
+05a9: 41 53                      ; push r11
+05ab: e9 5a fa ff ff             ; jmp s118.E_LoadSeries
+05b0: 48 b8 53 54 54 4d 49 4e 55 53 ; s118.r19: mov rax, "STTMINUS"
+05ba: 48 89 04 25 00 24 07 10    ; mov [0x10072400], rax
+05c2: bf 00 24 07 10             ; mov edi, 0x10072400
+05c7: 41 bb 14 76 00 00          ; mov r11d, 0x7614
+05cd: 41 53                      ; push r11
+05cf: e9 3b fa ff ff             ; jmp s118.E_CacheOpt
+05d4: 89 04 25 2c 20 07 10       ; s118.r20: mov [0x1007202c], eax
+05db: 48 b8 53 54 42 41 52 00 00 00 ; mov rax, "STBAR"
+05e5: 48 89 04 25 00 24 07 10    ; mov [0x10072400], rax
+05ed: bf 00 24 07 10             ; mov edi, 0x10072400
+05f2: 41 bb 15 76 00 00          ; mov r11d, 0x7615
+05f8: 41 53                      ; push r11
+05fa: e9 10 fa ff ff             ; jmp s118.E_CacheOpt
+05ff: 89 04 25 a4 20 07 10       ; s118.r21: mov [0x100720a4], eax
+0606: 85 c0                      ; test eax, eax
+0608: 75 7e                      ; jne s118.havebar
+060a: 48 b8 53 54 4d 42 41 52 4c 00 ; mov rax, "STMBARL"
+0614: 48 89 04 25 00 24 07 10    ; mov [0x10072400], rax
+061c: bf 00 24 07 10             ; mov edi, 0x10072400
+0621: be 00 00 00 00             ; mov esi, 0
+0626: ba 53 00 00 00             ; mov edx, 0x53
+062b: b9 01 00 00 00             ; mov ecx, 1
+0630: 41 b8 ac 20 07 10          ; mov r8d, 0x100720ac
+0636: 41 b9 04 00 00 00          ; mov r9d, 4
+063c: 41 bb 16 76 00 00          ; mov r11d, 0x7616
+0642: 41 53                      ; push r11
+0644: e9 c1 f9 ff ff             ; jmp s118.E_LoadSeries
+0649: 48 b8 53 54 4d 42 41 52 52 00 ; s118.r22: mov rax, "STMBARR"
+0653: 48 89 04 25 00 24 07 10    ; mov [0x10072400], rax
+065b: bf 00 24 07 10             ; mov edi, 0x10072400
+0660: be 00 00 00 00             ; mov esi, 0
+0665: ba 53 00 00 00             ; mov edx, 0x53
+066a: b9 01 00 00 00             ; mov ecx, 1
+066f: 41 b8 b0 20 07 10          ; mov r8d, 0x100720b0
+0675: 41 b9 04 00 00 00          ; mov r9d, 4
+067b: 41 bb 17 76 00 00          ; mov r11d, 0x7617
+0681: 41 53                      ; push r11
+0683: e9 82 f9 ff ff             ; jmp s118.E_LoadSeries
+; s118.havebar:
+0688: 48 b8 53 54 46 42 30 00 00 00 ; s118.r23: mov rax, "STFB0"
+0692: 48 89 04 25 00 24 07 10    ; mov [0x10072400], rax
+069a: 8b 04 25 2c 00 00 10       ; mov eax, [0x1000002c]
+06a1: 89 04 25 ac 22 07 10       ; mov [0x100722ac], eax
+06a8: 04 30                      ; add al, 0x30
+06aa: 88 04 25 04 24 07 10       ; mov [0x10072404], al
+06b1: bf 00 24 07 10             ; mov edi, 0x10072400
+06b6: 41 bb 18 76 00 00          ; mov r11d, 0x7618
+06bc: 41 53                      ; push r11
+06be: e9 4c f9 ff ff             ; jmp s118.E_CacheOpt
+06c3: 89 04 25 a0 20 07 10       ; s118.r24: mov [0x100720a0], eax
+06ca: c7 04 25 20 22 07 10 ff ff ff ff ; mov dword [0x10072220], -1
+06d5: e9 26 a9 f8 ff             ; jmp HUB

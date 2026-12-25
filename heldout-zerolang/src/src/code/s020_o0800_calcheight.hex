@@ -1,0 +1,74 @@
+; s020.P_CalcHeight — rdi player (spec 04 §9.4)
+0000: 53                         ; s020.P_CalcHeight: push rbx
+0001: 89 fb                      ; mov ebx, edi
+0003: 8b 33                      ; mov esi, [rbx]
+0005: 8b 46 48                   ; mov eax, [rsi+72]
+0008: f7 e8                      ; imul eax
+000a: c1 e8 10                   ; shr eax, 16
+000d: c1 e2 10                   ; shl edx, 16
+0010: 09 d0                      ; or eax, edx
+0012: 89 c7                      ; mov edi, eax
+0014: 8b 46 4c                   ; mov eax, [rsi+76]
+0017: f7 e8                      ; imul eax
+0019: c1 e8 10                   ; shr eax, 16
+001c: c1 e2 10                   ; shl edx, 16
+001f: 09 d0                      ; or eax, edx
+0021: 01 f8                      ; add eax, edi
+0023: c1 f8 02                   ; sar eax, 2
+0026: 3d 00 00 10 00             ; cmp eax, 0x100000
+002b: 7e 05                      ; jle s020.ch_b
+002d: b8 00 00 10 00             ; mov eax, 0x100000
+0032: 89 43 1c                   ; s020.ch_b: mov [rbx+28], eax (bob)
+0035: f6 83 c4 00 00 00 04       ; test byte [rbx+196], 4 (no momentum)
+003c: 75 0a                      ; jnz s020.ch_air
+003e: 83 3c 25 64 40 00 10 00    ; cmp dword [0x10004064], 0
+0046: 75 0f                      ; jne s020.ch_gnd
+0048: 8b 46 14                   ; s020.ch_air: mov eax, [rsi+20]
+004b: 03 43 14                   ; add eax, [rbx+20]
+004e: 89 43 10                   ; mov [rbx+16], eax
+0051: 5b                         ; pop rbx
+0052: e9 a9 c7 fe ff             ; jmp HUB
+0057: 8b 43 1c                   ; s020.ch_gnd: mov eax, [rbx+28]
+005a: 99                         ; cdq
+005b: 29 d0                      ; sub eax, edx
+005d: d1 f8                      ; sar eax, 1
+005f: 69 0c 25 04 00 00 10 99 01 00 00 ; imul ecx, [0x10000004], 409 (leveltime)
+006a: 81 e1 ff 1f 00 00          ; and ecx, 0x1fff
+0070: 8b 0c 8d 00 40 20 10       ; mov ecx, [rcx*4+0x10204000]
+0077: f7 e9                      ; imul ecx
+0079: c1 e8 10                   ; shr eax, 16
+007c: c1 e2 10                   ; shl edx, 16
+007f: 09 d0                      ; or eax, edx
+0081: 89 c7                      ; mov edi, eax
+0083: 83 7b 04 00                ; cmp dword [rbx+4], 0
+0087: 75 42                      ; jne s020.ch_vz
+0089: 8b 43 14                   ; mov eax, [rbx+20]
+008c: 8b 4b 18                   ; mov ecx, [rbx+24]
+008f: 01 c8                      ; add eax, ecx
+0091: 3d 00 00 29 00             ; cmp eax, 0x290000
+0096: 7e 07                      ; jle s020.ch_lo
+0098: b8 00 00 29 00             ; mov eax, 0x290000
+009d: 31 c9                      ; xor ecx, ecx
+009f: 3d 00 80 14 00             ; s020.ch_lo: cmp eax, 0x148000
+00a4: 7d 0e                      ; jge s020.ch_d
+00a6: b8 00 80 14 00             ; mov eax, 0x148000
+00ab: 85 c9                      ; test ecx, ecx
+00ad: 7f 05                      ; jg s020.ch_d
+00af: b9 01 00 00 00             ; mov ecx, 1
+00b4: 85 c9                      ; s020.ch_d: test ecx, ecx
+00b6: 74 0d                      ; jz s020.ch_st
+00b8: 81 c1 00 40 00 00          ; add ecx, 0x4000
+00be: 75 05                      ; jnz s020.ch_st
+00c0: b9 01 00 00 00             ; mov ecx, 1
+00c5: 89 43 14                   ; s020.ch_st: mov [rbx+20], eax
+00c8: 89 4b 18                   ; mov [rbx+24], ecx
+00cb: 8b 46 14                   ; s020.ch_vz: mov eax, [rsi+20]
+00ce: 03 43 14                   ; add eax, [rbx+20]
+00d1: 01 f8                      ; add eax, edi
+00d3: 8b 4e 3c                   ; mov ecx, [rsi+60]
+00d6: 81 e9 00 00 04 00          ; sub ecx, 0x40000
+00dc: 39 c8                      ; cmp eax, ecx
+00de: 0f 4f c1                   ; cmovg eax, ecx
+00e1: 89 43 10                   ; mov [rbx+16], eax
+00e4: 5b                         ; pop rbx
+00e5: e9 16 c7 fe ff             ; jmp HUB

@@ -1,0 +1,507 @@
+; s003 — core: WAD, lump lookup, thinker pool, level allocator, texture/flat names (module 0, base VA 0x6000)
+; lumpinfo at 0x13F80000 (16 bytes: key[8] upper case, filepos (rel. to 0x12000000, -1 = past file end), size)
+; private data — 0x10012000 wadend, 0x10012004 pool bump offset, 0x10012008 free count, 0x1001200C level offset,
+; 0x10012010 byte: missing file is fatal, 0x10012040 temp name, 0x10012100.. strings, 0x10012800 message buffer,
+; 0x10018000 free stack (u16 slot indices)
+0000: e9 64 00 00 00             ; jmp s003.ret
+0005: e9 a6 04 00 00             ; W_InitFile: jmp s003.W_InitFile
+000a: e9 01 02 00 00             ; W_CheckNumForName: jmp s003.W_CheckNumForName
+000f: e9 2c 02 00 00             ; W_GetNumForName: jmp s003.W_GetNumForName
+0014: e9 67 02 00 00             ; W_LumpLength: jmp s003.W_LumpLength
+0019: e9 82 02 00 00             ; W_CacheLumpNum: jmp s003.W_CacheLumpNum
+001e: e9 dd 02 00 00             ; W_CacheLumpName: jmp s003.W_CacheLumpName
+0023: e9 f8 04 00 00             ; W_AddFile: jmp s003.W_AddFile
+0028: e9 dd 0f 00 00             ; R_InitData: jmp s004.e_R_InitData
+002d: e9 ce 07 00 00             ; R_TextureNumForName: jmp s003.R_TextureNumForName
+0032: e9 89 07 00 00             ; R_CheckTextureNumForName: jmp s003.R_CheckTextureNumForName
+0037: e9 04 08 00 00             ; R_FlatNumForName: jmp s003.R_FlatNumForName
+003c: e9 c4 2f 00 00             ; P_LoadLevelData: jmp s006.e_P_LoadLevelData
+0041: e9 da 02 00 00             ; Z_Thinker: jmp s003.Z_Thinker
+0046: e9 55 03 00 00             ; Z_FreeThinker: jmp s003.Z_FreeThinker
+004b: e9 80 03 00 00             ; Z_ResetThinkers: jmp s003.Z_ResetThinkers
+0050: e9 ab 03 00 00             ; Z_LevelAlloc: jmp s003.Z_LevelAlloc
+0055: e9 26 08 00 00             ; W_FindSpriteRange: jmp s003.W_FindSpriteRange
+005a: e9 01 04 00 00             ; W_Fatal3: jmp s003.Fatal3
+005f: e9 9a 01 00 00             ; jmp s003.zero
+0064: e9 95 01 00 00             ; jmp s003.zero
+; return dispatcher (room for 40 sites)
+0069: 41 80 fb 01                ; s003.ret: cmp r11b, 1
+006d: 0f 84 de 01 00 00          ; je s003.r1
+0073: 41 80 fb 02                ; cmp r11b, 2
+0077: 0f 84 5f 02 00 00          ; je s003.r2
+007d: 41 80 fb 03                ; cmp r11b, 3
+0081: 0f 84 86 02 00 00          ; je s003.r3
+0087: 41 80 fb 04                ; cmp r11b, 4
+008b: 0f 84 30 04 00 00          ; je s003.r4
+0091: 41 80 fb 05                ; cmp r11b, 5
+0095: 0f 84 68 04 00 00          ; je s003.r5
+009b: 41 80 fb 06                ; cmp r11b, 6
+009f: 0f 84 93 04 00 00          ; je s003.r6
+00a5: 41 80 fb 07                ; cmp r11b, 7
+00a9: 0f 84 a3 04 00 00          ; je s003.r7
+00af: 41 80 fb 08                ; cmp r11b, 8
+00b3: 0f 84 c8 04 00 00          ; je s003.r8
+00b9: 41 80 fb 09                ; cmp r11b, 9
+00bd: 0f 84 d7 04 00 00          ; je s003.r9
+00c3: 41 80 fb 0a                ; cmp r11b, 10
+00c7: 0f 84 ec 04 00 00          ; je s003.r10
+00cd: 41 80 fb 0b                ; cmp r11b, 11
+00d1: 0f 84 8d 06 00 00          ; je s003.r11
+00d7: 41 80 fb 0c                ; cmp r11b, 12
+00db: 0f 84 93 06 00 00          ; je s003.r12
+00e1: 41 80 fb 0d                ; cmp r11b, 13
+00e5: 0f 84 96 06 00 00          ; je s003.r13
+00eb: 41 80 fb 0e                ; cmp r11b, 14
+00ef: 0f 84 1c 07 00 00          ; je s003.r14
+00f5: 41 80 fb 0f                ; cmp r11b, 15
+00f9: 0f 84 52 07 00 00          ; je s003.r15
+00ff: 41 80 fb 10                ; cmp r11b, 16
+0103: 0f 84 89 07 00 00          ; je s003.r16
+0109: 41 80 fb 11                ; cmp r11b, 17
+010d: 0f 84 9a 07 00 00          ; je s003.r17
+0113: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+0123: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+0133: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+0143: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+0153: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+0163: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+0173: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+0183: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+0193: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+01a3: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+01b3: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+01c3: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+01d3: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+01e3: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+01f3: 90 90 90 90 90 90          ; nop
+01f9: e9 59 e6 ff ff             ; jmp BADTOKEN
+01fe: 31 c0                      ; s003.zero: xor eax, eax
+0200: e9 fb dd ff ff             ; jmp HUB
+0205: 90 90 90 90 90 90 90 90 90 90 90 ; nop
+; W_CheckNumForName — rdi = name -> eax lump or -1 (last match wins, case-insensitive)
+0210: e8 eb 27 00 00             ; s003.W_CheckNumForName: call W_NameKey
+0215: 8b 0c 25 2c 01 00 10       ; mov ecx, [0x1000012c]   (numlumps)
+021c: ff c9                      ; s003.cn_loop: dec ecx
+021e: 78 15                      ; js s003.cn_none
+0220: 89 ca                      ; mov edx, ecx
+0222: c1 e2 04                   ; shl edx, 4
+0225: 48 3b 82 00 00 f8 13       ; cmp rax, [rdx+0x13f80000]
+022c: 75 ee                      ; jne s003.cn_loop
+022e: 89 c8                      ; mov eax, ecx
+0230: e9 cb dd ff ff             ; jmp HUB
+0235: b8 ff ff ff ff             ; s003.cn_none: mov eax, 0xffffffff
+023a: e9 c1 dd ff ff             ; jmp HUB
+023f: 90                         ; nop
+; W_GetNumForName — rdi = name -> eax lump (fatal if missing)
+0240: 53                         ; s003.W_GetNumForName: push rbx
+0241: 48 89 fb                   ; mov rbx, rdi
+0244: 41 bb 01 03 00 00          ; mov r11d, 0x301
+024a: 41 53                      ; push r11
+024c: e9 b9 fd ff ff             ; jmp W_CheckNumForName
+0251: 85 c0                      ; s003.r1: test eax, eax
+0253: 78 06                      ; js s003.gn_fail
+0255: 5b                         ; pop rbx
+0256: e9 a5 dd ff ff             ; jmp HUB
+025b: bf 00 21 01 10             ; s003.gn_fail: mov edi, 0x10012100   ("W_GetNumForName: ")
+0260: 48 89 de                   ; mov rsi, rbx
+0263: ba 08 00 00 00             ; mov edx, 8
+0268: b9 18 21 01 10             ; mov ecx, 0x10012118   (" not found!")
+026d: e9 e8 fd ff ff             ; jmp W_Fatal3
+0272: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+; W_LumpLength — edi = lump -> eax size
+0280: 3b 3c 25 2c 01 00 10       ; s003.W_LumpLength: cmp edi, [0x1000012c]
+0287: 73 3f                      ; jae s003.badlump
+0289: 89 f8                      ; mov eax, edi
+028b: c1 e0 04                   ; shl eax, 4
+028e: 8b 80 0c 00 f8 13          ; mov eax, [rax+0x13f8000c]
+0294: e9 67 dd ff ff             ; jmp HUB
+0299: 90 90 90 90 90 90 90       ; nop
+; W_CacheLumpNum — edi = lump -> eax data pointer
+02a0: 3b 3c 25 2c 01 00 10       ; s003.W_CacheLumpNum: cmp edi, [0x1000012c]
+02a7: 73 1f                      ; jae s003.badlump
+02a9: 89 f8                      ; mov eax, edi
+02ab: c1 e0 04                   ; shl eax, 4
+02ae: 8b 80 08 00 f8 13          ; mov eax, [rax+0x13f80008]
+02b4: 05 00 00 00 12             ; add eax, 0x12000000
+02b9: 3d ff ff ff 11             ; cmp eax, 0x11ffffff   (filepos -1: past the file end)
+02be: 74 08                      ; je s003.badlump
+02c0: e9 3b dd ff ff             ; jmp HUB
+02c5: 90 90 90                   ; nop
+02c8: 89 fe                      ; s003.badlump: mov esi, edi
+02ca: bf 40 20 01 10             ; mov edi, 0x10012040
+02cf: 41 bb 02 03 00 00          ; mov r11d, 0x302
+02d5: 41 53                      ; push r11
+02d7: e9 ab ed ff ff             ; jmp M_ItoA
+02dc: bf 88 22 01 10             ; s003.r2: mov edi, 0x10012288   ("W_CacheLumpNum: bad lump ")
+02e1: be 40 20 01 10             ; mov esi, 0x10012040
+02e6: ba 10 00 00 00             ; mov edx, 16
+02eb: b9 d8 22 01 10             ; mov ecx, 0x100122d8   ("")
+02f0: e9 65 fd ff ff             ; jmp W_Fatal3
+02f5: 90 90 90 90 90 90 90 90 90 90 90 ; nop
+; W_CacheLumpName — rdi = name -> eax data pointer
+0300: 41 bb 03 03 00 00          ; s003.W_CacheLumpName: mov r11d, 0x303
+0306: 41 53                      ; push r11
+0308: e9 02 fd ff ff             ; jmp W_GetNumForName
+030d: 89 c7                      ; s003.r3: mov edi, eax
+030f: e9 05 fd ff ff             ; jmp W_CacheLumpNum
+0314: 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+; Z_Thinker — -> eax zeroed 256-byte pool slot (free stack first, then bump)
+0320: 8b 04 25 08 20 01 10       ; s003.Z_Thinker: mov eax, [0x10012008]
+0327: 85 c0                      ; test eax, eax
+0329: 74 16                      ; je s003.zt_bump
+032b: ff c8                      ; dec eax
+032d: 89 04 25 08 20 01 10       ; mov [0x10012008], eax
+0334: 0f b7 04 45 00 80 01 10    ; movzx eax, word [rax*2+0x10018000]
+033c: c1 e0 08                   ; shl eax, 8
+033f: eb 1b                      ; jmp s003.zt_have
+0341: 8b 04 25 04 20 01 10       ; s003.zt_bump: mov eax, [0x10012004]
+0348: 3d 00 00 40 00             ; cmp eax, 0x400000
+034d: 73 2c                      ; jae s003.zt_full
+034f: 8d 88 00 01 00 00          ; lea ecx, [rax+0x100]
+0355: 89 0c 25 04 20 01 10       ; mov [0x10012004], ecx
+035c: 05 00 00 c0 11             ; s003.zt_have: add eax, 0x11c00000
+0361: 31 c9                      ; xor ecx, ecx
+0363: 48 c7 04 08 00 00 00 00    ; s003.zt_zero: mov qword [rax+rcx], 0
+036b: 83 c1 08                   ; add ecx, 8
+036e: 81 f9 00 01 00 00          ; cmp ecx, 256
+0374: 72 ed                      ; jb s003.zt_zero
+0376: e9 85 dc ff ff             ; jmp HUB
+037b: bf 30 22 01 10             ; s003.zt_full: mov edi, 0x10012230   ("Z_Thinker: no free slot")
+0380: be d8 22 01 10             ; mov esi, 0x100122d8
+0385: 31 d2                      ; xor edx, edx
+0387: b9 d8 22 01 10             ; mov ecx, 0x100122d8
+038c: e9 c9 fc ff ff             ; jmp W_Fatal3
+0391: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+; Z_FreeThinker — rdi = slot
+03a0: 89 f8                      ; s003.Z_FreeThinker: mov eax, edi
+03a2: 2d 00 00 c0 11             ; sub eax, 0x11c00000
+03a7: c1 e8 08                   ; shr eax, 8
+03aa: 8b 0c 25 08 20 01 10       ; mov ecx, [0x10012008]
+03b1: 66 89 04 4d 00 80 01 10    ; mov [rcx*2+0x10018000], ax
+03b9: ff c1                      ; inc ecx
+03bb: 89 0c 25 08 20 01 10       ; mov [0x10012008], ecx
+03c2: e9 39 dc ff ff             ; jmp HUB
+03c7: 90 90 90 90 90 90 90 90 90 ; nop
+; Z_ResetThinkers — empty pool, thinkercap.prev = next = &thinkercap
+03d0: 31 c0                      ; s003.Z_ResetThinkers: xor eax, eax
+03d2: 89 04 25 08 20 01 10       ; mov [0x10012008], eax
+03d9: 89 04 25 04 20 01 10       ; mov [0x10012004], eax
+03e0: 89 04 25 0c 01 00 10       ; mov [0x1000010c], eax
+03e7: b8 04 01 00 10             ; mov eax, 0x10000104
+03ec: 89 04 25 04 01 00 10       ; mov [0x10000104], eax
+03f3: 89 04 25 08 01 00 10       ; mov [0x10000108], eax
+03fa: e9 01 dc ff ff             ; jmp HUB
+03ff: 90                         ; nop
+; Z_LevelAlloc — edi = size -> eax zeroed, 16-aligned block of the level area
+0400: 8b 04 25 0c 20 01 10       ; s003.Z_LevelAlloc: mov eax, [0x1001200c]
+0407: 8d 4f 0f                   ; lea ecx, [rdi+15]
+040a: 83 e1 f0                   ; and ecx, 0xfffffff0
+040d: 8d 14 08                   ; lea edx, [rax+rcx]
+0410: 81 fa 00 00 00 01          ; cmp edx, 0x1000000
+0416: 77 22                      ; ja s003.la_full
+0418: 89 14 25 0c 20 01 10       ; mov [0x1001200c], edx
+041f: 05 00 00 c0 10             ; add eax, 0x10c00000
+0424: 85 c9                      ; s003.la_zero: test ecx, ecx
+0426: 74 0d                      ; je s003.la_done
+0428: 83 e9 08                   ; sub ecx, 8
+042b: 48 c7 04 08 00 00 00 00    ; mov qword [rax+rcx], 0
+0433: eb ef                      ; jmp s003.la_zero
+0435: e9 c6 db ff ff             ; s003.la_done: jmp HUB
+043a: bf 48 22 01 10             ; s003.la_full: mov edi, 0x10012248   ("Z_LevelAlloc: level area full")
+043f: be d8 22 01 10             ; mov esi, 0x100122d8
+0444: 31 d2                      ; xor edx, edx
+0446: b9 d8 22 01 10             ; mov ecx, 0x100122d8
+044b: e9 0a fc ff ff             ; jmp W_Fatal3
+0450: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+; Fatal3 — rdi = s1, rsi = s2 (at most edx chars), rcx = s3: I_Fatal(s1 s2 s3). noret; reached by jmp
+0460: 41 b8 00 28 01 10          ; s003.Fatal3: mov r8d, 0x10012800
+0466: 0f b6 07                   ; s003.f3_a: movzx eax, byte [rdi]
+0469: 84 c0                      ; test al, al
+046b: 74 0b                      ; je s003.f3_b
+046d: 41 88 00                   ; mov [r8], al
+0470: 49 ff c0                   ; inc r8
+0473: 48 ff c7                   ; inc rdi
+0476: eb ee                      ; jmp s003.f3_a
+0478: 85 d2                      ; s003.f3_b: test edx, edx
+047a: 74 14                      ; je s003.f3_c
+047c: 0f b6 06                   ; movzx eax, byte [rsi]
+047f: 84 c0                      ; test al, al
+0481: 74 0d                      ; je s003.f3_c
+0483: 41 88 00                   ; mov [r8], al
+0486: 49 ff c0                   ; inc r8
+0489: 48 ff c6                   ; inc rsi
+048c: ff ca                      ; dec edx
+048e: eb e8                      ; jmp s003.f3_b
+0490: 0f b6 01                   ; s003.f3_c: movzx eax, byte [rcx]
+0493: 41 88 00                   ; mov [r8], al
+0496: 84 c0                      ; test al, al
+0498: 74 08                      ; je s003.f3_d
+049a: 49 ff c0                   ; inc r8
+049d: 48 ff c1                   ; inc rcx
+04a0: eb ee                      ; jmp s003.f3_c
+04a2: bf 00 28 01 10             ; s003.f3_d: mov edi, 0x10012800
+04a7: e9 59 eb ff ff             ; jmp I_Fatal
+04ac: 90 90 90 90                ; nop
+; W_InitFile — rdi = IWAD path: strings, empty lump list, then W_AddFile with "missing is fatal"
+04b0: 53                         ; s003.W_InitFile: push rbx
+04b1: 48 89 fb                   ; mov rbx, rdi
+04b4: 41 bb 04 03 00 00          ; mov r11d, 0x304
+04ba: 41 53                      ; push r11
+04bc: e9 44 0b 00 00             ; jmp W_InitStrings
+04c1: 31 c0                      ; s003.r4: xor eax, eax
+04c3: 89 04 25 2c 01 00 10       ; mov [0x1000012c], eax   (numlumps)
+04ca: c7 04 25 30 01 00 10 00 00 f8 13 ; mov dword [0x10000130], 0x13f80000   (lumpinfo)
+04d5: c7 04 25 34 01 00 10 00 00 00 12 ; mov dword [0x10000134], 0x12000000   (wadbase)
+04e0: c7 04 25 00 20 01 10 00 00 00 12 ; mov dword [0x10012000], 0x12000000   (wadend)
+04eb: c6 04 25 10 20 01 10 01    ; mov byte [0x10012010], 1
+04f3: 48 89 df                   ; mov rdi, rbx
+04f6: 41 bb 05 03 00 00          ; mov r11d, 0x305
+04fc: 41 53                      ; push r11
+04fe: e9 20 fb ff ff             ; jmp W_AddFile
+0503: c6 04 25 10 20 01 10 00    ; s003.r5: mov byte [0x10012010], 0
+050b: 5b                         ; pop rbx
+050c: e9 ef da ff ff             ; jmp HUB
+0511: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+; W_AddFile — rdi = path -> eax 1 / 0 (missing). Reads the file at wadend; *.wad: directory, else one lump
+0520: 53                         ; s003.W_AddFile: push rbx
+0521: 55                         ; push rbp
+0522: 41 54                      ; push r12
+0524: 41 55                      ; push r13
+0526: 41 56                      ; push r14
+0528: 48 89 fd                   ; mov rbp, rdi
+052b: 41 bb 06 03 00 00          ; mov r11d, 0x306
+0531: 41 53                      ; push r11
+0533: e9 eb ea ff ff             ; jmp I_Open
+0538: 85 c0                      ; s003.r6: test eax, eax
+053a: 0f 88 f1 01 00 00          ; js s003.af_missing
+0540: 41 89 c4                   ; mov r12d, eax   (fd)
+0543: 89 c7                      ; mov edi, eax
+0545: 41 bb 07 03 00 00          ; mov r11d, 0x307
+054b: 41 53                      ; push r11
+054d: e9 ea ea ff ff             ; jmp I_FileSize
+0552: 41 89 c5                   ; s003.r7: mov r13d, eax   (size)
+0555: 8b 1c 25 00 20 01 10       ; mov ebx, [0x10012000]   (load address)
+055c: 42 8d 04 2b                ; lea eax, [rbx+r13]
+0560: 3d 00 00 f0 13             ; cmp eax, 0x13f00000
+0565: 0f 87 1d 02 00 00          ; ja s003.af_space
+056b: 44 89 e7                   ; mov edi, r12d
+056e: 48 89 de                   ; mov rsi, rbx
+0571: 44 89 ea                   ; mov edx, r13d
+0574: 41 bb 08 03 00 00          ; mov r11d, 0x308
+057a: 41 53                      ; push r11
+057c: e9 ac ea ff ff             ; jmp I_Read
+0581: 44 39 e8                   ; s003.r8: cmp eax, r13d
+0584: 0f 85 0c 02 00 00          ; jne s003.af_readerr
+058a: 44 89 e7                   ; mov edi, r12d
+058d: 41 bb 09 03 00 00          ; mov r11d, 0x309
+0593: 41 53                      ; push r11
+0595: e9 9d ea ff ff             ; jmp I_Close
+059a: 42 8d 44 2b 0f             ; s003.r9: lea eax, [rbx+r13+15]
+059f: 83 e0 f0                   ; and eax, 0xfffffff0
+05a2: 89 04 25 00 20 01 10       ; mov [0x10012000], eax
+05a9: 48 89 ef                   ; mov rdi, rbp
+05ac: 41 bb 0a 03 00 00          ; mov r11d, 0x30a
+05b2: 41 53                      ; push r11
+05b4: e9 bf ea ff ff             ; jmp M_Strlen
+05b9: 83 f8 03                   ; s003.r10: cmp eax, 3
+05bc: 0f 82 e2 00 00 00          ; jb s003.af_single
+05c2: 0f b6 4c 05 fd             ; movzx ecx, byte [rbp+rax-3]
+05c7: 83 c9 20                   ; or ecx, 0x20
+05ca: 83 f9 77                   ; cmp ecx, 0x77   ('w')
+05cd: 0f 85 d1 00 00 00          ; jne s003.af_single
+05d3: 0f b6 4c 05 fe             ; movzx ecx, byte [rbp+rax-2]
+05d8: 83 c9 20                   ; or ecx, 0x20
+05db: 83 f9 61                   ; cmp ecx, 0x61   ('a')
+05de: 0f 85 c0 00 00 00          ; jne s003.af_single
+05e4: 0f b6 4c 05 ff             ; movzx ecx, byte [rbp+rax-1]
+05e9: 83 c9 20                   ; or ecx, 0x20
+05ec: 83 f9 64                   ; cmp ecx, 0x64   ('d')
+05ef: 0f 85 af 00 00 00          ; jne s003.af_single
+05f5: 8b 03                      ; mov eax, [rbx]
+05f7: 3d 49 57 41 44             ; cmp eax, 0x44415749   ("IWAD")
+05fc: 74 18                      ; je s003.af_okid
+05fe: 3d 50 57 41 44             ; cmp eax, 0x44415750   ("PWAD")
+0603: 0f 85 86 01 00 00          ; jne s003.af_badid
+0609: 81 7b 04 ce 0f 00 00       ; cmp dword [rbx+4], 4046
+0610: 0f 8f 87 01 00 00          ; jg s003.af_pwad
+0616: 44 8b 73 04                ; s003.af_okid: mov r14d, [rbx+4]   (count)
+061a: 44 8b 63 08                ; mov r12d, [rbx+8]
+061e: 49 01 dc                   ; add r12, rbx   (directory)
+0621: 45 85 f6                   ; s003.af_loop: test r14d, r14d
+0624: 0f 8e 68 00 00 00          ; jle s003.af_done
+062a: 81 3c 25 2c 01 00 10 00 80 00 00 ; cmp dword [0x1000012c], 0x8000
+0635: 0f 83 4d 01 00 00          ; jae s003.af_space
+063b: 49 8d 7c 24 08             ; lea rdi, [r12+8]
+0640: e8 bb 23 00 00             ; call W_NameKey
+0645: 8b 0c 25 2c 01 00 10       ; mov ecx, [0x1000012c]
+064c: c1 e1 04                   ; shl ecx, 4
+064f: 48 89 81 00 00 f8 13       ; mov [rcx+0x13f80000], rax
+0656: 41 8b 04 24                ; mov eax, [r12]     (filepos)
+065a: 41 8b 54 24 04             ; mov edx, [r12+4]   (size)
+065f: 89 91 0c 00 f8 13          ; mov [rcx+0x13f8000c], edx
+0665: 4c 8d 04 10                ; lea r8, [rax+rdx]
+0669: 4d 39 e8                   ; cmp r8, r13
+066c: 76 07                      ; jbe s003.af_inside
+066e: b8 ff ff ff ff             ; mov eax, 0xffffffff
+0673: eb 07                      ; jmp s003.af_store
+0675: 01 d8                      ; s003.af_inside: add eax, ebx
+0677: 2d 00 00 00 12             ; sub eax, 0x12000000
+067c: 89 81 08 00 f8 13          ; s003.af_store: mov [rcx+0x13f80008], eax
+0682: ff 04 25 2c 01 00 10       ; inc dword [0x1000012c]
+0689: 49 83 c4 10                ; add r12, 16
+068d: 41 ff ce                   ; dec r14d
+0690: eb 8f                      ; jmp s003.af_loop
+0692: b8 01 00 00 00             ; s003.af_done: mov eax, 1
+0697: 41 5e                      ; s003.af_ret: pop r14
+0699: 41 5d                      ; pop r13
+069b: 41 5c                      ; pop r12
+069d: 5d                         ; pop rbp
+069e: 5b                         ; pop rbx
+069f: e9 5c d9 ff ff             ; jmp HUB
+06a4: 48 89 ee                   ; s003.af_single: mov rsi, rbp
+06a7: 48 89 ef                   ; mov rdi, rbp
+06aa: 0f b6 06                   ; s003.af_bl: movzx eax, byte [rsi]
+06ad: 85 c0                      ; test eax, eax
+06af: 74 0d                      ; je s003.af_bd
+06b1: 48 ff c6                   ; inc rsi
+06b4: 83 f8 2f                   ; cmp eax, 0x2f   ('/')
+06b7: 75 f1                      ; jne s003.af_bl
+06b9: 48 89 f7                   ; mov rdi, rsi
+06bc: eb ec                      ; jmp s003.af_bl
+06be: 48 c7 04 25 40 20 01 10 00 00 00 00 ; s003.af_bd: mov qword [0x10012040], 0
+06ca: 31 c9                      ; xor ecx, ecx
+06cc: 0f b6 04 0f                ; s003.af_cl: movzx eax, byte [rdi+rcx]
+06d0: 85 c0                      ; test eax, eax
+06d2: 74 12                      ; je s003.af_cd
+06d4: 83 f8 2e                   ; cmp eax, 0x2e   ('.')
+06d7: 74 0d                      ; je s003.af_cd
+06d9: 88 81 40 20 01 10          ; mov [rcx+0x10012040], al
+06df: ff c1                      ; inc ecx
+06e1: 83 f9 08                   ; cmp ecx, 8
+06e4: 72 e6                      ; jb s003.af_cl
+06e6: bf 40 20 01 10             ; s003.af_cd: mov edi, 0x10012040
+06eb: e8 10 23 00 00             ; call W_NameKey
+06f0: 81 3c 25 2c 01 00 10 00 80 00 00 ; cmp dword [0x1000012c], 0x8000
+06fb: 0f 83 87 00 00 00          ; jae s003.af_space
+0701: 8b 0c 25 2c 01 00 10       ; mov ecx, [0x1000012c]
+0708: c1 e1 04                   ; shl ecx, 4
+070b: 48 89 81 00 00 f8 13       ; mov [rcx+0x13f80000], rax
+0712: 8d 83 00 00 00 ee          ; lea eax, [rbx-0x12000000]
+0718: 89 81 08 00 f8 13          ; mov [rcx+0x13f80008], eax
+071e: 44 89 a9 0c 00 f8 13       ; mov [rcx+0x13f8000c], r13d
+0725: ff 04 25 2c 01 00 10       ; inc dword [0x1000012c]
+072c: e9 61 ff ff ff             ; jmp s003.af_done
+0731: 80 3c 25 10 20 01 10 00    ; s003.af_missing: cmp byte [0x10012010], 0
+0739: 74 17                      ; je s003.af_warn
+073b: bf 68 21 01 10             ; mov edi, 0x10012168   ("W_InitFile: can't open ")
+0740: 48 89 ee                   ; mov rsi, rbp
+0743: ba 00 01 00 00             ; mov edx, 256
+0748: b9 d8 22 01 10             ; mov ecx, 0x100122d8
+074d: e9 08 f9 ff ff             ; jmp W_Fatal3
+0752: bf 80 21 01 10             ; s003.af_warn: mov edi, 0x10012180   ("W_AddFile: couldn't open ")
+0757: 41 bb 0b 03 00 00          ; mov r11d, 0x30b
+075d: 41 53                      ; push r11
+075f: e9 a6 e8 ff ff             ; jmp I_Print
+0764: 48 89 ef                   ; s003.r11: mov rdi, rbp
+0767: 41 bb 0c 03 00 00          ; mov r11d, 0x30c
+076d: 41 53                      ; push r11
+076f: e9 96 e8 ff ff             ; jmp I_Print
+0774: 41 bb 0d 03 00 00          ; s003.r12: mov r11d, 0x30d
+077a: 41 53                      ; push r11
+077c: e9 98 e8 ff ff             ; jmp I_PrintNL
+0781: 31 c0                      ; s003.r13: xor eax, eax
+0783: e9 0f ff ff ff             ; jmp s003.af_ret
+0788: bf b0 21 01 10             ; s003.af_space: mov edi, 0x100121b0   ("WAD space or lump table full: ")
+078d: eb 13                      ; jmp s003.af_fpath
+078f: bf a0 21 01 10             ; s003.af_badid: mov edi, 0x100121a0   ("Bad WAD id: ")
+0794: eb 0c                      ; jmp s003.af_fpath
+0796: bf e8 22 01 10             ; s003.af_readerr: mov edi, 0x100122e8   ("W: read error: ")
+079b: eb 05                      ; jmp s003.af_fpath
+079d: bf b0 22 01 10             ; s003.af_pwad: mov edi, 0x100122b0   ("PWAD with more than 4046 lumps: ")
+07a2: 48 89 ee                   ; s003.af_fpath: mov rsi, rbp
+07a5: ba 00 01 00 00             ; mov edx, 256
+07aa: b9 d8 22 01 10             ; mov ecx, 0x100122d8
+07af: e9 a6 f8 ff ff             ; jmp W_Fatal3
+07b4: 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+; R_CheckTextureNumForName — rdi = name -> eax first texture with that name, 0 for "-...", or -1
+07c0: 80 3f 2d                   ; s003.R_CheckTextureNumForName: cmp byte [rdi], 0x2d
+07c3: 74 33                      ; je s003.ct_dash
+07c5: e8 36 22 00 00             ; call W_NameKey
+07ca: 31 c9                      ; xor ecx, ecx
+07cc: 3b 0c 25 14 01 00 10       ; s003.ct_loop: cmp ecx, [0x10000114]   (numtextures)
+07d3: 7d 19                      ; jge s003.ct_none
+07d5: 89 ca                      ; mov edx, ecx
+07d7: c1 e2 05                   ; shl edx, 5
+07da: 48 3b 82 00 00 f4 13       ; cmp rax, [rdx+0x13f40000]
+07e1: 74 04                      ; je s003.ct_found
+07e3: ff c1                      ; inc ecx
+07e5: eb e5                      ; jmp s003.ct_loop
+07e7: 89 c8                      ; s003.ct_found: mov eax, ecx
+07e9: e9 12 d8 ff ff             ; jmp HUB
+07ee: b8 ff ff ff ff             ; s003.ct_none: mov eax, 0xffffffff
+07f3: e9 08 d8 ff ff             ; jmp HUB
+07f8: 31 c0                      ; s003.ct_dash: xor eax, eax
+07fa: e9 01 d8 ff ff             ; jmp HUB
+07ff: 90                         ; nop
+; R_TextureNumForName — rdi = name -> eax (fatal if unknown)
+0800: 53                         ; s003.R_TextureNumForName: push rbx
+0801: 48 89 fb                   ; mov rbx, rdi
+0804: 41 bb 0e 03 00 00          ; mov r11d, 0x30e
+080a: 41 53                      ; push r11
+080c: e9 21 f8 ff ff             ; jmp R_CheckTextureNumForName
+0811: 85 c0                      ; s003.r14: test eax, eax
+0813: 78 06                      ; js s003.tn_fail
+0815: 5b                         ; pop rbx
+0816: e9 e5 d7 ff ff             ; jmp HUB
+081b: bf 28 21 01 10             ; s003.tn_fail: mov edi, 0x10012128   ("R_TextureNumForName: ")
+0820: 48 89 de                   ; mov rsi, rbx
+0823: ba 08 00 00 00             ; mov edx, 8
+0828: b9 40 21 01 10             ; mov ecx, 0x10012140   (" not found")
+082d: e9 28 f8 ff ff             ; jmp W_Fatal3
+0832: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+; R_FlatNumForName — rdi = name -> eax = lump - firstflat (any lump of that name; fatal if unknown)
+0840: 53                         ; s003.R_FlatNumForName: push rbx
+0841: 48 89 fb                   ; mov rbx, rdi
+0844: 41 bb 0f 03 00 00          ; mov r11d, 0x30f
+084a: 41 53                      ; push r11
+084c: e9 b9 f7 ff ff             ; jmp W_CheckNumForName
+0851: 85 c0                      ; s003.r15: test eax, eax
+0853: 78 0d                      ; js s003.fn_fail
+0855: 2b 04 25 1c 01 00 10       ; sub eax, [0x1000011c]   (firstflat)
+085c: 5b                         ; pop rbx
+085d: e9 9e d7 ff ff             ; jmp HUB
+0862: bf 50 21 01 10             ; s003.fn_fail: mov edi, 0x10012150   ("R_FlatNumForName: ")
+0867: 48 89 de                   ; mov rsi, rbx
+086a: ba 08 00 00 00             ; mov edx, 8
+086f: b9 40 21 01 10             ; mov ecx, 0x10012140   (" not found")
+0874: e9 e1 f7 ff ff             ; jmp W_Fatal3
+0879: 90 90 90 90 90 90 90       ; nop
+; W_FindSpriteRange — firstspritelump = S_START + 1, numspritelumps = S_END - firstspritelump
+0880: bf f8 22 01 10             ; s003.W_FindSpriteRange: mov edi, 0x100122f8   ("S_START")
+0885: 41 bb 10 03 00 00          ; mov r11d, 0x310
+088b: 41 53                      ; push r11
+088d: e9 7d f7 ff ff             ; jmp W_GetNumForName
+0892: ff c0                      ; s003.r16: inc eax
+0894: 89 04 25 24 01 00 10       ; mov [0x10000124], eax
+089b: bf 00 23 01 10             ; mov edi, 0x10012300   ("S_END")
+08a0: 41 bb 11 03 00 00          ; mov r11d, 0x311
+08a6: 41 53                      ; push r11
+08a8: e9 62 f7 ff ff             ; jmp W_GetNumForName
+08ad: 2b 04 25 24 01 00 10       ; s003.r17: sub eax, [0x10000124]
+08b4: 89 04 25 28 01 00 10       ; mov [0x10000128], eax
+08bb: e9 40 d7 ff ff             ; jmp HUB
+08c0: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+; never executed: one direct call to every pure leaf (verify-elf accepts a ret only in a range entered by call)
+08d0: e9 2b d7 ff ff             ; s003.leafrefs: jmp HUB
+08d5: e8 26 22 00 00             ; call FixedDiv
+08da: e8 21 18 00 00             ; call PointToAngle
+08df: e8 1c 19 00 00             ; call P_AproxDistance
+08e4: e8 17 1a 00 00             ; call P_PointOnLineSide
+08e9: e8 12 1b 00 00             ; call P_BoxOnLineSide
+08ee: e8 0d 1c 00 00             ; call P_PointOnDivlineSide
+08f3: e8 08 1d 00 00             ; call R_PointOnSide
+08f8: e8 03 1e 00 00             ; call R_PointInSubsector
+08fd: e8 fe 1e 00 00             ; call FixedMul
+0902: e8 f9 1f 00 00             ; call R_PointToDist
+0907: e8 f4 20 00 00             ; call W_NameKey
+090c: e9 ef d6 ff ff             ; jmp HUB

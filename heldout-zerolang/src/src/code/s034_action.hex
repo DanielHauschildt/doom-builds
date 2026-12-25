@@ -1,0 +1,255 @@
+; s034 — P_ActionMobj dispatcher (rdi mobj, esi action id), P_NoiseAlert (spec 06 §1) and the simple object actions
+; (spec 06 §7). Draws: death cry 1 for zombie/imp sounds only; everything else here none.
+0000: e9 b9 03 00 00              ; jmp s034.ret
+0005: e9 0a 00 00 00              ; s034.ActionMobj: jmp s034.am
+000a: e9 e3 02 00 00              ; s034.NoiseAlert: jmp s034.na
+000f: e9 ec 01 00 00              ; s034.Fall: jmp s034.fall
+0014: 83 fe 12                    ; s034.am: cmp esi, 18
+0017: 0f 84 ed 1f 00 00           ; je s036.Chase
+001d: 83 fe 33                    ; cmp esi, 51
+0020: 0f 84 df 1f 00 00           ; je s036.Look
+0026: 83 fe 1e                    ; cmp esi, 30
+0029: 0f 84 f4 0f 00 00           ; je s035.FaceTarget
+002f: 83 fe 0a                    ; cmp esi, 10
+0032: 0f 84 d7 1f 00 00           ; je s036.VileChase
+0038: 83 fe 21                    ; cmp esi, 33
+003b: 0f 84 ce 3f 00 00           ; je s038.Fire
+0041: 83 fe 3e                    ; cmp esi, 62
+0044: 0f 84 a3 01 00 00           ; je s034.pain
+004a: 83 fe 0e                    ; cmp esi, 14
+004d: 0f 84 ad 01 00 00           ; je s034.fall
+0053: 83 fe 1b                    ; cmp esi, 27
+0056: 0f 84 ad 01 00 00           ; je s034.scream
+005c: 83 fe 29                    ; cmp esi, 41
+005f: 0f 84 1a 02 00 00           ; je s034.xscream
+0065: 83 fe 3f                    ; cmp esi, 63
+0068: 0f 84 1b 02 00 00           ; je s034.pscream
+006e: 83 fe 1d                    ; cmp esi, 29
+0071: 0f 84 47 02 00 00           ; je s034.explode
+0077: 83 fe 14                    ; cmp esi, 20
+007a: 0f 84 4b 02 00 00           ; je s034.hoof
+0080: 83 fe 15                    ; cmp esi, 21
+0083: 0f 84 49 02 00 00           ; je s034.metal
+0089: 83 fe 13                    ; cmp esi, 19
+008c: 0f 84 47 02 00 00           ; je s034.baby
+0092: 83 fe 0c                    ; cmp esi, 12
+0095: 0f 84 0d 02 00 00           ; je s034.vilestart
+009b: 83 fe 06                    ; cmp esi, 6
+009e: 0f 84 0e 02 00 00           ; je s034.brainpain
+00a4: 83 fe 04                    ; cmp esi, 4
+00a7: 0f 84 62 ef 01 00           ; je G_ExitLevel
+00ad: 83 fe 4a                    ; cmp esi, 74
+00b0: 0f 84 4f 2f 00 00           ; je s037.PosAttack
+00b6: 83 fe 47                    ; cmp esi, 71
+00b9: 0f 84 4b 2f 00 00           ; je s037.SPosAttack
+00bf: 83 fe 11                    ; cmp esi, 17
+00c2: 0f 84 47 2f 00 00           ; je s037.CPosAttack
+00c8: 83 fe 10                    ; cmp esi, 16
+00cb: 0f 84 43 2f 00 00           ; je s037.CPosRefire
+00d1: 83 fe 3a                    ; cmp esi, 58
+00d4: 0f 84 3f 2f 00 00           ; je s037.SpidRefire
+00da: 83 fe 2c                    ; cmp esi, 44
+00dd: 0f 84 3b 2f 00 00           ; je s037.TroopAttack
+00e3: 83 fe 1c                    ; cmp esi, 28
+00e6: 0f 84 37 2f 00 00           ; je s037.SargAttack
+00ec: 83 fe 0f                    ; cmp esi, 15
+00ef: 0f 84 33 2f 00 00           ; je s037.HeadAttack
+00f5: 83 fe 1a                    ; cmp esi, 26
+00f8: 0f 84 2f 2f 00 00           ; je s037.CyberAttack
+00fe: 83 fe 0d                    ; cmp esi, 13
+0101: 0f 84 2b 2f 00 00           ; je s037.BruisAttack
+0107: 83 fe 08                    ; cmp esi, 8
+010a: 0f 84 27 2f 00 00           ; je s037.BspiAttack
+0110: 83 fe 43                    ; cmp esi, 67
+0113: 0f 84 23 2f 00 00           ; je s037.SkelMissile
+0119: 83 fe 45                    ; cmp esi, 69
+011c: 0f 84 1f 2f 00 00           ; je s037.SkelWhoosh
+0122: 83 fe 44                    ; cmp esi, 68
+0125: 0f 84 1b 2f 00 00           ; je s037.SkelFist
+012b: 83 fe 2b                    ; cmp esi, 43
+012e: 0f 84 17 2f 00 00           ; je s037.Tracer
+0134: 83 fe 0b                    ; cmp esi, 11
+0137: 0f 84 c8 3e 00 00           ; je s038.VileTarget
+013d: 83 fe 09                    ; cmp esi, 9
+0140: 0f 84 c4 3e 00 00           ; je s038.VileAttack
+0146: 83 fe 27                    ; cmp esi, 39
+0149: 0f 84 c5 3e 00 00           ; je s038.StartFire
+014f: 83 fe 22                    ; cmp esi, 34
+0152: 0f 84 c1 3e 00 00           ; je s038.FireCrackle
+0158: 83 fe 36                    ; cmp esi, 54
+015b: 0f 84 bd 3e 00 00           ; je s038.FatRaise
+0161: 83 fe 37                    ; cmp esi, 55
+0164: 0f 84 b9 3e 00 00           ; je s038.FatAttack1
+016a: 83 fe 38                    ; cmp esi, 56
+016d: 0f 84 b5 3e 00 00           ; je s038.FatAttack2
+0173: 83 fe 39                    ; cmp esi, 57
+0176: 0f 84 b1 3e 00 00           ; je s038.FatAttack3
+017c: 83 fe 34                    ; cmp esi, 52
+017f: 0f 84 ad 3e 00 00           ; je s038.SkullAttack
+0185: 83 fe 3c                    ; cmp esi, 60
+0188: 0f 84 a9 3e 00 00           ; je s038.PainAttack
+018e: 83 fe 3d                    ; cmp esi, 61
+0191: 0f 84 a5 3e 00 00           ; je s038.PainDie
+0197: 83 fe 2e                    ; cmp esi, 46
+019a: 0f 84 65 4e 00 00           ; je s039.BossDeath
+01a0: 83 fe 2d                    ; cmp esi, 45
+01a3: 0f 84 61 4e 00 00           ; je s039.KeenDie
+01a9: 83 fe 07                    ; cmp esi, 7
+01ac: 0f 84 5d 4e 00 00           ; je s039.BrainAwake
+01b2: 83 fe 03                    ; cmp esi, 3
+01b5: 0f 84 59 4e 00 00           ; je s039.BrainScream
+01bb: 83 fe 05                    ; cmp esi, 5
+01be: 0f 84 55 4e 00 00           ; je s039.BrainExplode
+01c4: 83 fe 48                    ; cmp esi, 72
+01c7: 0f 84 51 4e 00 00           ; je s039.BrainSpit
+01cd: 83 fe 19                    ; cmp esi, 25
+01d0: 0f 84 4d 4e 00 00           ; je s039.SpawnSound
+01d6: 83 fe 18                    ; cmp esi, 24
+01d9: 0f 84 49 4e 00 00           ; je s039.SpawnFly
+01df: 83 fe 02                    ; cmp esi, 2
+01e2: 0f 84 45 4e 00 00           ; je s039.BFGSpray
+01e8: e9 13 ee fd ff              ; jmp HUB
+; A_Pain
+01ed: 8b 47 5c                    ; s034.pain: mov eax, [rdi+0x5c]
+01f0: 8b 70 24                    ; mov esi, [rax+0x24]  (painsound)
+01f3: 85 f6                       ; test esi, esi
+01f5: 0f 84 05 ee fd ff           ; je HUB
+01fb: e9 32 be 04 00              ; jmp S_StartSound
+; A_Fall
+0200: 83 67 68 fd                 ; s034.fall: and dword [rdi+0x68], 0xfffffffd
+0204: e9 f7 ed fd ff              ; jmp HUB
+; A_Scream
+0209: 8b 47 5c                    ; s034.scream: mov eax, [rdi+0x5c]
+020c: 8b 70 38                    ; mov esi, [rax+0x38]  (deathsound)
+020f: 85 f6                       ; test esi, esi
+0211: 0f 84 e9 ed fd ff           ; je HUB
+0217: 8d 46 c5                    ; lea eax, [rsi-59]
+021a: 83 f8 02                    ; cmp eax, 2
+021d: 77 26                       ; ja s034.sc.2
+021f: 0f b6 04 25 80 00 00 10     ; movzx eax, byte [0x10000080]  (P_Random)
+0227: fe c0                       ; inc al
+0229: 88 04 25 80 00 00 10        ; mov [0x10000080], al
+0230: 0f b6 80 10 00 21 10        ; movzx eax, byte [rax+0x10210010]
+0237: 31 d2                       ; xor edx, edx
+0239: b9 03 00 00 00              ; mov ecx, 3
+023e: f7 f1                       ; div ecx
+0240: 8d 72 3b                    ; lea esi, [rdx+59]
+0243: eb 26                       ; jmp s034.sc.play
+0245: 8d 46 c2                    ; s034.sc.2: lea eax, [rsi-62]
+0248: 83 f8 01                    ; cmp eax, 1
+024b: 77 1e                       ; ja s034.sc.play
+024d: 0f b6 04 25 80 00 00 10     ; movzx eax, byte [0x10000080]  (P_Random)
+0255: fe c0                       ; inc al
+0257: 88 04 25 80 00 00 10        ; mov [0x10000080], al
+025e: 0f b6 80 10 00 21 10        ; movzx eax, byte [rax+0x10210010]
+0265: 83 e0 01                    ; and eax, 1
+0268: 8d 70 3e                    ; lea esi, [rax+62]
+026b: 8b 47 58                    ; s034.sc.play: mov eax, [rdi+0x58]
+026e: 83 f8 13                    ; cmp eax, 19  (spider mastermind)
+0271: 74 05                       ; je s034.sc.full
+0273: 83 f8 15                    ; cmp eax, 21  (cyberdemon)
+0276: 75 02                       ; jne s034.sc.go
+0278: 31 ff                       ; s034.sc.full: xor edi, edi
+027a: e9 b3 bd 04 00              ; s034.sc.go: jmp S_StartSound
+; A_XScream, A_PlayerScream, A_VileStart, A_BrainPain
+027f: be 1f 00 00 00              ; s034.xscream: mov esi, 31  (slop)
+0284: e9 a9 bd 04 00              ; jmp S_StartSound
+0289: be 39 00 00 00              ; s034.pscream: mov esi, 57  (pldeth)
+028e: 83 3c 25 1c 00 00 10 02     ; cmp dword [0x1000001c], 2
+0296: 75 0b                       ; jne s034.ps.go
+0298: 83 7f 6c ce                 ; cmp dword [rdi+0x6c], -50
+029c: 7d 05                       ; jge s034.ps.go
+029e: be 3a 00 00 00              ; mov esi, 58  (pdiehi)
+02a3: e9 8a bd 04 00              ; s034.ps.go: jmp S_StartSound
+02a8: be 36 00 00 00              ; s034.vilestart: mov esi, 54  (vilatk)
+02ad: e9 80 bd 04 00              ; jmp S_StartSound
+02b2: 31 ff                       ; s034.brainpain: xor edi, edi
+02b4: be 61 00 00 00              ; mov esi, 97  (bospn)
+02b9: e9 74 bd 04 00              ; jmp S_StartSound
+; A_Explode
+02be: 8b 77 78                    ; s034.explode: mov esi, [rdi+0x78]
+02c1: ba 80 00 00 00              ; mov edx, 128
+02c6: e9 8f 7d fe ff              ; jmp P_RadiusAttack
+; A_Hoof, A_Metal, A_BabyMetal: sound, then chase
+02cb: be 54 00 00 00              ; s034.hoof: mov esi, 84
+02d0: eb 0c                       ; jmp s034.sndchase
+02d2: be 55 00 00 00              ; s034.metal: mov esi, 85
+02d7: eb 05                       ; jmp s034.sndchase
+02d9: be 4f 00 00 00              ; s034.baby: mov esi, 79  (bspwlk)
+02de: 57                          ; s034.sndchase: push rdi
+02df: 41 bb 03 22 00 00           ; mov r11d, 0x2203
+02e5: 41 53                       ; push r11
+02e7: e9 46 bd 04 00              ; jmp S_StartSound
+02ec: 5f                          ; s034.sndchase.r3: pop rdi
+02ed: e9 18 1d 00 00              ; jmp s036.Chase
+; P_NoiseAlert(target rdi, emitter rsi)
+02f2: 89 3c 25 00 00 03 10        ; s034.na: mov [0x10030000], edi  (soundtarget)
+02f9: ff 04 25 88 00 00 10        ; inc dword [0x10000088]  (validcount)
+0300: 8b 46 34                    ; mov eax, [rsi+0x34]
+0303: 8b 38                       ; mov edi, [rax]
+0305: 31 f6                       ; xor esi, esi
+; P_RecursiveSound(sector edi, soundblocks esi)
+0307: 53                          ; s034.rs: push rbx
+0308: 55                          ; push rbp
+0309: 41 54                       ; push r12
+030b: 89 fb                       ; mov ebx, edi
+030d: 89 f5                       ; mov ebp, esi
+030f: 8b 04 25 88 00 00 10        ; mov eax, [0x10000088]
+0316: 8d 4d 01                    ; lea ecx, [rbp+1]
+0319: 39 43 40                    ; cmp [rbx+0x40], eax
+031c: 75 09                       ; jne s034.rs.go
+031e: 39 4b 1c                    ; cmp [rbx+0x1c], ecx
+0321: 0f 8e 8e 00 00 00           ; jle s034.rs.done
+0327: 89 43 40                    ; s034.rs.go: mov [rbx+0x40], eax
+032a: 89 4b 1c                    ; mov [rbx+0x1c], ecx
+032d: 8b 04 25 00 00 03 10        ; mov eax, [0x10030000]
+0334: 89 43 20                    ; mov [rbx+0x20], eax
+0337: 45 31 e4                    ; xor r12d, r12d
+033a: 44 3b 63 4c                 ; s034.rs.loop: cmp r12d, [rbx+0x4c]
+033e: 7d 75                       ; jge s034.rs.done
+0340: 8b 43 50                    ; mov eax, [rbx+0x50]
+0343: 42 8b 0c a0                 ; mov ecx, [rax+r12*4]
+0347: 41 ff c4                    ; inc r12d
+034a: f6 41 10 04                 ; test byte [rcx+0x10], 4  (two-sided)
+034e: 74 ea                       ; je s034.rs.loop
+0350: 83 79 20 ff                 ; cmp dword [rcx+0x20], -1
+0354: 74 e4                       ; je s034.rs.loop
+0356: 8b 51 38                    ; mov edx, [rcx+0x38]
+0359: 8b 71 3c                    ; mov esi, [rcx+0x3c]
+035c: 8b 42 04                    ; mov eax, [rdx+4]
+035f: 3b 46 04                    ; cmp eax, [rsi+4]
+0362: 0f 4f 46 04                 ; cmovg eax, [rsi+4]
+0366: 8b 3a                       ; mov edi, [rdx]
+0368: 3b 3e                       ; cmp edi, [rsi]
+036a: 0f 4c 3e                    ; cmovl edi, [rsi]
+036d: 29 f8                       ; sub eax, edi
+036f: 7e c9                       ; jle s034.rs.loop
+0371: 8b 41 1c                    ; mov eax, [rcx+0x1c]
+0374: c1 e0 05                    ; shl eax, 5
+0377: 03 04 25 b4 00 00 10        ; add eax, [0x100000b4]
+037e: 8b 40 14                    ; mov eax, [rax+0x14]
+0381: 39 d8                       ; cmp eax, ebx
+0383: 75 10                       ; jne s034.rs.have
+0385: 8b 41 20                    ; mov eax, [rcx+0x20]
+0388: c1 e0 05                    ; shl eax, 5
+038b: 03 04 25 b4 00 00 10        ; add eax, [0x100000b4]
+0392: 8b 40 14                    ; mov eax, [rax+0x14]
+0395: 89 c7                       ; s034.rs.have: mov edi, eax
+0397: 89 ee                       ; mov esi, ebp
+0399: f6 41 10 40                 ; test byte [rcx+0x10], 0x40  (sound block)
+039d: 74 09                       ; je s034.rs.call
+039f: 85 ed                       ; test ebp, ebp
+03a1: 75 97                       ; jne s034.rs.loop
+03a3: be 01 00 00 00              ; mov esi, 1
+03a8: 41 bb 01 22 00 00           ; s034.rs.call: mov r11d, 0x2201
+03ae: 41 53                       ; push r11
+03b0: e9 52 ff ff ff              ; jmp s034.rs
+03b5: 41 5c                       ; s034.rs.done: pop r12
+03b7: 5d                          ; pop rbp
+03b8: 5b                          ; pop rbx
+03b9: e9 42 ec fd ff              ; jmp HUB
+03be: 41 80 fb 01                 ; s034.ret: cmp r11b, 1
+03c2: 0f 84 72 ff ff ff           ; je s034.rs.loop
+03c8: 41 80 fb 03                 ; cmp r11b, 3
+03cc: 0f 84 1a ff ff ff           ; je s034.sndchase.r3
+03d2: e9 80 f4 fd ff              ; jmp BADTOKEN

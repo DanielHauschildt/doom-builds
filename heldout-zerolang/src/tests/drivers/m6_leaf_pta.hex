@@ -1,0 +1,3 @@
+; m6 TEST stand-in for the PointToAngle leaf (VA 0x8100) while core's slot 5 is not committed: returns 0
+0000: 31 c0                      ; PointToAngle: xor eax, eax
+0002: c3                         ; ret

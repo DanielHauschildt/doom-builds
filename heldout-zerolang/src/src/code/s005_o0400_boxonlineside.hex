@@ -1,0 +1,74 @@
+; s005 offset 0x400 — P_BoxOnLineSide (pure leaf): rdi = box (top,bottom,left,right), rsi = line -> eax 0, 1 or -1
+0000: 8b 0e                      ; P_BoxOnLineSide: mov ecx, [rsi]   (v1)
+0002: 8b 46 34                   ; mov eax, [rsi+0x34]   (slopetype)
+0005: 44 8b 46 08                ; mov r8d, [rsi+8]      (dx)
+0009: 44 8b 4e 0c                ; mov r9d, [rsi+12]     (dy)
+000d: 83 f8 01                   ; cmp eax, 1
+0010: 74 21                      ; je s005.bx_vert
+0012: 77 46                      ; ja s005.bx_diag
+0014: 8b 51 04                   ; mov edx, [rcx+4]      (horizontal)
+0017: 31 c0                      ; xor eax, eax
+0019: 39 17                      ; cmp [rdi], edx
+001b: 0f 9f c0                   ; setg al
+001e: 31 c9                      ; xor ecx, ecx
+0020: 39 57 04                   ; cmp [rdi+4], edx
+0023: 0f 9f c1                   ; setg cl
+0026: 45 85 c0                   ; test r8d, r8d
+0029: 79 25                      ; jns s005.bx_cmp
+002b: 83 f0 01                   ; xor eax, 1
+002e: 83 f1 01                   ; xor ecx, 1
+0031: eb 1d                      ; jmp s005.bx_cmp
+0033: 8b 11                      ; s005.bx_vert: mov edx, [rcx]
+0035: 31 c0                      ; xor eax, eax
+0037: 39 57 0c                   ; cmp [rdi+12], edx
+003a: 0f 9c c0                   ; setl al
+003d: 31 c9                      ; xor ecx, ecx
+003f: 39 57 08                   ; cmp [rdi+8], edx
+0042: 0f 9c c1                   ; setl cl
+0045: 45 85 c9                   ; test r9d, r9d
+0048: 79 06                      ; jns s005.bx_cmp
+004a: 83 f0 01                   ; xor eax, 1
+004d: 83 f1 01                   ; xor ecx, 1
+0050: 39 c8                      ; s005.bx_cmp: cmp eax, ecx
+0052: 74 05                      ; je s005.bx_ret
+0054: b8 ff ff ff ff             ; mov eax, 0xffffffff
+0059: c3                         ; s005.bx_ret: ret
+005a: 41 c1 f8 10                ; s005.bx_diag: sar r8d, 16
+005e: 4d 63 c0                   ; movsxd r8, r8d
+0061: 41 c1 f9 10                ; sar r9d, 16
+0065: 4d 63 c9                   ; movsxd r9, r9d
+0068: 83 f8 02                   ; cmp eax, 2
+006b: 75 0a                      ; jne s005.bx_neg
+006d: 44 8b 57 08                ; mov r10d, [rdi+8]     (positive: p at left/top, q at right/bottom)
+0071: 44 8b 5f 0c                ; mov r11d, [rdi+12]
+0075: eb 08                      ; jmp s005.bx_pq
+0077: 44 8b 57 0c                ; s005.bx_neg: mov r10d, [rdi+12]   (negative: p at right/top, q at left/bottom)
+007b: 44 8b 5f 08                ; mov r11d, [rdi+8]
+007f: 44 2b 11                   ; s005.bx_pq: sub r10d, [rcx]
+0082: 44 2b 19                   ; sub r11d, [rcx]
+0085: 8b 37                      ; mov esi, [rdi]
+0087: 2b 71 04                   ; sub esi, [rcx+4]
+008a: 8b 57 04                   ; mov edx, [rdi+4]
+008d: 2b 51 04                   ; sub edx, [rcx+4]
+0090: 4d 63 d2                   ; movsxd r10, r10d
+0093: 4d 0f af d1                ; imul r10, r9
+0097: 49 c1 fa 10                ; sar r10, 16
+009b: 48 63 f6                   ; movsxd rsi, esi
+009e: 49 0f af f0                ; imul rsi, r8
+00a2: 48 c1 fe 10                ; sar rsi, 16
+00a6: 31 c0                      ; xor eax, eax
+00a8: 44 39 d6                   ; cmp esi, r10d
+00ab: 0f 9d c0                   ; setge al
+00ae: 4d 63 db                   ; movsxd r11, r11d
+00b1: 4d 0f af d9                ; imul r11, r9
+00b5: 49 c1 fb 10                ; sar r11, 16
+00b9: 48 63 d2                   ; movsxd rdx, edx
+00bc: 49 0f af d0                ; imul rdx, r8
+00c0: 48 c1 fa 10                ; sar rdx, 16
+00c4: 31 c9                      ; xor ecx, ecx
+00c6: 44 39 da                   ; cmp edx, r11d
+00c9: 0f 9d c1                   ; setge cl
+00cc: 39 c8                      ; cmp eax, ecx
+00ce: 74 05                      ; je s005.bx_ret2
+00d0: b8 ff ff ff ff             ; mov eax, 0xffffffff
+00d5: c3                         ; s005.bx_ret2: ret

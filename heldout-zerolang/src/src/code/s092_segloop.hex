@@ -1,0 +1,215 @@
+; s092 — module 5: R_RenderSegLoop (no arguments; uses the RW_* / wall globals set by R_StoreWallRange)
+; base VA 0x5F000. ebx = x, r12d = ceilingclip[x], r13d = floorclip[x], r14d = yl, r15d = yh, ebp = texturecolumn
+0000: e9 4b 03 00 00             ; jmp s092.ret
+; s092.R_RenderSegLoop:
+0005: 53                         ; push rbx
+0006: 55                         ; push rbp
+0007: 41 54                      ; push r12
+0009: 41 55                      ; push r13
+000b: 41 56                      ; push r14
+000d: 41 57                      ; push r15
+000f: 8b 1c 25 20 01 06 10       ; mov ebx, dword [0x10060120]   (RW_X)
+; s092.loop:
+0016: 3b 1c 25 24 01 06 10       ; cmp ebx, dword [0x10060124]   (RW_STOPX)
+001d: 0f 8d 19 03 00 00          ; jge s092.end
+0023: 44 0f bf 24 5d 00 54 06 10 ; movsx r12d, word [rbx*2+0x10065400]   (CEILINGCLIP)
+002c: 44 0f bf 2c 5d 00 50 06 10 ; movsx r13d, word [rbx*2+0x10065000]   (FLOORCLIP)
+0035: 44 8b 34 25 64 01 06 10    ; mov r14d, dword [0x10060164]   (TOPFRAC)
+003d: 41 81 c6 ff 0f 00 00       ; add r14d, 0xfff
+0044: 41 c1 fe 0c                ; sar r14d, 12
+0048: 41 8d 44 24 01             ; lea eax, [r12+0x1]
+004d: 41 39 c6                   ; cmp r14d, eax
+0050: 7d 03                      ; jge s092.y1
+0052: 41 89 c6                   ; mov r14d, eax
+; s092.y1:
+0055: 83 3c 25 7c 01 06 10 00    ; cmp dword [0x1006017c], 0   (MARKCEILING)
+005d: 74 26                      ; je s092.y2
+005f: 41 8d 4e ff                ; lea ecx, [r14-0x1]
+0063: 44 39 e9                   ; cmp ecx, r13d
+0066: 7c 04                      ; jl s092.y3
+0068: 41 8d 4d ff                ; lea ecx, [r13-0x1]
+; s092.y3:
+006c: 39 c8                      ; cmp eax, ecx
+006e: 7f 15                      ; jg s092.y2
+0070: 8b 14 25 d0 00 06 10       ; mov edx, dword [0x100600d0]   (CEILINGPLANE)
+0077: 88 84 1a 01 01 00 00       ; mov byte [rdx+rbx*1+0x101], al
+007e: 88 8c 1a 81 02 00 00       ; mov byte [rdx+rbx*1+0x281], cl
+; s092.y2:
+0085: 44 8b 3c 25 6c 01 06 10    ; mov r15d, dword [0x1006016c]   (BOTTOMFRAC)
+008d: 41 c1 ff 0c                ; sar r15d, 12
+0091: 45 39 ef                   ; cmp r15d, r13d
+0094: 7c 04                      ; jl s092.y4
+0096: 45 8d 7d ff                ; lea r15d, [r13-0x1]
+; s092.y4:
+009a: 83 3c 25 78 01 06 10 00    ; cmp dword [0x10060178], 0   (MARKFLOOR)
+00a2: 74 2b                      ; je s092.y5
+00a4: 41 8d 47 01                ; lea eax, [r15+0x1]
+00a8: 41 8d 4d ff                ; lea ecx, [r13-0x1]
+00ac: 44 39 e0                   ; cmp eax, r12d
+00af: 7f 05                      ; jg s092.y6
+00b1: 41 8d 44 24 01             ; lea eax, [r12+0x1]
+; s092.y6:
+00b6: 39 c8                      ; cmp eax, ecx
+00b8: 7f 15                      ; jg s092.y5
+00ba: 8b 14 25 cc 00 06 10       ; mov edx, dword [0x100600cc]   (FLOORPLANE)
+00c1: 88 84 1a 01 01 00 00       ; mov byte [rdx+rbx*1+0x101], al
+00c8: 88 8c 1a 81 02 00 00       ; mov byte [rdx+rbx*1+0x281], cl
+; s092.y5:
+00cf: 83 3c 25 74 01 06 10 00    ; cmp dword [0x10060174], 0   (SEGTEXTURED)
+00d7: 74 73                      ; je s092.t1
+00d9: 8b 04 25 34 01 06 10       ; mov eax, dword [0x10060134]   (RW_CENTERANGLE)
+00e0: 03 04 9d 00 80 06 10       ; add eax, dword [rbx*4+0x10068000]
+00e7: c1 e8 13                   ; shr eax, 19
+00ea: 48 63 04 85 00 00 20 10    ; movsxd rax, dword [rax*4+0x10200000]   (FINETANGENT)
+00f2: 48 63 0c 25 1c 01 06 10    ; movsxd rcx, dword [0x1006011c]   (RW_DISTANCE)
+00fa: 48 0f af c1                ; imul rax, rcx
+00fe: 48 c1 f8 10                ; sar rax, 16
+0102: 8b 2c 25 30 01 06 10       ; mov ebp, dword [0x10060130]   (RW_OFFSET)
+0109: 29 c5                      ; sub ebp, eax
+010b: c1 fd 10                   ; sar ebp, 16
+010e: 8b 04 25 28 01 06 10       ; mov eax, dword [0x10060128]   (RW_SCALE)
+0115: 89 c1                      ; mov ecx, eax
+0117: c1 e8 0c                   ; shr eax, 12
+011a: 83 f8 30                   ; cmp eax, 0x30
+011d: 72 05                      ; jb s092.t2
+011f: b8 2f 00 00 00             ; mov eax, 0x2f
+; s092.t2:
+0124: 8b 14 25 ec 00 06 10       ; mov edx, dword [0x100600ec]   (WALLLIGHTS)
+012b: 8b 04 82                   ; mov eax, dword [rdx+rax*4]
+012e: 89 04 25 80 00 06 10       ; mov dword [0x10060080], eax   (DC_COLORMAP)
+0135: 89 1c 25 84 00 06 10       ; mov dword [0x10060084], ebx   (DC_X)
+013c: b8 ff ff ff ff             ; mov eax, 0xffffffff
+0141: 31 d2                      ; xor edx, edx
+0143: f7 f1                      ; div ecx
+0145: 89 04 25 90 00 06 10       ; mov dword [0x10060090], eax   (DC_ISCALE)
+; s092.t1:
+014c: 8b 3c 25 8c 01 06 10       ; mov edi, dword [0x1006018c]   (MIDTEXTURE)
+0153: 85 ff                      ; test edi, edi
+0155: 74 57                      ; je s092.m0
+0157: 44 89 34 25 88 00 06 10    ; mov dword [0x10060088], r14d   (DC_YL)
+015f: 44 89 3c 25 8c 00 06 10    ; mov dword [0x1006008c], r15d   (DC_YH)
+0167: 8b 04 25 38 01 06 10       ; mov eax, dword [0x10060138]   (RW_MIDTEXTUREMID)
+016e: 89 04 25 94 00 06 10       ; mov dword [0x10060094], eax   (DC_TEXTUREMID)
+0175: 89 ee                      ; mov esi, ebp
+0177: e8 84 7f 00 00             ; call R_GetColumn
+017c: 89 04 25 98 00 06 10       ; mov dword [0x10060098], eax   (DC_SOURCE)
+0183: 41 bb 01 5c 00 00          ; mov r11d, 0x5c01
+0189: 41 53                      ; push r11
+018b: e9 98 8e ff ff             ; jmp R_DrawColumn
+; s092.r01:
+0190: 8b 04 25 0c c0 00 10       ; mov eax, dword [0x1000c00c]   (VIEWHEIGHT)
+0197: 66 89 04 5d 00 54 06 10    ; mov word [rbx*2+0x10065400], ax
+019f: 66 c7 04 5d 00 50 06 10 ff ff ; mov word [rbx*2+0x10065000], 0xffff
+01a9: e9 56 01 00 00             ; jmp s092.next
+; s092.m0:
+01ae: 8b 3c 25 84 01 06 10       ; mov edi, dword [0x10060184]   (TOPTEXTURE)
+01b5: 85 ff                      ; test edi, edi
+01b7: 74 78                      ; je s092.k0
+01b9: 8b 04 25 54 01 06 10       ; mov eax, dword [0x10060154]   (PIXHIGH)
+01c0: 89 c1                      ; mov ecx, eax
+01c2: 03 0c 25 5c 01 06 10       ; add ecx, dword [0x1006015c]   (PIXHIGHSTEP)
+01c9: 89 0c 25 54 01 06 10       ; mov dword [0x10060154], ecx
+01d0: c1 f8 0c                   ; sar eax, 12
+01d3: 44 39 e8                   ; cmp eax, r13d
+01d6: 7c 04                      ; jl s092.k1
+01d8: 41 8d 45 ff                ; lea eax, [r13-0x1]
+; s092.k1:
+01dc: 44 39 f0                   ; cmp eax, r14d
+01df: 7c 42                      ; jl s092.k2
+01e1: 66 89 04 5d 00 54 06 10    ; mov word [rbx*2+0x10065400], ax
+01e9: 44 89 34 25 88 00 06 10    ; mov dword [0x10060088], r14d
+01f1: 89 04 25 8c 00 06 10       ; mov dword [0x1006008c], eax
+01f8: 8b 04 25 3c 01 06 10       ; mov eax, dword [0x1006013c]   (RW_TOPTEXTUREMID)
+01ff: 89 04 25 94 00 06 10       ; mov dword [0x10060094], eax
+0206: 89 ee                      ; mov esi, ebp
+0208: e8 f3 7e 00 00             ; call R_GetColumn
+020d: 89 04 25 98 00 06 10       ; mov dword [0x10060098], eax
+0214: 41 bb 02 5c 00 00          ; mov r11d, 0x5c02
+021a: 41 53                      ; push r11
+021c: e9 07 8e ff ff             ; jmp R_DrawColumn
+; s092.r02:
+0221: eb 24                      ; jmp s092.k3
+; s092.k2:
+0223: 41 8d 46 ff                ; lea eax, [r14-0x1]
+0227: 66 89 04 5d 00 54 06 10    ; mov word [rbx*2+0x10065400], ax
+022f: eb 16                      ; jmp s092.k3
+; s092.k0:
+0231: 83 3c 25 7c 01 06 10 00    ; cmp dword [0x1006017c], 0
+0239: 74 0c                      ; je s092.k3
+023b: 41 8d 46 ff                ; lea eax, [r14-0x1]
+023f: 66 89 04 5d 00 54 06 10    ; mov word [rbx*2+0x10065400], ax
+; s092.k3:
+0247: 44 0f bf 24 5d 00 54 06 10 ; movsx r12d, word [rbx*2+0x10065400]   (re-read ceilingclip)
+0250: 8b 3c 25 88 01 06 10       ; mov edi, dword [0x10060188]   (BOTTOMTEXTURE)
+0257: 85 ff                      ; test edi, edi
+0259: 74 7e                      ; je s092.b0
+025b: 8b 04 25 58 01 06 10       ; mov eax, dword [0x10060158]   (PIXLOW)
+0262: 89 c1                      ; mov ecx, eax
+0264: 03 0c 25 60 01 06 10       ; add ecx, dword [0x10060160]   (PIXLOWSTEP)
+026b: 89 0c 25 58 01 06 10       ; mov dword [0x10060158], ecx
+0272: 05 ff 0f 00 00             ; add eax, 0xfff
+0277: c1 f8 0c                   ; sar eax, 12
+027a: 44 39 e0                   ; cmp eax, r12d
+027d: 7f 05                      ; jg s092.b1
+027f: 41 8d 44 24 01             ; lea eax, [r12+0x1]
+; s092.b1:
+0284: 44 39 f8                   ; cmp eax, r15d
+0287: 7f 42                      ; jg s092.b2
+0289: 66 89 04 5d 00 50 06 10    ; mov word [rbx*2+0x10065000], ax
+0291: 89 04 25 88 00 06 10       ; mov dword [0x10060088], eax
+0298: 44 89 3c 25 8c 00 06 10    ; mov dword [0x1006008c], r15d
+02a0: 8b 04 25 40 01 06 10       ; mov eax, dword [0x10060140]   (RW_BOTTOMTEXTUREMID)
+02a7: 89 04 25 94 00 06 10       ; mov dword [0x10060094], eax
+02ae: 89 ee                      ; mov esi, ebp
+02b0: e8 4b 7e 00 00             ; call R_GetColumn
+02b5: 89 04 25 98 00 06 10       ; mov dword [0x10060098], eax
+02bc: 41 bb 03 5c 00 00          ; mov r11d, 0x5c03
+02c2: 41 53                      ; push r11
+02c4: e9 5f 8d ff ff             ; jmp R_DrawColumn
+; s092.r03:
+02c9: eb 24                      ; jmp s092.b3
+; s092.b2:
+02cb: 41 8d 47 01                ; lea eax, [r15+0x1]
+02cf: 66 89 04 5d 00 50 06 10    ; mov word [rbx*2+0x10065000], ax
+02d7: eb 16                      ; jmp s092.b3
+; s092.b0:
+02d9: 83 3c 25 78 01 06 10 00    ; cmp dword [0x10060178], 0
+02e1: 74 0c                      ; je s092.b3
+02e3: 41 8d 47 01                ; lea eax, [r15+0x1]
+02e7: 66 89 04 5d 00 50 06 10    ; mov word [rbx*2+0x10065000], ax
+; s092.b3:
+02ef: 83 3c 25 80 01 06 10 00    ; cmp dword [0x10060180], 0   (MASKEDTEXTURE)
+02f7: 74 0b                      ; je s092.next
+02f9: 8b 04 25 90 01 06 10       ; mov eax, dword [0x10060190]   (MASKEDTEXTURECOL)
+0300: 66 89 2c 58                ; mov word [rax+rbx*2], bp
+; s092.next:
+0304: 8b 04 25 2c 01 06 10       ; mov eax, dword [0x1006012c]   (RW_SCALESTEP)
+030b: 01 04 25 28 01 06 10       ; add dword [0x10060128], eax
+0312: 8b 04 25 68 01 06 10       ; mov eax, dword [0x10060168]   (TOPSTEP)
+0319: 01 04 25 64 01 06 10       ; add dword [0x10060164], eax
+0320: 8b 04 25 70 01 06 10       ; mov eax, dword [0x10060170]   (BOTTOMSTEP)
+0327: 01 04 25 6c 01 06 10       ; add dword [0x1006016c], eax
+032e: ff c3                      ; inc ebx
+0330: 89 1c 25 20 01 06 10       ; mov dword [0x10060120], ebx
+0337: e9 da fc ff ff             ; jmp s092.loop
+; s092.end:
+033c: 41 5f                      ; pop r15
+033e: 41 5e                      ; pop r14
+0340: 41 5d                      ; pop r13
+0342: 41 5c                      ; pop r12
+0344: 5d                         ; pop rbp
+0345: 5b                         ; pop rbx
+0346: e9 b5 4c fa ff             ; jmp HUB
+034b: 90                         ; nop
+034c: 90                         ; nop
+034d: 90                         ; nop
+034e: 90                         ; nop
+034f: 90                         ; nop
+; s092.ret:
+0350: 41 80 fb 01                ; cmp r11b, 0x1
+0354: 0f 84 36 fe ff ff          ; je s092.r01
+035a: 41 80 fb 02                ; cmp r11b, 0x2
+035e: 0f 84 bd fe ff ff          ; je s092.r02
+0364: 41 80 fb 03                ; cmp r11b, 0x3
+0368: 0f 84 5b ff ff ff          ; je s092.r03
+036e: e9 e4 54 fa ff             ; jmp BADTOKEN

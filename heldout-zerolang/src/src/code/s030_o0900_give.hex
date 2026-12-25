@@ -1,0 +1,208 @@
+; s030_o0900 — give rules (spec 07 §4): GivePower, GiveBody, GiveAmmo, GiveWeapon, GiveArmor, GiveCard. No draws.
+; all: rdi = player; GiveBody esi = amount; GiveAmmo esi = ammo, edx = loads (0 = half); GiveWeapon esi = weapon, edx = dropped
+0000: e9 c2 02 00 00              ; s030.o0900: jmp s030.gv.ret
+0005: e9 83 00 00 00              ; s030.GivePower: jmp s030.gp
+000a: e9 14 00 00 00              ; s030.GiveBody: jmp s030.gb
+000f: e9 e0 02 00 00              ; s030.GiveAmmo: jmp s030.ga.init
+0014: e9 c0 01 00 00              ; s030.GiveWeapon: jmp s030.gw
+0019: e9 32 00 00 00              ; s030.GiveArmor: jmp s030.gar
+001e: e9 4c 00 00 00              ; s030.GiveCard: jmp s030.gc
+0023: 8b 47 20                    ; s030.gb: mov eax, [rdi+0x20]
+0026: 83 f8 64                    ; cmp eax, 100
+0029: 7d 1e                       ; jge s030.gb.no
+002b: 01 f0                       ; add eax, esi
+002d: 83 f8 64                    ; cmp eax, 100
+0030: 7e 05                       ; jle s030.gb.ok
+0032: b8 64 00 00 00              ; mov eax, 100
+0037: 89 47 20                    ; s030.gb.ok: mov [rdi+0x20], eax
+003a: 8b 0f                       ; mov ecx, [rdi]
+003c: 89 41 6c                    ; mov [rcx+0x6c], eax
+003f: b8 01 00 00 00              ; mov eax, 1
+0044: e9 b7 26 fe ff              ; jmp HUB
+0049: 31 c0                       ; s030.gb.no: xor eax, eax
+004b: e9 b0 26 fe ff              ; jmp HUB
+0050: 6b c6 64                    ; s030.gar: imul eax, esi, 100
+0053: 39 47 24                    ; cmp [rdi+0x24], eax
+0056: 7d 10                       ; jge s030.gar.no
+0058: 89 77 28                    ; mov [rdi+0x28], esi
+005b: 89 47 24                    ; mov [rdi+0x24], eax
+005e: b8 01 00 00 00              ; mov eax, 1
+0063: e9 98 26 fe ff              ; jmp HUB
+0068: 31 c0                       ; s030.gar.no: xor eax, eax
+006a: e9 91 26 fe ff              ; jmp HUB
+006f: 83 7c b7 44 00              ; s030.gc: cmp dword [rdi+rsi*4+0x44], 0
+0074: 75 12                       ; jne s030.gc.done
+0076: c7 87 e0 00 00 00 06 00 00 00; mov dword [rdi+0xe0], 6  (bonuscount = 6)
+0080: c7 44 b7 44 01 00 00 00     ; mov dword [rdi+rsi*4+0x44], 1
+0088: e9 73 26 fe ff              ; s030.gc.done: jmp HUB
+008d: 85 f6                       ; s030.gp: test esi, esi
+008f: 75 0c                       ; jne s030.gp.1
+0091: c7 47 2c 1a 04 00 00        ; mov dword [rdi+0x2c], 1050
+0098: e9 67 00 00 00              ; jmp s030.gp.yes
+009d: 83 fe 02                    ; s030.gp.1: cmp esi, 2
+00a0: 75 12                       ; jne s030.gp.2
+00a2: c7 47 34 34 08 00 00        ; mov dword [rdi+0x34], 2100
+00a9: 8b 07                       ; mov eax, [rdi]
+00ab: 81 48 68 00 00 04 00        ; or dword [rax+0x68], 0x40000  (shadowed)
+00b2: eb 50                       ; jmp s030.gp.yes
+00b4: 83 fe 05                    ; s030.gp.2: cmp esi, 5
+00b7: 75 09                       ; jne s030.gp.3
+00b9: c7 47 40 68 10 00 00        ; mov dword [rdi+0x40], 4200
+00c0: eb 42                       ; jmp s030.gp.yes
+00c2: 83 fe 03                    ; s030.gp.3: cmp esi, 3
+00c5: 75 09                       ; jne s030.gp.4
+00c7: c7 47 38 34 08 00 00        ; mov dword [rdi+0x38], 2100
+00ce: eb 34                       ; jmp s030.gp.yes
+00d0: 83 fe 01                    ; s030.gp.4: cmp esi, 1
+00d3: 75 20                       ; jne s030.gp.5
+00d5: 53                          ; push rbx
+00d6: 48 89 fb                    ; mov rbx, rdi
+00d9: be 64 00 00 00              ; mov esi, 100
+00de: 41 bb 40 1e 00 00           ; mov r11d, 0x1e40
+00e4: 41 53                       ; push r11
+00e6: e9 38 ff ff ff              ; jmp s030.gb
+00eb: c7 43 30 01 00 00 00        ; s030.gp.r40: mov dword [rbx+0x30], 1
+00f2: 5b                          ; pop rbx
+00f3: eb 0f                       ; jmp s030.gp.yes
+00f5: 83 7c b7 2c 00              ; s030.gp.5: cmp dword [rdi+rsi*4+0x2c], 0
+00fa: 75 12                       ; jne s030.gp.no
+00fc: c7 44 b7 2c 01 00 00 00     ; mov dword [rdi+rsi*4+0x2c], 1
+0104: b8 01 00 00 00              ; s030.gp.yes: mov eax, 1
+0109: e9 f2 25 fe ff              ; jmp HUB
+010e: 31 c0                       ; s030.gp.no: xor eax, eax
+0110: e9 eb 25 fe ff              ; jmp HUB
+0115: 83 fe 03                    ; s030.ga: cmp esi, 3
+0118: 0f 87 b4 00 00 00           ; ja s030.ga.no
+011e: 8b 84 b7 9c 00 00 00        ; mov eax, [rdi+rsi*4+0x9c]  (ammo)
+0125: 3b 84 b7 ac 00 00 00        ; cmp eax, [rdi+rsi*4+0xac]  (maxammo)
+012c: 0f 84 a0 00 00 00           ; je s030.ga.no
+0132: 8b 0c b5 58 01 00 10        ; mov ecx, [rsi*4+0x10000158]  (clipammo)
+0139: 85 d2                       ; test edx, edx
+013b: 74 05                       ; je s030.ga.half
+013d: 0f af d1                    ; imul edx, ecx
+0140: eb 04                       ; jmp s030.ga.sk
+0142: 89 ca                       ; s030.ga.half: mov edx, ecx
+0144: d1 fa                       ; sar edx, 1
+0146: 8b 0c 25 10 00 00 10        ; s030.ga.sk: mov ecx, [0x10000010]
+014d: 85 c9                       ; test ecx, ecx
+014f: 74 05                       ; je s030.ga.dbl
+0151: 83 f9 04                    ; cmp ecx, 4
+0154: 75 02                       ; jne s030.ga.nodbl
+0156: d1 e2                       ; s030.ga.dbl: shl edx, 1
+0158: 89 c1                       ; s030.ga.nodbl: mov ecx, eax
+015a: 01 d0                       ; add eax, edx
+015c: 3b 84 b7 ac 00 00 00        ; cmp eax, [rdi+rsi*4+0xac]
+0163: 7e 07                       ; jle s030.ga.st
+0165: 8b 84 b7 ac 00 00 00        ; mov eax, [rdi+rsi*4+0xac]
+016c: 89 84 b7 9c 00 00 00        ; s030.ga.st: mov [rdi+rsi*4+0x9c], eax
+0173: 85 c9                       ; test ecx, ecx
+0175: 75 51                       ; jne s030.ga.yes
+0177: 8b 47 70                    ; mov eax, [rdi+0x70]  (readyweapon)
+017a: 85 f6                       ; test esi, esi
+017c: 75 1c                       ; jne s030.ga.sh
+017e: 85 c0                       ; test eax, eax
+0180: 75 46                       ; jne s030.ga.yes
+0182: b9 01 00 00 00              ; mov ecx, 1
+0187: 83 bf 84 00 00 00 00        ; cmp dword [rdi+0x84], 0  (owns chaingun)
+018e: 74 05                       ; je s030.ga.setp
+0190: b9 03 00 00 00              ; mov ecx, 3
+0195: 89 4f 74                    ; s030.ga.setp: mov [rdi+0x74], ecx
+0198: eb 2e                       ; jmp s030.ga.yes
+019a: 83 f8 01                    ; s030.ga.sh: cmp eax, 1
+019d: 77 29                       ; ja s030.ga.yes
+019f: 83 fe 03                    ; cmp esi, 3
+01a2: 75 0b                       ; jne s030.ga.nm
+01a4: 85 c0                       ; test eax, eax
+01a6: 75 20                       ; jne s030.ga.yes
+01a8: b9 04 00 00 00              ; mov ecx, 4
+01ad: eb 0f                       ; jmp s030.ga.own
+01af: b9 02 00 00 00              ; s030.ga.nm: mov ecx, 2
+01b4: 83 fe 01                    ; cmp esi, 1
+01b7: 74 05                       ; je s030.ga.own
+01b9: b9 05 00 00 00              ; mov ecx, 5
+01be: 83 7c 8f 78 00              ; s030.ga.own: cmp dword [rdi+rcx*4+0x78], 0
+01c3: 74 03                       ; je s030.ga.yes
+01c5: 89 4f 74                    ; mov [rdi+0x74], ecx
+01c8: b8 01 00 00 00              ; s030.ga.yes: mov eax, 1
+01cd: e9 2e 25 fe ff              ; jmp HUB
+01d2: 31 c0                       ; s030.ga.no: xor eax, eax
+01d4: e9 27 25 fe ff              ; jmp HUB
+01d9: 53                          ; s030.gw: push rbx
+01da: 55                          ; push rbp
+01db: 41 54                       ; push r12
+01dd: 41 55                       ; push r13
+01df: 48 89 fb                    ; mov rbx, rdi
+01e2: 89 f5                       ; mov ebp, esi
+01e4: 41 89 d4                    ; mov r12d, edx
+01e7: 6b c5 18                    ; imul eax, ebp, 24
+01ea: 8b b0 50 ad 21 10           ; mov esi, [rax+0x1021ad50]  (weapon's ammo)
+01f0: 83 3c 25 24 00 00 10 00     ; cmp dword [0x10000024], 0  (netgame)
+01f8: 74 79                       ; je s030.gw.normal
+01fa: 83 3c 25 28 00 00 10 02     ; cmp dword [0x10000028], 2
+0202: 74 6f                       ; je s030.gw.normal
+0204: 45 85 e4                    ; test r12d, r12d
+0207: 75 6a                       ; jne s030.gw.normal
+0209: 83 7c ab 78 00              ; cmp dword [rbx+rbp*4+0x78], 0
+020e: 0f 85 a6 00 00 00           ; jne s030.gw.no
+0214: 83 83 e0 00 00 00 06        ; add dword [rbx+0xe0], 6
+021b: c7 44 ab 78 01 00 00 00     ; mov dword [rbx+rbp*4+0x78], 1
+0223: 48 89 df                    ; mov rdi, rbx
+0226: ba 02 00 00 00              ; mov edx, 2
+022b: 83 3c 25 28 00 00 10 00     ; cmp dword [0x10000028], 0
+0233: 74 05                       ; je s030.gw.dm
+0235: ba 05 00 00 00              ; mov edx, 5
+023a: 41 bb 41 1e 00 00           ; s030.gw.dm: mov r11d, 0x1e41
+0240: 41 53                       ; push r11
+0242: e9 ad 00 00 00              ; jmp s030.ga.init
+0247: 89 6b 74                    ; s030.gw.r41: mov [rbx+0x74], ebp
+024a: 89 d8                       ; mov eax, ebx
+024c: 2d 00 04 00 10              ; sub eax, 0x10000400
+0251: c1 e8 09                    ; shr eax, 9
+0254: 3b 04 25 2c 00 00 10        ; cmp eax, [0x1000002c]
+025b: 75 5d                       ; jne s030.gw.no
+025d: 31 ff                       ; xor edi, edi
+025f: be 21 00 00 00              ; mov esi, 33  (wpnup)
+0264: 41 bb 42 1e 00 00           ; mov r11d, 0x1e42
+026a: 41 53                       ; push r11
+026c: e9 c1 f4 04 00              ; jmp S_StartSound
+0271: eb 47                       ; s030.gw.r42: jmp s030.gw.no
+0273: 45 31 ed                    ; s030.gw.normal: xor r13d, r13d
+0276: 83 fe 05                    ; cmp esi, 5
+0279: 74 22                       ; je s030.gw.noammo
+027b: 48 89 df                    ; mov rdi, rbx
+027e: ba 02 00 00 00              ; mov edx, 2
+0283: 45 85 e4                    ; test r12d, r12d
+0286: 74 05                       ; je s030.gw.pl
+0288: ba 01 00 00 00              ; mov edx, 1
+028d: 41 bb 43 1e 00 00           ; s030.gw.pl: mov r11d, 0x1e43
+0293: 41 53                       ; push r11
+0295: e9 5a 00 00 00              ; jmp s030.ga.init
+029a: 41 89 c5                    ; s030.gw.r43: mov r13d, eax
+029d: 83 7c ab 78 00              ; s030.gw.noammo: cmp dword [rbx+rbp*4+0x78], 0
+02a2: 75 11                       ; jne s030.gw.ret
+02a4: c7 44 ab 78 01 00 00 00     ; mov dword [rbx+rbp*4+0x78], 1
+02ac: 89 6b 74                    ; mov [rbx+0x74], ebp
+02af: 41 bd 01 00 00 00           ; mov r13d, 1
+02b5: 44 89 e8                    ; s030.gw.ret: mov eax, r13d
+02b8: eb 02                       ; jmp s030.gw.exit
+02ba: 31 c0                       ; s030.gw.no: xor eax, eax
+02bc: 41 5d                       ; s030.gw.exit: pop r13
+02be: 41 5c                       ; pop r12
+02c0: 5d                          ; pop rbp
+02c1: 5b                          ; pop rbx
+02c2: e9 39 24 fe ff              ; jmp HUB
+02c7: 41 80 fb 40                 ; s030.gv.ret: cmp r11b, 0x40
+02cb: 0f 84 1a fe ff ff           ; je s030.gp.r40
+02d1: 41 80 fb 41                 ; cmp r11b, 0x41
+02d5: 0f 84 6c ff ff ff           ; je s030.gw.r41
+02db: 41 80 fb 42                 ; cmp r11b, 0x42
+02df: 0f 84 8c ff ff ff           ; je s030.gw.r42
+02e5: 41 80 fb 43                 ; cmp r11b, 0x43
+02e9: 0f 84 ab ff ff ff           ; je s030.gw.r43
+02ef: e9 63 2c fe ff              ; jmp BADTOKEN
+; clipammo G+0x158 is not filled by anyone: store {10,4,20,1} before every GiveAmmo (fix)
+02f4: c7 04 25 58 01 00 10 0a 00 00 00 ; s030.ga.init: mov dword [0x10000158], 10
+02ff: c7 04 25 5c 01 00 10 04 00 00 00 ; mov dword [0x1000015c], 4
+030a: c7 04 25 60 01 00 10 14 00 00 00 ; mov dword [0x10000160], 20
+0315: c7 04 25 64 01 00 10 01 00 00 00 ; mov dword [0x10000164], 1
+0320: e9 f0 fd ff ff              ; jmp s030.ga

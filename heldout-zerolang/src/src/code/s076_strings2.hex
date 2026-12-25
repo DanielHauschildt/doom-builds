@@ -1,0 +1,247 @@
+; s076 — module 4: more constant strings: DEHACKED words, cheat names, cheat codes (slot base VA 0x4f000)
+0000: e9 4e 08 00 00               ; jmp s076.ret
+0005: e9 00 00 00 00               ; M4_InitStrings2: jmp s076.M4_InitStrings2
+; M4_InitStrings2 — tail of M4_InitStrings (memory is zero before)
+000a: 48 b8 50 61 74 63 68 20 46 69 ; s076.M4_InitStrings2: mov rax, "Patch Fi"
+0014: 48 89 04 25 40 03 05 10      ; mov [0x10050340], rax
+001c: 48 b8 6c 65 20 66 6f 72 20 44 ; mov rax, "le for D"
+0026: 48 89 04 25 48 03 05 10      ; mov [0x10050348], rax
+002e: 48 b8 65 48 61 63 6b 45 64 20 ; mov rax, "eHackEd "
+0038: 48 89 04 25 50 03 05 10      ; mov [0x10050350], rax
+0040: c7 04 25 58 03 05 10 76 33 2e 30 ; mov dword [0x10050358], "v3.0"
+004b: 48 b8 2a 61 6c 6c 6f 77 2d 65 ; mov rax, "*allow-e"
+0055: 48 89 04 25 60 03 05 10      ; mov [0x10050360], rax
+005d: 48 b8 78 74 65 6e 64 65 64 2d ; mov rax, "xtended-"
+0067: 48 89 04 25 68 03 05 10      ; mov [0x10050368], rax
+006f: 48 b8 73 74 72 69 6e 67 73 2a ; mov rax, "strings*"
+0079: 48 89 04 25 70 03 05 10      ; mov [0x10050370], rax
+0081: 48 b8 66 72 61 6d 65 00 00 00 ; mov rax, "frame"
+008b: 48 89 04 25 80 03 05 10      ; mov [0x10050380], rax
+0093: 48 b8 5b 73 74 72 69 6e 67 73 ; mov rax, "[strings"
+009d: 48 89 04 25 88 03 05 10      ; mov [0x10050388], rax
+00a5: c7 04 25 90 03 05 10 5d 00 00 00 ; mov dword [0x10050390], "]"
+00b0: 48 b8 63 68 65 61 74 00 00 00 ; mov rax, "cheat"
+00ba: 48 89 04 25 98 03 05 10      ; mov [0x10050398], rax
+00c2: 48 b8 74 68 69 6e 67 00 00 00 ; mov rax, "thing"
+00cc: 48 89 04 25 a0 03 05 10      ; mov [0x100503a0], rax
+00d4: 48 b8 77 65 61 70 6f 6e 00 00 ; mov rax, "weapon"
+00de: 48 89 04 25 a8 03 05 10      ; mov [0x100503a8], rax
+00e6: c7 04 25 b0 03 05 10 61 6d 6d 6f ; mov dword [0x100503b0], "ammo"
+00f1: c7 04 25 b8 03 05 10 6d 69 73 63 ; mov dword [0x100503b8], "misc"
+00fc: 48 b8 73 6f 75 6e 64 00 00 00 ; mov rax, "sound"
+0106: 48 89 04 25 c0 03 05 10      ; mov [0x100503c0], rax
+010e: c7 04 25 c8 03 05 10 74 65 78 74 ; mov dword [0x100503c8], "text"
+0119: 48 b8 70 6f 69 6e 74 65 72 00 ; mov rax, "pointer"
+0123: 48 89 04 25 d0 03 05 10      ; mov [0x100503d0], rax
+012b: 48 b8 73 70 72 69 74 65 20 6e ; mov rax, "sprite n"
+0135: 48 89 04 25 20 07 05 10      ; mov [0x10050720], rax
+013d: 48 b8 75 6d 62 65 72 00 00 00 ; mov rax, "umber"
+0147: 48 89 04 25 28 07 05 10      ; mov [0x10050728], rax
+014f: 48 b8 73 70 72 69 74 65 20 73 ; mov rax, "sprite s"
+0159: 48 89 04 25 40 07 05 10      ; mov [0x10050740], rax
+0161: 48 b8 75 62 6e 75 6d 62 65 72 ; mov rax, "ubnumber"
+016b: 48 89 04 25 48 07 05 10      ; mov [0x10050748], rax
+0173: 48 b8 64 75 72 61 74 69 6f 6e ; mov rax, "duration"
+017d: 48 89 04 25 60 07 05 10      ; mov [0x10050760], rax
+0185: 48 b8 6e 65 78 74 20 66 72 61 ; mov rax, "next fra"
+018f: 48 89 04 25 80 07 05 10      ; mov [0x10050780], rax
+0197: c7 04 25 88 07 05 10 6d 65 00 00 ; mov dword [0x10050788], "me"
+01a2: 48 b8 75 6e 6b 6e 6f 77 6e 20 ; mov rax, "unknown "
+01ac: 48 89 04 25 a0 07 05 10      ; mov [0x100507a0], rax
+01b4: 48 89 04 25 c0 07 05 10      ; mov [0x100507c0], rax
+01bc: c6 04 25 a8 07 05 10 31      ; mov byte [0x100507a8], "1"
+01c4: c6 04 25 c8 07 05 10 32      ; mov byte [0x100507c8], "2"
+01cc: 48 b8 42 47 46 4c 41 54 45 31 ; mov rax, "BGFLATE1"
+01d6: 48 89 04 25 40 04 05 10      ; mov [0x10050440], rax
+01de: 48 b8 42 47 46 4c 41 54 45 32 ; mov rax, "BGFLATE2"
+01e8: 48 89 04 25 50 04 05 10      ; mov [0x10050450], rax
+01f0: 48 b8 42 47 46 4c 41 54 45 33 ; mov rax, "BGFLATE3"
+01fa: 48 89 04 25 60 04 05 10      ; mov [0x10050460], rax
+0202: 48 b8 42 47 46 4c 41 54 45 34 ; mov rax, "BGFLATE4"
+020c: 48 89 04 25 70 04 05 10      ; mov [0x10050470], rax
+0214: 48 b8 42 47 46 4c 41 54 30 36 ; mov rax, "BGFLAT06"
+021e: 48 89 04 25 80 04 05 10      ; mov [0x10050480], rax
+0226: 48 b8 42 47 46 4c 41 54 31 31 ; mov rax, "BGFLAT11"
+0230: 48 89 04 25 90 04 05 10      ; mov [0x10050490], rax
+0238: 48 b8 42 47 46 4c 41 54 32 30 ; mov rax, "BGFLAT20"
+0242: 48 89 04 25 a0 04 05 10      ; mov [0x100504a0], rax
+024a: 48 b8 42 47 46 4c 41 54 33 30 ; mov rax, "BGFLAT30"
+0254: 48 89 04 25 b0 04 05 10      ; mov [0x100504b0], rax
+025c: 48 b8 42 47 46 4c 41 54 31 35 ; mov rax, "BGFLAT15"
+0266: 48 89 04 25 c0 04 05 10      ; mov [0x100504c0], rax
+026e: 48 b8 42 47 46 4c 41 54 33 31 ; mov rax, "BGFLAT31"
+0278: 48 89 04 25 d0 04 05 10      ; mov [0x100504d0], rax
+0280: 48 b8 42 47 43 41 53 54 43 41 ; mov rax, "BGCASTCA"
+028a: 48 89 04 25 e0 04 05 10      ; mov [0x100504e0], rax
+0292: c7 04 25 e8 04 05 10 4c 4c 00 00 ; mov dword [0x100504e8], "LL"
+029d: 48 b8 2d 6e 6f 63 68 65 61 74 ; mov rax, "-nocheat"
+02a7: 48 89 04 25 f0 04 05 10      ; mov [0x100504f0], rax
+02af: c6 04 25 f8 04 05 10 73      ; mov byte [0x100504f8], "s"
+; cheat names (spec 15 §5), 32 bytes each from 0x10050500
+02b7: 48 b8 43 68 61 6e 67 65 20 6d ; mov rax, "Change m"
+02c1: 48 89 04 25 00 05 05 10      ; mov [0x10050500], rax
+02c9: c7 04 25 08 05 05 10 75 73 69 63 ; mov dword [0x10050508], "usic"
+02d4: 48 b8 43 68 61 69 6e 73 61 77 ; mov rax, "Chainsaw"
+02de: 48 89 04 25 20 05 05 10      ; mov [0x10050520], rax
+02e6: 48 b8 47 6f 64 20 6d 6f 64 65 ; mov rax, "God mode"
+02f0: 48 89 04 25 40 05 05 10      ; mov [0x10050540], rax
+02f8: 48 b8 41 6d 6d 6f 20 26 20 4b ; mov rax, "Ammo & K"
+0302: 48 89 04 25 60 05 05 10      ; mov [0x10050560], rax
+030a: c7 04 25 68 05 05 10 65 79 73 00 ; mov dword [0x10050568], "eys"
+0315: c7 04 25 80 05 05 10 41 6d 6d 6f ; mov dword [0x10050580], "Ammo"
+0320: 48 b8 4e 6f 20 43 6c 69 70 70 ; mov rax, "No Clipp"
+032a: 48 89 04 25 a0 05 05 10      ; mov [0x100505a0], rax
+0332: 48 89 04 25 c0 05 05 10      ; mov [0x100505c0], rax
+033a: 48 b8 69 6e 67 20 31 00 00 00 ; mov rax, "ing 1"
+0344: 48 89 04 25 a8 05 05 10      ; mov [0x100505a8], rax
+034c: 48 b8 69 6e 67 20 32 00 00 00 ; mov rax, "ing 2"
+0356: 48 89 04 25 c8 05 05 10      ; mov [0x100505c8], rax
+035e: 48 b8 49 6e 76 69 6e 63 69 62 ; mov rax, "Invincib"
+0368: 48 89 04 25 e0 05 05 10      ; mov [0x100505e0], rax
+0370: 48 b8 69 6c 69 74 79 00 00 00 ; mov rax, "ility"
+037a: 48 89 04 25 e8 05 05 10      ; mov [0x100505e8], rax
+0382: 48 b8 42 65 72 73 65 72 6b 00 ; mov rax, "Berserk"
+038c: 48 89 04 25 00 06 05 10      ; mov [0x10050600], rax
+0394: 48 b8 49 6e 76 69 73 69 62 69 ; mov rax, "Invisibi"
+039e: 48 89 04 25 20 06 05 10      ; mov [0x10050620], rax
+03a6: c7 04 25 28 06 05 10 6c 69 74 79 ; mov dword [0x10050628], "lity"
+03b1: 48 b8 52 61 64 69 61 74 69 6f ; mov rax, "Radiatio"
+03bb: 48 89 04 25 40 06 05 10      ; mov [0x10050640], rax
+03c3: 48 b8 6e 20 53 75 69 74 00 00 ; mov rax, "n Suit"
+03cd: 48 89 04 25 48 06 05 10      ; mov [0x10050648], rax
+03d5: 48 b8 41 75 74 6f 2d 6d 61 70 ; mov rax, "Auto-map"
+03df: 48 89 04 25 60 06 05 10      ; mov [0x10050660], rax
+03e7: 48 b8 4c 69 74 65 2d 41 6d 70 ; mov rax, "Lite-Amp"
+03f1: 48 89 04 25 80 06 05 10      ; mov [0x10050680], rax
+03f9: 48 b8 20 47 6f 67 67 6c 65 73 ; mov rax, " Goggles"
+0403: 48 89 04 25 88 06 05 10      ; mov [0x10050688], rax
+040b: 48 b8 42 45 48 4f 4c 44 20 6d ; mov rax, "BEHOLD m"
+0415: 48 89 04 25 a0 06 05 10      ; mov [0x100506a0], rax
+041d: c7 04 25 a8 06 05 10 65 6e 75 00 ; mov dword [0x100506a8], "enu"
+0428: 48 b8 4c 65 76 65 6c 20 57 61 ; mov rax, "Level Wa"
+0432: 48 89 04 25 c0 06 05 10      ; mov [0x100506c0], rax
+043a: c7 04 25 c8 06 05 10 72 70 00 00 ; mov dword [0x100506c8], "rp"
+0445: 48 b8 50 6c 61 79 65 72 20 50 ; mov rax, "Player P"
+044f: 48 89 04 25 e0 06 05 10      ; mov [0x100506e0], rax
+0457: 48 b8 6f 73 69 74 69 6f 6e 00 ; mov rax, "osition"
+0461: 48 89 04 25 e8 06 05 10      ; mov [0x100506e8], rax
+0469: 48 b8 4d 61 70 20 63 68 65 61 ; mov rax, "Map chea"
+0473: 48 89 04 25 00 07 05 10      ; mov [0x10050700], rax
+047b: c6 04 25 08 07 05 10 74      ; mov byte [0x10050708], "t"
+; cheat codes (chapter 01 §9), 16 bytes each from 0x10051c00, byte 15 = length of the original code
+0483: 48 b8 69 64 62 65 68 6f 6c 64 ; mov rax, "idbehold"
+048d: 48 89 04 25 70 1c 05 10      ; mov [0x10051c70], rax
+0495: 48 89 04 25 80 1c 05 10      ; mov [0x10051c80], rax
+049d: 48 89 04 25 90 1c 05 10      ; mov [0x10051c90], rax
+04a5: 48 89 04 25 a0 1c 05 10      ; mov [0x10051ca0], rax
+04ad: 48 89 04 25 b0 1c 05 10      ; mov [0x10051cb0], rax
+04b5: 48 89 04 25 c0 1c 05 10      ; mov [0x10051cc0], rax
+04bd: 48 89 04 25 d0 1c 05 10      ; mov [0x10051cd0], rax
+04c5: c6 04 25 78 1c 05 10 76      ; mov byte [0x10051c78], "v"
+04cd: c6 04 25 88 1c 05 10 73      ; mov byte [0x10051c88], "s"
+04d5: c6 04 25 98 1c 05 10 69      ; mov byte [0x10051c98], "i"
+04dd: c6 04 25 a8 1c 05 10 72      ; mov byte [0x10051ca8], "r"
+04e5: c6 04 25 b8 1c 05 10 61      ; mov byte [0x10051cb8], "a"
+04ed: c6 04 25 c8 1c 05 10 6c      ; mov byte [0x10051cc8], "l"
+04f5: 48 b8 69 64 6d 75 73 00 00 00 ; mov rax, "idmus"
+04ff: 48 89 04 25 00 1c 05 10      ; mov [0x10051c00], rax
+0507: 48 b8 69 64 63 68 6f 70 70 65 ; mov rax, "idchoppe"
+0511: 48 89 04 25 10 1c 05 10      ; mov [0x10051c10], rax
+0519: c7 04 25 18 1c 05 10 72 73 00 00 ; mov dword [0x10051c18], "rs"
+0524: 48 b8 69 64 64 71 64 00 00 00 ; mov rax, "iddqd"
+052e: 48 89 04 25 20 1c 05 10      ; mov [0x10051c20], rax
+0536: 48 b8 69 64 6b 66 61 00 00 00 ; mov rax, "idkfa"
+0540: 48 89 04 25 30 1c 05 10      ; mov [0x10051c30], rax
+0548: c7 04 25 40 1c 05 10 69 64 66 61 ; mov dword [0x10051c40], "idfa"
+0553: 48 b8 69 64 73 70 69 73 70 6f ; mov rax, "idspispo"
+055d: 48 89 04 25 50 1c 05 10      ; mov [0x10051c50], rax
+0565: c7 04 25 58 1c 05 10 70 64 00 00 ; mov dword [0x10051c58], "pd"
+0570: 48 b8 69 64 63 6c 69 70 00 00 ; mov rax, "idclip"
+057a: 48 89 04 25 60 1c 05 10      ; mov [0x10051c60], rax
+0582: 48 b8 69 64 63 6c 65 76 00 00 ; mov rax, "idclev"
+058c: 48 89 04 25 e0 1c 05 10      ; mov [0x10051ce0], rax
+0594: 48 b8 69 64 6d 79 70 6f 73 00 ; mov rax, "idmypos"
+059e: 48 89 04 25 f0 1c 05 10      ; mov [0x10051cf0], rax
+05a6: c7 04 25 00 1d 05 10 69 64 64 74 ; mov dword [0x10051d00], "iddt"
+; lengths
+05b1: c6 04 25 0f 1c 05 10 05      ; mov byte [0x10051c0f], 5
+05b9: c6 04 25 1f 1c 05 10 0a      ; mov byte [0x10051c1f], 10
+05c1: c6 04 25 2f 1c 05 10 05      ; mov byte [0x10051c2f], 5
+05c9: c6 04 25 3f 1c 05 10 05      ; mov byte [0x10051c3f], 5
+05d1: c6 04 25 4f 1c 05 10 04      ; mov byte [0x10051c4f], 4
+05d9: c6 04 25 5f 1c 05 10 0a      ; mov byte [0x10051c5f], 10
+05e1: c6 04 25 6f 1c 05 10 06      ; mov byte [0x10051c6f], 6
+05e9: c6 04 25 7f 1c 05 10 09      ; mov byte [0x10051c7f], 9
+05f1: c6 04 25 8f 1c 05 10 09      ; mov byte [0x10051c8f], 9
+05f9: c6 04 25 9f 1c 05 10 09      ; mov byte [0x10051c9f], 9
+0601: c6 04 25 af 1c 05 10 09      ; mov byte [0x10051caf], 9
+0609: c6 04 25 bf 1c 05 10 09      ; mov byte [0x10051cbf], 9
+0611: c6 04 25 cf 1c 05 10 09      ; mov byte [0x10051ccf], 9
+0619: c6 04 25 df 1c 05 10 08      ; mov byte [0x10051cdf], 8
+0621: c6 04 25 ef 1c 05 10 06      ; mov byte [0x10051cef], 6
+0629: c6 04 25 ff 1c 05 10 07      ; mov byte [0x10051cff], 7
+0631: c6 04 25 0f 1d 05 10 04      ; mov byte [0x10051d0f], 4
+; finale names: default flats 16 bytes each from 0x10051620, BOSSBACK, VICTORY2, PFUB2, ENDPIC, font name
+0639: 48 b8 46 4c 4f 4f 52 34 5f 38 ; mov rax, "FLOOR4_8"
+0643: 48 89 04 25 20 16 05 10      ; mov [0x10051620], rax
+064b: 48 b8 53 46 4c 52 36 5f 31 00 ; mov rax, "SFLR6_1"
+0655: 48 89 04 25 30 16 05 10      ; mov [0x10051630], rax
+065d: 48 b8 4d 46 4c 52 38 5f 34 00 ; mov rax, "MFLR8_4"
+0667: 48 89 04 25 40 16 05 10      ; mov [0x10051640], rax
+066f: 48 b8 4d 46 4c 52 38 5f 33 00 ; mov rax, "MFLR8_3"
+0679: 48 89 04 25 50 16 05 10      ; mov [0x10051650], rax
+0681: 48 b8 53 4c 49 4d 45 31 36 00 ; mov rax, "SLIME16"
+068b: 48 89 04 25 60 16 05 10      ; mov [0x10051660], rax
+0693: 48 b8 52 52 4f 43 4b 31 34 00 ; mov rax, "RROCK14"
+069d: 48 89 04 25 70 16 05 10      ; mov [0x10051670], rax
+06a5: 48 b8 52 52 4f 43 4b 30 37 00 ; mov rax, "RROCK07"
+06af: 48 89 04 25 80 16 05 10      ; mov [0x10051680], rax
+06b7: 48 b8 52 52 4f 43 4b 31 37 00 ; mov rax, "RROCK17"
+06c1: 48 89 04 25 90 16 05 10      ; mov [0x10051690], rax
+06c9: 48 b8 52 52 4f 43 4b 31 33 00 ; mov rax, "RROCK13"
+06d3: 48 89 04 25 a0 16 05 10      ; mov [0x100516a0], rax
+06db: 48 b8 52 52 4f 43 4b 31 39 00 ; mov rax, "RROCK19"
+06e5: 48 89 04 25 b0 16 05 10      ; mov [0x100516b0], rax
+06ed: 48 b8 42 4f 53 53 42 41 43 4b ; mov rax, "BOSSBACK"
+06f7: 48 89 04 25 c0 16 05 10      ; mov [0x100516c0], rax
+06ff: 48 b8 56 49 43 54 4f 52 59 32 ; mov rax, "VICTORY2"
+0709: 48 89 04 25 d0 16 05 10      ; mov [0x100516d0], rax
+0711: 48 b8 50 46 55 42 32 00 00 00 ; mov rax, "PFUB2"
+071b: 48 89 04 25 e0 16 05 10      ; mov [0x100516e0], rax
+0723: 48 b8 45 4e 44 50 49 43 00 00 ; mov rax, "ENDPIC"
+072d: 48 89 04 25 e8 16 05 10      ; mov [0x100516e8], rax
+0735: 48 b8 53 54 43 46 4e 30 33 33 ; mov rax, "STCFN033"
+073f: 48 89 04 25 f0 16 05 10      ; mov [0x100516f0], rax
+; graphic names of the intermission, 8 bytes each from 0x10051d40
+0747: c7 04 25 40 1d 05 10 57 49 46 00 ; mov dword [0x10051d40], "WIF"
+0752: 48 b8 57 49 45 4e 54 45 52 00 ; mov rax, "WIENTER"
+075c: 48 89 04 25 48 1d 05 10      ; mov [0x10051d48], rax
+0764: 48 b8 57 49 4f 53 54 4b 00 00 ; mov rax, "WIOSTK"
+076e: 48 89 04 25 50 1d 05 10      ; mov [0x10051d50], rax
+0776: 48 b8 57 49 4f 53 54 49 00 00 ; mov rax, "WIOSTI"
+0780: 48 89 04 25 58 1d 05 10      ; mov [0x10051d58], rax
+0788: 48 b8 57 49 53 43 52 54 32 00 ; mov rax, "WISCRT2"
+0792: 48 89 04 25 60 1d 05 10      ; mov [0x10051d60], rax
+079a: 48 b8 57 49 54 49 4d 45 00 00 ; mov rax, "WITIME"
+07a4: 48 89 04 25 68 1d 05 10      ; mov [0x10051d68], rax
+07ac: 48 b8 57 49 50 41 52 00 00 00 ; mov rax, "WIPAR"
+07b6: 48 89 04 25 70 1d 05 10      ; mov [0x10051d70], rax
+07be: 48 b8 57 49 50 43 4e 54 00 00 ; mov rax, "WIPCNT"
+07c8: 48 89 04 25 78 1d 05 10      ; mov [0x10051d78], rax
+07d0: 48 b8 57 49 43 4f 4c 4f 4e 00 ; mov rax, "WICOLON"
+07da: 48 89 04 25 80 1d 05 10      ; mov [0x10051d80], rax
+07e2: 48 b8 57 49 53 55 43 4b 53 00 ; mov rax, "WISUCKS"
+07ec: 48 89 04 25 88 1d 05 10      ; mov [0x10051d88], rax
+07f4: 48 b8 57 49 4d 49 4e 55 53 00 ; mov rax, "WIMINUS"
+07fe: 48 89 04 25 90 1d 05 10      ; mov [0x10051d90], rax
+0806: 48 b8 57 49 4e 55 4d 30 00 00 ; mov rax, "WINUM0"
+0810: 48 89 04 25 98 1d 05 10      ; mov [0x10051d98], rax
+0818: 48 b8 57 49 4d 41 50 30 00 00 ; mov rax, "WIMAP0"
+0822: 48 89 04 25 a0 1d 05 10      ; mov [0x10051da0], rax
+082a: 48 b8 57 49 4c 56 30 30 00 00 ; mov rax, "WILV00"
+0834: 48 89 04 25 a8 1d 05 10      ; mov [0x10051da8], rax
+083c: 48 b8 43 57 49 4c 56 30 30 00 ; mov rax, "CWILV00"
+0846: 48 89 04 25 b0 1d 05 10      ; mov [0x10051db0], rax
+084e: e9 ad 47 fb ff               ; jmp HUB
+; s076 return dispatcher (no calls)
+0853: e9 ff 4f fb ff               ; s076.ret: jmp BADTOKEN

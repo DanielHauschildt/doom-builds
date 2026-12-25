@@ -1,0 +1,49 @@
+; s011.P_UnsetThingPosition — rdi mobj: leave sector list and block list
+0000: 53                         ; s011.P_UnsetThingPosition: push rbx
+0001: 89 fb                      ; mov ebx, edi
+0003: 8b 4b 68                   ; mov ecx, [rbx+104]
+0006: f6 c1 08                   ; test cl, 8
+0009: 75 1e                      ; jnz s011.utp_nosec
+000b: 8b 43 18                   ; mov eax, [rbx+24]
+000e: 8b 53 1c                   ; mov edx, [rbx+28]
+0011: 85 c0                      ; test eax, eax
+0013: 74 03                      ; jz s011.utp_a1
+0015: 89 50 1c                   ; mov [rax+28], edx
+0018: 85 d2                      ; s011.utp_a1: test edx, edx
+001a: 74 05                      ; jz s011.utp_a2
+001c: 89 42 18                   ; mov [rdx+24], eax
+001f: eb 08                      ; jmp s011.utp_nosec
+0021: 8b 53 34                   ; s011.utp_a2: mov edx, [rbx+52]
+0024: 8b 12                      ; mov edx, [rdx]
+0026: 89 42 44                   ; mov [rdx+68], eax
+0029: f6 c1 10                   ; s011.utp_nosec: test cl, 16
+002c: 75 5e                      ; jnz s011.utp_done
+002e: 8b 43 2c                   ; mov eax, [rbx+44]
+0031: 8b 53 30                   ; mov edx, [rbx+48]
+0034: 85 c0                      ; test eax, eax
+0036: 74 03                      ; jz s011.utp_b1
+0038: 89 50 30                   ; mov [rax+48], edx
+003b: 85 d2                      ; s011.utp_b1: test edx, edx
+003d: 74 05                      ; jz s011.utp_b2
+003f: 89 42 2c                   ; mov [rdx+44], eax
+0042: eb 48                      ; jmp s011.utp_done
+0044: 8b 4b 0c                   ; s011.utp_b2: mov ecx, [rbx+12]
+0047: 2b 0c 25 d8 00 00 10       ; sub ecx, [0x100000d8]
+004e: c1 f9 17                   ; sar ecx, 23
+0051: 8b 53 10                   ; mov edx, [rbx+16]
+0054: 2b 14 25 dc 00 00 10       ; sub edx, [0x100000dc]
+005b: c1 fa 17                   ; sar edx, 23
+005e: 85 c9                      ; test ecx, ecx
+0060: 78 2a                      ; js s011.utp_done
+0062: 3b 0c 25 e0 00 00 10       ; cmp ecx, [0x100000e0]
+0069: 7d 21                      ; jge s011.utp_done
+006b: 85 d2                      ; test edx, edx
+006d: 78 1d                      ; js s011.utp_done
+006f: 3b 14 25 e4 00 00 10       ; cmp edx, [0x100000e4]
+0076: 7d 14                      ; jge s011.utp_done
+0078: 0f af 14 25 e0 00 00 10    ; imul edx, [0x100000e0]
+0080: 01 ca                      ; add edx, ecx
+0082: 8b 0c 25 f0 00 00 10       ; mov ecx, [0x100000f0]
+0089: 89 04 91                   ; mov [rcx+rdx*4], eax
+008c: 5b                         ; s011.utp_done: pop rbx
+008d: e9 6e 55 ff ff             ; jmp HUB

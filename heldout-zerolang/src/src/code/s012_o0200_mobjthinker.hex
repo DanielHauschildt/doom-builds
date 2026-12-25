@@ -1,0 +1,62 @@
+; s012.P_MobjThinker — rdi mobj: XY, Z, tics/state, nightmare respawn (spec 04 §4)
+0000: 53                         ; s012.P_MobjThinker: push rbx
+0001: 89 fb                      ; mov ebx, edi
+0003: 8b 43 48                   ; mov eax, [rbx+72]
+0006: 0b 43 4c                   ; or eax, [rbx+76]
+0009: 75 09                      ; jnz s012.mt_doxy
+000b: f7 43 68 00 00 00 01       ; test dword [rbx+104], 0x1000000 (skullfly)
+0012: 74 19                      ; jz s012.mt_noxy
+0014: 89 df                      ; s012.mt_doxy: mov edi, ebx
+0016: 41 bb 01 0c 00 00          ; mov r11d, 0xc01
+001c: 41 53                      ; push r11
+001e: e9 c8 de ff ff             ; jmp P_XYMovement
+0023: 83 7b 08 ff                ; s012.r1: cmp dword [rbx+8], -1
+0027: 0f 84 9e 00 00 00          ; je s012.mt_out
+002d: 8b 43 14                   ; s012.mt_noxy: mov eax, [rbx+20]
+0030: 3b 43 38                   ; cmp eax, [rbx+56]
+0033: 75 06                      ; jne s012.mt_doz
+0035: 83 7b 50 00                ; cmp dword [rbx+80], 0
+0039: 74 15                      ; je s012.mt_noz
+003b: 89 df                      ; s012.mt_doz: mov edi, ebx
+003d: 41 bb 02 0c 00 00          ; mov r11d, 0xc02
+0043: 41 53                      ; push r11
+0045: e9 a6 de ff ff             ; jmp P_ZMovement
+004a: 83 7b 08 ff                ; s012.r2: cmp dword [rbx+8], -1
+004e: 74 7b                      ; je s012.mt_out
+0050: 8b 43 60                   ; s012.mt_noz: mov eax, [rbx+96]
+0053: 83 f8 ff                   ; cmp eax, -1
+0056: 74 1e                      ; je s012.mt_endless
+0058: ff c8                      ; dec eax
+005a: 89 43 60                   ; mov [rbx+96], eax
+005d: 75 6c                      ; jnz s012.mt_out
+005f: 8b 43 64                   ; mov eax, [rbx+100]
+0062: 8b 70 10                   ; mov esi, [rax+16]
+0065: 89 df                      ; mov edi, ebx
+0067: 41 bb 03 0c 00 00          ; mov r11d, 0xc03
+006d: 41 53                      ; push r11
+006f: e9 a0 dd ff ff             ; jmp P_SetMobjState
+0074: eb 55                      ; s012.r3: jmp s012.mt_out
+0076: f6 43 6a 40                ; s012.mt_endless: test byte [rbx+106], 0x40 (countkill)
+007a: 74 4f                      ; jz s012.mt_out
+007c: 83 3c 25 44 00 00 10 00    ; cmp dword [0x10000044], 0 (respawnmonsters)
+0084: 74 45                      ; je s012.mt_out
+0086: 8b 43 74                   ; mov eax, [rbx+116]
+0089: ff c0                      ; inc eax
+008b: 89 43 74                   ; mov [rbx+116], eax
+008e: 3d a4 01 00 00             ; cmp eax, 420
+0093: 7c 36                      ; jl s012.mt_out
+0095: f6 04 25 04 00 00 10 1f    ; test byte [0x10000004], 31
+009d: 75 2c                      ; jnz s012.mt_out
+009f: 0f b6 04 25 80 00 00 10    ; movzx eax, byte [0x10000080] (P_Random)
+00a7: fe c0                      ; inc al
+00a9: 88 04 25 80 00 00 10       ; mov [0x10000080], al
+00b0: 0f b6 80 10 00 21 10       ; movzx eax, byte [rax+0x10210010]
+00b7: 83 f8 04                   ; cmp eax, 4
+00ba: 77 0f                      ; ja s012.mt_out
+00bc: 89 df                      ; mov edi, ebx
+00be: 41 bb 04 0c 00 00          ; mov r11d, 0xc04
+00c4: 41 53                      ; push r11
+00c6: e9 2a de ff ff             ; jmp P_NightmareRespawn
+; s012.mt_out:
+00cb: 5b                         ; s012.r4: pop rbx
+00cc: e9 2f 4d ff ff             ; jmp HUB

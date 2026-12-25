@@ -1,0 +1,77 @@
+; s021.P_SpawnPlayer — rdi map entry of a player start (spec 04 §7.1)
+0000: 53                         ; s021.P_SpawnPlayer: push rbx
+0001: 55                         ; push rbp
+0002: 41 54                      ; push r12
+0004: 89 fb                      ; mov ebx, edi
+0006: 0f bf 6b 06                ; movsx ebp, word [rbx+6]
+000a: ff cd                      ; dec ebp (player number)
+000c: 83 3c ad 34 00 00 10 00    ; cmp dword [rbp*4+0x10000034], 0 (in game)
+0014: 0f 84 15 01 00 00          ; je s021.r14
+001a: 89 e8                      ; mov eax, ebp
+001c: c1 e0 09                   ; shl eax, 9
+001f: 44 8d a0 00 04 00 10       ; lea r12d, [rax+0x10000400]
+0026: 41 83 7c 24 04 02          ; cmp dword [r12+4], 2 (reborn)
+002c: 75 0f                      ; jne s021.r10
+002e: 89 ef                      ; mov edi, ebp
+0030: 41 bb 0a 15 00 00          ; mov r11d, 0x150a
+0036: 41 53                      ; push r11
+0038: e9 dc b6 02 00             ; jmp G_PlayerReborn
+003d: 0f bf 3b                   ; s021.r10: movsx edi, word [rbx]
+0040: c1 e7 10                   ; shl edi, 16
+0043: 0f bf 73 02                ; movsx esi, word [rbx+2]
+0047: c1 e6 10                   ; shl esi, 16
+004a: ba 00 00 00 80             ; mov edx, 0x80000000
+004f: 31 c9                      ; xor ecx, ecx (player)
+0051: 41 bb 0b 15 00 00          ; mov r11d, 0x150b
+0057: 41 53                      ; push r11
+0059: e9 ac 46 ff ff             ; jmp P_SpawnMobj
+005e: 89 e9                      ; s021.r11: mov ecx, ebp
+0060: c1 e1 1a                   ; shl ecx, 26
+0063: 01 48 68                   ; add [rax+104], ecx (color)
+0066: 89 c1                      ; mov ecx, eax
+0068: 0f bf 43 04                ; movsx eax, word [rbx+4]
+006c: 51                         ; push rcx
+006d: b9 2d 00 00 00             ; mov ecx, 45
+0072: 99                         ; cdq
+0073: f7 f9                      ; idiv ecx
+0075: 59                         ; pop rcx
+0076: c1 e0 1d                   ; shl eax, 29
+0079: 89 41 20                   ; mov [rcx+32], eax
+007c: 44 89 a1 84 00 00 00       ; mov [rcx+132], r12d (player)
+0083: 41 8b 44 24 20             ; mov eax, [r12+32]
+0088: 89 41 6c                   ; mov [rcx+108], eax (health)
+008b: 41 89 0c 24                ; mov [r12], ecx (mo)
+008f: 31 c0                      ; xor eax, eax
+0091: 41 89 44 24 04             ; mov [r12+4], eax (alive)
+0096: 41 89 84 24 c8 00 00 00    ; mov [r12+200], eax (refire)
+009e: 41 89 84 24 d8 00 00 00    ; mov [r12+216], eax (message)
+00a6: 41 89 84 24 dc 00 00 00    ; mov [r12+220], eax (damagecount)
+00ae: 41 89 84 24 e0 00 00 00    ; mov [r12+224], eax (bonuscount)
+00b6: 41 89 84 24 e8 00 00 00    ; mov [r12+232], eax (extralight)
+00be: 41 89 84 24 ec 00 00 00    ; mov [r12+236], eax (fixedcolormap)
+00c6: 41 c7 44 24 14 00 00 29 00 ; mov dword [r12+20], 0x290000 (viewheight)
+00cf: 44 89 e7                   ; mov edi, r12d
+00d2: 41 bb 0c 15 00 00          ; mov r11d, 0x150c
+00d8: 41 53                      ; push r11
+00da: e9 26 86 00 00             ; jmp P_SetupPsprites
+00df: 83 3c 25 28 00 00 10 00    ; s021.r12: cmp dword [0x10000028], 0
+00e7: 74 23                      ; je s021.sp_con
+00e9: b8 01 00 00 00             ; mov eax, 1
+00ee: 41 89 44 24 44             ; mov [r12+68], eax
+00f3: 41 89 44 24 48             ; mov [r12+72], eax
+00f8: 41 89 44 24 4c             ; mov [r12+76], eax
+00fd: 41 89 44 24 50             ; mov [r12+80], eax
+0102: 41 89 44 24 54             ; mov [r12+84], eax
+0107: 41 89 44 24 58             ; mov [r12+88], eax
+010c: 3b 2c 25 2c 00 00 10       ; s021.sp_con: cmp ebp, [0x1000002c]
+0113: 75 1a                      ; jne s021.r14
+0115: 41 bb 0d 15 00 00          ; mov r11d, 0x150d
+011b: 41 53                      ; push r11
+011d: e9 33 86 05 00             ; jmp ST_Start
+0122: 41 bb 0e 15 00 00          ; s021.r13: mov r11d, 0x150e
+0128: 41 53                      ; push r11
+012a: e9 3a 86 05 00             ; jmp HU_Start
+012f: 41 5c                      ; s021.r14: pop r12
+0131: 5d                         ; pop rbp
+0132: 5b                         ; pop rbx
+0133: e9 c8 b5 fe ff             ; jmp HUB

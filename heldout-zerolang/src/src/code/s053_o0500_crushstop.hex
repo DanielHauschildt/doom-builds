@@ -1,0 +1,20 @@
+; s053.EV_CeilingCrushStop — rdi = line → eax 1 if a listed moving ceiling with the tag was paused (57, 74)
+0000: 8b 57 18                   ; s053.EV_CeilingCrushStop: mov edx, [rdi+0x18]
+0003: 31 c0                      ; xor eax, eax
+0005: b9 00 01 04 10             ; mov ecx, 0x10040100
+000a: 8b 39                      ; s053.cs_l: mov edi, [rcx]
+000c: 85 ff                      ; test edi, edi
+000e: 74 24                      ; jz s053.cs_n
+0010: 39 57 28                   ; cmp [rdi+0x28], edx
+0013: 75 1f                      ; jne s053.cs_n
+0015: 83 7f 24 00                ; cmp dword [rdi+0x24], 0
+0019: 74 19                      ; je s053.cs_n
+001b: 8b 77 24                   ; mov esi, [rdi+0x24]
+001e: 89 77 2c                   ; mov [rdi+0x2c], esi
+0021: c7 47 24 00 00 00 00       ; mov dword [rdi+0x24], 0
+0028: c7 47 08 00 00 00 00       ; mov dword [rdi+8], 0
+002f: b8 01 00 00 00             ; mov eax, 1
+0034: 83 c1 04                   ; s053.cs_n: add ecx, 4
+0037: 81 f9 78 01 04 10          ; cmp ecx, 0x10040178
+003d: 72 cb                      ; jb s053.cs_l
+003f: e9 bc ba fc ff             ; jmp HUB

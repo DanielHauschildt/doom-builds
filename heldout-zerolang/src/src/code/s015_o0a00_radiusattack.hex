@@ -1,0 +1,51 @@
+; s015.P_RadiusAttack — rdi spot, rsi source, edx damage (spec 05 §11, decision 6: no margin)
+0000: 53                         ; s015.P_RadiusAttack: push rbx
+0001: 55                         ; push rbp
+0002: 41 54                      ; push r12
+0004: 41 55                      ; push r13
+0006: 41 56                      ; push r14
+0008: 41 57                      ; push r15
+000a: 89 3c 25 6c 40 00 10       ; mov [0x1000406c], edi (bombspot)
+0011: 89 34 25 68 40 00 10       ; mov [0x10004068], esi (bombsource)
+0018: 89 14 25 70 40 00 10       ; mov [0x10004070], edx (bombdamage)
+001f: 89 d0                      ; mov eax, edx
+0021: c1 e0 10                   ; shl eax, 16
+0024: 44 8b 7f 10                ; mov r15d, [rdi+16]
+0028: 41 01 c7                   ; add r15d, eax
+002b: 44 2b 3c 25 dc 00 00 10    ; sub r15d, [0x100000dc]
+0033: 41 c1 ff 17                ; sar r15d, 23
+0037: 44 8b 77 10                ; mov r14d, [rdi+16]
+003b: 41 29 c6                   ; sub r14d, eax
+003e: 44 2b 34 25 dc 00 00 10    ; sub r14d, [0x100000dc]
+0046: 41 c1 fe 17                ; sar r14d, 23
+004a: 44 8b 6f 0c                ; mov r13d, [rdi+12]
+004e: 41 01 c5                   ; add r13d, eax
+0051: 44 2b 2c 25 d8 00 00 10    ; sub r13d, [0x100000d8]
+0059: 41 c1 fd 17                ; sar r13d, 23
+005d: 44 8b 67 0c                ; mov r12d, [rdi+12]
+0061: 41 29 c4                   ; sub r12d, eax
+0064: 44 2b 24 25 d8 00 00 10    ; sub r12d, [0x100000d8]
+006c: 41 c1 fc 17                ; sar r12d, 23
+0070: 44 89 f5                   ; mov ebp, r14d
+0073: 44 39 fd                   ; s015.ra_y: cmp ebp, r15d
+0076: 7f 26                      ; jg s015.ra_done
+0078: 44 89 e3                   ; mov ebx, r12d
+007b: 44 39 eb                   ; s015.ra_x: cmp ebx, r13d
+007e: 7f 1a                      ; jg s015.ra_yn
+0080: 89 df                      ; mov edi, ebx
+0082: 89 ee                      ; mov esi, ebp
+0084: ba 04 00 00 00             ; mov edx, 4 (PIT_RadiusAttack)
+0089: 41 bb 0c 0f 00 00          ; mov r11d, 0xf0c
+008f: 41 53                      ; push r11
+0091: e9 0a a6 ff ff             ; jmp P_BlockThingsIterator
+0096: ff c3                      ; s015.r12: inc ebx
+0098: eb e1                      ; jmp s015.ra_x
+009a: ff c5                      ; s015.ra_yn: inc ebp
+009c: eb d5                      ; jmp s015.ra_y
+009e: 41 5f                      ; s015.ra_done: pop r15
+00a0: 41 5e                      ; pop r14
+00a2: 41 5d                      ; pop r13
+00a4: 41 5c                      ; pop r12
+00a6: 5d                         ; pop rbp
+00a7: 5b                         ; pop rbx
+00a8: e9 53 15 ff ff             ; jmp HUB

@@ -1,0 +1,7 @@
+; s053 — module 3 ceilings (base VA 0x38000). Internal entries. Ceiling thinker (func 4): type 12, sector 16,
+; bottomheight 20, topheight 24, speed 28, crush 32, direction 36, tag 40, olddirection 44. List: 30 ptrs at 0x10040100
+0000: e9 fb 0e 00 00             ; jmp s053.ret
+0005: e9 f6 00 00 00             ; EV_DoCeiling: jmp s053.EV_DoCeiling
+000a: e9 f1 02 00 00             ; T_MoveCeiling: jmp s053.T_MoveCeiling
+000f: e9 ec 04 00 00             ; EV_CeilingCrushStop: jmp s053.EV_CeilingCrushStop
+0014: e9 67 05 00 00             ; P_RemoveActiveCeiling: jmp s053.P_RemoveActiveCeiling

@@ -1,0 +1,45 @@
+; s055.P_SpawnStrobeFlash — rdi = sector, esi = dark time, edx = in step (spec 08 §4.2). Draw unless in step.
+0000: 53                         ; s055.P_SpawnStrobeFlash: push rbx
+0001: 41 54                      ; push r12
+0003: 41 55                      ; push r13
+0005: 41 56                      ; push r14
+0007: 48 89 fb                   ; mov rbx, rdi
+000a: 41 89 f5                   ; mov r13d, esi
+000d: 41 89 d6                   ; mov r14d, edx
+0010: bf 07 00 00 00             ; mov edi, 7
+0015: 41 bb 03 37 00 00          ; mov r11d, 0x3703
+001b: 41 53                      ; push r11
+001d: e9 e8 0d 00 00             ; jmp P_NewThinker
+0022: 49 89 c4                   ; s055.r3: mov r12, rax
+0025: 89 58 0c                   ; mov [rax+0xc], ebx
+0028: 44 89 68 1c                ; mov [rax+0x1c], r13d
+002c: c7 40 20 05 00 00 00       ; mov dword [rax+0x20], 5
+0033: 8b 4b 10                   ; mov ecx, [rbx+0x10]
+0036: 89 48 18                   ; mov [rax+0x18], ecx
+0039: 89 df                      ; mov edi, ebx
+003b: be 10 00 00 00             ; mov esi, 16
+0040: 89 ca                      ; mov edx, ecx
+0042: 31 c9                      ; xor ecx, ecx
+0044: 41 bb 04 37 00 00          ; mov r11d, 0x3704
+004a: 41 53                      ; push r11
+004c: e9 b9 8d 00 00             ; jmp FindSurrounding
+0051: 41 3b 44 24 18             ; s055.r4: cmp eax, [r12+0x18]
+0056: 75 02                      ; jne s055.st_min
+0058: 31 c0                      ; xor eax, eax
+005a: 41 89 44 24 14             ; s055.st_min: mov [r12+0x14], eax
+005f: c7 43 14 00 00 00 00       ; mov dword [rbx+0x14], 0
+0066: 31 c0                      ; xor eax, eax
+0068: 45 85 f6                   ; test r14d, r14d
+006b: 75 1b                      ; jnz s055.st_cnt
+006d: 0f b6 04 25 80 00 00 10    ; movzx eax, byte [0x10000080]
+0075: fe c0                      ; inc al
+0077: 88 04 25 80 00 00 10       ; mov byte [0x10000080], al
+007e: 0f b6 80 10 00 21 10       ; movzx eax, byte [rax+0x10210010]
+0085: 83 e0 07                   ; and eax, 7
+0088: ff c0                      ; s055.st_cnt: inc eax
+008a: 41 89 44 24 10             ; mov [r12+0x10], eax
+008f: 41 5e                      ; pop r14
+0091: 41 5d                      ; pop r13
+0093: 41 5c                      ; pop r12
+0095: 5b                         ; pop rbx
+0096: e9 65 9d fc ff             ; jmp HUB

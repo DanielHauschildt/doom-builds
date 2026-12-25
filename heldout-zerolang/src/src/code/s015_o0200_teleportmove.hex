@@ -1,0 +1,100 @@
+; s015.P_TeleportMove — rdi thing, esi x, edx y -> eax (spec 05 §5)
+0000: 53                         ; s015.P_TeleportMove: push rbx
+0001: 55                         ; push rbp
+0002: 41 54                      ; push r12
+0004: 41 55                      ; push r13
+0006: 41 56                      ; push r14
+0008: 41 57                      ; push r15
+000a: 57                         ; push rdi
+000b: 56                         ; push rsi
+000c: 52                         ; push rdx
+000d: 89 3c 25 00 40 00 10       ; mov [0x10004000], edi
+0014: 8b 47 68                   ; mov eax, [rdi+104]
+0017: 89 04 25 04 40 00 10       ; mov [0x10004004], eax
+001e: 89 34 25 08 40 00 10       ; mov [0x10004008], esi
+0025: 89 14 25 0c 40 00 10       ; mov [0x1000400c], edx
+002c: 8b 47 40                   ; mov eax, [rdi+64]
+002f: 8d 0c 02                   ; lea ecx, [rdx+rax]
+0032: 89 0c 25 24 40 00 10       ; mov [0x10004024], ecx
+0039: 89 d1                      ; mov ecx, edx
+003b: 29 c1                      ; sub ecx, eax
+003d: 89 0c 25 28 40 00 10       ; mov [0x10004028], ecx
+0044: 8d 0c 06                   ; lea ecx, [rsi+rax]
+0047: 89 0c 25 30 40 00 10       ; mov [0x10004030], ecx
+004e: 89 f1                      ; mov ecx, esi
+0050: 29 c1                      ; sub ecx, eax
+0052: 89 0c 25 2c 40 00 10       ; mov [0x1000402c], ecx
+0059: 89 f7                      ; mov edi, esi
+005b: 89 d6                      ; mov esi, edx
+005d: e8 9e 64 ff ff             ; call R_PointInSubsector
+0062: c7 04 25 1c 40 00 10 00 00 00 00 ; mov dword [0x1000401c], 0
+006d: 8b 00                      ; mov eax, [rax]
+006f: 8b 08                      ; mov ecx, [rax]
+0071: 89 0c 25 10 40 00 10       ; mov [0x10004010], ecx
+0078: 89 0c 25 18 40 00 10       ; mov [0x10004018], ecx
+007f: 8b 48 04                   ; mov ecx, [rax+4]
+0082: 89 0c 25 14 40 00 10       ; mov [0x10004014], ecx
+0089: ff 04 25 88 00 00 10       ; inc dword [0x10000088]
+0090: c7 04 25 04 03 00 10 00 00 00 00 ; mov dword [0x10000304], 0
+009b: 44 8b 24 25 2c 40 00 10    ; mov r12d, [0x1000402c]
+00a3: 44 2b 24 25 d8 00 00 10    ; sub r12d, [0x100000d8]
+00ab: 41 81 ec 00 00 20 00       ; sub r12d, 0x200000
+00b2: 41 c1 fc 17                ; sar r12d, 23
+00b6: 44 8b 2c 25 30 40 00 10    ; mov r13d, [0x10004030]
+00be: 44 2b 2c 25 d8 00 00 10    ; sub r13d, [0x100000d8]
+00c6: 41 81 c5 00 00 20 00       ; add r13d, 0x200000
+00cd: 41 c1 fd 17                ; sar r13d, 23
+00d1: 44 8b 34 25 28 40 00 10    ; mov r14d, [0x10004028]
+00d9: 44 2b 34 25 dc 00 00 10    ; sub r14d, [0x100000dc]
+00e1: 41 81 ee 00 00 20 00       ; sub r14d, 0x200000
+00e8: 41 c1 fe 17                ; sar r14d, 23
+00ec: 44 8b 3c 25 24 40 00 10    ; mov r15d, [0x10004024]
+00f4: 44 2b 3c 25 dc 00 00 10    ; sub r15d, [0x100000dc]
+00fc: 41 81 c7 00 00 20 00       ; add r15d, 0x200000
+0103: 41 c1 ff 17                ; sar r15d, 23
+0107: 44 89 e3                   ; mov ebx, r12d
+010a: 44 39 eb                   ; s015.tp_tx: cmp ebx, r13d
+010d: 7f 2a                      ; jg s015.tp_move
+010f: 44 89 f5                   ; mov ebp, r14d
+0112: 44 39 fd                   ; s015.tp_ty: cmp ebp, r15d
+0115: 7f 1e                      ; jg s015.tp_txn
+0117: 89 df                      ; mov edi, ebx
+0119: 89 ee                      ; mov esi, ebp
+011b: ba 02 00 00 00             ; mov edx, 2 (PIT_StompThing)
+0120: 41 bb 01 0f 00 00          ; mov r11d, 0xf01
+0126: 41 53                      ; push r11
+0128: e9 73 ad ff ff             ; jmp P_BlockThingsIterator
+012d: 85 c0                      ; s015.r1: test eax, eax
+012f: 74 52                      ; jz s015.tp_false
+0131: ff c5                      ; inc ebp
+0133: eb dd                      ; jmp s015.tp_ty
+0135: ff c3                      ; s015.tp_txn: inc ebx
+0137: eb d1                      ; jmp s015.tp_tx
+0139: 8b 5c 24 10                ; s015.tp_move: mov ebx, [rsp+16]
+013d: 89 df                      ; mov edi, ebx
+013f: 41 bb 02 0f 00 00          ; mov r11d, 0xf02
+0145: 41 53                      ; push r11
+0147: e9 22 ad ff ff             ; jmp P_UnsetThingPosition
+014c: 8b 04 25 10 40 00 10       ; s015.r2: mov eax, [0x10004010]
+0153: 89 43 38                   ; mov [rbx+56], eax
+0156: 8b 04 25 14 40 00 10       ; mov eax, [0x10004014]
+015d: 89 43 3c                   ; mov [rbx+60], eax
+0160: 8b 44 24 08                ; mov eax, [rsp+8]
+0164: 89 43 0c                   ; mov [rbx+12], eax
+0167: 8b 04 24                   ; mov eax, [rsp]
+016a: 89 43 10                   ; mov [rbx+16], eax
+016d: 89 df                      ; mov edi, ebx
+016f: 41 bb 03 0f 00 00          ; mov r11d, 0xf03
+0175: 41 53                      ; push r11
+0177: e9 ed ac ff ff             ; jmp P_SetThingPosition
+017c: b8 01 00 00 00             ; s015.r3: mov eax, 1
+0181: eb 02                      ; jmp s015.tp_out
+0183: 31 c0                      ; s015.tp_false: xor eax, eax
+0185: 48 83 c4 18                ; s015.tp_out: add rsp, 24
+0189: 41 5f                      ; pop r15
+018b: 41 5e                      ; pop r14
+018d: 41 5d                      ; pop r13
+018f: 41 5c                      ; pop r12
+0191: 5d                         ; pop rbp
+0192: 5b                         ; pop rbx
+0193: e9 68 1c ff ff             ; jmp HUB

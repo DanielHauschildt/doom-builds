@@ -1,0 +1,143 @@
+; s115 — module 6: screen melt wipe_StartScreen / wipe_EndScreen / wipe_ScreenWipe (base VA 0x76000)
+; start picture in screen 2, end picture in screen 3, strip values at 0x10074000 (160 ints), go flag 0x10074400
+0000: e9 1b 00 00 00             ; jmp s115.ret
+0005: e9 26 00 00 00             ; s115.E_Start: jmp s115.Start
+000a: e9 20 02 00 00             ; s115.E_End: jmp s115.End
+000f: e9 7c 00 00 00             ; s115.E_Wipe: jmp s115.Wipe
+0014: 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+0020: e9 32 e8 f8 ff             ; s115.ret: jmp BADTOKEN
+0025: 90 90 90 90 90 90 90 90 90 90 90 ; nop
+; wipe_StartScreen — screen 0 -> screen 2
+0030: be 00 00 30 10             ; s115.Start: mov esi, 0x10300000
+0035: bf 00 00 32 10             ; mov edi, 0x10320000
+003a: b9 40 1f 00 00             ; mov ecx, 8000
+003f: 48 8b 06                   ; s115.cpa: mov rax, [rsi]
+0042: 48 89 07                   ; mov [rdi], rax
+0045: 48 83 c6 08                ; add rsi, 8
+0049: 48 83 c7 08                ; add rdi, 8
+004d: ff c9                      ; dec ecx
+004f: 75 ee                      ; jnz s115.cpa
+0051: e9 aa df f8 ff             ; jmp HUB
+0056: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 ; nop
+; wipe_ScreenWipe — edi = tics -> eax 1 when done. First call: 320 display draws (spec 10 §7)
+0090: 41 89 f8                   ; s115.Wipe: mov r8d, edi
+0093: 80 3c 25 00 44 07 10 00    ; cmp byte [0x10074400], 0
+009b: 0f 85 97 00 00 00          ; jne s115.steps
+00a1: c6 04 25 00 44 07 10 01    ; mov byte [0x10074400], 1
+00a9: 8b 04 25 84 00 00 10       ; mov eax, [0x10000084]
+00b0: ff c0                      ; inc eax
+00b2: 25 ff 00 00 00             ; and eax, 0xff
+00b7: 89 04 25 84 00 00 10       ; mov [0x10000084], eax
+00be: 0f b6 80 10 00 21 10       ; movzx eax, byte [rax+0x10210010]
+00c5: 83 e0 0f                   ; and eax, 15
+00c8: f7 d8                      ; neg eax
+00ca: 41 89 c2                   ; mov r10d, eax
+00cd: 89 04 25 00 40 07 10       ; mov [0x10074000], eax
+00d4: 41 b9 01 00 00 00          ; mov r9d, 1
+00da: 8b 04 25 84 00 00 10       ; s115.iloop: mov eax, [0x10000084]
+00e1: ff c0                      ; inc eax
+00e3: 25 ff 00 00 00             ; and eax, 0xff
+00e8: 89 04 25 84 00 00 10       ; mov [0x10000084], eax
+00ef: 0f b6 80 10 00 21 10       ; movzx eax, byte [rax+0x10210010]
+00f6: 31 d2                      ; xor edx, edx
+00f8: b9 03 00 00 00             ; mov ecx, 3
+00fd: f7 f1                      ; div ecx
+00ff: 45 8d 54 12 ff             ; lea r10d, [r10+rdx-1]
+0104: 41 83 fa 00                ; cmp r10d, 0
+0108: 7e 05                      ; jle s115.chk16
+010a: 45 31 d2                   ; xor r10d, r10d
+010d: eb 0c                      ; jmp s115.store
+010f: 41 83 fa f0                ; s115.chk16: cmp r10d, -16
+0113: 75 06                      ; jne s115.store
+0115: 41 ba f1 ff ff ff          ; mov r10d, -15
+011b: 41 81 f9 a0 00 00 00       ; s115.store: cmp r9d, 160
+0122: 73 08                      ; jae s115.skip
+0124: 46 89 14 8d 00 40 07 10    ; mov [r9*4+0x10074000], r10d
+012c: 41 ff c1                   ; s115.skip: inc r9d
+012f: 41 81 f9 40 01 00 00       ; cmp r9d, 320
+0136: 72 a2                      ; jb s115.iloop
+0138: 41 83 f8 01                ; s115.steps: cmp r8d, 1
+013c: 7d 06                      ; jge s115.tok
+013e: 41 b8 01 00 00 00          ; mov r8d, 1
+0144: 45 31 db                   ; s115.tok: xor r11d, r11d
+0147: 45 31 c9                   ; s115.steploop: xor r9d, r9d
+014a: 42 8b 04 8d 00 40 07 10    ; s115.strip: mov eax, [r9*4+0x10074000]
+0152: 85 c0                      ; test eax, eax
+0154: 79 0a                      ; jns s115.pos
+0156: ff c0                      ; inc eax
+0158: 41 bb 01 00 00 00          ; mov r11d, 1
+015e: eb 28                      ; jmp s115.st
+0160: 3d c8 00 00 00             ; s115.pos: cmp eax, 200
+0165: 7d 29                      ; jge s115.next
+0167: 41 bb 01 00 00 00          ; mov r11d, 1
+016d: 8d 48 01                   ; lea ecx, [rax+1]
+0170: 83 f8 10                   ; cmp eax, 16
+0173: 7c 05                      ; jl s115.dyok
+0175: b9 08 00 00 00             ; mov ecx, 8
+017a: 01 c8                      ; s115.dyok: add eax, ecx
+017c: 3d c8 00 00 00             ; cmp eax, 200
+0181: 7e 05                      ; jle s115.st
+0183: b8 c8 00 00 00             ; mov eax, 200
+0188: 42 89 04 8d 00 40 07 10    ; s115.st: mov [r9*4+0x10074000], eax
+0190: 41 ff c1                   ; s115.next: inc r9d
+0193: 41 81 f9 a0 00 00 00       ; cmp r9d, 160
+019a: 72 ae                      ; jb s115.strip
+019c: 41 ff c8                   ; dec r8d
+019f: 75 a6                      ; jnz s115.steploop
+01a1: 45 31 c9                   ; xor r9d, r9d
+01a4: 44 89 c8                   ; s115.colloop: mov eax, r9d
+01a7: d1 e8                      ; shr eax, 1
+01a9: 8b 04 85 00 40 07 10       ; mov eax, [rax*4+0x10074000]
+01b0: 85 c0                      ; test eax, eax
+01b2: 79 02                      ; jns s115.vok
+01b4: 31 c0                      ; xor eax, eax
+01b6: 31 c9                      ; s115.vok: xor ecx, ecx
+01b8: 49 8d b1 00 00 33 10       ; lea rsi, [r9+0x10330000]
+01bf: 49 8d b9 00 00 30 10       ; lea rdi, [r9+0x10300000]
+01c6: 39 c1                      ; s115.rowa: cmp ecx, eax
+01c8: 7d 16                      ; jge s115.rowb0
+01ca: 8a 16                      ; mov dl, [rsi]
+01cc: 88 17                      ; mov [rdi], dl
+01ce: 48 81 c6 40 01 00 00       ; add rsi, 320
+01d5: 48 81 c7 40 01 00 00       ; add rdi, 320
+01dc: ff c1                      ; inc ecx
+01de: eb e6                      ; jmp s115.rowa
+01e0: 49 8d b1 00 00 32 10       ; s115.rowb0: lea rsi, [r9+0x10320000]
+01e7: 81 f9 c8 00 00 00          ; s115.rowb: cmp ecx, 200
+01ed: 7d 16                      ; jge s115.nextcol
+01ef: 8a 16                      ; mov dl, [rsi]
+01f1: 88 17                      ; mov [rdi], dl
+01f3: 48 81 c6 40 01 00 00       ; add rsi, 320
+01fa: 48 81 c7 40 01 00 00       ; add rdi, 320
+0201: ff c1                      ; inc ecx
+0203: eb e2                      ; jmp s115.rowb
+0205: 41 ff c1                   ; s115.nextcol: inc r9d
+0208: 41 81 f9 40 01 00 00       ; cmp r9d, 320
+020f: 72 93                      ; jb s115.colloop
+0211: 45 85 db                   ; test r11d, r11d
+0214: 75 12                      ; jnz s115.notdone
+0216: c6 04 25 00 44 07 10 00    ; mov byte [0x10074400], 0
+021e: b8 01 00 00 00             ; mov eax, 1
+0223: e9 d8 dd f8 ff             ; jmp HUB
+0228: 31 c0                      ; s115.notdone: xor eax, eax
+022a: e9 d1 dd f8 ff             ; jmp HUB
+; wipe_EndScreen — screen 0 -> screen 3, then screen 2 -> screen 0
+022f: be 00 00 30 10             ; s115.End: mov esi, 0x10300000
+0234: bf 00 00 33 10             ; mov edi, 0x10330000
+0239: b9 40 1f 00 00             ; mov ecx, 8000
+023e: 48 8b 06                   ; s115.cpb: mov rax, [rsi]
+0241: 48 89 07                   ; mov [rdi], rax
+0244: 48 83 c6 08                ; add rsi, 8
+0248: 48 83 c7 08                ; add rdi, 8
+024c: ff c9                      ; dec ecx
+024e: 75 ee                      ; jnz s115.cpb
+0250: be 00 00 32 10             ; mov esi, 0x10320000
+0255: bf 00 00 30 10             ; mov edi, 0x10300000
+025a: b9 40 1f 00 00             ; mov ecx, 8000
+025f: 48 8b 06                   ; s115.cpc: mov rax, [rsi]
+0262: 48 89 07                   ; mov [rdi], rax
+0265: 48 83 c6 08                ; add rsi, 8
+0269: 48 83 c7 08                ; add rdi, 8
+026d: ff c9                      ; dec ecx
+026f: 75 ee                      ; jnz s115.cpc
+0271: e9 8a dd f8 ff             ; jmp HUB

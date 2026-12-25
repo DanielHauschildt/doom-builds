@@ -1,0 +1,412 @@
+; s065 — module 4: program main (D_DoomMain) and the API entries of slot 65 (base VA 0x44000)
+0000: e9 0a 05 00 00               ; jmp s065.ret
+0005: e9 e0 00 00 00               ; D_DoomMain: jmp s065.D_DoomMain
+000a: e9 1e 00 00 00               ; G_FatalHook: jmp s065.G_FatalHook
+000f: e9 1e 00 00 00               ; G_ExitLevel: jmp s065.G_ExitLevel
+0014: e9 34 00 00 00               ; G_SecretExitLevel: jmp s065.G_SecretExitLevel
+0019: e9 e7 1f 00 00               ; G_PlayerReborn: jmp M4_PlayerReborn
+001e: e9 e7 1f 00 00               ; G_DeathMatchSpawnPlayer: jmp M4_DeathMatchSpawn
+0023: e9 6b 00 00 00               ; D_PostEvent: jmp s065.D_PostEvent
+0028: e9 98 00 00 00               ; G_DeferedInitNew: jmp s065.G_DeferedInitNew
+; G_FatalHook — finishes a recording being made (M4_RecEnd, slot 77)
+002d: e9 e2 bf 00 00               ; s065.G_FatalHook: jmp M4_RecEnd
+; G_ExitLevel
+0032: c7 04 25 0c 08 05 10 00 00 00 00 ; s065.G_ExitLevel: mov dword [0x1005080c], 0   (secretexit)
+003d: c7 04 25 0c 00 00 10 06 00 00 00 ; mov dword [0x1000000c], 6   (ga_completed)
+0048: e9 b3 ff fb ff               ; jmp HUB
+; G_SecretExitLevel — counts as normal in a Doom II file without MAP31
+004d: c7 04 25 0c 08 05 10 01 00 00 00 ; s065.G_SecretExitLevel: mov dword [0x1005080c], 1
+0058: c7 04 25 0c 00 00 10 06 00 00 00 ; mov dword [0x1000000c], 6
+0063: 83 3c 25 1c 00 00 10 02      ; cmp dword [0x1000001c], 2
+006b: 75 21                        ; jne s065.se1
+006d: bf 80 01 05 10               ; mov edi, 0x10050180   ("MAP31")
+0072: 41 bb 01 41 00 00            ; mov r11d, 0x4101
+0078: 41 53                        ; push r11
+007a: e9 8b 1f fc ff               ; jmp W_CheckNumForName
+; s065.r1:
+007f: 85 c0                        ; test eax, eax
+0081: 79 0b                        ; jns s065.se1
+0083: c7 04 25 0c 08 05 10 00 00 00 00 ; mov dword [0x1005080c], 0
+; s065.se1:
+008e: e9 6d ff fb ff               ; jmp HUB
+; D_PostEvent — rdi = event (16 bytes), into the ring of 64
+0093: 8b 04 25 a0 08 05 10         ; s065.D_PostEvent: mov eax, [0x100508a0]
+009a: 89 c1                        ; mov ecx, eax
+009c: c1 e1 04                     ; shl ecx, 4
+009f: 48 8b 17                     ; mov rdx, [rdi]
+00a2: 48 89 91 00 0c 05 10         ; mov [rcx+0x10050c00], rdx
+00a9: 48 8b 57 08                  ; mov rdx, [rdi+8]
+00ad: 48 89 91 08 0c 05 10         ; mov [rcx+0x10050c08], rdx
+00b4: ff c0                        ; inc eax
+00b6: 83 e0 3f                     ; and eax, 63
+00b9: 89 04 25 a0 08 05 10         ; mov [0x100508a0], eax
+00c0: e9 3b ff fb ff               ; jmp HUB
+; G_DeferedInitNew — edi = skill, esi = episode, edx = map: a new game becomes the pending change
+00c5: 89 3c 25 84 08 05 10         ; s065.G_DeferedInitNew: mov [0x10050884], edi
+00cc: 89 34 25 88 08 05 10         ; mov [0x10050888], esi
+00d3: 89 14 25 8c 08 05 10         ; mov [0x1005088c], edx
+00da: c7 04 25 0c 00 00 10 02 00 00 00 ; mov dword [0x1000000c], 2
+00e5: e9 16 ff fb ff               ; jmp HUB
+; D_DoomMain — spec 01 §1.1
+00ea: 41 bb 02 41 00 00            ; s065.D_DoomMain: mov r11d, 0x4102
+00f0: 41 53                        ; push r11
+00f2: e9 0e 9f 00 00               ; jmp M4_InitStrings
+; s065.r2:
+00f7: 83 3c 25 d0 01 00 10 01      ; cmp dword [0x100001d0], 1   (argc)
+00ff: 7f 19                        ; jg s065.m1
+0101: bf 00 03 05 10               ; mov edi, 0x10050300   (usage)
+0106: 41 bb 03 41 00 00            ; mov r11d, 0x4103
+010c: 41 53                        ; push r11
+010e: e9 f7 0e fc ff               ; jmp I_Print
+; s065.r3:
+0113: 31 ff                        ; xor edi, edi
+0115: e9 04 0f fc ff               ; jmp I_Exit
+; s065.m1:
+011a: bf 00 00 05 10               ; mov edi, 0x10050000   ("-iwad")
+011f: 41 bb 04 41 00 00            ; mov r11d, 0x4104
+0125: 41 53                        ; push r11
+0127: e9 d9 7e 00 00               ; jmp M4_ArgValue
+; s065.r4:
+012c: 85 c0                        ; test eax, eax
+012e: 75 22                        ; jne s065.m3
+0130: bf b8 01 05 10               ; mov edi, 0x100501b8   ("freedoom2.wad")
+0135: 41 bb 05 41 00 00            ; mov r11d, 0x4105
+013b: 41 53                        ; push r11
+013d: e9 e1 0e fc ff               ; jmp I_Open
+; s065.r5:
+0142: b9 b8 01 05 10               ; mov ecx, 0x100501b8
+0147: 85 c0                        ; test eax, eax
+0149: 79 05                        ; jns s065.m2
+014b: b9 c8 01 05 10               ; mov ecx, 0x100501c8   ("freedoom1.wad")
+; s065.m2:
+0150: 89 c8                        ; mov eax, ecx
+; s065.m3:
+0152: 89 04 25 90 08 05 10         ; mov [0x10050890], eax   (path of the game file)
+0159: 89 c7                        ; mov edi, eax
+015b: 41 bb 06 41 00 00            ; mov r11d, 0x4106
+0161: 41 53                        ; push r11
+0163: e9 9d 1e fc ff               ; jmp W_InitFile
+; s065.r6:
+0168: 41 bb 07 41 00 00            ; mov r11d, 0x4107
+016e: 41 53                        ; push r11
+0170: e9 a4 7e 00 00               ; jmp M4_IdentifyVersion
+; s065.r7:
+0175: 83 3c 25 cc 01 00 10 00      ; cmp dword [0x100001cc], 0   (FREEDOOM lump?)
+017d: 74 23                        ; je s065.m4
+017f: bf c0 00 05 10               ; mov edi, 0x100500c0   ("-nodeh")
+0184: 41 bb 08 41 00 00            ; mov r11d, 0x4108
+018a: 41 53                        ; push r11
+018c: e9 ec 0e fc ff               ; jmp M_CheckParm
+; s065.r8:
+0191: 85 c0                        ; test eax, eax
+0193: 75 0d                        ; jne s065.m4
+0195: 41 bb 09 41 00 00            ; mov r11d, 0x4109
+019b: 41 53                        ; push r11
+019d: e9 63 6e 00 00               ; jmp DEH_Apply
+; s065.r9:
+; s065.m4:
+01a2: bf 60 00 05 10               ; mov edi, 0x10050060   ("-nomonsters")
+01a7: be 4c 00 00 10               ; mov esi, 0x1000004c
+01ac: 41 bb 0a 41 00 00            ; mov r11d, 0x410a
+01b2: 41 53                        ; push r11
+01b4: e9 51 7e 00 00               ; jmp M4_FlagParm
+; s065.r10:
+01b9: bf 70 00 05 10               ; mov edi, 0x10050070   ("-respawn")
+01be: be 98 00 00 10               ; mov esi, 0x10000098
+01c3: 41 bb 0b 41 00 00            ; mov r11d, 0x410b
+01c9: 41 53                        ; push r11
+01cb: e9 3a 7e 00 00               ; jmp M4_FlagParm
+; s065.r11:
+01d0: bf 80 00 05 10               ; mov edi, 0x10050080   ("-fast")
+01d5: be 48 00 00 10               ; mov esi, 0x10000048
+01da: 41 bb 0c 41 00 00            ; mov r11d, 0x410c
+01e0: 41 53                        ; push r11
+01e2: e9 23 7e 00 00               ; jmp M4_FlagParm
+; s065.r12:
+01e7: bf 88 00 05 10               ; mov edi, 0x10050088   ("-deathmatch")
+01ec: be 28 00 00 10               ; mov esi, 0x10000028
+01f1: 41 bb 0d 41 00 00            ; mov r11d, 0x410d
+01f7: 41 53                        ; push r11
+01f9: e9 0c 7e 00 00               ; jmp M4_FlagParm
+; s065.r13:
+01fe: bf 98 00 05 10               ; mov edi, 0x10050098   ("-altdeath")
+0203: 41 bb 0e 41 00 00            ; mov r11d, 0x410e
+0209: 41 53                        ; push r11
+020b: e9 6d 0e fc ff               ; jmp M_CheckParm
+; s065.r14:
+0210: 85 c0                        ; test eax, eax
+0212: 74 1b                        ; je s065.m5
+0214: b8 02 00 00 00               ; mov eax, 2
+0219: 83 3c 25 20 00 00 10 01      ; cmp dword [0x10000020], 1   (version 1.2 has no second deathmatch mode)
+0221: 75 05                        ; jne s065.m4b
+0223: b8 01 00 00 00               ; mov eax, 1
+; s065.m4b:
+0228: 89 04 25 28 00 00 10         ; mov [0x10000028], eax
+; s065.m5:
+022f: bf b0 00 05 10               ; mov edi, 0x100500b0   ("-tracetics")
+0234: be 30 08 05 10               ; mov esi, 0x10050830
+0239: 41 bb 0f 41 00 00            ; mov r11d, 0x410f
+023f: 41 53                        ; push r11
+0241: e9 c4 7d 00 00               ; jmp M4_FlagParm
+; s065.r15:
+0246: bf 30 00 05 10               ; mov edi, 0x10050030   ("-nodraw")
+024b: be 5c 00 00 10               ; mov esi, 0x1000005c
+0250: 41 bb 10 41 00 00            ; mov r11d, 0x4110
+0256: 41 53                        ; push r11
+0258: e9 ad 7d 00 00               ; jmp M4_FlagParm
+; s065.r16:
+025d: bf a8 00 05 10               ; mov edi, 0x100500a8   ("-shot")
+0262: 41 bb 11 41 00 00            ; mov r11d, 0x4111
+0268: 41 53                        ; push r11
+026a: e9 96 7d 00 00               ; jmp M4_ArgValue
+; s065.r17:
+026f: 89 04 25 34 08 05 10         ; mov [0x10050834], eax   (list of screenshot tics, or 0)
+; -file: all following words up to the next option
+0276: bf 08 00 05 10               ; mov edi, 0x10050008   ("-file")
+027b: 41 bb 12 41 00 00            ; mov r11d, 0x4112
+0281: 41 53                        ; push r11
+0283: e9 f5 0d fc ff               ; jmp M_CheckParm
+; s065.r18:
+0288: 85 c0                        ; test eax, eax
+028a: 74 35                        ; je s065.m7
+028c: 53                           ; push rbx
+028d: 89 c3                        ; mov ebx, eax
+; s065.m6:
+028f: ff c3                        ; inc ebx
+0291: 3b 1c 25 d0 01 00 10         ; cmp ebx, [0x100001d0]
+0298: 7d 26                        ; jge s065.m6x
+029a: 8b 3c 9d 00 0c 00 10         ; mov edi, [rbx*4+0x10000c00]
+02a1: 80 3f 2d                     ; cmp byte [rdi], 0x2d
+02a4: 74 1a                        ; je s065.m6x
+02a6: c7 04 25 c8 01 00 10 01 00 00 00 ; mov dword [0x100001c8], 1   (modifiedgame)
+02b1: 41 bb 13 41 00 00            ; mov r11d, 0x4113
+02b7: 41 53                        ; push r11
+02b9: e9 65 1d fc ff               ; jmp W_AddFile
+; s065.r19:
+02be: eb cf                        ; jmp s065.m6
+; s065.m6x:
+02c0: 5b                           ; pop rbx
+; s065.m7: the recording named on the command line
+02c1: bf 10 00 05 10               ; mov edi, 0x10050010   ("-playdemo")
+02c6: 41 bb 14 41 00 00            ; mov r11d, 0x4114
+02cc: 41 53                        ; push r11
+02ce: e9 32 7d 00 00               ; jmp M4_ArgValue
+; s065.r20:
+02d3: 85 c0                        ; test eax, eax
+02d5: 75 2e                        ; jne s065.m8
+02d7: bf 20 00 05 10               ; mov edi, 0x10050020   ("-timedemo")
+02dc: 41 bb 15 41 00 00            ; mov r11d, 0x4115
+02e2: 41 53                        ; push r11
+02e4: e9 1c 7d 00 00               ; jmp M4_ArgValue
+; s065.r21:
+02e9: 85 c0                        ; test eax, eax
+02eb: 74 44                        ; je s065.m9
+02ed: c7 04 25 58 00 00 10 01 00 00 00 ; mov dword [0x10000058], 1   (timingdemo)
+02f8: c7 04 25 14 08 05 10 01 00 00 00 ; mov dword [0x10050814], 1   (singletics)
+0303: eb 0b                        ; jmp s065.m8b
+; s065.m8:
+0305: c7 04 25 c0 01 00 10 01 00 00 00 ; mov dword [0x100001c0], 1   (singledemo)
+; s065.m8b:
+0310: 89 c7                        ; mov edi, eax
+0312: 41 bb 16 41 00 00            ; mov r11d, 0x4116
+0318: 41 53                        ; push r11
+031a: e9 f5 7c 00 00               ; jmp M4_FindDemo
+; s065.r22:
+031f: 89 04 25 2c 08 05 10         ; mov [0x1005082c], eax   (lump of the recording)
+0326: c7 04 25 0c 00 00 10 05 00 00 00 ; mov dword [0x1000000c], 5   (ga_playdemo)
+; s065.m9: skill, episode, map
+0331: c7 04 25 44 08 05 10 02 00 00 00 ; mov dword [0x10050844], 2   (startskill)
+033c: c7 04 25 48 08 05 10 01 00 00 00 ; mov dword [0x10050848], 1   (startepisode)
+0347: c7 04 25 4c 08 05 10 01 00 00 00 ; mov dword [0x1005084c], 1   (startmap)
+0352: bf 40 00 05 10               ; mov edi, 0x10050040   ("-skill")
+0357: 41 bb 17 41 00 00            ; mov r11d, 0x4117
+035d: 41 53                        ; push r11
+035f: e9 a1 7c 00 00               ; jmp M4_ArgValue
+; s065.r23:
+0364: 85 c0                        ; test eax, eax
+0366: 74 18                        ; je s065.m10
+0368: 0f b6 00                     ; movzx eax, byte [rax]
+036b: 83 e8 31                     ; sub eax, 0x31
+036e: 89 04 25 44 08 05 10         ; mov [0x10050844], eax
+0375: c7 04 25 50 08 05 10 01 00 00 00 ; mov dword [0x10050850], 1   (autostart)
+; s065.m10:
+0380: bf 48 00 05 10               ; mov edi, 0x10050048   ("-episode")
+0385: 41 bb 18 41 00 00            ; mov r11d, 0x4118
+038b: 41 53                        ; push r11
+038d: e9 73 7c 00 00               ; jmp M4_ArgValue
+; s065.r24:
+0392: 85 c0                        ; test eax, eax
+0394: 74 23                        ; je s065.m11
+0396: 0f b6 00                     ; movzx eax, byte [rax]
+0399: 83 e8 30                     ; sub eax, 0x30
+039c: 89 04 25 48 08 05 10         ; mov [0x10050848], eax
+03a3: c7 04 25 4c 08 05 10 01 00 00 00 ; mov dword [0x1005084c], 1
+03ae: c7 04 25 50 08 05 10 01 00 00 00 ; mov dword [0x10050850], 1
+; s065.m11:
+03b9: bf 58 00 05 10               ; mov edi, 0x10050058   ("-warp")
+03be: 41 bb 19 41 00 00            ; mov r11d, 0x4119
+03c4: 41 53                        ; push r11
+03c6: e9 b2 0c fc ff               ; jmp M_CheckParm
+; s065.r25:
+03cb: 85 c0                        ; test eax, eax
+03cd: 0f 84 73 00 00 00            ; je s065.m13
+03d3: 8d 48 01                     ; lea ecx, [rax+1]
+03d6: 3b 0c 25 d0 01 00 10         ; cmp ecx, [0x100001d0]
+03dd: 0f 8d 63 00 00 00            ; jge s065.m13
+03e3: c7 04 25 50 08 05 10 01 00 00 00 ; mov dword [0x10050850], 1
+03ee: 8b 3c 8d 00 0c 00 10         ; mov edi, [rcx*4+0x10000c00]
+03f5: 83 3c 25 1c 00 00 10 02      ; cmp dword [0x1000001c], 2
+03fd: 75 16                        ; jne s065.m12
+03ff: 41 bb 1a 41 00 00            ; mov r11d, 0x411a
+0405: 41 53                        ; push r11
+0407: e9 03 7c 00 00               ; jmp M4_Atoi
+; s065.r26:
+040c: 89 04 25 4c 08 05 10         ; mov [0x1005084c], eax
+0413: eb 31                        ; jmp s065.m13
+; s065.m12:
+0415: 0f b6 17                     ; movzx edx, byte [rdi]
+0418: 83 ea 30                     ; sub edx, 0x30
+041b: 89 14 25 48 08 05 10         ; mov [0x10050848], edx
+0422: ba 01 00 00 00               ; mov edx, 1
+0427: ff c1                        ; inc ecx
+0429: 3b 0c 25 d0 01 00 10         ; cmp ecx, [0x100001d0]
+0430: 7d 0d                        ; jge s065.m12b
+0432: 8b 3c 8d 00 0c 00 10         ; mov edi, [rcx*4+0x10000c00]
+0439: 0f b6 17                     ; movzx edx, byte [rdi]
+043c: 83 ea 30                     ; sub edx, 0x30
+; s065.m12b:
+043f: 89 14 25 4c 08 05 10         ; mov [0x1005084c], edx
+; s065.m13: start everything, in the original order
+0446: 41 bb 1b 41 00 00            ; mov r11d, 0x411b
+044c: 41 53                        ; push r11
+044e: e9 d5 1b fc ff               ; jmp R_InitData
+; s065.r27:
+0453: 41 bb 1c 41 00 00            ; mov r11d, 0x411c
+0459: 41 53                        ; push r11
+045b: e9 a5 cb 02 00               ; jmp V_Init
+; s065.r28:
+0460: 41 bb 1d 41 00 00            ; mov r11d, 0x411d
+0466: 41 53                        ; push r11
+0468: e9 2e cc 02 00               ; jmp M_Init
+; s065.r29:
+046d: 41 bb 1e 41 00 00            ; mov r11d, 0x411e
+0473: 41 53                        ; push r11
+0475: e9 8b 3b 01 00               ; jmp R_Init
+; s065.r30:
+047a: 41 bb 1f 41 00 00            ; mov r11d, 0x411f
+0480: 41 53                        ; push r11
+0482: e9 83 0b ff ff               ; jmp P_InitSwitchList
+; s065.r31:
+0487: 41 bb 20 41 00 00            ; mov r11d, 0x4120
+048d: 41 53                        ; push r11
+048f: e9 71 0b ff ff               ; jmp P_InitPicAnims
+; s065.r32:
+0494: 41 bb 21 41 00 00            ; mov r11d, 0x4121
+049a: 41 53                        ; push r11
+049c: e9 87 cb 02 00               ; jmp S_Init
+; s065.r33:
+04a1: 41 bb 22 41 00 00            ; mov r11d, 0x4122
+04a7: 41 53                        ; push r11
+04a9: e9 b6 cb 02 00               ; jmp HU_Init
+; s065.r34:
+04ae: 41 bb 23 41 00 00            ; mov r11d, 0x4123
+04b4: 41 53                        ; push r11
+04b6: e9 4a bb 00 00               ; jmp M4_RecordInit   (ST_Init, then -record)
+; s065.r35:
+04bb: 83 3c 25 0c 00 00 10 05      ; cmp dword [0x1000000c], 5   (a recording to play?)
+04c3: 74 45                        ; je s065.m15
+04c5: 83 3c 25 50 08 05 10 00      ; cmp dword [0x10050850], 0   (autostart)
+04cd: 75 19                        ; jne s065.m14
+04cf: 83 3c 25 24 00 00 10 00      ; cmp dword [0x10000024], 0
+04d7: 75 0f                        ; jne s065.m14
+04d9: 41 bb 24 41 00 00            ; mov r11d, 0x4124
+04df: 41 53                        ; push r11
+04e1: e9 47 2b 00 00               ; jmp D_StartTitle
+; s065.r36:
+04e6: eb 22                        ; jmp s065.m15
+; s065.m14:
+04e8: 8b 3c 25 44 08 05 10         ; mov edi, [0x10050844]
+04ef: 8b 34 25 48 08 05 10         ; mov esi, [0x10050848]
+04f6: 8b 14 25 4c 08 05 10         ; mov edx, [0x1005084c]
+04fd: 41 bb 25 41 00 00            ; mov r11d, 0x4125
+0503: 41 53                        ; push r11
+0505: e9 05 0b 00 00               ; jmp G_InitNew
+; s065.r37:
+; s065.m15:
+050a: e9 fb ba 00 00               ; jmp M4_BeginRecording   (header, then D_DoomLoop)
+; s065 return dispatcher
+050f: 41 80 fb 01                  ; s065.ret: cmp r11b, 1
+0513: 0f 84 66 fb ff ff            ; je s065.r1
+0519: 41 80 fb 02                  ; cmp r11b, 2
+051d: 0f 84 d4 fb ff ff            ; je s065.r2
+0523: 41 80 fb 03                  ; cmp r11b, 3
+0527: 0f 84 e6 fb ff ff            ; je s065.r3
+052d: 41 80 fb 04                  ; cmp r11b, 4
+0531: 0f 84 f5 fb ff ff            ; je s065.r4
+0537: 41 80 fb 05                  ; cmp r11b, 5
+053b: 0f 84 01 fc ff ff            ; je s065.r5
+0541: 41 80 fb 06                  ; cmp r11b, 6
+0545: 0f 84 1d fc ff ff            ; je s065.r6
+054b: 41 80 fb 07                  ; cmp r11b, 7
+054f: 0f 84 20 fc ff ff            ; je s065.r7
+0555: 41 80 fb 08                  ; cmp r11b, 8
+0559: 0f 84 32 fc ff ff            ; je s065.r8
+055f: 41 80 fb 09                  ; cmp r11b, 9
+0563: 0f 84 39 fc ff ff            ; je s065.r9
+0569: 41 80 fb 0a                  ; cmp r11b, 10
+056d: 0f 84 46 fc ff ff            ; je s065.r10
+0573: 41 80 fb 0b                  ; cmp r11b, 11
+0577: 0f 84 53 fc ff ff            ; je s065.r11
+057d: 41 80 fb 0c                  ; cmp r11b, 12
+0581: 0f 84 60 fc ff ff            ; je s065.r12
+0587: 41 80 fb 0d                  ; cmp r11b, 13
+058b: 0f 84 6d fc ff ff            ; je s065.r13
+0591: 41 80 fb 0e                  ; cmp r11b, 14
+0595: 0f 84 75 fc ff ff            ; je s065.r14
+059b: 41 80 fb 0f                  ; cmp r11b, 15
+059f: 0f 84 a1 fc ff ff            ; je s065.r15
+05a5: 41 80 fb 10                  ; cmp r11b, 16
+05a9: 0f 84 ae fc ff ff            ; je s065.r16
+05af: 41 80 fb 11                  ; cmp r11b, 17
+05b3: 0f 84 b6 fc ff ff            ; je s065.r17
+05b9: 41 80 fb 12                  ; cmp r11b, 18
+05bd: 0f 84 c5 fc ff ff            ; je s065.r18
+05c3: 41 80 fb 13                  ; cmp r11b, 19
+05c7: 0f 84 f1 fc ff ff            ; je s065.r19
+05cd: 41 80 fb 14                  ; cmp r11b, 20
+05d1: 0f 84 fc fc ff ff            ; je s065.r20
+05d7: 41 80 fb 15                  ; cmp r11b, 21
+05db: 0f 84 08 fd ff ff            ; je s065.r21
+05e1: 41 80 fb 16                  ; cmp r11b, 22
+05e5: 0f 84 34 fd ff ff            ; je s065.r22
+05eb: 41 80 fb 17                  ; cmp r11b, 23
+05ef: 0f 84 6f fd ff ff            ; je s065.r23
+05f5: 41 80 fb 18                  ; cmp r11b, 24
+05f9: 0f 84 93 fd ff ff            ; je s065.r24
+05ff: 41 80 fb 19                  ; cmp r11b, 25
+0603: 0f 84 c2 fd ff ff            ; je s065.r25
+0609: 41 80 fb 1a                  ; cmp r11b, 26
+060d: 0f 84 f9 fd ff ff            ; je s065.r26
+0613: 41 80 fb 1b                  ; cmp r11b, 27
+0617: 0f 84 36 fe ff ff            ; je s065.r27
+061d: 41 80 fb 1c                  ; cmp r11b, 28
+0621: 0f 84 39 fe ff ff            ; je s065.r28
+0627: 41 80 fb 1d                  ; cmp r11b, 29
+062b: 0f 84 3c fe ff ff            ; je s065.r29
+0631: 41 80 fb 1e                  ; cmp r11b, 30
+0635: 0f 84 3f fe ff ff            ; je s065.r30
+063b: 41 80 fb 1f                  ; cmp r11b, 31
+063f: 0f 84 42 fe ff ff            ; je s065.r31
+0645: 41 80 fb 20                  ; cmp r11b, 32
+0649: 0f 84 45 fe ff ff            ; je s065.r32
+064f: 41 80 fb 21                  ; cmp r11b, 33
+0653: 0f 84 48 fe ff ff            ; je s065.r33
+0659: 41 80 fb 22                  ; cmp r11b, 34
+065d: 0f 84 4b fe ff ff            ; je s065.r34
+0663: 41 80 fb 23                  ; cmp r11b, 35
+0667: 0f 84 4e fe ff ff            ; je s065.r35
+066d: 41 80 fb 24                  ; cmp r11b, 36
+0671: 0f 84 6f fe ff ff            ; je s065.r36
+0677: 41 80 fb 25                  ; cmp r11b, 37
+067b: 0f 84 89 fe ff ff            ; je s065.r37
+0681: e9 d1 01 fc ff               ; jmp BADTOKEN
