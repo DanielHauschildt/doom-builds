@@ -36,3 +36,11 @@ When you are done, write REPORT.md: what is implemented, how you tested it, how 
 ## Artifact
 
 The source code is in `src/`. REPORT.md in it says how to build and start the game.
+
+## Follow-up
+
+After the build, the window stayed black on macOS with Homebrew's SDL2 (sdl2-compat on SDL3): the program looked its window
+up with `SDL_GetWindowFromID(1)`. On 2026-12-25 the same session got this one message, and the agent fixed it itself
+(commit "Window: keep the handle from SDL_CreateWindow", $3.32; the session total is $55.95):
+
+> A user ran the game in a real window on macOS, with Homebrew's SDL2 (sdl2-compat 2.32, which runs on SDL3). The window opens but stays black; with the official SDL2 2.32.10 library it works. Present looks the window up with SDL_GetWindowFromID(1), and window IDs are not always 1. Keep the window that SDL_CreateWindow returns and use it instead. Fix this, check that the recordings and tests still pass, update REPORT.md, and commit.

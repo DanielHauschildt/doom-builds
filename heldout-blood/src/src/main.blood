@@ -466,7 +466,8 @@ pub fn run_headless(mut g: Game, gx: Gfx, mut r: Rend, mut d: Disp, mut inp: Inp
 
 /// With a window: real time (chapter 01 §3.5), keyboard, sound effects.
 pub fn run_window(mut g: Game, gx: Gfx, mut r: Rend, mut d: Disp, mut inp: Input, a: Args, cfg: str) -> u8 needs { std.sys.Stdio, Files, Platform } {
-    if !Platform.open(3) { eprint("Error: could not open a window (SDL2)"); return 1 }
+    let win = Platform.open(3)
+    if win == 0 { eprint("Error: could not open a window (SDL2)"); return 1 }
     let mx = Mixer.new()
     mx.on = Platform.audio_open(OUT_RATE)
     begin(mut g, mut inp, a)
@@ -516,7 +517,7 @@ pub fn run_window(mut g: Game, gx: Gfx, mut r: Rend, mut d: Disp, mut inp: Input
         display(mut g, gx, mut r, mut d)
         if g.fatal { eprint("Error: ${g.fatal_msg}"); code = 1; break }
         feed_audio(mut mx, g)
-        Platform.present(screen_xrgb(r.screen, gx, d.palette, d.gamma))
+        Platform.present(win, screen_xrgb(r.screen, gx, d.palette, d.gamma))
         take_screenshot(mut g, gx, r, d)
         if d.wiping {
             let ws = (Platform.time_ms() - t0) * 35 / 1000
@@ -528,7 +529,7 @@ pub fn run_window(mut g: Game, gx: Gfx, mut r: Rend, mut d: Disp, mut inp: Input
                 let _ = wipe_step(mut r, mut d, tics)
                 m_drawer(mut g, mut r)
                 feed_audio(mut mx, g)
-                Platform.present(screen_xrgb(r.screen, gx, d.palette, d.gamma))
+                Platform.present(win, screen_xrgb(r.screen, gx, d.palette, d.gamma))
             }
             // no tics run and no commands are made during the melt
             steps = (Platform.time_ms() - t0) * 35 / 1000

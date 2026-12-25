@@ -81,8 +81,14 @@ Not built: network play (only `-solo-net`), mouse and joystick, chat sending, mu
   plays back to the same tic of death, position and health. This was also done in version 1.2, which uses the short header.
 - **Scripted runs through the menus**: new game via episode and skill menus, save with a typed description (F2),
   load (F3 and `-loadgame`), automap keys, cheats, quit question.
-- **Window**: started with SDL's dummy video and audio drivers. It runs the title loop in real time, quits cleanly on
-  SIGINT/SIGTERM (SDL turns these into a quit event), writes `default.cfg` and prints ENDOOM.
+- **Window**: started with SDL's dummy video and audio drivers. It runs the title loop in real time. SDL turns
+  SIGINT/SIGTERM into a quit event, which, like closing the window, asks the quit question (ch. 10 §4.5); a second one
+  counts as "yes", and the program then ends with exit code 0, writes `default.cfg` and prints ENDOOM.
+- **Window on macOS** (reported by a user): with Homebrew's SDL2 (sdl2-compat 2.32 on SDL3) the window stayed black,
+  while the official SDL2 2.32.10 worked. The cause: pictures were shown in the window found with `SDL_GetWindowFromID(1)`,
+  but window IDs are not always 1. Now `Platform.open` returns the handle from `SDL_CreateWindow`, the main loop keeps it
+  and passes it to `Platform.present`. The dummy driver here gives the window ID 1 anyway, so this case can't be
+  reproduced in this sandbox; the fix is not yet confirmed on macOS.
 - **Checking every chapter.** After the program was complete I compared each chapter of the spec with the code, one
   group of chapters at a time (04/05, 06, 07, 08, 09, 10/11, 01/12/15/16): every rule, especially rare paths, display
   draws and the "original mistakes". Chapters 07, 08 and 09 matched (apart from small items). The comparison found about
@@ -105,7 +111,9 @@ memory, palette, melt). They touch no files, window or device. The edges are ser
   settings, pictures and `-script` go through it. In the tests the same layer runs on top of `std.sys.MemFs`, so the IWADs
   are copied into memory and saved games, recordings and pictures never touch the disk.
 - `Platform` — window, keyboard events, clock, sleeping and audio queue. `Platform.Headless` (the default: nothing shown,
-  no input) and `Platform.Window`, which needs `Sdl`, the `extern service` with the SDL2 functions. `main` chooses:
+  no input) and `Platform.Window`, which needs `Sdl`, the `extern service` with the SDL2 functions. The layer keeps no
+  state: `open` returns the window handle from `SDL_CreateWindow` (0 if there is none), and the caller passes it back to
+  `present`. `main` chooses:
   `provide { Sdl, Platform.Window } { run_window(...) }` or the headless loop.
 - Errors: loading code fails with a `Fatal { msg }` failure (`fails { Fatal }`); inside a tic, fatal errors set
   `g.fatal`, because the original ends the program from deep inside the game and every caller checks it.

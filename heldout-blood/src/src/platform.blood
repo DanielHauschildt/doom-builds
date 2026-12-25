@@ -60,8 +60,10 @@ pub const KEY_RCTRL: i32 = 0x9d
 pub const KEY_RALT: i32 = 0xb8
 
 pub service Platform default Platform.Headless {
-    fn open(scale: i32) -> bool
-    fn present(pixels: [u8])
+    /// Opens the window; returns its handle, 0 if there is none.
+    fn open(scale: i32) -> u64
+    /// Shows a 320x200 picture in the window `win` returned by `open`.
+    fn present(win: u64, pixels: [u8])
     fn poll(mut out: Vec<Event>)
     fn time_ms() -> u64
     fn sleep_ms(ms: u32)
@@ -73,8 +75,8 @@ pub service Platform default Platform.Headless {
 
 /// No window: nothing is shown, no input arrives, time comes from the system clock.
 pub layer Platform.Headless: Platform {
-    fn open(scale: i32) -> bool { false }
-    fn present(pixels: [u8]) { }
+    fn open(scale: i32) -> u64 { 0 }
+    fn present(win: u64, pixels: [u8]) { }
     fn poll(mut out: Vec<Event>) { }
     fn time_ms() -> u64 { std.perf.now_ns() / 1000000 }
     fn sleep_ms(ms: u32) { }
@@ -87,7 +89,6 @@ pub layer Platform.Headless: Platform {
 pub extern service Sdl {
     fn init(flags: u32) -> i32 = "SDL_Init"
     fn create_window(title: std.ffi.CStr, x: i32, y: i32, w: i32, h: i32, flags: u32) -> u64 = "SDL_CreateWindow"
-    fn get_window_from_id(id: u32) -> u64 = "SDL_GetWindowFromID"
     fn get_window_surface(win: u64) -> u64 = "SDL_GetWindowSurface"
     fn update_window_surface(win: u64) -> i32 = "SDL_UpdateWindowSurface"
     fn create_rgb_surface_from(@ptr mut pixels: [u8], w: i32, h: i32, depth: i32, pitch: i32, rmask: u32, gmask: u32, bmask: u32, amask: u32) -> u64 = "SDL_CreateRGBSurfaceFrom"
@@ -125,13 +126,12 @@ fn sdl_key(sym: i32) -> i32 {
 
 /// SDL2 window (scaled 320x200 picture), keyboard and queued audio.
 pub layer Platform.Window: Platform needs { Sdl } {
-    fn open(scale: i32) -> bool {
-        if Sdl.init(0x20 | 0x10) != 0 { return false }
-        let w = Sdl.create_window(c"Ichor", 0x2FFF0000, 0x2FFF0000, 320 * scale, 240 * scale, 0)
-        w != 0
+    fn open(scale: i32) -> u64 {
+        if Sdl.init(0x20 | 0x10) != 0 { return 0 }
+        // the caller keeps this handle: window IDs are not always 1 (e.g. sdl2-compat on SDL3)
+        Sdl.create_window(c"Ichor", 0x2FFF0000, 0x2FFF0000, 320 * scale, 240 * scale, 0)
     }
-    fn present(pixels: [u8]) {
-        let win = Sdl.get_window_from_id(1)
+    fn present(win: u64, pixels: [u8]) {
         if win == 0 { return }
         let dst = Sdl.get_window_surface(win)
         if dst == 0 { return }
