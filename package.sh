@@ -1,5 +1,5 @@
 #!/bin/bash
-# Pack a Rust build to play on another computer: package.sh <build> <file.zip>      Example: package.sh paint ~/work/paint-doom.zip
+# Pack a Rust build to play on another computer: package.sh <build> <file.zip>      Example: package.sh colorwar ~/work/colorwar-doom.zip
 # Contains its src/, the Freedoom IWADs and play.sh, which builds and starts the game there.
 set -euo pipefail
 cd "$(dirname "$0")"; N=$1-doom; O=$(realpath -m "$2"); I=${DOOM_SPEC:-../doom-spec}/iwads; X=$(mktemp -d); P=$X/$N; mkdir "$P"

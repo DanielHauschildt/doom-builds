@@ -33,11 +33,11 @@ The code will differ each time. The behavior must not, and the state check of th
 | `heldout-pure-spec` | Rust, from the pure spec: behavior only, no code in it |
 | `heldout-changed` | Rust, from the pure spec with 28 changed rules (doom-spec `tests/changed-rules`) |
 | `heldout-views` | Rust, from the pure spec with the override Views: third person, isometric and from above |
-| `heldout-{noir,paint}-fortran` | The variants Noir and Paint in Fortran |
-| `heldout-{doom,noir,paint}-web` | The original game, Noir and Paint in GPU shaders, with a page for the browser |
+| `heldout-{noir,colorwar}-fortran` | The variants Noir and Color War in Fortran |
+| `heldout-{doom,noir,colorwar}-web` | The original game, Noir and Color War in GPU shaders, with a page for the browser |
 | `heldout-fast` | Rust, the original game, as fast as possible on one named machine |
 | `heldout-fast-relaxed` | Rust, as fast as possible, with the variant relaxed-display (same game, looser pictures) |
-| `heldout-paint` | Rust, the variant Paint: shoot paint, monsters surrender. All four views |
+| `heldout-colorwar` | Rust, the variant Color War: shoot color, monsters surrender. All four views |
 | `heldout-{superhot,necromancer}-v3` | The two overrides, rebuilt from spec v3 |
 | `heldout-rattle` | Rattle, the Rust dialect (Hellgate) |
 | `heldout-rattle-rt` | Plain Rattle (`.rt`) with machine-checked proofs (Rattlebones) |
@@ -53,4 +53,4 @@ The code will differ each time. The behavior must not, and the state check of th
 The scripts expect both repos side by side; set `DOOM_SPEC` if `doom-spec` is elsewhere. `bin/` and `transcripts/` are local only.
 License: GPLv2, see `LICENSE-GPLv2.txt`.
 
-**To play a Rust build on another computer**, run `./package.sh paint paint-doom.zip`, copy the file there, unpack it and start `./play.sh`.
+**To play a Rust build on another computer**, run `./package.sh colorwar colorwar-doom.zip`, copy the file there, unpack it and start `./play.sh`.
