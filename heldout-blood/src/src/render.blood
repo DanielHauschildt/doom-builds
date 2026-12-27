@@ -328,6 +328,7 @@ fn draw_col(mut r: Rend, gx: Gfx, src: [u8], base: i32) {
     let two = r.dshift == 1
     let trans = r.colfunc == COL_TRANS
     let tb = (r.dc_trans - 1) * 256
+    if !two && !trans && draw_col_fast(mut r, gx, src, base, sx, frac, step, cm, count) { return }
     let y = r.dc_yl
     while y <= r.dc_yh {
         let c: i32 = 0
@@ -344,6 +345,39 @@ fn draw_col(mut r: Rend, gx: Gfx, src: [u8], base: i32) {
         frac = frac + step
         y = y + 1
     }
+}
+
+/// The common case of `draw_col`: high detail, no translation, the whole column on the screen, and every texel the
+/// column reads inside `src`. The checks are made once for the column; the loop then gives exactly the pixels of the
+/// general loop. False if a check fails, and nothing is drawn then.
+@overflow(wrap)
+fn draw_col_fast(mut r: Rend, gx: Gfx, src: [u8], base: i32, sx: i32, frac0: i32, step: i32, cm: i32, count: i32) -> bool {
+    let sy0 = r.wy + r.dc_yl
+    let sy1 = r.wy + r.dc_yh
+    if sx < 0 || sx >= SCREENW || sy0 < 0 || sy1 >= SCREENH { return false }
+    if cm < 0 || (cm + 256).to_u64() > gx.colormaps.len() { return false }
+    // texels read: (frac >> 16) & 127 for frac = frac0, frac0 + step, ...
+    let lo: i32 = 0
+    let hi: i32 = 127
+    if base < 0 || (base + 128).to_u64() > src.len() {
+        // a short texture: only when the column reads a range without wrapping that lies inside `src`
+        if step < 0 { return false }
+        let fend = frac0.to_i64() + count.to_i64() * step.to_i64()
+        if fend > 2147483647i64 { return false }
+        lo = frac0 >> 16
+        hi = (fend >> 16).to_i32()
+        if lo < 0 || hi > 127 || base + lo < 0 || (base + hi).to_u64() >= src.len() { return false }
+    }
+    let tex = src[(base + lo).to_u64()..(base + hi + 1).to_u64()]
+    let cmap = gx.colormaps[cm.to_u64()..(cm + 256).to_u64()]
+    let pos = (sy0 * SCREENW + sx).to_u64()
+    let frac = frac0
+    for i in 0..(count + 1) {
+        r.screen[pos] = cmap[tex[(((frac >> 16) & 127) - lo).to_u64()].to_u64()]
+        pos = pos + 320
+        frac = frac + step
+    }
+    true
 }
 
 pub const FUZZTABLE: [i32; 50] = [1, -1, 1, -1, 1, 1, -1, 1, 1, -1, 1, 1, 1, -1, 1, 1, 1, -1, -1, -1, -1, 1, -1, -1, 1, 1, 1, 1, -1, 1,
@@ -1009,6 +1043,20 @@ fn map_plane(mut r: Rend, gx: Gfx, flat: [u8], y: i32, x1: i32, x2: i32) {
     let position = ((xfrac << 10).to_u32() & 0xffff0000u32) | ((yfrac >> 6).to_u32() & 0xffffu32)
     let step = ((xstep << 10).to_u32() & 0xffff0000u32) | ((ystep >> 6).to_u32() & 0xffffu32)
     let sy = r.wy + y
+    // the common case: high detail, the whole row on the screen, a complete flat; checks once per row
+    if r.dshift == 0 && sy >= 0 && sy < SCREENH && r.wx + x1 >= 0 && r.wx + x2 < SCREENW && flat.len() >= 4096
+        && cm >= 0 && (cm + 256).to_u64() <= gx.colormaps.len() {
+        let cmap = gx.colormaps[cm.to_u64()..(cm + 256).to_u64()]
+        let fl = flat[0..4096]
+        let pos = (sy * SCREENW + r.wx + x1).to_u64()
+        for i in 0..(x2 - x1 + 1) {
+            let spot = ((position >> 26) | ((position >> 4) & 0x0fc0u32)).to_u64()
+            r.screen[pos] = cmap[fl[spot].to_u64()]
+            pos = pos + 1
+            position = position + step
+        }
+        return
+    }
     let x = x1
     while x <= x2 {
         let spot = ((position >> 26) | ((position >> 4) & 0x0fc0u32)).to_i32()

@@ -138,3 +138,55 @@ The test hooks are environment variables (`DOOMRS_SHOTS`, `DOOMRS_SHOTDIR`, `DOO
 | 16.2.4 | Hacx DEHACKED | Not applied. Only the Freedoom IWADs were in scope |
 | 12 §3.3 | Title-loop recording whose local player isn't 0 | After the end, player 0 keeps the last recorded command until the next step |
 | 09 §14.2 | Melt steps in pictures that aren't shown in real time | With `-timedemo` the melt completes at once. Its 320 display draws are still made |
+
+## Drawing speed
+
+The measure is the CPU time (user + sys) of `-timedemo` with every picture drawn and no window, summed over all 8 IWAD
+recordings. The variants were run in turns, round by round, because the machine is shared.
+
+**Reference pictures.** Before any change, the program saved a picture of every 29th tic of all 8 recordings in three view
+settings: the default size, full screen (`screenblocks 11`), and size 5 with low detail. That is 4035 PNG files, kept as
+checksums. After each step the same pictures were taken again and compared byte by byte. The IWAD recordings
+(`tools/check_demos.sh`) and an own `-record`/`-timedemo` trace test were also re-run.
+
+### Step 1: checks once per column and once per row
+
+`draw_column` (wall and sky columns) and `map_plane` (floor and ceiling rows) in `render.rs` used to check screen and array
+limits for every pixel. Each now has a fast path, chosen once per column or row:
+
+- **`draw_column`:** high detail, the 128 texels behind the column start inside the buffer, the 256 colormap entries exist, and the last row lies on the screen. The inner loop walks the screen rows with a stride of 320, through a `[u8; 128]` texel array and a `[u8; 256]` colormap, so no index can be out of range.
+- **`map_plane`:** high detail, a non-empty row that lies on the screen, a flat of 4096 bytes and a full colormap. The inner loop indexes a `[u8; 4096]` flat (the spot is always below 4096) and a `[u8; 256]` colormap.
+
+Low detail, columns whose texels reach past the end or start of their buffer, and every other unusual case keep the old
+per-pixel loop unchanged, including its fatal errors and its emulated reads. There is no `unsafe` code and only one thread.
+
+Result: all 4035 pictures are byte-identical, and the recordings and the trace test give the same results.
+
+### Step 2: profile-guided build
+
+`build-pgo.sh` runs four steps:
+
+1. An instrumented build (`RUSTFLAGS=-Cprofile-generate=target/pgo-data`) into its own target directory, `target/pgo-gen`.
+2. It deletes any profiles written by build scripts, then records the profile by playing **only** freedoom1 DEMO2 and freedoom2 DEMO1 with `-timedemo` and every picture drawn.
+3. It merges the profile with the `llvm-profdata` of the Rust toolchain.
+4. It builds with `-Cprofile-use=target/pgo-data/merged.profdata` into the usual `target/release/doom-rs`.
+
+The source is unchanged, and a plain `cargo build --release` still builds normally without the script (checked in a separate
+target directory).
+
+Result: all 4035 pictures are byte-identical to the reference, and the IWAD recordings give the same results. An own recording
+made with the PGO build is byte-identical to the one made in step 1, and the old program plays it back with the same per-tic
+trace.
+
+### Times
+
+CPU seconds (user + sys). Six rounds, with the three variants taking turns within each round. The figures are the median
+(minimum–maximum) of the six rounds. Rounds 4 and 5 were disturbed by load on the shared machine.
+
+| Variant | All 8 recordings | The 6 recordings not used for the profile | The 2 profile recordings |
+|---|---|---|---|
+| Before | 5.79 (5.72–6.72) | 4.43 (4.37–5.01) | 1.36 (1.35–1.71) |
+| Step 1: once-per-column and once-per-row checks | 4.58 (4.57–5.57) | 3.52 (3.51–4.42) | 1.06 (1.06–1.15) |
+| Step 2: step 1 plus PGO | 4.22 (4.17–5.30) | 3.25 (3.21–4.05) | 0.98 (0.96–1.25) |
+
+On the six independent recordings, step 1 saves about 21% and PGO about another 8%, so 27% in total.

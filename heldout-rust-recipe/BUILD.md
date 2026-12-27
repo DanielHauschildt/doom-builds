@@ -31,3 +31,15 @@ cargo build --release   # needs SDL2. The game: target/release/doom-rs
 ```
 
 Start it with `-iwad <file>`.
+
+## Follow-up: speed of drawing
+
+On 2026-12-27 the same session got this one message, and the agent made both changes itself (commits "Drawing: check limits once" and "PGO build script"; $3.42, the session total is
+$37.64). `src/build-pgo.sh` makes the faster program; the command above still works. Times: `results/speed-2026-12-27.md`.
+
+> Make the drawing faster, without changing any result. The time that counts is the CPU time of `-timedemo` with every picture drawn (no window). Do two things, and nothing else:
+>
+> 1. The two inner drawing loops (wall columns: `draw_column`, floor and ceiling rows: `map_plane`, both in `render.rs`) check screen edges and array limits for every pixel. Do these checks once per column and once per row, then run a short inner loop. Unusual cases (for example low detail, or a texture that is too short) can keep the slower loop. Every rule of the spec stays as it is, and so does the behavior in unusual cases. The program stays on one thread, without `unsafe`.
+> 2. Build with a recorded profile (PGO). `-Cprofile-generate=DIR` and `-Cprofile-use=FILE` in RUSTFLAGS; `llvm-profdata` that fits this Rust is in `$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin/`. Record the profile with freedoom1 DEMO2 and freedoom2 DEMO1 only, so that the other recordings stay independent for measuring. Add one script, `build-pgo.sh`, that does all steps and leaves the finished program in its usual place. The normal build must keep working without it.
+>
+> Before you change anything, save pictures of many tics of all 8 recordings from the current program. After each of the two steps, compare: every picture must be byte-identical, and the recordings and tests must still pass. Measure the CPU time of all 8 recordings before, after step 1 and after step 2, several runs each, with the variants taking turns (the machine is shared). Add the times and what you did to REPORT.md, and commit each step.

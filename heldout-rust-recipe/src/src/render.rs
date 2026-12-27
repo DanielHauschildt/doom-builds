@@ -844,6 +844,22 @@ impl Game {
         let d = r.detailshift;
         let sx = (r.viewwindowx + (x << d)) as usize;
         let cm = colormap as usize;
+        // Fast path: high detail, the 128 texels of the column and the 256 colormap entries lie inside their
+        // buffers, and every row of the column is on the screen. Checks once per column instead of per pixel.
+        if d == 0 && src.start >= 0 {
+            let ts = src.start as usize;
+            let o0 = (r.viewwindowy + yl) as usize * SCREENWIDTH + sx;
+            let olast = (r.viewwindowy + yh) as usize * SCREENWIDTH + sx;
+            if ts + 128 <= src.buf.len() && cm + 256 <= r.colormaps.len() && olast < r.screen.len() {
+                let tex: &[u8; 128] = src.buf[ts..ts + 128].try_into().unwrap();
+                let cmap: &[u8; 256] = r.colormaps[cm..cm + 256].try_into().unwrap();
+                for px in r.screen[o0..=olast].iter_mut().step_by(SCREENWIDTH) {
+                    *px = cmap[tex[((frac >> FRACBITS) & 127) as usize] as usize];
+                    frac = frac.wrapping_add(iscale);
+                }
+                return;
+            }
+        }
         for y in yl..=yh {
             let c = r.colormaps[cm + src.at(((frac >> FRACBITS) & 127) as isize) as usize];
             let o = (r.viewwindowy + y) as usize * SCREENWIDTH + sx;
@@ -937,6 +953,22 @@ impl Game {
         let step: u32 = (((xstep << 10) as u32) & 0xffff0000) | (((ystep >> 6) as u32) & 0xffff);
         let d = r.detailshift;
         let row = (r.viewwindowy + y) as usize * SCREENWIDTH;
+        // Fast path: high detail, the whole row is on the screen, the flat has its 4096 bytes and the colormap
+        // its 256 entries. Checks once per row instead of per pixel.
+        if d == 0 && x1 >= 0 && x1 <= x2 {
+            let o1 = row + (r.viewwindowx + x1) as usize;
+            let o2 = row + (r.viewwindowx + x2) as usize;
+            if o2 < r.screen.len() && flat.len() >= 4096 && colormap + 256 <= r.colormaps.len() {
+                let flat: &[u8; 4096] = flat[..4096].try_into().unwrap();
+                let cmap: &[u8; 256] = r.colormaps[colormap..colormap + 256].try_into().unwrap();
+                for px in r.screen[o1..=o2].iter_mut() {
+                    let spot = (((position >> 4) & 0x0fc0) | (position >> 26)) as usize;
+                    *px = cmap[flat[spot] as usize];
+                    position = position.wrapping_add(step);
+                }
+                return;
+            }
+        }
         for x in x1..=x2 {
             let ytemp = (position >> 4) & 0x0fc0;
             let xtemp = position >> 26;

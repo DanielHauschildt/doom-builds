@@ -11,6 +11,7 @@ export PATH=/opt/blood/bin:$PATH
 cd src
 blood build --release          # produces src/ichor
 blood test --release           # 16 tests (about 5 s)
+./build-pgo.sh                 # optional: the same program built with a recorded profile, about 7% faster
 ```
 
 The game looks for the IWAD in the current folder, in `$DOOMWADDIR` and in `~/spec/iwads`, or takes it from `-iwad`.
@@ -174,6 +175,60 @@ Rules marked with a chapter number in the code comments follow the spec literall
 | 01 §3.2 | picture of the screen: "format, name and folder are free" | `ichor<gametic>.png` in the current folder, 640×400 |
 | 01 §2.1, §2.5, 10 §4.2 | mouse, joystick, double click, next/previous weapon controls | not built (BUILD.md asks for keyboard). Their settings are written to `default.cfg` with the defaults |
 | 01 §10, 10 §2.4–2.5 | network game, chat | not built; `-solo-net` works. `-dup` is not built |
+
+## Speed of drawing
+
+What counts is the CPU time (user + sys) of `-timedemo` with every picture drawn, without a window, for all 8
+recordings of the two IWADs. Times are the median of 3 rounds; in each round the variants ran in turn for each
+recording, because the machine is shared.
+
+**Step 1: checks once per column and row.** The two inner drawing loops in `render.blood` checked the screen edges
+and the array limits for every pixel. Now `draw_col` first tries `draw_col_fast`, and `map_plane` has a fast branch.
+Both make the checks once, then run a short loop over slices of the texture, the light table and the screen:
+- A wall or sprite column takes the short loop in high detail without a color translation, when the whole column lies
+  on the screen and every texel it reads lies inside the texture data. That is the case when the full 128-texel
+  window from the column start fits. With a shorter texture it is the case when the column reads a range without
+  wrapping (non-negative step, no 32-bit overflow) that fits.
+- A floor or ceiling row takes the short loop in high detail, when the whole row is on the screen and the flat has its
+  4096 bytes.
+- Everything else (low detail, translated colors, shadows, too-short textures, anything off the screen, and the
+  fatal errors) runs the old loop unchanged, which also leaves every rule of chapter 09 as it was.
+
+Check: before any change, 3187 pictures were saved: all 8 recordings every 25 tics, plus every 97 tics in low detail,
+full screen (screenblocks 11), the smallest view (3), and low detail with screenblocks 10. After the change all 3187
+are byte-identical. The recordings still end at the same tics and the 16 tests pass. Sabotaging each new path in a
+throw-away build changed the pictures, so both paths really run.
+
+**Step 2: build with a recorded profile (PGO).** `src/build-pgo.sh` does all steps:
+1. `blood build --release --pgo generate=DIR` builds an instrumented program.
+2. It runs `-timedemo` (every picture drawn) for freedoom1 DEMO2 and freedoom2 DEMO1 only, so the other six recordings stay
+   independent for measuring.
+3. `/usr/bin/llvm-profdata-21 merge` merges the raw profiles.
+4. `blood build --release --pgo use=FILE` leaves the finished program at `src/ichor`.
+
+The normal `blood build --release` doesn't need the script, and it gives a binary identical to the step 1 build. The
+PGO program again draws all 3187 pictures byte-identical to the original ones. The recordings end at the same tics, and
+the 16 tests pass.
+
+**Times.** The final measurement ran all three variants in turn, 5 rounds (CPU seconds, median per recording, and the median
+of the round totals). DEMO2 of freedoom1 and DEMO1 of freedoom2 were used for the profile (marked *):
+
+| Recording | before | step 1 | step 2 (PGO) |
+|---|---|---|---|
+| freedoom1 DEMO1 | 1.359 | 1.029 | 0.942 |
+| freedoom1 DEMO2 * | 1.251 | 0.935 | 0.871 |
+| freedoom1 DEMO3 | 1.306 | 1.034 | 0.972 |
+| freedoom1 DEMO4 | 0.571 | 0.428 | 0.401 |
+| freedoom2 DEMO1 * | 0.555 | 0.434 | 0.392 |
+| freedoom2 DEMO2 | 1.159 | 0.895 | 0.825 |
+| freedoom2 DEMO3 | 0.560 | 0.431 | 0.403 |
+| freedoom2 DEMO4 | 0.849 | 0.631 | 0.581 |
+| **all 8** | **7.61** | **5.84** (−23%) | **5.41** (−29%) |
+| the 6 not in the profile | 5.80 | 4.45 | 4.12 |
+| fastest round, all 8 | 7.56 | 5.78 | 5.36 |
+
+PGO gains about 7% over step 1, both on the six recordings that weren't used for the profile and on the two that were. An
+earlier 3-round measurement right after step 1 gave the same picture (8.06 s → 5.86 s).
 
 ## Where Blood got in the way
 
