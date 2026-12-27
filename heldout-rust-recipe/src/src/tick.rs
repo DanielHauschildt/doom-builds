@@ -195,6 +195,13 @@ impl Game {
     }
 
     pub fn do_load_level(&mut self) {
+        let t0 = std::time::Instant::now();
+        self.do_load_level_inner();
+        self.platform.level_loads += 1;
+        self.platform.last_load = t0.elapsed();
+    }
+
+    fn do_load_level_inner(&mut self) {
         if self.version == GameVersion::Final2 || self.version == GameVersion::Chex {
             if self.mode == GameMode::Commercial {
                 let sky = if self.gamemap < 12 { "SKY1" } else if self.gamemap < 21 { "SKY2" } else { "SKY3" };

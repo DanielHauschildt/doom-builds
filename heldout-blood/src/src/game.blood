@@ -198,6 +198,8 @@ pub struct Game {
     mus_paused: bool
     usergame: bool
     wipe_pending: bool
+    /// counts level starts (for -livestats)
+    levelstarts: u32
     gamestate: i32
     gameaction: i32
     sendpause: bool
@@ -294,7 +296,7 @@ pub fn Game.new(move wad: Wad, move gr: Graphics) -> Game {
         mus_playing: 0, mus_looping: false, mus_changed: false, buttons: [Button { line: 0, where_: 0, texture: 0, timer: 0, sector: 0 }; 16],
         switchlist: [], anims: [], texturetranslation: [], flattranslation: [], linespecials: [], leveltimer: false, leveltimecount: 0,
         timelimit: 0, activeceilings: [-1; 30], activeplats: [-1; 30],
-        mus_paused: false, usergame: false, wipe_pending: false, gamestate: 3, gameaction: 0, sendpause: false, sendsave: false,
+        mus_paused: false, usergame: false, wipe_pending: false, levelstarts: 0, gamestate: 3, gameaction: 0, sendpause: false, sendsave: false,
         wminfo: WbInfo.empty(), playerstart_ever: [false, false, false, false], secretexit: false, defdemoname: "", demobuf: [], demo_p: 0, demoplayback: false,
         solonet: false, netdemo: false, demostarttic: 0, demorecording: false, demorec: [], quit_record_key: false, maxdemo: 131072,
         demorec_end: false, timingdemo: false, demo_ended: false, quit_requested: false, singledemo: false, advancedemo: false,

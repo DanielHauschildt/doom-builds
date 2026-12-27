@@ -59,14 +59,26 @@ pub const KEY_RSHIFT: i32 = 0xb6
 pub const KEY_RCTRL: i32 = 0x9d
 pub const KEY_RALT: i32 = 0xb8
 
+/// The window and what draws into it (SDL pointers, 0 = none).
+@derive(Copy)
+pub struct Screen { win: u64, ren: u64, tex: u64, soft: bool, cost_accel: u64, cost_soft: u64 }
+
+pub const VIDEO_AUTO: i32 = 0
+pub const VIDEO_ACCEL: i32 = 1
+pub const VIDEO_SOFT: i32 = 2
+
 pub service Platform default Platform.Headless {
-    /// Opens the window; returns its handle, 0 if there is none.
-    fn open(scale: i32) -> u64
-    /// Shows a 320x200 picture in the window `win` returned by `open`.
-    fn present(win: u64, pixels: [u8])
+    /// Opens the window; win is 0 if there is none. mode: VIDEO_*.
+    fn open(scale: i32, mode: i32) -> Screen
+    /// Shows a 320x200 picture (0x00RRGGBB per pixel) in the window returned by `open`.
+    fn present(s: Screen, pixels: [u32])
     fn poll(mut out: Vec<Event>)
     fn time_ms() -> u64
+    /// The same clock as time_ms, in nanoseconds.
+    fn time_ns() -> u64
     fn sleep_ms(ms: u32)
+    /// Sleeps about ns nanoseconds (not less).
+    fn sleep_ns(ns: u64)
     fn audio_open(rate: i32) -> bool
     fn audio_queue(data: [u8])
     fn audio_queued() -> u32
@@ -75,11 +87,13 @@ pub service Platform default Platform.Headless {
 
 /// No window: nothing is shown, no input arrives, time comes from the system clock.
 pub layer Platform.Headless: Platform {
-    fn open(scale: i32) -> u64 { 0 }
-    fn present(win: u64, pixels: [u8]) { }
+    fn open(scale: i32, mode: i32) -> Screen { Screen { win: 0, ren: 0, tex: 0, soft: false, cost_accel: 0, cost_soft: 0 } }
+    fn present(s: Screen, pixels: [u32]) { }
     fn poll(mut out: Vec<Event>) { }
     fn time_ms() -> u64 { std.perf.now_ns() / 1000000 }
+    fn time_ns() -> u64 { std.perf.now_ns() }
     fn sleep_ms(ms: u32) { }
+    fn sleep_ns(ns: u64) { }
     fn audio_open(rate: i32) -> bool { false }
     fn audio_queue(data: [u8]) { }
     fn audio_queued() -> u32 { 0 }
@@ -89,13 +103,18 @@ pub layer Platform.Headless: Platform {
 pub extern service Sdl {
     fn init(flags: u32) -> i32 = "SDL_Init"
     fn create_window(title: std.ffi.CStr, x: i32, y: i32, w: i32, h: i32, flags: u32) -> u64 = "SDL_CreateWindow"
-    fn get_window_surface(win: u64) -> u64 = "SDL_GetWindowSurface"
-    fn update_window_surface(win: u64) -> i32 = "SDL_UpdateWindowSurface"
-    fn create_rgb_surface_from(@ptr mut pixels: [u8], w: i32, h: i32, depth: i32, pitch: i32, rmask: u32, gmask: u32, bmask: u32, amask: u32) -> u64 = "SDL_CreateRGBSurfaceFrom"
-    fn upper_blit_scaled(src: u64, srcrect: u64, dst: u64, dstrect: u64) -> i32 = "SDL_UpperBlitScaled"
-    fn free_surface(s: u64) = "SDL_FreeSurface"
+    fn set_hint(name: std.ffi.CStr, value: std.ffi.CStr) -> i32 = "SDL_SetHint"
+    fn create_renderer(win: u64, index: i32, flags: u32) -> u64 = "SDL_CreateRenderer"
+    fn create_texture(ren: u64, format: u32, access: i32, w: i32, h: i32) -> u64 = "SDL_CreateTexture"
+    fn update_texture(tex: u64, rect: u64, @ptr pixels: [u32], pitch: i32) -> i32 = "SDL_UpdateTexture"
+    fn render_copy(ren: u64, tex: u64, src: u64, dst: u64) -> i32 = "SDL_RenderCopy"
+    fn render_present(ren: u64) = "SDL_RenderPresent"
+    fn destroy_texture(tex: u64) = "SDL_DestroyTexture"
+    fn destroy_renderer(ren: u64) = "SDL_DestroyRenderer"
     fn poll_event(@ptr mut ev: [u8]) -> i32 = "SDL_PollEvent"
     fn get_ticks() -> u32 = "SDL_GetTicks"
+    fn perf_counter() -> u64 = "SDL_GetPerformanceCounter"
+    fn perf_frequency() -> u64 = "SDL_GetPerformanceFrequency"
     fn delay(ms: u32) = "SDL_Delay"
     fn open_audio(@ptr mut desired: [u8], obtained: u64) -> i32 = "SDL_OpenAudio"
     fn pause_audio(on: i32) = "SDL_PauseAudio"
@@ -104,6 +123,66 @@ pub extern service Sdl {
     fn quit() = "SDL_Quit"
 }
 
+/// A renderer (SDL_RENDERER_SOFTWARE = 1, SDL_RENDERER_ACCELERATED = 2) with a
+/// 320x200 streaming texture in SDL_PIXELFORMAT_RGB888 (32 bits 0x00RRGGBB).
+fn make_renderer(win: u64, soft: bool) -> Screen needs { Sdl } {
+    let ren = Sdl.create_renderer(win, -1, if soft { 1 } else { 2 })
+    if ren == 0 { return Screen { win: win, ren: 0, tex: 0, soft: soft, cost_accel: 0, cost_soft: 0 } }
+    let tex = Sdl.create_texture(ren, 0x16161804, 1, 320, 200)
+    if tex == 0 { Sdl.destroy_renderer(ren); return Screen { win: win, ren: 0, tex: 0, soft: soft, cost_accel: 0, cost_soft: 0 } }
+    Screen { win: win, ren: ren, tex: tex, soft: soft, cost_accel: 0, cost_soft: 0 }
+}
+
+fn drop_renderer(s: Screen) needs { Sdl } {
+    if s.tex != 0 { Sdl.destroy_texture(s.tex) }
+    if s.ren != 0 { Sdl.destroy_renderer(s.ren) }
+}
+
+/// CPU (all threads) plus waiting time of showing a few black pictures; the first two are not counted.
+fn probe_cost(s: Screen) -> u64 needs { Sdl, std.sys.HostTelemetry } {
+    let black: Vec<u32> = std.Vec.filled(64000u64, 0u32)
+    let c0: u64 = 0
+    let w0: u64 = 0
+    for i in 0..10u64 {
+        if i == 2 { c0 = std.sys.HostTelemetry.sample().proc_cpu_ns; w0 = std.perf.now_ns() }
+        let _ = Sdl.update_texture(s.tex, 0, black, 1280)
+        let _ = Sdl.render_copy(s.ren, s.tex, 0, 0)
+        Sdl.render_present(s.ren)
+    }
+    (std.sys.HostTelemetry.sample().proc_cpu_ns - c0) + (std.perf.now_ns() - w0)
+}
+
+/// SDL, the window and the renderer (see `Platform.open`).
+fn open_screen(scale: i32, mode: i32) -> Screen needs { Sdl, std.sys.HostTelemetry } {
+    let none = Screen { win: 0, ren: 0, tex: 0, soft: false, cost_accel: 0, cost_soft: 0 }
+    if Sdl.init(0x20 | 0x10) != 0 { return none }
+    // the software renderer draws into the window's own memory (on X11: shared memory),
+    // not into a texture of yet another, accelerated renderer
+    let _ = Sdl.set_hint(c"SDL_FRAMEBUFFER_ACCELERATION", c"0")
+    // the caller keeps this handle: window IDs are not always 1 (e.g. sdl2-compat on SDL3)
+    let win = Sdl.create_window(c"Ichor", 0x2FFF0000, 0x2FFF0000, 320 * scale, 240 * scale, 0)
+    if win == 0 { return none }
+    if mode == VIDEO_SOFT { return make_renderer(win, true) }
+    if mode == VIDEO_ACCEL {
+        let acc = make_renderer(win, false)
+        return if acc.tex != 0 { acc } else { make_renderer(win, true) }
+    }
+    // auto: an accelerated renderer can still be slow (OpenGL drawn by the CPU, e.g. Mesa's
+    // llvmpipe without a graphics card); keep the one that costs less here.
+    // A window has only one renderer at a time.
+    let sw = make_renderer(win, true)
+    let cs = if sw.tex != 0 { probe_cost(sw) } else { 0 }
+    drop_renderer(sw)
+    let acc = make_renderer(win, false)
+    if acc.tex == 0 { let s2 = make_renderer(win, true); s2.cost_soft = cs; return s2 }
+    let ca = probe_cost(acc)
+    if ca <= cs || cs == 0 { acc.cost_accel = ca; acc.cost_soft = cs; return acc }
+    drop_renderer(acc)
+    let s3 = make_renderer(win, true)
+    s3.cost_accel = ca
+    s3.cost_soft = cs
+    s3
+}
 fn sdl_key(sym: i32) -> i32 {
     if sym == 0x4000004F { return KEY_RIGHTARROW }
     if sym == 0x40000050 { return KEY_LEFTARROW }
@@ -125,22 +204,24 @@ fn sdl_key(sym: i32) -> i32 {
 }
 
 /// SDL2 window (scaled 320x200 picture), keyboard and queued audio.
-pub layer Platform.Window: Platform needs { Sdl } {
-    fn open(scale: i32) -> u64 {
-        if Sdl.init(0x20 | 0x10) != 0 { return 0 }
-        // the caller keeps this handle: window IDs are not always 1 (e.g. sdl2-compat on SDL3)
-        Sdl.create_window(c"Ichor", 0x2FFF0000, 0x2FFF0000, 320 * scale, 240 * scale, 0)
+pub layer Platform.Window: Platform needs { Sdl, std.sys.Clock, std.sys.HostTelemetry } {
+    fn open(scale: i32, mode: i32) -> Screen {
+        let s = open_screen(scale, mode)
+        // one black picture, so that the window's memory (on X11: shared memory) is made now and not
+        // at the first picture of the game
+        if s.tex != 0 {
+            let black: Vec<u32> = std.Vec.filled(64000u64, 0u32)
+            let _ = Sdl.update_texture(s.tex, 0, black, 1280)
+            let _ = Sdl.render_copy(s.ren, s.tex, 0, 0)
+            Sdl.render_present(s.ren)
+        }
+        s
     }
-    fn present(win: u64, pixels: [u8]) {
-        if win == 0 { return }
-        let dst = Sdl.get_window_surface(win)
-        if dst == 0 { return }
-        let buf = pixels.to_vec()
-        let src = Sdl.create_rgb_surface_from(mut buf, 320, 200, 32, 1280, 0xFF0000, 0xFF00, 0xFF, 0)
-        if src == 0 { return }
-        let _ = Sdl.upper_blit_scaled(src, 0, dst, 0)
-        Sdl.free_surface(src)
-        let _ = Sdl.update_window_surface(win)
+    fn present(s: Screen, pixels: [u32]) {
+        if s.tex == 0 { return }
+        let _ = Sdl.update_texture(s.tex, 0, pixels, 1280)
+        let _ = Sdl.render_copy(s.ren, s.tex, 0, 0)
+        Sdl.render_present(s.ren)
     }
     fn poll(mut out: Vec<Event>) {
         let ev: Vec<u8> = []
@@ -155,7 +236,14 @@ pub layer Platform.Window: Platform needs { Sdl } {
         }
     }
     fn time_ms() -> u64 { Sdl.get_ticks().to_u64() }
+    fn time_ns() -> u64 {
+        let c = Sdl.perf_counter()
+        let f = Sdl.perf_frequency()
+        if f == 0 { return 0 }
+        (c / f) * 1000000000 + (c % f) * 1000000000 / f
+    }
     fn sleep_ms(ms: u32) { Sdl.delay(ms) }
+    fn sleep_ns(ns: u64) { std.sys.Clock.sleep(std.time.Duration { ns: ns.to_i64() }) }
     fn audio_open(rate: i32) -> bool {
         let spec: Vec<u8> = []
         for i in 0..32u64 { spec.push(0) }

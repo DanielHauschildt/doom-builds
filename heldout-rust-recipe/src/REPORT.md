@@ -190,3 +190,275 @@ CPU seconds (user + sys). Six rounds, with the three variants taking turns withi
 | Step 2: step 1 plus PGO | 4.22 (4.17–5.30) | 3.25 (3.21–4.05) | 0.98 (0.96–1.25) |
 
 On the six independent recordings, step 1 saves about 21% and PGO about another 8%, so 27% in total.
+
+## Real-time play in the window
+
+### Measuring: `-livestats <n>`
+
+`-livestats <n>` plays in the window in real time as usual, ends after tic *n* and prints:
+
+- **`cpu_ms_per_tic`:** CPU time of the whole process, summed over all threads (`/proc/self/task/*/schedstat`, Linux only, otherwise `n/a`), from the first picture to the end, divided by the tics.
+- **`ready_ms`:** median, 99th percentile and worst of the time from the moment a tic is due by the 35 Hz clock (the first millisecond at which ms × 35 ÷ 1000 reaches its time step) until `present()` of its picture has returned. For a picture that begins a melt, the first melt picture counts.
+- **`wake_ms`:** the same three values for the time from the due moment until the loop starts handling that time step.
+- **`load_ms`:** the longest level start: the time spent in loading the level plus drawing the picture after it. Waits and the melt are not counted.
+- **`late`:** pictures ready more than 28.6 ms after their tic was due. Then `together`: tics run in the same group as another one. Then `dropped`: time steps in which no command was made because three were already waiting.
+
+It works with `-warp` and with `-playdemo`. Two test hooks go with it:
+
+- `LIVESTATS_PHASES=1` adds a breakdown per phase of the loop.
+- `DOOMRS_PRESENT_LOG=file` writes a hash of the colours handed to SDL for every picture that isn't part of a melt.
+
+`tools/bench.sh` runs three scenes in two environments, with the binaries taking turns. `tools/sum.py` prints the medians over the runs.
+
+- **Scenes:** freedoom2 `-warp 1` (standing still), freedoom1 `-playdemo demo2` and freedoom2 `-playdemo demo4`.
+- **Environments:**
+  - `SDL_VIDEODRIVER=dummy`
+  - a virtual X screen (`Xvfb`, 1280×1024×24), where SDL chooses its OpenGL renderer on Mesa's software rasterizer
+- `SDL_AUDIODRIVER=dummy` is used in both. Each run is 700 tics (20 s).
+
+The CPU time of the X server itself is not included.
+
+### Before any change
+
+Medians of 3 runs. Times are in ms. "late" is the sum over the runs of late pictures / tics run together / dropped time steps.
+
+| Driver | Scene | CPU per tic | ready median / p99 / worst | wake median / p99 / worst | load | late |
+|---|---|---|---|---|---|---|
+| dummy | warp 1 | 1.60 | 2.37 / 3.88 / 5.18 | 1.06 / 2.06 / 2.63 | 1.06 | 0/0/0 |
+| dummy | demo2 | 1.80 | 2.49 / 4.15 / 5.92 | 1.06 / 2.11 / 3.58 | 2.10 | 0/0/0 |
+| dummy | demo4 | 1.60 | 2.32 / 3.62 / 4.42 | 1.05 / 2.05 / 2.06 | 2.64 | 0/0/0 |
+| Xvfb | warp 1 | 11.85 | 3.00 / 4.70 / 6.55 | 1.05 / 2.05 / 2.06 | 1.14 | 0/0/0 |
+| Xvfb | demo2 | 12.12 | 3.14 / 5.28 / 6.29 | 1.06 / 2.04 / 2.57 | 2.46 | 0/0/0 |
+| Xvfb | demo4 | 11.87 | 3.15 / 5.49 / 7.39 | 1.05 / 2.03 / 2.07 | 2.02 | 0/0/0 |
+
+Game logic and drawing take about 0.45 ms per tic. The phase breakdown (dummy driver, demo2, wall time) shows where the rest goes:
+
+- palette conversion to RGB: about 0.37 ms
+- `present`, with SDL's software scaling to the 960×600 window: about 0.41 ms
+- the texture upload: about 0.07 ms
+- about 14 wake-ups per tic, because the loop waits for the next time step with 2 ms sleeps
+
+With Xvfb nearly all the CPU time is in SDL's OpenGL renderer on the software rasterizer.
+
+### Step A: waiting for the exact moment, events stamped with their arrival
+
+The loop used to sleep 2 ms at a time and check the clock after each sleep. So it started on a due tic up to 2 ms late, and woke about 14 times per tic. Now it computes the moment the next time step is due and waits once until then:
+
+- With the x11, wayland, cocoa and windows video drivers it uses `SDL_WaitEventTimeout` for the whole milliseconds left, then `sleep` for the remaining fraction. An event that arrives during the wait wakes the loop at once.
+- With other drivers (dummy, offscreen, KMS/DRM) SDL's own wait would poll every millisecond, so it uses a plain `sleep`.
+
+Each event is stored with the moment it was taken from SDL. When several time steps are handled in one go (after a long picture or a level load), each event goes to the first step whose due moment comes after its arrival, not all to the first step. This follows the rule that the input of a time step is what has been reported up to that step. Before this change, a key pressed late in a long frame could land in an earlier tic than allowed, and a short press inside such a group could be lost.
+
+Events that arrive during a melt were thrown away. Now they are kept and handled at the first time step after the melt. Before, a key released during a melt stayed held until it was pressed again.
+
+Medians of 3 runs, old and new taking turns. Times are in ms.
+
+| Driver | Scene | CPU per tic old → new | ready old | ready new | wake new | late old / new |
+|---|---|---|---|---|---|---|
+| dummy | warp 1 | 1.44 → 1.30 | 2.17 / 3.61 / 4.25 | 1.16 / 2.25 / 2.56 | 0.07 / 0.11 / 0.14 | 0/0/0 / 0/0/0 |
+| dummy | demo2 | 1.70 → 1.63 | 2.46 / 3.96 / 4.61 | 1.64 / 2.83 / 3.10 | 0.07 / 0.10 / 0.65 | 0/0/0 / 0/0/0 |
+| dummy | demo4 | 1.63 → 1.65 | 2.33 / 3.82 / 4.60 | 1.61 / 2.62 / 2.89 | 0.07 / 0.10 / 0.11 | 0/0/0 / 0/0/0 |
+| Xvfb | warp 1 | 11.90 → 10.74 | 2.95 / 5.04 / 7.68 | 1.98 / 3.06 / 6.10 | 0.06 / 0.12 / 0.52 | 47/28/1156 / 0/0/0 |
+| Xvfb | demo2 | 8.94 → 10.51 | 3.13 / 6.82 / 10.37 | 2.04 / 3.99 / 7.87 | 0.06 / 0.11 / 2.11 | 0/0/0 / 0/0/0 |
+| Xvfb | demo4 | 9.87 → 8.39 | 3.08 / 5.46 / 11.12 | 2.14 / 4.94 / 11.79 | 0.07 / 0.11 / 2.57 | 0/0/0 / 0/0/0 |
+
+- wake falls from about 1 ms to 0.07 ms, and ready falls by the same amount.
+- The p99 of ready falls by 1–2.8 ms, except in Xvfb demo4.
+- CPU on the dummy driver barely changes. With Xvfb, nearly all the CPU is spent in the OpenGL renderer, and those numbers vary by ±15 % from run to run.
+- In one old Xvfb run, the process stalled for several seconds (47 late pictures, 1156 dropped steps). This did not happen in the new runs, but three runs are too few to say that the change fixed it.
+
+**Key presses**, tested with real X key events (`tools/keytest.sh`: xdotool `keydown`/`keyup` on the Xvfb window while recording with `-record`). The table gives the number of tics with the key held, over 8 tries:
+
+| Press | old | new |
+|---|---|---|
+| 5 ms | 1 1 1 0 0 0 0 1 | 1 0 0 1 1 1 0 0 |
+| 15 ms | 1 1 0 1 1 1 1 1 | 1 1 0 1 1 1 1 1 |
+| 40 ms | 2 2 2 2 2 2 1 2 | 2 2 2 2 2 2 2 2 |
+
+A press and its release that both fall between two step boundaries is reported to the same time step. By the spec's order (key down, then key up, then the command is built) it is not seen. This is how the original behaves, and it is kept. A 5 ms press lands in such a window about 5/28.6 of the time. The tries that show 0 come from xdotool's own timing, which stretches or shortens the presses by several ms. Any press that crosses a step boundary is seen, from the first step after it starts.
+
+Checks:
+
+- pictures of all 8 recordings: identical to the saved reference (`tools/shots.sh`, 4035 checksums)
+- recordings: same end results (`tools/check_demos.sh`)
+- colours handed to SDL: same for 398 of 398 pictures, in both environments and both scenes (`tools/colors.sh`)
+
+### Step B: colours through a lookup table, written straight into the texture
+
+Before, each picture was turned into a new RGB24 buffer with three lookups per pixel (palette, gamma), and SDL then copied it into the texture. Now:
+
+- **Lookup table.** A table of 256 ready texture pixels is built when the palette or gamma changes, so each pixel costs one lookup.
+- **Direct write.** The pixels go straight into the locked streaming texture.
+- **Texture format.** The window's own pixel format is used if the renderer supports it, otherwise a 32-bit format without alpha, otherwise one with alpha, and RGB24 as the last resort. With matching formats, SDL's software renderer scales the texture without converting it.
+- **No blending.** The texture is drawn without blending.
+
+The first try used ARGB8888 first. SDL gives textures with alpha the blend mode BLEND by default, so `present` got 0.45 ms slower and ate most of the gain. The first set of measurements showed this.
+
+Phase breakdown, dummy driver, demo2, 2 runs each, wall time per tic:
+
+| | colours | texture update | present |
+|---|---|---|---|
+| old | 0.60 ms | 0.10 ms | 0.62 ms |
+| new | — | 0.08 ms | 0.63 ms |
+
+Medians of 3 runs, old and new taking turns. Times are in ms.
+
+| Driver | Scene | CPU per tic old → new | ready old | ready new | late |
+|---|---|---|---|---|---|
+| dummy | warp 1 | 1.51 → 0.97 | 1.48 / 2.20 / 2.66 | 1.04 / 1.65 / 1.98 | 0/0/0 |
+| dummy | demo2 | 1.56 → 1.13 | 1.55 / 2.45 / 5.54 | 1.14 / 1.49 / 2.23 | 0/0/0 |
+| dummy | demo4 | 1.66 → 1.07 | 1.62 / 2.35 / 2.77 | 1.01 / 2.25 / 2.83 | 0/0/0 |
+| Xvfb | warp 1 | 11.63 → 8.34 | 2.27 / 3.69 / 8.21 | 1.66 / 6.21 / 8.25 | 0/0/0 |
+| Xvfb | demo2 | 10.52 → 9.73 | 2.32 / 3.93 / 7.45 | 1.87 / 4.66 / 7.77 | 0/0/0 |
+| Xvfb | demo4 | 13.06 → 8.37 | 2.19 / 3.84 / 5.86 | 1.73 / 4.62 / 7.65 | 0/0/0 |
+
+- **Dummy driver.** CPU per tic falls by 28–36 %. The median of ready falls by about 0.5 ms.
+- **Xvfb, CPU and median.** CPU per tic and the median of ready also fall.
+- **Xvfb, p99.** The p99 of ready is higher in all three Xvfb scenes, but the change cannot account for it. The work removed from the main thread is the same in every picture. In the same runs, the p99 of wake (which this change does not touch) also rose to 1.8 ms in one scene. So these tails come from the GL rasterizer's 30+ threads competing with other load on the shared machine. Step C deals with that.
+
+Checks:
+
+- pictures of all 8 recordings: identical to the reference
+- recordings: same end results
+- colours handed to SDL: same for all 398 pictures in both environments and both scenes. The hook is now in the texture write, so it also logs the one picture shown right after a melt ends, which the old hook skipped.
+
+### Step C: SDL's software renderer instead of OpenGL drawn by the processor
+
+Without a GPU, SDL still picks its OpenGL renderer. Mesa then draws it with llvmpipe on the processor: about 30 worker threads plus the GL window framebuffer. For a 320×200 picture scaled to 960×600, that cost 8–12 ms CPU per tic, about ten times the rest of the program.
+
+The engine now checks after creating its renderer:
+
+- Is the renderer OpenGL?
+- Does the process have threads named `llvmpipe*` or `softpipe*`? Mesa names them that way, and there is no other way to ask without calling OpenGL directly, which would need `unsafe`.
+
+If both are true, it closes the window and opens a new one before the first picture. The new window uses SDL's software renderer with `SDL_FRAMEBUFFER_ACCELERATION=0`. Without that hint, SDL's software renderer would still put its window framebuffer on OpenGL, and the llvmpipe threads would keep working.
+
+The check is skipped when the user sets `SDL_RENDER_DRIVER`, `SDL_FRAMEBUFFER_ACCELERATION` or `DOOMRS_KEEP_GL`. With a real GPU, on macOS (no `/proc`, Metal renderer) and with any non-GL renderer, nothing changes.
+
+Mesa keeps its idle llvmpipe threads alive after the GL renderer is closed. They use no CPU, as the per-thread figures show.
+
+Xvfb, medians of 3 runs, old and new taking turns. Times are in ms.
+
+| Scene | CPU per tic old → new | ready old | ready new | late |
+|---|---|---|---|---|
+| warp 1 | 12.51 → 1.08 | 1.66 / 2.86 / 4.54 | 1.35 / 2.10 / 5.31 | 0/0/0 |
+| demo2 | 9.00 → 1.23 | 1.83 / 5.80 / 7.21 | 1.47 / 2.02 / 4.55 | 0/0/0 |
+| demo4 | 8.30 → 1.03 | 2.10 / 5.72 / 10.51 | 1.31 / 2.50 / 5.52 | 0/0/0 |
+
+- **CPU.** CPU per tic falls by 88–91 %.
+- **The X server.** Its own CPU time (from `/proc/<pid>/stat`, 2 runs each) is 0.40–0.45 ms per tic with either renderer.
+- **p99 and median of ready.** The p99 falls by 0.8–3.8 ms. The median falls by 0.3–0.8 ms.
+- **Worst of ready.** It rose in warp 1. In the same runs, the worst of wake rose to 3.3 ms, so it was the machine.
+
+**What is shown.** Window contents were captured with `import` under Xvfb at the same moments.
+
+- **Default 960×600 window (exact 3× scale):** byte-identical with both renderers.
+- **Resized 1037×701 window:** 509 of 727,000 pixels differ. GL and SDL's software scaler round the nearest source pixel differently in one window column (and in one small block). The pictures handed to SDL are the same in both cases. Only SDL's scaling to odd window sizes differs.
+
+**Not covered.**
+
+- `LP_NUM_THREADS=0`: llvmpipe then has no worker threads to recognise (about 5 ms CPU per tic).
+- softpipe without threads.
+- Software Vulkan (lavapipe) under SDL3 / sdl2-compat.
+
+Checks:
+
+- pictures of all 8 recordings: identical to the reference
+- recordings: same end results
+- colours handed to SDL: same for 399 of 399 pictures, in both environments and both scenes
+
+### Step D: no clearing when the picture covers the whole window
+
+`present` used to clear the whole window before copying the scaled picture into it. The clear is only needed for the black bars that appear when the window's shape differs from 320:200. Now the window is cleared only in that case, checked by `w·200 = h·320` with integer arithmetic, which is also when SDL's letterboxing leaves no bars. Window captures under Xvfb at 960×600 and resized to 1100×640 (with bars) are byte-identical to before.
+
+Medians of 3 runs, old and new taking turns. Times are in ms.
+
+| Driver | Scene | CPU per tic old → new | ready old | ready new | late |
+|---|---|---|---|---|---|
+| dummy | warp 1 | 0.99 → 0.89 | 1.02 / 1.62 / 2.53 | 0.93 / 1.61 / 2.32 | 0/0/0 |
+| dummy | demo2 | 1.13 → 1.03 | 1.14 / 2.09 / 3.71 | 1.06 / 1.85 / 2.05 | 0/0/0 |
+| dummy | demo4 | 1.05 → 0.96 | 1.01 / 1.72 / 2.23 | 0.89 / 1.63 / 2.84 | 0/0/0 |
+| Xvfb | warp 1 | 1.08 → 0.99 | 1.30 / 2.02 / 3.61 | 1.19 / 1.96 / 2.38 | 1/0/0 → 0/0/0 |
+| Xvfb | demo2 | 1.32 → 1.14 | 1.49 / 2.32 / 2.92 | 1.34 / 2.09 / 2.41 | 0/0/0 |
+| Xvfb | demo4 | 1.16 → 1.03 | 1.30 / 2.07 / 2.76 | 1.21 / 2.04 / 2.29 | 0/0/0 |
+
+- **CPU.** CPU per tic falls by 8–14 %.
+- **Median of ready.** It falls by 7–12 %.
+- **p99 of ready.** It is lower in all six cases.
+- **The old late picture.** It was in a run where wake was also late, so it came from the machine.
+
+Checks:
+
+- pictures of all 8 recordings: identical to the reference
+- recordings: same end results
+- colours handed to SDL: same for 399 of 399 pictures
+
+### Ideas measured and not kept
+
+Each was measured against step D, with the variants taking turns.
+
+- **E: feeding the sound queue after the picture, not before drawing.** The phase timers showed about 0.1 ms less ready time. Without the timers, over 3 runs × 6 scenes, the median of ready changed by 0–4 %, the p99 by −3 to +1 %, and CPU not at all. The gain was smaller than the noise, so it was not kept.
+- **F: one plain sleep per tic on X11** instead of an event wait for the whole milliseconds plus a sleep for the remainder. Over 4 runs each on Xvfb, the median CPU per tic was 0.92 against 0.97 ms, but the single runs overlap completely (0.88–1.00 against 0.90–1.01). It would also lose the arrival time of key presses, which step A uses. Not kept.
+- **G: writing the texture 8 pixels at a time** through a 32-byte block. The texture update took 0.078 ms per tic both ways (3 runs each). Not kept.
+
+That was three ideas in a row below 3 %, so the work stopped here.
+
+**Where the rest goes.** I listed the 12 slowest pictures of a 700-tic run (demo2 and demo4, dummy driver):
+
+- None of them was a level start, a melt or a group of tics. They are the views with the most to draw (demo2 tics 214–221, for example), 0.5–0.9 ms above the median.
+- What is left per tic (dummy driver, wall time):
+  - game drawing, about 0.43 ms (made faster in the previous task)
+  - SDL's scaled copy in `present`, about 0.5 ms
+  - the tics, about 0.1 ms
+  - the texture write and the sound mixing, about 0.08 ms each
+- The level start (`load_ms`, 1–2.5 ms, loading plus the first picture) is already far below a tic, so priority 4 needed no work.
+- Splitting the drawing across threads would only cut the 0.43 ms part. `present` must stay on the thread that owns the window. That was not tried.
+
+### Result
+
+Original version (before step A) against the final version. Medians of 3 runs, the two taking turns. Times are in ms.
+
+| Driver | Scene | CPU per tic | ready median / p99 / worst | wake median / p99 / worst | load |
+|---|---|---|---|---|---|
+| dummy | warp 1 | 1.40 → 0.88 | 2.17 / 3.45 / 4.62 → 0.93 / 1.52 / 3.78 | 1.03 / 2.06 / 2.88 → 0.08 / 0.36 / 2.45 | 1.38 → 1.31 |
+| dummy | demo2 | 1.72 → 1.09 | 2.45 / 4.42 / 8.58 → 1.09 / 1.59 / 1.95 | 1.09 / 2.05 / 4.62 → 0.09 / 0.10 / 0.12 | 1.96 → 2.00 |
+| dummy | demo4 | 1.71 → 1.01 | 2.41 / 3.58 / 3.87 → 0.98 / 1.43 / 1.97 | 1.03 / 2.04 / 2.08 → 0.09 / 0.10 / 0.15 | 1.86 → 2.00 |
+| Xvfb | warp 1 | 11.63 → 1.02 | 2.91 / 5.57 / 10.12 → 1.23 / 1.93 / 1.98 | 1.03 / 2.04 / 4.20 → 0.07 / 0.09 / 0.11 | 1.09 → 0.96 |
+| Xvfb | demo2 | 9.83 → 1.15 | 2.90 / 4.37 / 8.28 → 1.34 / 2.26 / 2.52 | 0.99 / 2.04 / 2.05 → 0.07 / 0.09 / 0.54 | 2.84 → 1.73 |
+| Xvfb | demo4 | 8.51 → 0.93 | 2.99 / 4.81 / 12.38 → 1.22 / 1.89 / 4.56 | 1.02 / 2.05 / 2.08 → 0.07 / 0.08 / 2.95 | 1.91 → 2.48 |
+
+- No picture was late, no tics ran together, and no time step was dropped in these runs.
+- The p99 of ready fell to about 40 % of what it was. CPU per tic fell by 37–41 % on the dummy driver and by 89–91 % under Xvfb.
+- The level start times are the same within the noise.
+- The Xvfb server itself used about 0.4 ms per tic, with both versions.
+
+**Keys with the final version** (8 presses each, number of tics the key was held):
+
+| Press | Tics held |
+|---|---|
+| 5 ms | 0 1 1 1 0 0 1 1 |
+| 15 ms | 1 1 1 1 1 1 1 1 |
+| 40 ms | 2 2 2 2 2 2 2 2 |
+
+A 5 ms press can still fall entirely between two step boundaries, and then it is not seen, as the spec says (see step A).
+
+**`-timedemo`.** All 8 recordings with drawing, CPU user + sys, 3 rounds, taking turns with the build from before this work:
+
+| Round | before | after |
+|---|---|---|
+| 1 | 4.64 s | 4.50 s |
+| 2 | 4.61 s | 4.56 s |
+| 3 | 4.66 s | 4.53 s |
+
+It is not slower. The engine and drawing code are unchanged; the difference is noise.
+
+### What could not be tested
+
+- **macOS.** No Mac was available. The code avoids anything Linux-only on that path:
+  - The check for a software rasterizer reads `/proc` and is skipped when it is missing.
+  - The event wait is used with `cocoa` as with `x11`.
+  - `-livestats` prints `cpu_ms_per_tic n/a` there.
+- **A real GPU.** Only Mesa's llvmpipe (under Xvfb) and SDL's dummy driver were available. With a GPU, the GL renderer is kept, and steps A, B and D apply unchanged. The clear-only-with-bars rule of D is also safe for GL, because the picture overwrites every pixel when there are no bars.
+- **sdl2-compat.** It is not installed (only classic SDL 2.32.10 and a bare libSDL3). The hints used (`SDL_FRAMEBUFFER_ACCELERATION`, render driver `software`) also exist under SDL3. Two cases are not recognised as software drawing: SDL3 choosing Vulkan on lavapipe, and llvmpipe with `LP_NUM_THREADS=0`.
+- **Wayland and real sound output.** Neither is present on this machine. The dummy audio driver was used throughout.
+- **Real displays with vsync.** Neither Xvfb nor the dummy driver waits for the screen, so `present` never blocked in these tests.

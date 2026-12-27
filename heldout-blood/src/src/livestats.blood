@@ -1,0 +1,125 @@
+namespace ichor
+
+// -livestats <n>: times of real play in the window (not part of the spec).
+// All times come from Platform.time_ns() (SDL's clock). By the spec's clock
+// (step = milliseconds since the start x 35 / 1000, cut), the command of
+// step k+1 (k counted from 0) is due at t0 + ceil((k+1) x 1000 / 35) ms.
+
+pub struct LiveStats {
+    on: bool
+    n: i64
+    t0ns: u64
+    started: bool
+    tics: i64
+    cpu0: u64
+    pending: Vec<u64>
+    ready: Vec<u64>
+    wake: Vec<u64>
+    late: i64
+    together: i64
+    dropped: i64
+    load_max: u64
+    load_from: u64
+    load_open: bool
+    load_idle: u64
+}
+
+pub fn LiveStats.new(n: i64) -> LiveStats {
+    LiveStats { on: n > 0, n: n, t0ns: 0, started: false, tics: 0, cpu0: 0, pending: [], ready: [], wake: [],
+        late: 0, together: 0, dropped: 0, load_max: 0, load_from: 0, load_open: false, load_idle: 0 }
+}
+
+pub const TIC_NS: u64 = 28571429
+
+/// When step k of the 35 per second clock is due.
+pub fn LiveStats.due(s: LiveStats, k: u64) -> u64 { step_due(s.t0ns, k + 1) }
+
+/// The loop started work on step k at time t; `made` is false if the command was dropped.
+pub fn LiveStats.woke(mut s: LiveStats, k: u64, t: u64, made: bool) {
+    if !s.on { return }
+    let due = s.due(k)
+    let late = if t > due { t - due } else { 0 }
+    if s.started { s.wake.push(late) }
+    if made { s.pending.push(due) } else if s.started { s.dropped += 1 }
+}
+
+/// A group of `ran` tics was run.
+pub fn LiveStats.ran(mut s: LiveStats, ran: i32) {
+    if !s.on || !s.started { return }
+    s.tics += ran.to_i64()
+    if ran > 1 { s.together += (ran - 1).to_i64() }
+}
+
+/// A level start began at time t (its work is measured until the next picture).
+pub fn LiveStats.load_begin(mut s: LiveStats, t: u64) {
+    if !s.on { return }
+    s.load_from = t
+    s.load_open = true
+    s.load_idle = 0
+}
+
+/// The loop slept from a to b (not counted in a level start).
+pub fn LiveStats.slept(mut s: LiveStats, a: u64, b: u64) {
+    if s.on && s.load_open { s.load_idle += b - a }
+}
+
+pub fn LiveStats.load_end(mut s: LiveStats, t: u64) {
+    if !s.on || !s.load_open { return }
+    s.load_open = false
+    let w = t - s.load_from - s.load_idle
+    if w > s.load_max { s.load_max = w }
+}
+
+/// The picture for all pending tics was handed to SDL; the call returned at t.
+pub fn LiveStats.presented(mut s: LiveStats, t: u64) needs { std.sys.HostTelemetry } {
+    if !s.on { return }
+    if !s.started {
+        s.started = true
+        s.cpu0 = std.sys.HostTelemetry.sample().proc_cpu_ns
+        s.pending = []
+        s.load_end(t)
+        return
+    }
+    s.load_end(t)
+    for i in 0..s.pending.len() {
+        let r = if t > s.pending[i] { t - s.pending[i] } else { 0 }
+        s.ready.push(r)
+        if r > TIC_NS { s.late += 1 }
+    }
+    s.pending = []
+}
+
+/// Forget tics that get no picture (the first group).
+pub fn LiveStats.unshown(mut s: LiveStats) { s.pending = [] }
+
+pub fn LiveStats.done(s: LiveStats) -> bool { s.on && s.started && s.tics >= s.n }
+
+pub fn fmt_ms(ns: u64) -> str {
+    let hund = (ns + 5000) / 10000
+    let f = hund % 100
+    let fs = if f < 10 { "0${f}" } else { "${f}" }
+    "${hund / 100}.${fs}"
+}
+
+pub fn fmt_ms3(ns: u64) -> str {
+    let th = (ns + 500) / 1000
+    let f = th % 1000
+    let fs = if f < 10 { "00${f}" } else if f < 100 { "0${f}" } else { "${f}" }
+    "${th / 1000}.${fs}"
+}
+
+pub fn three(v: Vec<u64>) -> str {
+    if v.len() == 0 { return "0.00 0.00 0.00" }
+    let w = v.clone()
+    w.sort()
+    let n = w.len()
+    let p99 = (n * 99 + 99) / 100 - 1
+    "${fmt_ms(w[n / 2])} ${fmt_ms(w[p99])} ${fmt_ms(w[n - 1])}"
+}
+
+pub fn LiveStats.report(s: LiveStats) needs { std.sys.Stdio, std.sys.HostTelemetry } {
+    let cpu = std.sys.HostTelemetry.sample().proc_cpu_ns - s.cpu0
+    let per = if s.tics > 0 { cpu / s.tics.to_u64() } else { 0 }
+    let p = "cpu_ms_per_tic ${fmt_ms3(per)}\nready_ms ${three(s.ready)}\nwake_ms ${three(s.wake)}\nload_ms ${fmt_ms(s.load_max)}\nlate ${s.late} together ${s.together} dropped ${s.dropped}\n"
+    std.sys.Stdio.write_out(p) ?? ()
+}

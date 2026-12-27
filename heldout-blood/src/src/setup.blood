@@ -132,26 +132,39 @@ priv fn group_lines(mut g: Game) {
         let sd = g.lv.segs[u(seg)].sidedef
         g.lv.subsectors[i].sector = g.lv.sides[u(sd)].sector
     }
+    // the lines of each sector, in the order of their numbers (as when every sector looks through all
+    // lines: the bounding box below depends on that order), found in one pass over the lines
+    let ns = u(g.lv.numsectors)
+    let per: Vec<Vec<i32>> = []
+    for s in 0..ns { per.push([]) }
+    for j in 0..g.lv.lines.len() {
+        let f = g.lv.lines[j].frontsector
+        let b = g.lv.lines[j].backsector
+        if f >= 0 && u(f) < ns { per[u(f)].push(j.to_i32()) }
+        if b != f && b >= 0 && u(b) < ns { per[u(b)].push(j.to_i32()) }
+    }
     let total: i32 = 0
-    for s in 0..u(g.lv.numsectors) {
+    for s in 0..ns {
         let top = MININT
         let right = MININT
         let bottom = MAXINT
         let left = MAXINT
         g.lv.sectors[s].firstline = g.lv.linebuffer.len().to_i32()
         let cnt: i32 = 0
-        let si = s.to_i32()
-        for j in 0..g.lv.lines.len() {
-            let l = g.lv.lines[j]
-            if l.frontsector == si || l.backsector == si {
-                g.lv.linebuffer.push(j.to_i32())
-                cnt += 1
-                // M_AddToBox for both points
-                if l.v1x < left { left = l.v1x } else if l.v1x > right { right = l.v1x }
-                if l.v1y < bottom { bottom = l.v1y } else if l.v1y > top { top = l.v1y }
-                if l.v2x < left { left = l.v2x } else if l.v2x > right { right = l.v2x }
-                if l.v2y < bottom { bottom = l.v2y } else if l.v2y > top { top = l.v2y }
-            }
+        for k in 0..per[s].len() {
+            let j = per[s][k]
+            g.lv.linebuffer.push(j)
+            cnt += 1
+            let l = u(j)
+            let v1x = g.lv.lines[l].v1x
+            let v1y = g.lv.lines[l].v1y
+            let v2x = g.lv.lines[l].v2x
+            let v2y = g.lv.lines[l].v2y
+            // M_AddToBox for both points
+            if v1x < left { left = v1x } else if v1x > right { right = v1x }
+            if v1y < bottom { bottom = v1y } else if v1y > top { top = v1y }
+            if v2x < left { left = v2x } else if v2x > right { right = v2x }
+            if v2y < bottom { bottom = v2y } else if v2y > top { top = v2y }
         }
         total += cnt
         g.lv.sectors[s].linecount = cnt

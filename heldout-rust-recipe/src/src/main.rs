@@ -15,6 +15,7 @@ mod info;
 mod input;
 mod inter;
 mod level;
+mod livestats;
 mod map;
 mod menu;
 mod mobj;
@@ -64,6 +65,8 @@ pub fn trace_on() -> bool { static T: std::sync::OnceLock<bool> = std::sync::Onc
 
 static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
 /// 35ths of a second since the program started.
+pub fn start_instant() -> std::time::Instant { *START.get_or_init(std::time::Instant::now) }
+
 pub fn now_tics() -> i64 {
     let s = START.get_or_init(std::time::Instant::now);
     (s.elapsed().as_millis() as i64) * 35 / 1000

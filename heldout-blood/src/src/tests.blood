@@ -280,3 +280,39 @@ test "cheats: iddqd and idkfa" {
         assert g.players[0].armorpoints == 200
     }
 }
+
+test "reports: a key that goes down and up between two time steps is held for one command" {
+    let iwad: Vec<u8> = []
+    provide { std.sys.Host } { iwad = host_file(IWAD1) }
+    provide { std.sys.MemFs, Files.Disk, std.sys.Env.Test, std.sys.Stdio.Null } {
+        std.sys.Fs.write("/freedoom1.wad", iwad) ?? ()
+        let g = test_game(["ichor", "-iwad", "/freedoom1.wad"])
+        let inp = Input.new()
+        init_new(mut g, 2, 1, 1)
+        run_tics(mut g, 2)
+        let up = Event { kind: EV_KEYDOWN, data1: KEY_UPARROW, data2: 0, data3: 0 }
+        let upr = Event { kind: EV_KEYUP, data1: KEY_UPARROW, data2: 0, data3: 0 }
+        let fire = Event { kind: EV_KEYDOWN, data1: KEY_RCTRL, data2: 0, data3: 0 }
+        let pending: Vec<Event> = [fire, up, upr, fire]
+        let b1 = next_batch(mut pending)
+        // the second fire goes on at once, only the release of the up arrow waits
+        assert b1.len() == 3
+        assert pending.len() == 1
+        for e in b1 { let _ = g_responder(mut g, mut inp, e) }
+        assert build_ticcmd(g, mut inp).forwardmove > 0
+        let b2 = next_batch(mut pending)
+        assert b2.len() == 1
+        assert pending.len() == 0
+        for e in b2 { let _ = g_responder(mut g, mut inp, e) }
+        assert build_ticcmd(g, mut inp).forwardmove == 0
+        // a key that went down in an earlier group goes up at once
+        let p2: Vec<Event> = [upr]
+        assert next_batch(mut p2).len() == 1
+        // two presses within one tic: held in two commands, in order
+        let p3: Vec<Event> = [up, upr, up, upr]
+        assert next_batch(mut p3).len() == 1
+        assert next_batch(mut p3).len() == 2
+        assert next_batch(mut p3).len() == 1
+        assert p3.len() == 0
+    }
+}

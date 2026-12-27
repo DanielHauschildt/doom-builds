@@ -111,6 +111,7 @@ pub fn init_new(mut g: Game, skill0: i32, episode0: i32, map0: i32) {
 @overflow(wrap)
 pub fn do_load_level(mut g: Game) {
     g.wipe_pending = true
+    g.levelstarts += 1
     g.gamestate = GS_LEVEL
     for i in 0..4 {
         if g.playeringame[i] && g.players[i].playerstate == PST_DEAD { g.players[i].playerstate = PST_REBORN }

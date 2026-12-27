@@ -206,7 +206,7 @@ pub fn configure(mut g: Game, a: Args) {
     if md != "" { g.maxdemo = (atoi(md) * 1024).to_u64() }
 }
 
-pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.Env, Files } {
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.Env, Files, std.sys.HostTelemetry, std.sys.Clock } {
     let a0 = std.os.args()
     try {
         let a = Args { words: expand_response(a0)? }
@@ -282,6 +282,27 @@ pub fn handle_events(mut g: Game, mut r: Rend, mut d: Disp, mut inp: Input, evs:
         g.sendsave = false
     }
     false
+}
+
+/// The reports handled at one time step (chapter 01 §3.5): those waiting in `pending`, in order, except
+/// a key going up that went down in the same group. That report, and all later ones of the same key, wait
+/// for the next time step, so a press shorter than a tic is still held for one command. Reports of other
+/// keys are not held back: no key reaches a later command than the spec allows.
+pub fn next_batch(mut pending: Vec<Event>) -> Vec<Event> {
+    let batch: Vec<Event> = []
+    let rest: Vec<Event> = []
+    let down: Vec<i32> = []
+    let held: Vec<i32> = []
+    for i in 0..pending.len() {
+        let e = pending[i]
+        let key = e.kind == EV_KEYDOWN || e.kind == EV_KEYUP
+        if key && held.contains(e.data1) { rest.push(e); continue }
+        if e.kind == EV_KEYUP && down.contains(e.data1) { held.push(e.data1); rest.push(e); continue }
+        if e.kind == EV_KEYDOWN { down.push(e.data1) }
+        batch.push(e)
+    }
+    pending = rest
+    batch
 }
 
 /// After a tic: ends of recordings, quitting, errors. Returns an exit code, or -1 to go on.
@@ -388,6 +409,8 @@ pub fn run_headless(mut g: Game, gx: Gfx, mut r: Rend, mut d: Disp, mut inp: Inp
         script = parse_script(std.text.from_utf8_lossy(t))
     }
     let sp: u64 = 0
+    let pending: Vec<Event> = []
+    let sx = Xrgb.new()
     let exits = parse_list(a.value("-exitat"))
     begin(mut g, mut inp, a)
     let t0 = std.perf.now_ns()
@@ -398,8 +421,8 @@ pub fn run_headless(mut g: Game, gx: Gfx, mut r: Rend, mut d: Disp, mut inp: Inp
     let first = true
     let step: i32 = 0
     loop {
-        let evs: Vec<Event> = []
-        while sp < script.len() && script[sp].tic <= step { evs.push(script[sp].ev); sp += 1 }
+        while sp < script.len() && script[sp].tic <= step { pending.push(script[sp].ev); sp += 1 }
+        let evs = next_batch(mut pending)
         if handle_events(mut g, mut r, mut d, mut inp, evs) { break }
         cmds[u(g.consoleplayer)] = build_ticcmd(g, mut inp)
         // test aid: "level completed" at the given tics, as if an exit had been used
@@ -422,6 +445,13 @@ pub fn run_headless(mut g: Game, gx: Gfx, mut r: Rend, mut d: Disp, mut inp: Inp
             for si in 0..shots.len() {
                 if shots[si] == g.gametic {
                     if a.value("-shotfmt") == "ppm" { let _ = write_ppm("${shotdir}/shot_${g.gametic}.ppm", r.screen, gx, d.palette, d.gamma) }
+                    // the bytes that the window hands to SDL, to check that their colors stay the same
+                    else if a.value("-shotfmt") == "sdl" {
+                        sx.convert(r.screen, gx, d.palette, d.gamma)
+                        let b: Vec<u8> = []
+                        for v in sx.out { b.push((v & 255).to_u8()); b.push(((v >> 8) & 255).to_u8()); b.push(((v >> 16) & 255).to_u8()); b.push(((v >> 24) & 255).to_u8()) }
+                        let _ = Files.write("${shotdir}/shot_${g.gametic}.sdl", b)
+                    }
                     else { let _ = write_png("${shotdir}/shot_${g.gametic}.png", r.screen, gx, d.palette, d.gamma) }
                 }
             }
@@ -465,15 +495,27 @@ pub fn run_headless(mut g: Game, gx: Gfx, mut r: Rend, mut d: Disp, mut inp: Inp
 }
 
 /// With a window: real time (chapter 01 §3.5), keyboard, sound effects.
-pub fn run_window(mut g: Game, gx: Gfx, mut r: Rend, mut d: Disp, mut inp: Input, a: Args, cfg: str) -> u8 needs { std.sys.Stdio, Files, Platform } {
-    let win = Platform.open(3)
-    if win == 0 { eprint("Error: could not open a window (SDL2)"); return 1 }
+pub fn run_window(mut g: Game, gx: Gfx, mut r: Rend, mut d: Disp, mut inp: Input, a: Args, cfg: str) -> u8 needs { std.sys.Stdio, Files, Platform, std.sys.HostTelemetry } {
+    let vm = a.value("-video")
+    let mode = if vm == "soft" { VIDEO_SOFT } else if vm == "accel" { VIDEO_ACCEL } else { VIDEO_AUTO }
+    let win = Platform.open(3, mode)
+    if win.win == 0 { eprint("Error: could not open a window (SDL2)"); return 1 }
     let mx = Mixer.new()
     mx.on = Platform.audio_open(OUT_RATE)
+    let ls = LiveStats.new(atoi(a.value("-livestats")).to_i64())
+    if ls.on { eprint("video: ${if win.soft { "software" } else { "accelerated" }} renderer (8 test pictures: accelerated ${fmt_ms(win.cost_accel)} ms, software ${fmt_ms(win.cost_soft)} ms)") }
+    let lv = g.levelstarts
+    let tb = Platform.time_ns()
     begin(mut g, mut inp, a)
-    let t0 = Platform.time_ms()
+    if g.levelstarts != lv { ls.load_begin(tb) }
+    // the clock of chapter 01 §3.5: step = milliseconds since the start x 35 / 1000, cut;
+    // read in nanoseconds, so that the loop can sleep until exactly the next step
+    let t0 = Platform.time_ns()
+    ls.t0ns = t0
     let steps: u64 = 0
     let waiting: Vec<TicCmd> = []
+    let pending: Vec<Event> = []
+    let xr = Xrgb.new()
     let cmds = [TicCmd.empty(), TicCmd.empty(), TicCmd.empty(), TicCmd.empty()]
     let first = true
     let lastpic: u64 = 0
@@ -481,20 +523,30 @@ pub fn run_window(mut g: Game, gx: Gfx, mut r: Rend, mut d: Disp, mut inp: Input
     let code: i32 = 0
     while !quit {
         // new time steps: reports, then one command each (at most 3 waiting)
-        let now = (Platform.time_ms() - t0) * 35 / 1000
+        let now = step_now(t0)
         if now > steps {
-            let evs: Vec<Event> = []
-            Platform.poll(mut evs)
+            let tw = Platform.time_ns()
+            Platform.poll(mut pending)
             while steps < now {
+                let evs = next_batch(mut pending)
                 if handle_events(mut g, mut r, mut d, mut inp, evs) { quit = true; break }
-                evs = []
-                if waiting.len() < 3 { waiting.push(build_ticcmd(g, mut inp)) }
+                let made = waiting.len() < 3
+                if made { waiting.push(build_ticcmd(g, mut inp)) }
+                ls.woke(steps, tw, made)
                 steps += 1
             }
         }
         if quit { break }
-        if waiting.len() == 0 { Platform.sleep_ms(2); continue }
+        if waiting.len() == 0 {
+            let ta = Platform.time_ns()
+            let due = step_due(t0, steps + 1)
+            if due > ta { Platform.sleep_ns(due - ta) }
+            ls.slept(ta, Platform.time_ns())
+            continue
+        }
         let ran: i32 = 0
+        let tg = Platform.time_ns()
+        lv = g.levelstarts
         for i in 0..waiting.len() {
             cmds[u(g.consoleplayer)] = waiting[i]
             g.quit_record_key = inp.key_demo_quit > 0 && inp.key_demo_quit < 256 && inp.keydown[u(inp.key_demo_quit)]
@@ -507,50 +559,70 @@ pub fn run_window(mut g: Game, gx: Gfx, mut r: Rend, mut d: Disp, mut inp: Input
         }
         waiting = []
         if quit { break }
+        if g.levelstarts != lv { ls.load_begin(tg) }
+        ls.ran(ran)
         update_sounds(mut g, ran)
         mixer_events(mut mx, mut g)
         if g.fatal { eprint("Error: ${g.fatal_msg}"); code = 1; break }
-        if first { first = false; lastpic = Platform.time_ms(); continue }
-        let nowms = Platform.time_ms()
-        d.frametics = ((nowms - t0) * 35 / 1000 - (lastpic - t0) * 35 / 1000).to_i32()
-        lastpic = nowms
+        if first { first = false; lastpic = step_now(t0); ls.unshown(); continue }
+        let nowst = step_now(t0)
+        d.frametics = (nowst - lastpic).to_i32()
+        lastpic = nowst
         display(mut g, gx, mut r, mut d)
         if g.fatal { eprint("Error: ${g.fatal_msg}"); code = 1; break }
+        xr.convert(r.screen, gx, d.palette, d.gamma)
+        Platform.present(win, xr.out)
+        ls.presented(Platform.time_ns())
+        // the sound device holds 1/10 s, so mixing can wait until the picture is shown
         feed_audio(mut mx, g)
-        Platform.present(win, screen_xrgb(r.screen, gx, d.palette, d.gamma))
         take_screenshot(mut g, gx, r, d)
+        if ls.done() { break }
         if d.wiping {
-            let ws = (Platform.time_ms() - t0) * 35 / 1000
+            let ws = step_now(t0)
             while d.wiping {
-                let nt = (Platform.time_ms() - t0) * 35 / 1000
-                if nt == ws { Platform.sleep_ms(2); continue }
+                let nt = step_now(t0)
+                if nt == ws {
+                    let ta = Platform.time_ns()
+                    let due = step_due(t0, ws + 1)
+                    if due > ta { Platform.sleep_ns(due - ta) }
+                    continue
+                }
                 let tics = (nt - ws).to_i32()
                 ws = nt
                 let _ = wipe_step(mut r, mut d, tics)
                 m_drawer(mut g, mut r)
                 feed_audio(mut mx, g)
-                Platform.present(win, screen_xrgb(r.screen, gx, d.palette, d.gamma))
+                xr.convert(r.screen, gx, d.palette, d.gamma)
+                Platform.present(win, xr.out)
             }
             // no tics run and no commands are made during the melt
-            steps = (Platform.time_ms() - t0) * 35 / 1000
+            steps = step_now(t0)
         }
     }
     // after a yes to quitting: the quit sound plays for 1.5 seconds, nothing else runs (chapter 10 §4.5)
-    if g.mn.quit_at > 0 {
+    if g.mn.quit_at > 0 && !ls.on {
         mixer_events(mut mx, mut g)
         let until = Platform.time_ms() + 1500
         while Platform.time_ms() < until { feed_audio(mut mx, g); Platform.sleep_ms(10) }
     }
+    if ls.on { ls.report() }
     if g.demorecording {
         let path = record_path(a)
         let _ = finish_recording(mut g, path)
         eprint("Demo ${path} recorded")
     }
-    save_config(g, r, d, inp, cfg)
+    // a measurement leaves the settings alone and prints its times instead of ENDOOM
+    if !ls.on { save_config(g, r, d, inp, cfg) }
     Platform.close()
-    if code == 0 { print_endoom(g) }
+    if code == 0 && !ls.on { print_endoom(g) }
     code.to_u8()
 }
+
+/// The time step now (chapter 01 §3.5), t0 in nanoseconds of Platform.time_ns.
+pub fn step_now(t0: u64) -> u64 needs { Platform } { (Platform.time_ns() - t0) / 1000000 * 35 / 1000 }
+
+/// When time step k begins: the first whole millisecond with ms x 35 / 1000 >= k.
+pub fn step_due(t0: u64, k: u64) -> u64 { t0 + (k * 1000 + 34) / 35 * 1000000 }
 
 /// Keeps about 1/10 s of sound waiting in the device.
 pub fn feed_audio(mut mx: Mixer, g: Game) needs { Platform } {

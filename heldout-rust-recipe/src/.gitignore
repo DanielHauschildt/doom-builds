@@ -2,3 +2,4 @@
 *.lmp
 *.dsg
 .claude/
+tools/shots-cfg/

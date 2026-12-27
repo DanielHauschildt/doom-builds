@@ -26,11 +26,15 @@ pub struct Platform {
     pub wav: Option<String>,
     pub nosfx: bool,
     pub save_at: Option<i32>,
+    pub livestats: Option<i32>,
+    pub level_loads: u64,
+    pub in_melt: bool,
+    pub last_load: std::time::Duration,
     pub wavbuf: Vec<i16>,
 }
 
 impl Default for Platform {
-    fn default() -> Self { Platform { shots: vec![], shotdir: ".".into(), windowed: false, shotcount: 0, mouse_sensitivity: 5, usegamma: 0, screenblocks: 9, detaillevel: 0, quit_at: None, exit_at: vec![], script: vec![], hash: std::env::var("DOOMRS_HASH").is_ok(), wav: std::env::var("DOOMRS_WAV").ok(), wavbuf: vec![], nosfx: false, save_at: std::env::var("DOOMRS_SAVE_AT").ok().and_then(|v| v.parse().ok()) } }
+    fn default() -> Self { Platform { shots: vec![], shotdir: ".".into(), windowed: false, shotcount: 0, mouse_sensitivity: 5, usegamma: 0, screenblocks: 9, detaillevel: 0, quit_at: None, exit_at: vec![], script: vec![], hash: std::env::var("DOOMRS_HASH").is_ok(), wav: std::env::var("DOOMRS_WAV").ok(), wavbuf: vec![], nosfx: false, save_at: std::env::var("DOOMRS_SAVE_AT").ok().and_then(|v| v.parse().ok()), livestats: None, level_loads: 0, in_melt: false, last_load: std::time::Duration::ZERO } }
 }
 
 /// Minimal PNG writer (stored deflate blocks).
@@ -120,6 +124,7 @@ impl Game {
         }
         if let Ok(d) = std::env::var("DOOMRS_SHOTDIR") { self.platform.shotdir = d; }
         self.platform.nosfx = args.has("-nosound") || args.has("-nosfx");
+        self.platform.livestats = args.value("-livestats").and_then(|v| v.parse().ok());
         self.platform.windowed = !(self.opts.nodraw || args.has("-nowindow"));
         if self.platform.wav.is_some() { self.sound.enabled = true; }
         self.r_init();
@@ -279,8 +284,9 @@ impl Game {
     }
 
     /// Real-time loop helpers used by the SDL platform.
-    pub fn rt_run_tics(&mut self, queue: &mut std::collections::VecDeque<TicCmd>) {
-        while let Some(c) = queue.pop_front() { self.run_one_tic(c); }
+    pub fn rt_run_tics(&mut self, queue: &mut std::collections::VecDeque<(TicCmd, i64)>, ran: &mut Vec<i64>) {
+        ran.clear();
+        while let Some((c, s)) = queue.pop_front() { self.run_one_tic(c); ran.push(s); }
     }
     pub fn rt_after_display(&mut self) { self.after_display(); }
 }

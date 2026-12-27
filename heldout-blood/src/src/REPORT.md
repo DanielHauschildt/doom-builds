@@ -26,6 +26,8 @@ The game looks for the IWAD in the current folder, in `$DOOMWADDIR` and in `~/sp
 | `./ichor -iwad freedoom1.wad -warp 1 1 -record mydemo` | records `mydemo.lmp`. `q` ends the recording and the program |
 | `./ichor -iwad freedoom1.wad -loadgame 0` | loads `doomsav0.dsg` (`-savedir` selects the folder) |
 | `./ichor -iwad freedoom1.wad -playdemo demo1 -shots 100,2000,5000 -shotdir out` | no window: writes `out/shot_<tic>.png` (640×400) of the given game tics; `-shotfmt ppm` writes 320×200 PPM instead |
+| `./ichor ... -video soft` | window drawn by SDL's software renderer (`accel`: accelerated renderer; default `auto`: the cheaper of the two, measured at the start) |
+| `./ichor ... -livestats 700` | real play in the window, ends after 700 tics and prints times (see "Real play in the window") |
 | `./ichor ... -exitat 400` | no window: test aid that makes "level completed" the pending change at the given tics, to reach intermission and finale |
 | `./ichor ... -script keys.txt` | no window: feeds key events from a file (lines `tic d|u key`, e.g. `40 d up`, `90 u up`, `95 d f2`); used to drive menus, cheats, saving and recordings in tests |
 
@@ -113,8 +115,8 @@ memory, palette, melt). They touch no files, window or device. The edges are ser
   are copied into memory and saved games, recordings and pictures never touch the disk.
 - `Platform` — window, keyboard events, clock, sleeping and audio queue. `Platform.Headless` (the default: nothing shown,
   no input) and `Platform.Window`, which needs `Sdl`, the `extern service` with the SDL2 functions. The layer keeps no
-  state: `open` returns the window handle from `SDL_CreateWindow` (0 if there is none), and the caller passes it back to
-  `present`. `main` chooses:
+  state: `open` returns a `Screen` (the window handle from `SDL_CreateWindow`, 0 if there is none, the renderer and its
+  texture), and the caller passes it back to `present`. `main` chooses:
   `provide { Sdl, Platform.Window } { run_window(...) }` or the headless loop.
 - Errors: loading code fails with a `Fatal { msg }` failure (`fails { Fatal }`); inside a tic, fatal errors set
   `g.fatal`, because the original ends the program from deep inside the game and every caller checks it.
@@ -229,6 +231,337 @@ of the round totals). DEMO2 of freedoom1 and DEMO1 of freedoom2 were used for th
 
 PGO gains about 7% over step 1, both on the six recordings that weren't used for the profile and on the two that were. An
 earlier 3-round measurement right after step 1 gave the same picture (8.06 s → 5.86 s).
+
+## Real play in the window
+
+### Measuring: `-livestats <n>`
+
+`ichor ... -livestats 700` plays in the window in real time as usual (it can be
+combined with `-warp`, `-playdemo` and the other options), ends after 700 tics
+counted from the first picture and prints:
+
+```
+cpu_ms_per_tic 1.319      CPU (user+system, all threads) from the first picture to the end, per tic
+ready_ms 2.25 4.08 4.73   median, 99th percentile, worst: tic due -> its picture handed to SDL, call returned
+wake_ms 1.04 2.69 3.55    the same for: tic due -> the loop starts work on it
+load_ms 5.71              longest level start: from the start of the work that loads the level to the
+                          first picture, without the melt and without time spent sleeping
+late 0 together 0 dropped 0   pictures later than 1/35 s; tics run together with another; commands dropped
+```
+
+By the spec's clock (step number = milliseconds since the start × 35 ÷ 1000, cut),
+the command of step k is due at t0 + ⌈k × 1000 ÷ 35⌉ ms: no program may start it earlier. All times use SDL's own clock
+(`SDL_GetPerformanceCounter`, through the new `Platform.time_ns`), so that the
+loop (which runs on `SDL_GetTicks`) and the measurement agree; with
+`std.perf.now_ns` the two clocks drifted apart by a few tenths of a millisecond
+within seconds. Process CPU time comes from `std.sys.HostTelemetry`
+(`clock_gettime` with the process clock on Linux and macOS). With `-livestats`
+the configuration is not saved and ENDOOM is not printed. (Before step 1 the loop
+ran on `SDL_GetTicks`; for the measurement then, t0 was put at the start of one of
+its milliseconds.)
+
+`out/live.sh` (not in git) runs two scenes, each under the dummy video driver and
+under `Xvfb` (x11 driver, 1280x1024x24), always with `SDL_AUDIODRIVER=dummy`
+(it still takes sound from the queue in real time): **w** = freedoom1
+`-warp 1 1`, standing still; **d** = freedoom2 `-playdemo demo3` (moving,
+shooting, sounds). 700 tics (20 s) each, 3 rounds, variants taking turns. The
+tables give medians over the runs, the worst values (`max`, late/together/dropped)
+over all runs; `ext` is user+system seconds of the whole run measured from
+outside (including start, level load and closing).
+
+### Before any change
+
+| scene | cpu ms/tic | ready 50/99/max | wake 50/99/max | load | late/tog/drop | ext s | Xvfb s |
+|---|---|---|---|---|---|---|---|
+| dummy-w | 1.271 | 1.36 / 3.07 / 11.11 | 0.33 / 1.99 / 4.10 | 5.9 | 0/0/0 | 0.96 | |
+| dummy-d | 1.260 | 1.95 / 3.75 / 20.36 | 0.87 / 2.31 / 6.00 | 6.8 | 0/0/0 | 0.96 | |
+| x11-w | 9.712 | 3.18 / 5.75 / 14.37 | 0.51 / 2.00 / 3.52 | 123.0 | 0/0/0 | 7.05 | 0.34 |
+| x11-d | 9.749 | 4.05 / 7.83 / 21.19 | 0.76 / 2.05 / 7.77 | 155.1 | 0/0/0 | 7.06 | 0.39 |
+
+(`Xvfb s`: CPU seconds of the X server during the run.) Single worst values of
+10–20 ms come and go between rounds: the machine is shared (load about 18 on 96
+cores), so the worst value is noisy and is compared over all runs.
+
+### Step 1: sleep until the next time step
+
+Before, the loop slept 2 ms at a time (`SDL_Delay(2)`) and then looked at the
+clock again, so it started a due tic up to 2 ms late (`wake_ms` 99th percentile
+2.0 ms). Now it reads the clock in nanoseconds (`Platform.time_ns`, SDL's
+performance counter), still counts steps exactly as the spec says (whole
+milliseconds × 35 ÷ 1000), computes when the next step begins
+(`step_due`: the first whole millisecond of it) and sleeps exactly that long
+(`Platform.sleep_ns`, `std.sys.Clock.sleep`, measured 0.06 ms too long on average).
+The melt waits the same way. Nothing is ever started earlier than the spec's clock allows.
+
+Old and new taking turns, 3 rounds each (medians; max = worst run):
+
+| scene | variant | cpu ms/tic | ready 50/99/max | wake 50/99/max | late/tog/drop |
+|---|---|---|---|---|---|
+| dummy-w | before | 1.251 | 1.63 / 3.27 / 4.00 | 0.57 / 2.01 / 2.07 | 0/0/0 |
+| dummy-w | step 1 | 1.348 | 1.38 / 2.34 / 2.43 | 0.08 / 0.11 / 0.29 | 0/0/0 |
+| dummy-d | before | 1.291 | 1.80 / 3.39 / 4.47 | 0.71 / 2.02 / 2.11 | 0/0/0 |
+| dummy-d | step 1 | 1.328 | 1.34 / 2.22 / 5.59 | 0.08 / 0.11 / 3.13 | 0/0/0 |
+| x11-w | before | 10.930 | 4.14 / 7.16 / 11.09 | 0.79 / 2.05 / 3.58 | 0/0/0 |
+| x11-w | step 1 | 9.983 | 3.19 / 6.04 / 10.52 | 0.08 / 0.11 / 2.45 | 0/0/0 |
+| x11-d | before | 13.315 | 4.10 / 7.14 / 12764 | 0.76 / 2.05 / 9117 | 52/31/1141 |
+| x11-d | step 1 | 10.231 | 3.20 / 6.40 / 52.86 | 0.08 / 0.84 / 24.86 | 5/0/0 |
+
+The 99th percentile of `ready_ms` falls by 1.0–1.2 ms, the median by 0.3–1.0 ms.
+In one x11-d round of the old program the whole process stood still for 12.7 s
+(1141 commands dropped), and one of the new program for 50 ms: these are pauses of
+the shared machine, which come and go (the X server and Mesa's 32 render threads
+then wait for a CPU). CPU per tic did not change measurably: in a separate
+series of 4 × 350 tics (dummy-w) it was 1.18 for the new program against
+1.32–1.46 for the old; in the table above it is the other way round. The waiting
+was never a large cost.
+
+### Step 2: renderer with a 320×200 texture; software renderer when OpenGL runs on the CPU
+
+**Where the time went.** I timed each part of the loop inside the program, and
+counted the CPU of each thread in `/proc` (`perf` is not allowed on this machine).
+Under the dummy driver the main thread worked about 1.0 ms per tic: 0.27 drawing,
+0.16 `screen_xrgb`, 0.06 the tics, 0.02 mixing, 0.5 SDL's scaled blit to
+960×720. Under Xvfb the main thread did not do much more (another 2.3 ms in
+`SDL_UpdateWindowSurface`), but the process had **32 `llvmpipe` threads**. On
+Linux, SDL2's `SDL_GetWindowSurface` keeps the window's picture in a texture of
+an OpenGL renderer, and without a graphics card OpenGL is Mesa's llvmpipe, which
+draws on the CPU. That was 85–90% of all CPU in the window (10–16 ms per tic) and
+also caused the 85–155 ms `load_ms`: creating the OpenGL context at the first
+picture.
+
+**What changed.**
+- `Platform.Window` draws through an SDL renderer. The 320×200 picture goes into
+  a streaming texture (`SDL_UpdateTexture`, 256 KB), `SDL_RenderCopy` scales it to
+  the window, `SDL_RenderPresent` shows it. With a graphics card the scaling is
+  done there. The 960×720 copy and the surface made for each picture are gone.
+- `-video auto` (the default) measures the two renderers when the window opens:
+  the CPU of all threads plus the waiting time for 8 black pictures (after 2 not
+  counted), first SDL's software renderer, then the accelerated one, and keeps the
+  cheaper one. With an accelerated renderer that really is accelerated, it stays;
+  with OpenGL on the CPU the software renderer wins. Here: accelerated 65 ms,
+  software 8.8 ms for the 8 pictures. The hint `SDL_FRAMEBUFFER_ACCELERATION=0`
+  makes the software renderer write into the window's own memory (X11 shared
+  memory) instead of into yet another OpenGL texture. `-video soft` and
+  `-video accel` choose one without measuring. The measuring makes the start
+  about 0.2 s longer here, once, before the first tic. A window has only one
+  renderer at a time, so the two are made one after the other.
+- **A bug was fixed on the way.** `present` handed SDL a temporary copy of the
+  picture (`pixels.to_vec()`) through `SDL_CreateRGBSurfaceFrom`, and the copy
+  was freed before the blit read it: the first 8 pixels of the top row (32 bytes,
+  where the allocator keeps its list) were garbage in the window.
+  `SDL_UpdateTexture` copies during the call, so nothing is read later.
+
+**Checks.** `out/wincheck.sh` takes a picture of the Xvfb screen (ImageMagick
+`import`) while the title page is shown and compares it with the headless picture
+of the same tic, scaled 3 × 3.6 with nearest neighbour: 0 pixels differ with
+`auto`, `soft` and `accel`; the old program had 96 different pixels (the 8 garbage
+pixels above, scaled). `-shotfmt sdl` writes the bytes that the window hands to SDL;
+for all 3187 tics of the 8 recordings their hashes are the same as before.
+
+| scene | variant | cpu ms/tic | ready 50/99/max | wake 50/99/max | load | ext s | Xvfb s |
+|---|---|---|---|---|---|---|---|
+| dummy-w | step 1 | 1.398 | 1.38 / 2.23 / 4.60 | 0.08 / 0.19 / 2.89 | 3.2 | 1.03 | |
+| dummy-w | step 2 | 1.356 | 1.39 / 2.25 / 7.46 | 0.10 / 0.11 / 6.54 | 2.2 | 1.01 | |
+| dummy-d | step 1 | 1.299 | 1.33 / 2.11 / 3.35 | 0.08 / 0.11 / 2.78 | 4.5 | 0.97 | |
+| dummy-d | step 2 | 1.359 | 1.32 / 2.25 / 3.18 | 0.08 / 0.11 / 1.87 | 3.1 | 1.01 | |
+| x11-w | step 1 | 16.238 | 3.73 / 4.56 / 7.80 | 0.09 / 0.11 / 2.51 | 87.5 | 11.58 | 0.31 |
+| x11-w | step 2 | 1.454 | 1.77 / 2.37 / 2.80 | 0.08 / 0.11 / 1.17 | 7.0 | 1.30 | 0.25 |
+| x11-d | step 1 | 15.955 | 3.79 / 4.62 / 8.97 | 0.10 / 0.12 / 0.14 | 84.6 | 11.36 | 0.30 |
+| x11-d | step 2 | 1.393 | 1.70 / 2.38 / 6.13 | 0.09 / 0.11 / 2.62 | 7.6 | 1.27 | 0.26 |
+
+No late pictures, no tics run together and none dropped in any run. Under Xvfb the
+CPU per tic falls by 91%, the 99th percentile of `ready_ms` by 2.2 ms, `load_ms`
+from 85 to 7 ms. Under the dummy driver (where SDL has no accelerated renderer, so
+it is the software renderer in both) nothing changes beyond the noise; the worst
+values there (7.5 ms) are single pauses of the shared machine, whose `wake_ms`
+is just as late.
+
+### Step 3: keys
+
+**When a key counts.** The spec (01 §3.5) handles the waiting reports at each new
+time step, just before that step's command is made. Since step 1 the loop reads
+SDL's events right when a step begins (`wake_ms` 0.08 ms, 99th percentile 0.11):
+a key that arrives before that moment is in that step's command, a key that
+arrives after it is in the next one, and when several steps are due at once
+(after a long level start), the reports go to the first of them. Before step 1
+the loop could look up to 2 ms late; that never put a key into a *later* command,
+but into an earlier step's command than a punctual loop would.
+
+**Very short presses.** A key that goes down and up between two time steps was
+lost: both reports were handled one after the other ("held until it goes up",
+01 §2.2), and the command saw nothing. Now `next_batch` holds back a key going
+up whose key went down in the same group, together with later reports of the same
+key, until the next time step. So the press is held for exactly one command, and
+two presses within one tic are held for two commands. Reports of other keys are
+not held back, so no key is delayed. Menus and cheats react to keys going down
+and see every one of them, in order. The headless `-script` uses the same
+function. A Blood test checks it (`reports: a key that goes down and up
+between two time steps is held for one command`).
+
+**Measured in the window.** `out/keytest.sh` starts `-warp 1 1 -record ... -livestats 300`
+under Xvfb and sends, with `xdotool` (XTEST), 6 times a key-down immediately
+followed by a key-up of the up arrow, 0.9 s apart. Then it counts the commands
+with forward movement in the recording. The program of step 2 (with only
+`-livestats` changed to also finish the recording): 4 of 6 in both runs (the two others
+were lost because both reports arrived in the same group). Now: 6 of 6 in all four runs,
+each exactly one command. (`-livestats` now ends like quitting: it finishes a
+recording, but leaves the settings file alone and prints no ENDOOM.)
+
+The times do not change (2 rounds, old/new taking turns):
+
+| scene | variant | cpu ms/tic | ready 50/99/max | wake 50/99/max |
+|---|---|---|---|---|
+| dummy-w | step 2 | 1.357 | 1.40 / 2.25 / 2.48 | 0.08 / 0.12 / 0.13 |
+| dummy-w | step 3 | 1.316 | 1.38 / 2.31 / 3.65 | 0.08 / 0.11 / 2.96 |
+| dummy-d | step 2 | 1.231 | 1.22 / 2.33 / 2.75 | 0.08 / 0.11 / 1.08 |
+| dummy-d | step 3 | 1.250 | 1.26 / 2.19 / 3.13 | 0.08 / 0.11 / 1.18 |
+| x11-w | step 2 | 1.369 | 1.74 / 2.96 / 5.84 | 0.08 / 0.71 / 3.15 |
+| x11-w | step 3 | 1.450 | 1.82 / 2.51 / 2.91 | 0.08 / 0.11 / 0.16 |
+| x11-d | step 2 | 1.442 | 1.72 / 2.61 / 4.18 | 0.09 / 0.12 / 1.19 |
+| x11-d | step 3 | 1.396 | 1.71 / 2.66 / 8.67 | 0.09 / 0.11 / 1.09 |
+
+### Step 4: colors through a kept table, one 32-bit write per pixel
+
+`screen_xrgb` made a table of 768 bytes for every picture and pushed 4 bytes per
+pixel into a new 256 KB `Vec`. Now `Xrgb` keeps the table of 256 colors (as
+`u32` 0x00RRGGBB) and makes it again only when the palette or the gamma level
+changes, and it writes one `u32` per pixel into a kept buffer, which goes to
+`SDL_UpdateTexture` as it is (the texture format is the same 32-bit value in the
+machine's byte order, so this is right on big-endian machines too). `-shotfmt sdl`
+uses the same kept converter across all tics (so palette changes are tested) and
+writes the 4 bytes of each pixel little-endian, as before: all 3187 hashes are the
+same as before step 1.
+
+Timed inside the program (playback freedoom2 demo3, dummy driver, 350 pictures):
+the conversion took 0.096 ms per picture before and 0.039 ms after, 0.057 ms
+less, about 4–5% of the CPU per tic. In the whole program this is smaller than
+the noise between runs on this machine (±7%):
+
+| scene | variant | cpu ms/tic | ready 50/99/max | wake 50/99/max |
+|---|---|---|---|---|
+| dummy-w | step 3 | 1.231 | 1.23 / 2.17 / 8.23 | 0.08 / 0.11 / 3.21 |
+| dummy-w | step 4 | 1.151 | 1.25 / 1.82 / 3.25 | 0.08 / 0.11 / 2.24 |
+| dummy-d | step 3 | 1.149 | 1.16 / 2.07 / 3.87 | 0.08 / 0.11 / 2.71 |
+| dummy-d | step 4 | 1.198 | 1.20 / 2.00 / 2.34 | 0.08 / 0.11 / 1.38 |
+| x11-w | step 3 | 1.474 | 1.80 / 2.49 / 8.76 | 0.08 / 0.11 / 7.73 |
+| x11-w | step 4 | 1.281 | 1.65 / 2.54 / 7.42 | 0.08 / 0.26 / 2.27 |
+| x11-d | step 3 | 1.311 | 1.65 / 2.99 / 5.83 | 0.07 / 0.12 / 2.83 |
+| x11-d | step 4 | 1.324 | 1.53 / 5.02 / 7.14 | 0.07 / 1.89 / 4.43 |
+
+(The x11-d 99th percentile of 5.0 ms in one variant comes with a `wake_ms`
+99th percentile of 1.9 ms in the same runs: the machine woke the process late,
+before any work of the program.)
+
+### Step 5: level start
+
+Timed inside the program, a level start (`load_ms`) consisted of `setup_level`
+(0.75–5.4 ms, it varies a lot from run to run), the first picture (0.6–1.6 ms,
+the melt's start included) and, under X11 only, a first `present` of 5.4 ms.
+- **The 5.4 ms** were SDL making the window's shared memory at the first picture
+  after the renderer was made (the probe of step 2 makes the chosen renderer anew
+  at the end). `Platform.open` now shows one black picture with the chosen renderer,
+  so this happens when the window opens, not at the start of the first level.
+- **`group_lines`** (the lines of each sector, its bounding box and its sound
+  origin) looked through all lines for every sector, as the original does, and
+  copied each line's whole record: 0.2–0.75 ms on these maps. Now one pass over the
+  lines makes a list per sector, in the order of the line numbers. The bounding box
+  depends on that order (`M_AddToBox` with its `else if`), so the order stays the
+  same, and so do the results: recordings, saves and pictures are unchanged.
+
+| scene | variant | load ms | cpu ms/tic | ready 50/99/max |
+|---|---|---|---|---|
+| dummy-w | step 4 | 2.31 | 1.175 | 1.25 / 2.14 / 5.22 |
+| dummy-w | step 5 | 2.27 | 1.185 | 1.25 / 2.11 / 3.16 |
+| dummy-d | step 4 | 2.48 | 1.099 | 1.09 / 2.12 / 2.95 |
+| dummy-d | step 5 | 1.79 | 1.097 | 1.11 / 2.27 / 4.20 |
+| x11-w | step 4 | 7.37 | 1.137 | 1.54 / 2.60 / 5.45 |
+| x11-w | step 5 | 3.82 | 1.170 | 1.60 / 2.51 / 5.11 |
+| x11-d | step 4 | 8.80 | 1.158 | 1.49 / 2.66 / 6.83 |
+| x11-d | step 5 | 2.57 | 1.236 | 1.51 / 2.38 / 4.86 |
+
+`-timedemo` (all 8 recordings, CPU seconds, medians of 3 rounds taking turns,
+normal build): step 4 5.864, step 5 5.866, before step 1 of the drawing work 7.688.
+
+### Step 6, and why I stopped
+
+**Mixing after the picture.** `feed_audio` (0.012–0.020 ms per tic) now runs after
+`present` instead of before it; the device holds 1/10 s, and the mixer gets the
+same events in the same order, so the sound is the same. Expected gain about 1%
+of the median `ready_ms`; measured (2 rounds taking turns) −0.5% to −4%, within
+the noise:
+
+| scene | variant | cpu ms/tic | ready 50/99/max |
+|---|---|---|---|
+| dummy-w | step 5 | 1.214 | 1.27 / 2.17 / 3.93 |
+| dummy-w | step 6 | 1.202 | 1.25 / 2.17 / 9.55 |
+| dummy-d | step 5 | 1.136 | 1.15 / 2.25 / 4.97 |
+| dummy-d | step 6 | 1.147 | 1.14 / 2.18 / 3.92 |
+| x11-w | step 5 | 1.240 | 1.58 / 2.50 / 3.66 |
+| x11-w | step 6 | 1.210 | 1.52 / 2.61 / 5.25 |
+| x11-d | step 5 | 1.232 | 1.54 / 2.66 / 4.63 |
+| x11-d | step 6 | 1.240 | 1.49 / 2.53 / 3.10 |
+
+**Where the time goes now** (dummy driver, inside the program, per tic, of about
+1.2 ms CPU): SDL's software scaling to 960×720 0.45–0.49 ms (under X11 with the
+shared memory 0.9 ms), drawing 0.36–0.46 ms (0.2–0.3 ms of it is the 3D view even
+with warm caches; the rest is status bar and cold caches after 27 ms of sleep),
+colors 0.04 ms, the tic 0.01–0.09 ms, mixing 0.01–0.02 ms, events 0.005–0.026 ms,
+and about 0.2 ms in the kernel (one sleep and one wakeup per tic, measured with
+`strace`; no page faults in steady play). The audio thread hardly counts.
+
+The ideas after step 4 each brought less than 3% of the value they aim at: the
+kept color table (4–5% of the CPU measured directly, but within the noise of the
+whole program), mixing after the picture (about 1%), and what remains has an upper
+bound below that: the buffer that `poll` allocates (all of `poll` is 0.005–0.026
+ms) and the buffers of the mixer (all of mixing is 0.012–0.020 ms). Drawing my own
+960×720 picture instead of letting SDL scale would write 2.7 MB per picture in
+Blood with bounds checks, which is slower than SDL's 0.45 ms. Extra threads were not
+used: the steps of a picture depend on each other (tic → drawing → colors →
+scaling), so a thread could not make a picture ready sooner. It could only take
+work that is already small.
+
+### Before and after
+
+The first program with `-livestats` against the last one, 3 rounds taking turns:
+
+| scene | variant | cpu ms/tic | ready 50/99/max | wake 50/99/max | load ms | ext s |
+|---|---|---|---|---|---|---|
+| dummy-w | before | 1.305 | 1.92 / 3.45 / 4.31 | 0.85 / 2.04 / 3.01 | 3.9 | 0.98 |
+| dummy-w | after | 1.216 | 1.24 / 2.18 / 4.32 | 0.08 / 0.11 / 3.28 | 1.8 | 0.91 |
+| dummy-d | before | 1.252 | 1.88 / 3.24 / 5.34 | 0.83 / 2.03 / 4.22 | 4.1 | 0.96 |
+| dummy-d | after | 1.118 | 1.14 / 2.25 / 5.39 | 0.07 / 0.55 / 3.19 | 2.2 | 0.86 |
+| x11-w | before | 14.131 | 3.62 / 5.91 / 8.77 | 0.28 / 1.95 / 2.24 | 88.3 | 10.08 |
+| x11-w | after | 1.271 | 1.61 / 2.52 / 2.99 | 0.08 / 0.12 / 0.83 | 2.3 | 1.15 |
+| x11-d | before | 14.044 | 3.46 / 5.85 / 8.25 | 0.30 / 2.00 / 2.06 | 91.9 | 10.03 |
+| x11-d | after | 1.274 | 1.54 / 2.43 / 6.04 | 0.07 / 0.11 / 3.03 | 2.1 | 1.16 |
+
+No picture was late and no tic was run together or dropped, before or after. The
+worst values (3–6 ms) appear together with an equally late `wake_ms`: the
+machine woke the process late, before the program did any work. Very short key
+presses are no longer lost (6 of 6 instead of 4 of 6). `-timedemo` did not become
+slower.
+
+### What I could not test
+
+- **A real graphics card** (Linux or macOS): there is none here. There the
+  accelerated renderer should win the measurement at the start (scaling done by
+  the card, 256 KB upload per picture). With OpenGL drawn by the CPU (Mesa llvmpipe
+  under Xvfb), the measurement chose the software renderer every time.
+  `-video accel` and `-video soft` were checked to show the same pixels.
+- **macOS** (Cocoa, Metal or OpenGL renderer), **Wayland**, **Windows**, and
+  **sdl2-compat on SDL3**: not available here. Only SDL2 2.32.10 ("classic")
+  was used. The program uses only SDL2 calls that sdl2-compat also provides
+  (`SDL_CreateRenderer`, `SDL_CreateTexture`, `SDL_UpdateTexture`,
+  `SDL_RenderCopy`, `SDL_RenderPresent`, `SDL_SetHint`, `SDL_GetPerformanceCounter`).
+  It does not depend on window IDs, and it checks every handle for 0.
+- **Vertical sync**: no renderer is made with `SDL_RENDERER_PRESENTVSYNC`. A
+  system that forces vsync could make `SDL_RenderPresent` wait for the screen;
+  `-livestats` would show that in `ready_ms`.
+- **A real audio device**: always `SDL_AUDIODRIVER=dummy`, which takes the queue in real time.
+- **Real keyboards**: keys came from `xdotool` (XTEST) into Xvfb.
+- **Profilers**: `perf` and `ptrace` attach are not allowed on this machine. The
+  parts were timed in the program with temporary code (not committed), and the
+  threads were counted in `/proc`.
 
 ## Where Blood got in the way
 

@@ -28,19 +28,44 @@ pub fn write_ppm(path: str, scr: [u8], gx: Gfx, pal: i32, gamma: i32) -> bool ne
     Files.write(path, v)
 }
 
-/// 32-bit pixels (B, G, R, 0) for the window.
-@overflow(wrap)
-pub fn screen_xrgb(scr: [u8], gx: Gfx, pal: i32, gamma: i32) -> Vec<u8> {
-    let lut: Vec<u8> = []
-    let pb = (pal * 768).to_u64()
-    let gb = (gamma * 256).to_u64()
-    for i in 0..768u64 { lut.push(GAMMA[gb + gx.playpal[pb + i].to_u64()] & 0xFC) }
-    let out: Vec<u8> = []
-    for i in 0..scr.len() {
-        let c = scr[i].to_u64() * 3
-        out.push(lut[c + 2]); out.push(lut[c + 1]); out.push(lut[c]); out.push(0)
+/// 32-bit pixels (B, G, R, 0) for the window. The table of the 256 colors is made again only when
+/// the palette or the gamma level changes, and the pixels go into the same buffer each time.
+pub struct Xrgb { lut: Vec<u32>, pal: i32, gamma: i32, out: Vec<u32> }
+
+pub fn Xrgb.new() -> Xrgb {
+    Xrgb { lut: [], pal: -1, gamma: -1, out: std.Vec.filled(64000u64, 0u32) }
+}
+
+pub fn Xrgb.convert(mut x: Xrgb, scr: [u8], gx: Gfx, pal: i32, gamma: i32) {
+    if pal != x.pal || gamma != x.gamma || x.lut.len() != 256 {
+        let pb = (pal * 768).to_u64()
+        let gb = (gamma * 256).to_u64()
+        let lut: Vec<u32> = []
+        for c in 0..256u64 {
+            let rr = (GAMMA[gb + gx.playpal[pb + c * 3].to_u64()] & 0xFC).to_u32()
+            let gg = (GAMMA[gb + gx.playpal[pb + c * 3 + 1].to_u64()] & 0xFC).to_u32()
+            let bb = (GAMMA[gb + gx.playpal[pb + c * 3 + 2].to_u64()] & 0xFC).to_u32()
+            lut.push((rr << 16) | (gg << 8) | bb)
+        }
+        x.lut = lut
+        x.pal = pal
+        x.gamma = gamma
     }
-    out
+    let n = if scr.len() < 64000 { scr.len() } else { 64000 }
+    let lut: [u32] = x.lut[0..256]
+    for i in 0..n { x.out[i] = lut[scr[i].to_u64()] }
+}
+
+/// The same pixels as bytes B, G, R, 0 (little-endian 0x00RRGGBB).
+pub fn screen_xrgb(scr: [u8], gx: Gfx, pal: i32, gamma: i32) -> Vec<u8> {
+    let x = Xrgb.new()
+    x.convert(scr, gx, pal, gamma)
+    let b: Vec<u8> = []
+    for i in 0..x.out.len() {
+        let v = x.out[i]
+        b.push((v & 255).to_u8()); b.push(((v >> 8) & 255).to_u8()); b.push(((v >> 16) & 255).to_u8()); b.push(0)
+    }
+    b
 }
 
 /// CRC-32 (PNG chunks).
