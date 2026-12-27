@@ -1,0 +1,253 @@
+namespace ichor
+
+// The player's tic (chapter 04 §9) and the level tic (§1)
+
+pub const MAXBOB: i32 = 16 * 65536
+pub const ANG5: u32 = 0x038E38E3
+
+@overflow(wrap)
+pub fn thrust(mut g: Game, mo: u64, angle: u32, mv: i32) {
+    g.mobjs[mo].momx = g.mobjs[mo].momx + fmul(mv, finecosine(angle))
+    g.mobjs[mo].momy = g.mobjs[mo].momy + fmul(mv, finesine(angle))
+}
+
+@overflow(wrap)
+pub fn move_player(mut g: Game, p: u64) {
+    let cmd = g.players[p].cmd
+    let mo = g.players[p].mo
+    g.mobjs[mo].angle = g.mobjs[mo].angle + (cmd.angleturn << 16).to_u32()
+    g.onground = g.mobjs[mo].z <= g.mobjs[mo].floorz
+    if cmd.forwardmove != 0 && g.onground {
+        thrust(mut g, mo, g.mobjs[mo].angle, cmd.forwardmove * 2048)
+    }
+    if cmd.sidemove != 0 && g.onground {
+        thrust(mut g, mo, g.mobjs[mo].angle - ANG90, cmd.sidemove * 2048)
+    }
+    if (cmd.forwardmove != 0 || cmd.sidemove != 0) && g.mobjs[mo].state == S_PLAY {
+        let _ = set_mobj_state(mut g, mo, 150)
+    }
+}
+
+@overflow(wrap)
+pub fn calc_height(mut g: Game, p: u64) {
+    let mo = g.players[p].mo
+    let m = g.mobjs[mo]
+    let bob = fmul(m.momx, m.momx) + fmul(m.momy, m.momy)
+    bob = bob >> 2
+    if bob > MAXBOB {
+        bob = MAXBOB
+    }
+    g.players[p].bob = bob
+    if (g.players[p].cheats & CF_NOMOMENTUM) != 0 || !g.onground {
+        g.players[p].viewz = m.z + g.players[p].viewheight
+        return
+    }
+    let angle = ((409 * g.leveltime) & 8191).to_u64()
+    let b = fmul(bob / 2, fine_sin_idx(angle))
+    if g.players[p].playerstate == PST_LIVE {
+        g.players[p].viewheight = g.players[p].viewheight + g.players[p].deltaviewheight
+        if g.players[p].viewheight > VIEWHEIGHT {
+            g.players[p].viewheight = VIEWHEIGHT
+            g.players[p].deltaviewheight = 0
+        }
+        if g.players[p].viewheight < VIEWHEIGHT / 2 {
+            g.players[p].viewheight = VIEWHEIGHT / 2
+            if g.players[p].deltaviewheight <= 0 {
+                g.players[p].deltaviewheight = 1
+            }
+        }
+        if g.players[p].deltaviewheight != 0 {
+            g.players[p].deltaviewheight = g.players[p].deltaviewheight + FRACUNIT / 4
+            if g.players[p].deltaviewheight == 0 {
+                g.players[p].deltaviewheight = 1
+            }
+        }
+    }
+    let vz = m.z + g.players[p].viewheight + b
+    if vz > m.ceilingz - 4 * FRACUNIT {
+        vz = m.ceilingz - 4 * FRACUNIT
+    }
+    g.players[p].viewz = vz
+}
+
+@overflow(wrap)
+pub fn death_think(mut g: Game, p: u64) {
+    move_psprites(mut g, p)
+    if g.players[p].viewheight > 6 * FRACUNIT {
+        g.players[p].viewheight = g.players[p].viewheight - FRACUNIT
+    }
+    if g.players[p].viewheight < 6 * FRACUNIT {
+        g.players[p].viewheight = 6 * FRACUNIT
+    }
+    g.players[p].deltaviewheight = 0
+    let mo = g.players[p].mo
+    g.onground = g.mobjs[mo].z <= g.mobjs[mo].floorz
+    calc_height(mut g, p)
+    let att = g.players[p].attacker
+    if att != 0 && att != mo {
+        let angle = point_to_angle2(g.mobjs[mo].x, g.mobjs[mo].y, g.mobjs[att].x, g.mobjs[att].y)
+        let delta = angle - g.mobjs[mo].angle
+        if delta < ANG5 || delta > (0u32 - ANG5) {
+            g.mobjs[mo].angle = angle
+            if g.players[p].damagecount != 0 {
+                g.players[p].damagecount = g.players[p].damagecount - 1
+            }
+        } else if delta < ANG180 {
+            g.mobjs[mo].angle = g.mobjs[mo].angle + ANG5
+        } else {
+            g.mobjs[mo].angle = g.mobjs[mo].angle - ANG5
+        }
+    } else if g.players[p].damagecount != 0 {
+        g.players[p].damagecount = g.players[p].damagecount - 1
+    }
+    if (g.players[p].cmd.buttons & BT_USE) != 0 {
+        g.players[p].playerstate = PST_REBORN
+    }
+}
+
+@overflow(wrap)
+pub fn player_think(mut g: Game, p: u64) {
+    let mo = g.players[p].mo
+    if (g.players[p].cheats & CF_NOCLIP) != 0 {
+        g.mobjs[mo].flags = g.mobjs[mo].flags | MF_NOCLIP
+    } else {
+        g.mobjs[mo].flags = g.mobjs[mo].flags & ~MF_NOCLIP
+    }
+    if (g.mobjs[mo].flags & MF_JUSTATTACKED) != 0 {
+        g.players[p].cmd.angleturn = 0
+        g.players[p].cmd.forwardmove = 100
+        g.players[p].cmd.sidemove = 0
+        g.mobjs[mo].flags = g.mobjs[mo].flags & ~MF_JUSTATTACKED
+    }
+    if g.players[p].playerstate == PST_DEAD {
+        death_think(mut g, p)
+        return
+    }
+    if g.mobjs[mo].reactiontime != 0 {
+        g.mobjs[mo].reactiontime = g.mobjs[mo].reactiontime - 1
+    } else {
+        move_player(mut g, p)
+    }
+    calc_height(mut g, p)
+    let sec = g.mobjs[mo].sector
+    if g.sectors[sec].special != 0 {
+        player_in_special_sector(mut g, p)
+    }
+    if (g.players[p].cmd.buttons & BT_SPECIAL) != 0 {
+        g.players[p].cmd.buttons = 0
+    }
+    let buttons = g.players[p].cmd.buttons
+    if (buttons & BT_CHANGE) != 0 {
+        let nw = (buttons & BT_WEAPONMASK) >> BT_WEAPONSHIFT
+        let pl = g.players[p]
+        if nw == WP_FIST && pl.weaponowned[7] && !(pl.readyweapon == WP_CHAINSAW && pl.powers[PW_STRENGTH] != 0) {
+            nw = WP_CHAINSAW
+        }
+        if g.commercial && nw == WP_SHOTGUN && pl.weaponowned[8] && pl.readyweapon != WP_SUPERSHOTGUN {
+            nw = WP_SUPERSHOTGUN
+        }
+        if pl.weaponowned[nw.to_u64()] && nw != pl.readyweapon {
+            if (nw != WP_PLASMA && nw != WP_BFG) || g.gamemode != GM_SHAREWARE {
+                g.players[p].pendingweapon = nw
+            }
+        }
+    }
+    if (buttons & BT_USE) != 0 {
+        if !g.players[p].usedown {
+            use_lines(mut g, p)
+            g.players[p].usedown = true
+        }
+    } else {
+        g.players[p].usedown = false
+    }
+    move_psprites(mut g, p)
+    if g.players[p].powers[PW_STRENGTH] != 0 {
+        g.players[p].powers[PW_STRENGTH] = g.players[p].powers[PW_STRENGTH] + 1
+    }
+    if g.players[p].powers[PW_INVULN] != 0 {
+        g.players[p].powers[PW_INVULN] = g.players[p].powers[PW_INVULN] - 1
+    }
+    if g.players[p].powers[PW_INVIS] != 0 {
+        g.players[p].powers[PW_INVIS] = g.players[p].powers[PW_INVIS] - 1
+        if g.players[p].powers[PW_INVIS] == 0 {
+            let m2 = g.players[p].mo
+            g.mobjs[m2].flags = g.mobjs[m2].flags & ~MF_SHADOW
+        }
+    }
+    if g.players[p].powers[PW_INFRARED] != 0 {
+        g.players[p].powers[PW_INFRARED] = g.players[p].powers[PW_INFRARED] - 1
+    }
+    if g.players[p].powers[PW_IRONFEET] != 0 {
+        g.players[p].powers[PW_IRONFEET] = g.players[p].powers[PW_IRONFEET] - 1
+    }
+    if g.players[p].damagecount != 0 {
+        g.players[p].damagecount = g.players[p].damagecount - 1
+    }
+    if g.players[p].bonuscount != 0 {
+        g.players[p].bonuscount = g.players[p].bonuscount - 1
+    }
+    let inv = g.players[p].powers[PW_INVULN]
+    let ir = g.players[p].powers[PW_INFRARED]
+    if inv != 0 {
+        g.players[p].fixedcolormap = if inv > 4 * 32 || (inv & 8) != 0 { 32 } else { 0 }
+    } else if ir != 0 {
+        g.players[p].fixedcolormap = if ir > 4 * 32 || (ir & 8) != 0 { 1 } else { 0 }
+    } else {
+        g.players[p].fixedcolormap = 0
+    }
+}
+
+pub fn compact_thinkers(mut g: Game) {
+    let n = g.thinkers.len()
+    let j: u64 = 0
+    let i: u64 = 0
+    while i < n {
+        let th = g.thinkers[i]
+        if th.kind != TK_NONE {
+            g.thinkers[j] = th
+            if th.kind == TK_MOBJ {
+                g.mobjs[th.idx].thinker = j
+            } else {
+                g.movers[th.idx].thinker = j
+            }
+            j = j + 1
+        }
+        i = i + 1
+    }
+    g.thinkers.truncate(j)
+    g.thinkers_dirty = false
+}
+
+pub fn run_thinkers(mut g: Game) {
+    let i: u64 = 0
+    while i < g.thinkers.len() {
+        let th = g.thinkers[i]
+        if th.kind == TK_MOBJ {
+            mobj_thinker(mut g, th.idx)
+        } else if th.kind == TK_MOVER {
+            run_mover(mut g, th.idx)
+        }
+        i = i + 1
+    }
+    if g.thinkers_dirty {
+        compact_thinkers(mut g)
+    }
+}
+
+@overflow(wrap)
+pub fn p_ticker(mut g: Game) {
+    if g.paused {
+        return
+    }
+    let i: u64 = 0
+    while i < 4 {
+        if g.playeringame[i] {
+            player_think(mut g, i)
+        }
+        i = i + 1
+    }
+    run_thinkers(mut g)
+    update_specials(mut g)
+    respawn_specials(mut g)
+    g.leveltime = g.leveltime + 1
+}

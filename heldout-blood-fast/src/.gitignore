@@ -1,0 +1,7 @@
+.blood/
+/ichor-fast
+*.profraw
+*.profdata
+/out/
+/ref/
+/cur*/

@@ -1,0 +1,497 @@
+namespace ichor
+
+// Startup, command line, main loop (chapter 01)
+
+fn lower_ascii(s: str) -> str {
+    std.text.ascii_lower_str(s)
+}
+
+fn basename(s: str) -> str {
+    let r = ""
+    let n = s.len()
+    let i: u64 = 0
+    while i < n {
+        let b = s.byte(i)
+        if b == 47u8 {
+            r = ""
+        } else if b < 128u8 {
+            r.push_byte(b)
+        }
+        i = i + 1
+    }
+    r
+}
+
+pub fn arg_index(args: Vec<str>, name: str) -> u64 {
+    let n = args.len()
+    let i: u64 = 0
+    while i < n {
+        if lower_ascii(args[i]) == name {
+            return i
+        }
+        i = i + 1
+    }
+    NONE
+}
+
+pub fn arg_value(args: Vec<str>, name: str) -> str {
+    let i = arg_index(args, name)
+    if i == NONE || i + 1 >= args.len() {
+        return ""
+    }
+    args[i + 1].clone()
+}
+
+pub fn load_demo_data(mut g: Game, name: str) -> Vec<u8> needs { std.sys.Fs } {
+    if g.extdemo_name.len() > 0 && std.text.eq_ignore_ascii_case(g.extdemo_name, name) {
+        return g.extdemo.clone()
+    }
+    let li = wad_find(g.wad, name)
+    if li == NONE {
+        fatal_error(mut g, "W_GetNumForName: ${name} not found!")
+        return []
+    }
+    let p = lump_pos(mut g, li)
+    let n = g.wad.lumps[li].size
+    let v: Vec<u8> = Vec.with_capacity(n)
+    let i: u64 = 0
+    while i < n {
+        v.push(g.wad.data[p + i])
+        i = i + 1
+    }
+    v
+}
+
+fn init_tables(mut g: Game) {
+    g.st_sprite = Vec.with_capacity(967)
+    let i: u64 = 0
+    while i < 967 {
+        g.st_sprite.push(ST_SPRITE[i])
+        g.st_frame.push(ST_FRAME[i])
+        g.st_tics.push(ST_TICS[i])
+        g.st_action.push(ST_ACTION[i])
+        g.st_next.push(ST_NEXT[i])
+        g.st_misc1.push(ST_MISC1[i])
+        g.st_misc2.push(ST_MISC2[i])
+        i = i + 1
+    }
+    let t: u64 = 0
+    while t < 137 {
+        g.mi_speed.push(MI_SPEED[t])
+        t = t + 1
+    }
+    let w: u64 = 0
+    while w < 9 {
+        g.wp_ammo.push(WP_AMMO[w])
+        g.wp_up.push(WP_UP[w])
+        g.wp_down.push(WP_DOWN[w])
+        g.wp_ready.push(WP_READY[w])
+        g.wp_atk.push(WP_ATK[w])
+        g.wp_flash.push(WP_FLASH[w])
+        w = w + 1
+    }
+    let k: u64 = 0
+    while k < 298 {
+        g.texts.push(TEXT_EN[k].clone())
+        k = k + 1
+    }
+    let c: u64 = 0
+    while c < 17 {
+        g.cheats.push(CHEAT_CODES[c].clone())
+        c = c + 1
+    }
+    let bg: [str; 11] = ["FLOOR4_8", "SFLR6_1", "MFLR8_4", "MFLR8_3", "SLIME16", "RROCK14", "RROCK07", "RROCK17", "RROCK13", "RROCK19", "BOSSBACK"]
+    let b: u64 = 0
+    while b < 11 {
+        g.bgflat.push(bg[b].clone())
+        b = b + 1
+    }
+    let p: u64 = 0
+    while p < 4 {
+        g.players.push(Player {})
+        p = p + 1
+    }
+}
+
+// chapter 16
+fn identify(mut g: Game, path: str, args: Vec<str>) needs { std.sys.Fs } {
+    let base = lower_ascii(basename(path))
+    let game: i32 = -1
+    // 0 doom, 1 doom2, 2 plutonia, 3 tnt, 4 chex, 5 hacx
+    if base == "doom2.wad" || base == "doom2f.wad" || base == "freedoom2.wad" || base == "freedm.wad" {
+        game = 1
+    } else if base == "plutonia.wad" {
+        game = 2
+    } else if base == "tnt.wad" {
+        game = 3
+    } else if base == "doom.wad" || base == "doom1.wad" || base == "freedoom1.wad" {
+        game = 0
+    } else if base == "chex.wad" {
+        game = 4
+    } else if base == "hacx.wad" {
+        game = 5
+    } else {
+        let n = g.wad.lumps.len()
+        let i: u64 = 0
+        while i < n {
+            let k = g.wad.lumps[i].name
+            if k == str_key("MAP01") {
+                game = 1
+                break
+            }
+            if k == str_key("E1M1") {
+                game = 0
+                break
+            }
+            i = i + 1
+        }
+        if game < 0 {
+            fatal_error(mut g, "Unknown or invalid IWAD file.")
+            return
+        }
+    }
+    g.is_chex = game == 4
+    g.is_hacx = game == 5
+    if game == 0 || game == 4 {
+        let e4 = wad_find(g.wad, "E4M1")
+        let e3 = wad_find(g.wad, "E3M1")
+        if e4 != NONE && e4 != 0 {
+            g.gamemode = GM_RETAIL
+        } else if e3 != NONE && e3 != 0 {
+            g.gamemode = GM_REGISTERED
+        } else {
+            g.gamemode = GM_SHAREWARE
+        }
+        g.commercial = false
+    } else {
+        g.gamemode = GM_COMMERCIAL
+        g.commercial = true
+        let pk = lower_ascii(arg_value(args, "-pack"))
+        if pk == "doom2" {
+            game = 1
+        } else if pk == "tnt" {
+            game = 3
+        } else if pk == "plutonia" {
+            game = 2
+        } else if pk.len() > 0 {
+            fatal_error(mut g, "Invalid parameter for -pack")
+            return
+        }
+    }
+    let gv = lower_ascii(arg_value(args, "-gameversion"))
+    if gv.len() > 0 {
+        let names: [str; 11] = ["1.2", "1.5", "1.666", "1.7", "1.8", "1.9", "hacx", "ultimate", "final", "final2", "chex"]
+        let found = false
+        let i: u64 = 0
+        while i < 11 {
+            if names[i] == gv {
+                g.gameversion = i.to_i32() + 1
+                found = true
+            }
+            i = i + 1
+        }
+        if !found {
+            fatal_error(mut g, "Unknown game version '${gv}'")
+            return
+        }
+    } else if game == 4 {
+        g.gameversion = GV_CHEX
+    } else if game == 5 {
+        g.gameversion = GV_HACX
+    } else if game == 0 && g.gamemode == GM_RETAIL {
+        g.gameversion = GV_ULTIMATE
+    } else if game == 2 || game == 3 {
+        g.gameversion = GV_FINAL
+    } else {
+        g.gameversion = GV_19
+        let names: [str; 3] = ["DEMO1", "DEMO2", "DEMO3"]
+        let i: u64 = 0
+        while i < 3 {
+            let li = wad_find(g.wad, names[i])
+            if li != NONE && li != 0 && g.wad.lumps[li].size > 0 {
+                let lp = lump_pos(mut g, li)
+                let b = g.wad.data[lp]
+                let v: i32 = if b <= 4u8 { GV_12 } else if b == 106u8 { GV_1666 } else if b == 107u8 { GV_17 } else if b == 108u8 { GV_18 } else if b == 109u8 { GV_19 } else { -1 }
+                if v >= 0 {
+                    g.gameversion = v
+                    break
+                }
+            }
+            i = i + 1
+        }
+    }
+    if g.gameversion < GV_ULTIMATE && g.gamemode == GM_RETAIL {
+        g.gamemode = GM_REGISTERED
+    }
+}
+
+fn parse_shots(s: str) -> Vec<i32> {
+    let r: Vec<i32> = []
+    let cur: i64 = 0
+    let have = false
+    let n = s.len()
+    let i: u64 = 0
+    while i <= n {
+        let b: u8 = if i < n { s.byte(i) } else { 44u8 }
+        if b >= 48u8 && b <= 57u8 {
+            cur = cur * 10 + (b - 48u8).to_i64()
+            have = true
+        } else {
+            if have {
+                r.push(cur.to_i32())
+            }
+            cur = 0
+            have = false
+        }
+        i = i + 1
+    }
+    r
+}
+
+fn first_digit(s: str) -> i32 {
+    if s.len() == 0 {
+        return 0
+    }
+    s.byte(0).to_i32() - 48
+}
+
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } {
+    let args = std.os.args()
+    let g = Game {}
+    g.playeringame[0] = true
+    init_tables(mut g)
+    let iwad = arg_value(args, "-iwad")
+    if iwad.len() == 0 {
+        iwad = "freedoom2.wad"
+    }
+    let werr: i32 = 0
+    let w = try {
+        wad_open(iwad)?
+    } catch {
+        std.sys.IoError { .. } => {
+            werr = 1
+            Wad {}
+        },
+        Fatal { .. } => {
+            werr = 2
+            Wad {}
+        },
+    }
+    if werr != 0 {
+        std.sys.Stdio.eprintln("Error: could not read the game file ${iwad}")
+        return 1
+    }
+    g.wad = w
+    g.iwadname = iwad.clone()
+    identify(mut g, iwad, args)
+    if !g.fatal && arg_index(args, "-nodeh") == NONE && wad_find(g.wad, "FREEDOOM") != NONE {
+        let dl = wad_find(g.wad, "DEHACKED")
+        if dl != NONE {
+            let p = lump_pos(mut g, dl)
+            let n = g.wad.lumps[dl].size
+            let v: Vec<u8> = Vec.with_capacity(n)
+            let i: u64 = 0
+            while i < n {
+                v.push(g.wad.data[p + i])
+                i = i + 1
+            }
+            let _ = apply_deh(mut g, v)
+        }
+    }
+    g.nodraw = arg_index(args, "-nodraw") != NONE
+    g.nomonsters = arg_index(args, "-nomonsters") != NONE
+    g.respawnparm = arg_index(args, "-respawn") != NONE
+    g.fastparm = arg_index(args, "-fast") != NONE
+    g.devparm = arg_index(args, "-devparm") != NONE
+    g.solonet = arg_index(args, "-solo-net") != NONE || arg_index(args, "-netdemo") != NONE
+    if arg_index(args, "-deathmatch") != NONE {
+        g.deathmatch = 1
+    }
+    if arg_index(args, "-altdeath") != NONE {
+        g.deathmatch = 2
+    }
+    if g.gameversion == GV_12 && g.deathmatch == 2 {
+        g.deathmatch = 1
+    }
+    let tl = arg_value(args, "-timer")
+    if tl.len() > 0 && g.deathmatch != 0 {
+        g.timelimit = (std.num.parse_i64(tl) catch { _ => 0 }).to_i32()
+    }
+    if arg_index(args, "-avg") != NONE && g.deathmatch != 0 {
+        g.timelimit = 20
+    }
+    let sk = arg_value(args, "-skill")
+    if sk.len() > 0 {
+        g.startskill = first_digit(sk) - 1
+        g.autostart = true
+    }
+    let ep = arg_value(args, "-episode")
+    if ep.len() > 0 {
+        g.startepisode = first_digit(ep)
+        g.startmap = 1
+        g.autostart = true
+    }
+    let wi = arg_index(args, "-warp")
+    if wi != NONE && wi + 1 < args.len() {
+        if g.commercial {
+            g.startmap = (std.num.parse_i64(args[wi + 1]) catch { _ => 1 }).to_i32()
+        } else {
+            g.startepisode = first_digit(args[wi + 1])
+            if wi + 2 < args.len() && args[wi + 2].len() > 0 && args[wi + 2].byte(0) != 45u8 {
+                g.startmap = first_digit(args[wi + 2])
+            } else {
+                g.startmap = 1
+            }
+        }
+        g.autostart = true
+    }
+    // -threads n: upper limit of threads; drawing in column bands on several threads
+    // (-bands n) is exact but slower on the test machine, so it is used only on request
+    let bands_s = arg_value(args, "-bands")
+    if bands_s.len() > 0 {
+        g.nbands = (std.num.parse_i64(bands_s) catch { _ => 1 }).to_i32()
+    }
+    let threads_s = arg_value(args, "-threads")
+    if threads_s.len() > 0 {
+        g.nthreads = (std.num.parse_i64(threads_s) catch { _ => 1 }).to_i32()
+    }
+    let shots_s = arg_value(args, "-shots")
+    g.shots = parse_shots(shots_s)
+    g.shotdir = arg_value(args, "-shotdir")
+    if g.shotdir.len() == 0 {
+        g.shotdir = "."
+    }
+    if g.shots.len() > 0 {
+        std.sys.Fs.make_dir_all(g.shotdir.clone()) catch { _ => {} }
+    }
+    if g.shots.len() > 0 {
+        g.nodraw = false
+    }
+
+    if !g.fatal {
+        init_textures(mut g)
+        init_flats(mut g)
+        init_switches(mut g)
+        init_pic_anims(mut g)
+        g.skyflatnum = flat_num(mut g, "F_SKY1")
+        init_render_data(mut g)
+    }
+
+    let pd = arg_value(args, "-playdemo")
+    let td = arg_value(args, "-timedemo")
+    let rec = arg_value(args, "-record")
+    let dname = if pd.len() > 0 { pd } else { td }
+    if !g.fatal && dname.len() > 0 {
+        // a file name.lmp is preferred over a lump
+        let fname = if std.text.ends_with(lower_ascii(dname), ".lmp") { dname } else { "${dname}.lmp" }
+        let data = std.sys.Fs.read(fname) catch { _ => [] }
+        let lumpname = std.text.ascii_upper_str(basename(dname))
+        let dot = lumpname.find(".") catch { _ => NONE }
+        let ln = ""
+        let k: u64 = 0
+        while k < lumpname.len() && (dot == NONE || k < dot) && k < 8 {
+            ln.push_byte(lumpname.byte(k))
+            k = k + 1
+        }
+        if data.len() > 0 {
+            g.extdemo_name = ln.clone()
+            g.extdemo = data
+        }
+        g.defdemoname = ln
+        if td.len() > 0 && pd.len() == 0 {
+            g.timingdemo = true
+        }
+        g.singledemo = true
+        g.gameaction = GA_PLAYDEMO
+    } else if !g.fatal {
+        if rec.len() > 0 {
+            g.recname = "${rec}.lmp"
+            let md = arg_value(args, "-maxdemo")
+            if md.len() > 0 {
+                g.maxdemo = (std.num.parse_i64(md) catch { _ => 128 }).to_u64() * 1024
+            }
+            g.demorecording = true
+            g.autostart = true
+        }
+        if g.autostart || g.netgame {
+            init_new(mut g, g.startskill, g.startepisode, g.startmap)
+            if g.demorecording {
+                begin_recording(mut g)
+            }
+        } else {
+            g.gameaction = GA_NOTHING
+            g.demosequence = -1
+            g.advancedemo = true
+        }
+    }
+
+    // the first tic runs without a picture
+    let first = true
+    let shot_i: u64 = 0
+    let trace_n: i32 = 0
+    let ti = arg_index(args, "-trace")
+    if ti != NONE && ti + 1 < args.len() {
+        trace_n = (std.num.parse_i64(args[ti + 1].clone()) catch { _ => 0 }).to_i32()
+    }
+    let statelog = arg_index(args, "-statelog") != NONE
+    let framelog = arg_index(args, "-framelog") != NONE
+    g.profile = arg_index(args, "-profile") != NONE
+    let tstart = std.perf.now_ns()
+    provide { std.tasks.PoolTasks } {
+    while !g.quit_now {
+        let pt0 = if g.profile { std.perf.now_ns() } else { 0 }
+        run_tic(mut g)
+        if g.profile {
+            g.prof[0] = g.prof[0] + (std.perf.now_ns() - pt0)
+        }
+        if trace_n > 0 && g.gametic % trace_n == 0 {
+            std.sys.Stdio.write_out("${trace_line(g)}\n") catch { _ => {} }
+        }
+        if statelog {
+            std.sys.Stdio.write_out("${g.gametic} ${state_hash(g)}\n") catch { _ => {} }
+        }
+        if g.quit_now {
+            break
+        }
+        if !first && !g.nodraw {
+            let pt1 = if g.profile { std.perf.now_ns() } else { 0 }
+            display(mut g)
+            if g.profile {
+                g.prof[4] = g.prof[4] + (std.perf.now_ns() - pt1)
+            }
+            if framelog {
+                std.sys.Stdio.write_out("F ${g.gametic} ${frame_hash(g)}\n") catch { _ => {} }
+            }
+            while shot_i < g.shots.len() && g.shots[shot_i] < g.gametic {
+                shot_i = shot_i + 1
+            }
+            if shot_i < g.shots.len() && g.shots[shot_i] == g.gametic {
+                let path = "${g.shotdir}/shot_${g.gametic}.ppm"
+                let img = make_ppm(g)
+                std.sys.Fs.write(path, img) catch { _ => {
+                    std.sys.Stdio.eprintln("Error: could not write ${path}")
+                } }
+                shot_i = shot_i + 1
+            }
+        }
+        first = false
+    }
+    }
+    if g.profile {
+        let tot = std.perf.now_ns() - tstart
+        std.sys.Stdio.eprintln("profile ms: loop ${tot / 1000000} tics ${g.prof[0] / 1000000} display ${g.prof[4] / 1000000} (bsp+walls ${g.prof[1] / 1000000} planes ${g.prof[2] / 1000000} masked ${g.prof[3] / 1000000} bands ${g.prof[5] / 1000000})")
+    }
+    if g.write_demo {
+        std.sys.Fs.write(g.recname, g.demobuffer.clone()) catch { _ => {
+            std.sys.Stdio.eprintln("Error: could not write ${g.recname}")
+        } }
+    }
+    if g.fatal {
+        std.sys.Stdio.eprintln("Error: ${g.fatal_msg}")
+        return 1
+    }
+    if g.quit_msg.len() > 0 {
+        std.sys.Stdio.write_out("${g.quit_msg}\n") catch { _ => {} }
+    }
+    0
+}

@@ -1,0 +1,391 @@
+namespace ichor
+
+// Weapon pictures and player attacks (chapter 07 §1 to §3)
+
+pub const WEAPONBOTTOM: i32 = 128 * 65536
+pub const WEAPONTOP: i32 = 32 * 65536
+pub const S_PLAY: i32 = 149
+pub const S_PLAY_ATK1: i32 = 154
+pub const S_PLAY_ATK2: i32 = 155
+pub const S_SAW: i32 = 67
+pub const S_CHAIN1: i32 = 52
+
+@overflow(wrap)
+pub fn set_psprite(mut g: Game, p: u64, pos: u64, st0: i32) {
+    let stnum = st0
+    loop {
+        if stnum == 0 {
+            g.players[p].psp[pos].state = 0
+            break
+        }
+        let s = stnum.to_u64()
+        g.players[p].psp[pos].state = stnum
+        g.players[p].psp[pos].tics = g.st_tics[s]
+        if g.st_misc1[s] != 0 {
+            g.players[p].psp[pos].sx = g.st_misc1[s] << FRACBITS
+            g.players[p].psp[pos].sy = g.st_misc2[s] << FRACBITS
+        }
+        let act = g.st_action[s]
+        if act != 0 {
+            psp_action(mut g, p, pos, act)
+            if g.players[p].psp[pos].state == 0 {
+                break
+            }
+        }
+        stnum = g.st_next[g.players[p].psp[pos].state.to_u64()]
+        if g.players[p].psp[pos].tics != 0 {
+            break
+        }
+    }
+}
+
+pub fn bring_up_weapon(mut g: Game, p: u64) {
+    if g.players[p].pendingweapon == WP_NOCHANGE {
+        g.players[p].pendingweapon = g.players[p].readyweapon
+    }
+    if g.players[p].pendingweapon == WP_CHAINSAW {
+        sound_mobj(mut g, g.players[p].mo, SFX_SAWUP)
+    }
+    let newstate = g.wp_up[g.players[p].pendingweapon.to_u64()]
+    g.players[p].pendingweapon = WP_NOCHANGE
+    g.players[p].psp[0].sy = WEAPONBOTTOM
+    set_psprite(mut g, p, 0, newstate)
+}
+
+pub fn check_ammo(mut g: Game, p: u64) -> bool {
+    let rw = g.players[p].readyweapon
+    let ammo = g.wp_ammo[rw.to_u64()]
+    let count: i32 = if rw == WP_BFG { g.bfgcells } else if rw == WP_SUPERSHOTGUN { 2 } else { 1 }
+    if ammo == AM_NOAMMO || (ammo >= 0 && ammo < 4 && g.players[p].ammo[ammo.to_u64()] >= count) {
+        return true
+    }
+    let pl = g.players[p]
+    let nw = WP_FIST
+    if pl.weaponowned[5] && pl.ammo[2] > 0 && g.gamemode != GM_SHAREWARE {
+        nw = WP_PLASMA
+    } else if pl.weaponowned[8] && pl.ammo[1] > 2 && g.commercial {
+        nw = WP_SUPERSHOTGUN
+    } else if pl.weaponowned[3] && pl.ammo[0] > 0 {
+        nw = WP_CHAINGUN
+    } else if pl.weaponowned[2] && pl.ammo[1] > 0 {
+        nw = WP_SHOTGUN
+    } else if pl.ammo[0] > 0 {
+        nw = WP_PISTOL
+    } else if pl.weaponowned[7] {
+        nw = WP_CHAINSAW
+    } else if pl.weaponowned[4] && pl.ammo[3] > 0 {
+        nw = WP_MISSILE
+    } else if pl.weaponowned[6] && pl.ammo[2] > 40 && g.gamemode != GM_SHAREWARE {
+        nw = WP_BFG
+    }
+    g.players[p].pendingweapon = nw
+    set_psprite(mut g, p, 0, g.wp_down[rw.to_u64()])
+    false
+}
+
+pub fn fire_weapon(mut g: Game, p: u64) {
+    if !check_ammo(mut g, p) {
+        return
+    }
+    let mo = g.players[p].mo
+    set_mobj_state(mut g, mo, S_PLAY_ATK1)
+    let newstate = g.wp_atk[g.players[p].readyweapon.to_u64()]
+    set_psprite(mut g, p, 0, newstate)
+    noise_alert(mut g, mo, mo)
+}
+
+pub fn drop_weapon(mut g: Game, p: u64) {
+    set_psprite(mut g, p, 0, g.wp_down[g.players[p].readyweapon.to_u64()])
+}
+
+@overflow(wrap)
+pub fn a_weapon_ready(mut g: Game, p: u64, pos: u64) {
+    let mo = g.players[p].mo
+    let ms = g.mobjs[mo].state
+    if ms == S_PLAY_ATK1 || ms == S_PLAY_ATK2 {
+        let _ = set_mobj_state(mut g, mo, S_PLAY)
+    }
+    let rw = g.players[p].readyweapon
+    if rw == WP_CHAINSAW && g.players[p].psp[pos].state == S_SAW {
+        sound_mobj(mut g, mo, SFX_SAWIDL)
+    }
+    if g.players[p].pendingweapon != WP_NOCHANGE || g.players[p].health == 0 {
+        set_psprite(mut g, p, 0, g.wp_down[rw.to_u64()])
+        return
+    }
+    if (g.players[p].cmd.buttons & BT_ATTACK) != 0 {
+        if !g.players[p].attackdown || (rw != WP_MISSILE && rw != WP_BFG) {
+            g.players[p].attackdown = true
+            fire_weapon(mut g, p)
+            return
+        }
+    } else {
+        g.players[p].attackdown = false
+    }
+    let a = ((128 * g.leveltime) & 8191).to_u64()
+    let bob = g.players[p].bob
+    g.players[p].psp[pos].sx = FRACUNIT + fmul(bob, fine_cos_idx(a))
+    let a2 = a & 4095
+    g.players[p].psp[pos].sy = WEAPONTOP + fmul(bob, fine_sin_idx(a2))
+}
+
+@overflow(wrap)
+pub fn a_refire_w(mut g: Game, p: u64) {
+    if (g.players[p].cmd.buttons & BT_ATTACK) != 0 && g.players[p].pendingweapon == WP_NOCHANGE && g.players[p].health != 0 {
+        g.players[p].refire = g.players[p].refire + 1
+        fire_weapon(mut g, p)
+    } else {
+        g.players[p].refire = 0
+        let _ = check_ammo(mut g, p)
+    }
+}
+
+@overflow(wrap)
+pub fn a_lower(mut g: Game, p: u64, pos: u64) {
+    g.players[p].psp[pos].sy = g.players[p].psp[pos].sy + 6 * FRACUNIT
+    if g.players[p].psp[pos].sy < WEAPONBOTTOM {
+        return
+    }
+    if g.players[p].playerstate == PST_DEAD {
+        g.players[p].psp[pos].sy = WEAPONBOTTOM
+        return
+    }
+    if g.players[p].health == 0 {
+        set_psprite(mut g, p, 0, 0)
+        return
+    }
+    g.players[p].readyweapon = g.players[p].pendingweapon
+    bring_up_weapon(mut g, p)
+}
+
+@overflow(wrap)
+pub fn a_raise(mut g: Game, p: u64, pos: u64) {
+    g.players[p].psp[pos].sy = g.players[p].psp[pos].sy - 6 * FRACUNIT
+    if g.players[p].psp[pos].sy > WEAPONTOP {
+        return
+    }
+    g.players[p].psp[pos].sy = WEAPONTOP
+    set_psprite(mut g, p, 0, g.wp_ready[g.players[p].readyweapon.to_u64()])
+}
+
+pub fn a_gun_flash(mut g: Game, p: u64) {
+    set_mobj_state(mut g, g.players[p].mo, S_PLAY_ATK2)
+    set_psprite(mut g, p, 1, g.wp_flash[g.players[p].readyweapon.to_u64()])
+}
+
+@overflow(wrap)
+pub fn a_punch(mut g: Game, p: u64) {
+    let damage = (p_random(mut g) % 10 + 1) << 1
+    if g.players[p].powers[PW_STRENGTH] != 0 {
+        damage = damage * 10
+    }
+    let mo = g.players[p].mo
+    let angle = g.mobjs[mo].angle + (p_subrandom(mut g) << 18).to_u32()
+    let slope = aim_line_attack(mut g, mo, angle, MELEERANGE)
+    line_attack(mut g, mo, angle, MELEERANGE, slope, damage)
+    let lt = g.linetarget
+    if lt != 0 {
+        sound_mobj(mut g, mo, SFX_PUNCH)
+        g.mobjs[mo].angle = point_to_angle2(g.mobjs[mo].x, g.mobjs[mo].y, g.mobjs[lt].x, g.mobjs[lt].y)
+    }
+}
+
+@overflow(wrap)
+pub fn a_saw(mut g: Game, p: u64) {
+    let damage = 2 * (p_random(mut g) % 10 + 1)
+    let mo = g.players[p].mo
+    let angle = g.mobjs[mo].angle + (p_subrandom(mut g) << 18).to_u32()
+    let slope = aim_line_attack(mut g, mo, angle, MELEERANGE + 1)
+    line_attack(mut g, mo, angle, MELEERANGE + 1, slope, damage)
+    let lt = g.linetarget
+    if lt == 0 {
+        sound_mobj(mut g, mo, SFX_SAWFUL)
+        return
+    }
+    sound_mobj(mut g, mo, SFX_SAWHIT)
+    let an = point_to_angle2(g.mobjs[mo].x, g.mobjs[mo].y, g.mobjs[lt].x, g.mobjs[lt].y)
+    let own = g.mobjs[mo].angle
+    let d = an - own
+    if d > ANG180 {
+        if d.to_i32() < -(ANG90 / 20).to_i32() {
+            g.mobjs[mo].angle = an + ANG90 / 21
+        } else {
+            g.mobjs[mo].angle = own - ANG90 / 20
+        }
+    } else {
+        if d > ANG90 / 20 {
+            g.mobjs[mo].angle = an - ANG90 / 21
+        } else {
+            g.mobjs[mo].angle = own + ANG90 / 20
+        }
+    }
+    g.mobjs[mo].flags = g.mobjs[mo].flags | MF_JUSTATTACKED
+}
+
+@overflow(wrap)
+fn use_ammo(mut g: Game, p: u64, n: i32) {
+    let a = g.wp_ammo[g.players[p].readyweapon.to_u64()]
+    if a >= 0 && a < 4 {
+        g.players[p].ammo[a.to_u64()] = g.players[p].ammo[a.to_u64()] - n
+    }
+}
+
+@overflow(wrap)
+pub fn bullet_slope(mut g: Game, mo: u64) {
+    let an = g.mobjs[mo].angle
+    g.bulletslope = aim_line_attack(mut g, mo, an, 16 * 64 * FRACUNIT)
+    if g.linetarget == 0 {
+        an = an + (1u32 << 26)
+        g.bulletslope = aim_line_attack(mut g, mo, an, 16 * 64 * FRACUNIT)
+        if g.linetarget == 0 {
+            an = an - (2u32 << 26)
+            g.bulletslope = aim_line_attack(mut g, mo, an, 16 * 64 * FRACUNIT)
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn gun_shot(mut g: Game, mo: u64, accurate: bool) {
+    let damage = 5 * (p_random(mut g) % 3 + 1)
+    let angle = g.mobjs[mo].angle
+    if !accurate {
+        angle = angle + (p_subrandom(mut g) << 18).to_u32()
+    }
+    line_attack(mut g, mo, angle, MISSILERANGE, g.bulletslope, damage)
+}
+
+pub fn a_fire_pistol(mut g: Game, p: u64) {
+    let mo = g.players[p].mo
+    sound_mobj(mut g, mo, SFX_PISTOL)
+    set_mobj_state(mut g, mo, S_PLAY_ATK2)
+    use_ammo(mut g, p, 1)
+    set_psprite(mut g, p, 1, g.wp_flash[g.players[p].readyweapon.to_u64()])
+    bullet_slope(mut g, mo)
+    gun_shot(mut g, mo, g.players[p].refire == 0)
+}
+
+pub fn a_fire_shotgun(mut g: Game, p: u64) {
+    let mo = g.players[p].mo
+    sound_mobj(mut g, mo, SFX_SHOTGN)
+    set_mobj_state(mut g, mo, S_PLAY_ATK2)
+    use_ammo(mut g, p, 1)
+    set_psprite(mut g, p, 1, g.wp_flash[g.players[p].readyweapon.to_u64()])
+    bullet_slope(mut g, mo)
+    let i: i32 = 0
+    while i < 7 {
+        gun_shot(mut g, mo, false)
+        i = i + 1
+    }
+}
+
+@overflow(wrap)
+pub fn a_fire_shotgun2(mut g: Game, p: u64) {
+    let mo = g.players[p].mo
+    sound_mobj(mut g, mo, SFX_DSHTGN)
+    set_mobj_state(mut g, mo, S_PLAY_ATK2)
+    use_ammo(mut g, p, 2)
+    set_psprite(mut g, p, 1, g.wp_flash[g.players[p].readyweapon.to_u64()])
+    bullet_slope(mut g, mo)
+    let i: i32 = 0
+    while i < 20 {
+        let damage = 5 * (p_random(mut g) % 3 + 1)
+        let angle = g.mobjs[mo].angle + (p_subrandom(mut g) << 19).to_u32()
+        let slope = g.bulletslope + (p_subrandom(mut g) << 5)
+        line_attack(mut g, mo, angle, MISSILERANGE, slope, damage)
+        i = i + 1
+    }
+}
+
+@overflow(wrap)
+pub fn a_fire_cgun(mut g: Game, p: u64, pos: u64) {
+    let mo = g.players[p].mo
+    sound_mobj(mut g, mo, SFX_PISTOL)
+    let a = g.wp_ammo[g.players[p].readyweapon.to_u64()]
+    if a >= 0 && a < 4 && g.players[p].ammo[a.to_u64()] == 0 {
+        return
+    }
+    set_mobj_state(mut g, mo, S_PLAY_ATK2)
+    use_ammo(mut g, p, 1)
+    let st = g.wp_flash[g.players[p].readyweapon.to_u64()] + g.players[p].psp[pos].state - S_CHAIN1
+    set_psprite(mut g, p, 1, st)
+    bullet_slope(mut g, mo)
+    gun_shot(mut g, mo, g.players[p].refire == 0)
+}
+
+pub fn a_fire_plasma(mut g: Game, p: u64) {
+    use_ammo(mut g, p, 1)
+    let st = g.wp_flash[g.players[p].readyweapon.to_u64()] + (p_random(mut g) & 1)
+    set_psprite(mut g, p, 1, st)
+    spawn_player_missile(mut g, g.players[p].mo, MT_PLASMA_SHOT)
+}
+
+pub fn psp_action(mut g: Game, p: u64, pos: u64, act: i32) {
+    match act {
+        73 => a_weapon_ready(mut g, p, pos),
+        65 => a_raise(mut g, p, pos),
+        53 => a_lower(mut g, p, pos),
+        66 => a_refire_w(mut g, p),
+        22 => {
+            let _ = check_ammo(mut g, p)
+        },
+        42 => a_gun_flash(mut g, p),
+        49 => {
+            g.players[p].extralight = 0
+        },
+        47 => {
+            g.players[p].extralight = 1
+        },
+        48 => {
+            g.players[p].extralight = 2
+        },
+        64 => a_punch(mut g, p),
+        70 => a_saw(mut g, p),
+        35 => a_fire_pistol(mut g, p),
+        38 => a_fire_shotgun(mut g, p),
+        40 => a_fire_shotgun2(mut g, p),
+        32 => a_fire_cgun(mut g, p, pos),
+        59 => sound_mobj(mut g, g.players[p].mo, SFX_DBOPN),
+        50 => sound_mobj(mut g, g.players[p].mo, SFX_DBLOAD),
+        23 => {
+            sound_mobj(mut g, g.players[p].mo, SFX_DBCLS)
+            a_refire_w(mut g, p)
+        },
+        37 => {
+            use_ammo(mut g, p, 1)
+            spawn_player_missile(mut g, g.players[p].mo, MT_ROCKET)
+        },
+        36 => a_fire_plasma(mut g, p),
+        1 => sound_mobj(mut g, g.players[p].mo, SFX_BFG),
+        31 => {
+            use_ammo(mut g, p, g.bfgcells)
+            spawn_player_missile(mut g, g.players[p].mo, MT_BFG_SHOT)
+        },
+        _ => {},
+    }
+}
+
+@overflow(wrap)
+pub fn move_psprites(mut g: Game, p: u64) {
+    let i: u64 = 0
+    while i < 2 {
+        let st = g.players[p].psp[i].state
+        if st != 0 {
+            if g.players[p].psp[i].tics != -1 {
+                g.players[p].psp[i].tics = g.players[p].psp[i].tics - 1
+                if g.players[p].psp[i].tics == 0 {
+                    set_psprite(mut g, p, i, g.st_next[st.to_u64()])
+                }
+            }
+        }
+        i = i + 1
+    }
+    g.players[p].psp[1].sx = g.players[p].psp[0].sx
+    g.players[p].psp[1].sy = g.players[p].psp[0].sy
+}
+
+pub fn setup_psprites(mut g: Game, p: u64) {
+    g.players[p].psp[0].state = 0
+    g.players[p].psp[1].state = 0
+    g.players[p].pendingweapon = g.players[p].readyweapon
+    bring_up_weapon(mut g, p)
+}

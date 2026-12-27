@@ -1,0 +1,268 @@
+namespace ichor
+
+pub struct Game {
+    profile: bool = false
+    prof: [u64; 8] = [0; 8]
+    wad: Wad = Wad {}
+    iwadname: str = ""
+    gamemode: i32 = 0
+    gameversion: i32 = 6
+    commercial: bool = false
+    is_chex: bool = false
+    is_hacx: bool = false
+    pack: i32 = 0
+
+    // tables (modifiable by the patch)
+    st_sprite: Vec<i32> = []
+    st_frame: Vec<i32> = []
+    st_tics: Vec<i32> = []
+    st_action: Vec<i32> = []
+    st_next: Vec<i32> = []
+    st_misc1: Vec<i32> = []
+    st_misc2: Vec<i32> = []
+    mi_speed: Vec<i32> = []
+    wp_ammo: Vec<i32> = []
+    wp_up: Vec<i32> = []
+    wp_down: Vec<i32> = []
+    wp_ready: Vec<i32> = []
+    wp_atk: Vec<i32> = []
+    wp_flash: Vec<i32> = []
+    texts: Vec<str> = []
+    cheats: Vec<str> = []
+    bgflat: Vec<str> = []
+    deh_infight: bool = false
+
+    // command line
+    nomonsters: bool = false
+    respawnparm: bool = false
+    fastparm: bool = false
+    devparm: bool = false
+    nodraw: bool = false
+    solonet: bool = false
+    turbo_scale: i32 = 100
+
+    // map
+    vertexes: Vec<Vertex> = []
+    sectors: Vec<Sector> = []
+    numsectors: u64 = 0
+    sides: Vec<Side> = []
+    lines: Vec<Line> = []
+    segs: Vec<Seg> = []
+    subsectors: Vec<Subsector> = []
+    nodes: Vec<Node> = []
+    flat_nodes: Vec<i32> = []
+    sight_segs: Vec<i32> = []
+    sight_lines: Vec<i32> = []
+    sight_vc: Vec<i32> = []
+    linebuffer: Vec<u64> = []
+    blockmap: Vec<i32> = []
+    bmaporgx: i32 = 0
+    bmaporgy: i32 = 0
+    bmapwidth: i32 = 0
+    bmapheight: i32 = 0
+    blocklinks: Vec<u64> = []
+    reject: Vec<u8> = []
+    rejectlen: u64 = 0
+
+    // objects and thinkers
+    mobjs: Vec<Mobj> = []
+    thinkers: Vec<Thinker> = []
+    movers: Vec<Mover> = []
+    thinkers_dirty: bool = false
+
+    players: Vec<Player> = []
+    playeringame: [bool; 4] = [false; 4]
+    consoleplayer: u64 = 0
+    displayplayer: u64 = 0
+    startplayer: u64 = 0
+
+    gamestate: i32 = 3
+    oldgamestate: i32 = -1
+    gameaction: i32 = 0
+    gameskill: i32 = 0
+    gameepisode: i32 = 1
+    gamemap: i32 = 1
+    prevskill: i32 = 0
+    gametic: i32 = 0
+    leveltime: i32 = 0
+    totalkills: i32 = 0
+    totalitems: i32 = 0
+    totalsecret: i32 = 0
+    deathmatch: i32 = 0
+    netgame: bool = false
+    respawnmonsters: bool = false
+    paused: bool = false
+    usergame: bool = false
+    viewactive: bool = true
+    secretexit: bool = false
+    playerstarts: [MapThing; 4] = [MapThing {}; 4]
+    playerstart_valid: [bool; 4] = [false; 4]
+    deathmatchstarts: Vec<MapThing> = []
+    bodyque: [u64; 32] = [0; 32]
+    bodyqueslot: i32 = 0
+    itemrespawn: Vec<RespawnItem> = []
+    timelimit: i32 = 0
+    leveltimer: bool = false
+    levelTimeCount: i32 = 0
+    turbodetected: [bool; 4] = [false; 4]
+    consistancy: Vec<i32> = []
+
+    // next level / intermission inputs
+    wminfo_next: i32 = 0
+    wminfo_last: i32 = 0
+    wminfo_partime: i32 = 0
+    wminfo_maxfrags: i32 = 0
+    wminfo_didsecret: bool = false
+
+    // random
+    prndindex: u64 = 0
+    rndindex: u64 = 0
+
+    // p_map / p_maputl shared results
+    tmthing: u64 = 0
+    tmflags: i32 = 0
+    tmx: i32 = 0
+    tmy: i32 = 0
+    tmbbox: [i32; 4] = [0; 4]
+    tmfloorz: i32 = 0
+    tmceilingz: i32 = 0
+    tmdropoffz: i32 = 0
+    ceilingline: u64 = 0xFFFFFFFFFFFFFFFF
+    spechit: Vec<u64> = []
+    numspechit: i32 = 0
+    floatok: bool = false
+    crushchange: bool = false
+    nofit: bool = false
+    in_sector_change: bool = false
+    opentop: i32 = 0
+    openbottom: i32 = 0
+    openrange: i32 = 0
+    lowfloor: i32 = 0
+    bestslidefrac: i32 = 0
+    secondslidefrac: i32 = 0
+    bestslideline: u64 = 0
+    secondslideline: u64 = 0
+    slidemo: u64 = 0
+    tmxmove: i32 = 0
+    tmymove: i32 = 0
+    linetarget: u64 = 0
+    shootthing: u64 = 0
+    shootz: i32 = 0
+    la_damage: i32 = 0
+    attackrange: i32 = 0
+    aimslope: i32 = 0
+    topslope: i32 = 0
+    bottomslope: i32 = 0
+    usething: u64 = 0
+    bombsource: u64 = 0
+    bombspot: u64 = 0
+    bombdamage: i32 = 0
+    sightzstart: i32 = 0
+    t2x: i32 = 0
+    t2y: i32 = 0
+    strace_x: i32 = 0
+    strace_y: i32 = 0
+    strace_dx: i32 = 0
+    strace_dy: i32 = 0
+    validcount: i32 = 1
+    intercepts: Vec<Intercept> = []
+    trace_x: i32 = 0
+    trace_y: i32 = 0
+    trace_dx: i32 = 0
+    trace_dy: i32 = 0
+    earlyout: bool = false
+    onground: bool = false
+    playerslope: i32 = 0
+    bulletslope: i32 = 0
+    playerstart_ovf: bool = false
+
+    // specials
+    activeceilings: [u64; 30] = [0xFFFFFFFFFFFFFFFF; 30]
+    activeplats: [u64; 30] = [0xFFFFFFFFFFFFFFFF; 30]
+    buttons: [ButtonSlot; 16] = [ButtonSlot {}; 16]
+    anims: Vec<AnimDef> = []
+    switchlist: Vec<i32> = []
+    scrollers: Vec<u64> = []
+    numtextures: u64 = 0
+    textures: Vec<TexDef> = []
+    texpatches: Vec<TexPatch> = []
+    patchlump: Vec<u64> = []
+    extdemo_name: str = ""
+    extdemo: Vec<u8> = []
+    texnames: Vec<u64> = []
+    texheight: Vec<i32> = []
+    texwidth: Vec<i32> = []
+    texturetranslation: Vec<i32> = []
+    flattranslation: Vec<i32> = []
+    firstflat: u64 = 0
+    numflats: u64 = 0
+    skyflatnum: i32 = 0
+    skytexture: i32 = 0
+
+    // monsters
+    braintargets: Vec<u64> = []
+    braintargeton: u64 = 0
+    brain_easy: i32 = 0
+
+    // demo
+    demobuffer: Vec<u8> = []
+    demo_p: u64 = 0
+    demoplayback: bool = false
+    demorecording: bool = false
+    timingdemo: bool = false
+    singledemo: bool = false
+    demoname: str = ""
+    recname: str = ""
+    maxdemo: u64 = 131072
+    netdemo: bool = false
+    starttime: u64 = 0
+    want_quit: bool = false
+    exit_code: u8 = 0
+    advancedemo: bool = false
+    demosequence: i32 = -1
+    pagetic: i32 = 0
+    pagename: str = ""
+    lastmusic: i32 = 0
+    mus_playing: i32 = 0
+
+    // saving
+    savegameslot: i32 = 0
+    savedescription: str = ""
+    loadgame_slot: i32 = -1
+
+    // more shared values
+    viletryx: i32 = 0
+    viletryy: i32 = 0
+    corpsehit: u64 = 0
+    bfgcells: i32 = 40
+    initial_health: i32 = 100
+    initial_bullets: i32 = 50
+    turbo_msg: str = ""
+    loading_level: bool = false
+    startskill: i32 = 2
+    startepisode: i32 = 1
+    startmap: i32 = 1
+    autostart: bool = false
+    defdemoname: str = ""
+    wi: Wi = Wi {}
+    fin: Fin = Fin {}
+    automapactive: bool = false
+    menuactive: bool = false
+    wipe_pending: bool = false
+    wipegamestate: i32 = 3
+
+    fatal: bool = false
+    nthreads: i32 = 0
+    nbands: i32 = 1
+    shots: Vec<i32> = []
+    shotdir: str = ""
+    fatal_msg: str = ""
+    quit_msg: str = ""
+    quit_now: bool = false
+    write_demo: bool = false
+
+    // rendering / ui
+    r: Rend = Rend {}
+    ui: Ui = Ui {}
+    snd: Snd = Snd {}
+}

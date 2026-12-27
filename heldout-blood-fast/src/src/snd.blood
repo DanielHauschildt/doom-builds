@@ -1,0 +1,89 @@
+namespace ichor
+
+// Sounds: only what decides display draws (chapter 11 §2, §3). No output.
+
+pub struct Snd {
+    sfx_volume: i32 = 64
+    music: str = ""
+}
+
+// A sound that is heard: one display draw, except itemup and tink
+fn sound_heard(mut g: Game, sfx: i32) {
+    if sfx != SFX_ITEMUP && sfx != SFX_TINK {
+        let _ = m_random(mut g)
+    }
+}
+
+pub fn sound_none(mut g: Game, sfx: i32) {
+    if g.nodraw {
+        return
+    }
+    sound_heard(mut g, sfx)
+}
+
+@overflow(wrap)
+fn audible_at(g: Game, x: i32, y: i32) -> bool {
+    let lm = g.players[g.consoleplayer].mo
+    let l = g.mobjs[lm]
+    let adx = iabs(l.x - x)
+    let ady = iabs(l.y - y)
+    let dist = adx + ady - ((if adx < ady { adx } else { ady }) >> 1)
+    let clip = 1200 * FRACUNIT
+    if g.gamemap != 8 && dist > clip {
+        return false
+    }
+    let v = g.snd.sfx_volume
+    let vol: i32 = 0
+    if dist < 200 * FRACUNIT {
+        vol = v
+    } else if g.gamemap == 8 {
+        if dist > clip {
+            dist = clip
+        }
+        vol = 15 + ((v - 15) * ((clip - dist) >> FRACBITS)) / 1000
+    } else {
+        vol = (v * ((clip - dist) >> FRACBITS)) / 1000
+    }
+    vol > 0
+}
+
+pub fn sound_mobj(mut g: Game, mi: u64, sfx: i32) {
+    if g.nodraw {
+        return
+    }
+    if mi == 0 || mi == g.players[g.consoleplayer].mo {
+        sound_heard(mut g, sfx)
+        return
+    }
+    let m = g.mobjs[mi]
+    if audible_at(g, m.x, m.y) {
+        sound_heard(mut g, sfx)
+    }
+}
+
+pub fn sound_sector(mut g: Game, sec: u64, sfx: i32) {
+    if g.nodraw {
+        return
+    }
+    let s = g.sectors[sec]
+    if audible_at(g, s.soundorg_x, s.soundorg_y) {
+        sound_heard(mut g, sfx)
+    }
+}
+
+pub fn sound_xy(mut g: Game, x: i32, y: i32, sfx: i32) {
+    if g.nodraw {
+        return
+    }
+    if audible_at(g, x, y) {
+        sound_heard(mut g, sfx)
+    }
+}
+
+pub fn change_music(mut g: Game, name: str, looping: bool) {
+    g.snd.music = name.clone()
+}
+
+pub fn start_level_sound(mut g: Game) {
+    g.snd.music = ""
+}

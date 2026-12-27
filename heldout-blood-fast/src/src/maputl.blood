@@ -1,0 +1,583 @@
+namespace ichor
+
+// Map utilities (chapter 05 §1, §2, §7)
+
+pub const PT_ADDLINES: i32 = 1
+pub const PT_ADDTHINGS: i32 = 2
+
+// iterator / traverser ids
+pub const IT_CHECKLINE: i32 = 1
+pub const IT_CHECKTHING: i32 = 2
+pub const IT_STOMPTHING: i32 = 3
+pub const IT_RADIUSATTACK: i32 = 4
+pub const IT_CHANGESECTOR: i32 = 5
+pub const IT_VILECHECK: i32 = 6
+pub const IT_ADDLINE: i32 = 7
+pub const IT_ADDTHING: i32 = 8
+pub const TR_SLIDE: i32 = 1
+pub const TR_AIM: i32 = 2
+pub const TR_SHOOT: i32 = 3
+pub const TR_USE: i32 = 4
+
+@overflow(wrap)
+pub fn p_random(mut g: Game) -> i32 {
+    g.prndindex = (g.prndindex + 1) & 255
+    RNDTABLE[g.prndindex]
+}
+
+@overflow(wrap)
+pub fn m_random(mut g: Game) -> i32 {
+    g.rndindex = (g.rndindex + 1) & 255
+    RNDTABLE[g.rndindex]
+}
+
+// first draw minus second draw
+@overflow(wrap)
+pub fn p_subrandom(mut g: Game) -> i32 {
+    let a = p_random(mut g)
+    let b = p_random(mut g)
+    a - b
+}
+
+@overflow(wrap)
+pub fn point_on_line_side(g: Game, x: i32, y: i32, li: u64) -> i32 {
+    let l = g.lines[li]
+    let v1 = g.vertexes[l.v1]
+    if l.dx == 0 {
+        if x <= v1.x {
+            return if l.dy > 0 { 1 } else { 0 }
+        }
+        return if l.dy < 0 { 1 } else { 0 }
+    }
+    if l.dy == 0 {
+        if y <= v1.y {
+            return if l.dx < 0 { 1 } else { 0 }
+        }
+        return if l.dx > 0 { 1 } else { 0 }
+    }
+    let dx = x - v1.x
+    let dy = y - v1.y
+    let left = fmul(l.dy >> 16, dx)
+    let right = fmul(dy, l.dx >> 16)
+    if right < left { 0 } else { 1 }
+}
+
+@overflow(wrap)
+pub fn box_on_line_side(g: Game, top: i32, bottom: i32, left: i32, right: i32, li: u64) -> i32 {
+    let l = g.lines[li]
+    let v1 = g.vertexes[l.v1]
+    let p: i32 = 0
+    let p2: i32 = 0
+    if l.slopetype == ST_HORIZONTAL {
+        p = if top > v1.y { 1 } else { 0 }
+        p2 = if bottom > v1.y { 1 } else { 0 }
+        if l.dx < 0 {
+            p = p ^ 1
+            p2 = p2 ^ 1
+        }
+    } else if l.slopetype == ST_VERTICAL {
+        p = if right < v1.x { 1 } else { 0 }
+        p2 = if left < v1.x { 1 } else { 0 }
+        if l.dy < 0 {
+            p = p ^ 1
+            p2 = p2 ^ 1
+        }
+    } else if l.slopetype == ST_POSITIVE {
+        p = point_on_line_side(g, left, top, li)
+        p2 = point_on_line_side(g, right, bottom, li)
+    } else {
+        p = point_on_line_side(g, right, top, li)
+        p2 = point_on_line_side(g, left, bottom, li)
+    }
+    if p == p2 { p } else { -1 }
+}
+
+@overflow(wrap)
+pub fn point_on_divline_side(x: i32, y: i32, lx: i32, ly: i32, ldx: i32, ldy: i32) -> i32 {
+    if ldx == 0 {
+        if x <= lx {
+            return if ldy > 0 { 1 } else { 0 }
+        }
+        return if ldy < 0 { 1 } else { 0 }
+    }
+    if ldy == 0 {
+        if y <= ly {
+            return if ldx < 0 { 1 } else { 0 }
+        }
+        return if ldx > 0 { 1 } else { 0 }
+    }
+    let dx = x - lx
+    let dy = y - ly
+    if ((ldy ^ ldx ^ dx ^ dy) & MININT) != 0 {
+        if ((ldy ^ dx) & MININT) != 0 {
+            return 1
+        }
+        return 0
+    }
+    let left = fmul(ldy >> 8, dx >> 8)
+    let right = fmul(dy >> 8, ldx >> 8)
+    if right < left { 0 } else { 1 }
+}
+
+// v2 = trace, v1 = other line
+@overflow(wrap)
+pub fn intercept_vector(tx: i32, ty: i32, tdx: i32, tdy: i32, lx: i32, ly: i32, ldx: i32, ldy: i32) -> i32 {
+    let den = fmul(ldy >> 8, tdx) - fmul(ldx >> 8, tdy)
+    if den == 0 {
+        return 0
+    }
+    let num = fmul((lx - tx) >> 8, ldy) + fmul((ty - ly) >> 8, ldx)
+    fdiv(num, den)
+}
+
+@overflow(wrap)
+pub fn line_opening(mut g: Game, li: u64) {
+    let l = g.lines[li]
+    if l.side1 == NONE {
+        g.openrange = 0
+        return
+    }
+    let front = g.sectors[l.frontsector]
+    let back = g.sectors[l.backsector]
+    g.opentop = if front.ceilingheight < back.ceilingheight { front.ceilingheight } else { back.ceilingheight }
+    if front.floorheight > back.floorheight {
+        g.openbottom = front.floorheight
+        g.lowfloor = back.floorheight
+    } else {
+        g.openbottom = back.floorheight
+        g.lowfloor = front.floorheight
+    }
+    g.openrange = g.opentop - g.openbottom
+}
+
+@overflow(wrap)
+pub fn point_on_node_side(g: Game, x: i32, y: i32, ni: u64) -> i32 {
+    let ndx = g.nodes[ni].dx
+    let ndy = g.nodes[ni].dy
+    let nx = g.nodes[ni].x
+    let ny = g.nodes[ni].y
+    if ndx == 0 {
+        if x <= nx {
+            return if ndy > 0 { 1 } else { 0 }
+        }
+        return if ndy < 0 { 1 } else { 0 }
+    }
+    if ndy == 0 {
+        if y <= ny {
+            return if ndx < 0 { 1 } else { 0 }
+        }
+        return if ndx > 0 { 1 } else { 0 }
+    }
+    let dx = x - nx
+    let dy = y - ny
+    if ((ndy ^ ndx ^ dx ^ dy) & MININT) != 0 {
+        if ((ndy ^ dx) & MININT) != 0 {
+            return 1
+        }
+        return 0
+    }
+    let left = fmul(ndy >> 16, dx)
+    let right = fmul(dy, ndx >> 16)
+    if right < left { 0 } else { 1 }
+}
+
+@overflow(wrap)
+fn walk_nodes(nodes: [i32], root: i32, x: i32, y: i32) -> u64 {
+    let nodenum = root
+    while (nodenum & 0x8000) == 0 {
+        let o = nodenum.to_u64() * 6
+        let nx = nodes[o]
+        let ny = nodes[o + 1]
+        let ndx = nodes[o + 2]
+        let ndy = nodes[o + 3]
+        let side: u64 = 0
+        if ndx == 0 {
+            if x <= nx {
+                side = if ndy > 0 { 1 } else { 0 }
+            } else {
+                side = if ndy < 0 { 1 } else { 0 }
+            }
+        } else if ndy == 0 {
+            if y <= ny {
+                side = if ndx < 0 { 1 } else { 0 }
+            } else {
+                side = if ndx > 0 { 1 } else { 0 }
+            }
+        } else {
+            let dx = x - nx
+            let dy = y - ny
+            if ((ndy ^ ndx ^ dx ^ dy) & MININT) != 0 {
+                side = if ((ndy ^ dx) & MININT) != 0 { 1 } else { 0 }
+            } else {
+                let left = fmul(ndy >> 16, dx)
+                let right = fmul(dy, ndx >> 16)
+                side = if right < left { 0 } else { 1 }
+            }
+        }
+        nodenum = nodes[o + 4 + side]
+    }
+    (nodenum & 0x7FFF).to_u64()
+}
+
+pub fn point_in_subsector(g: Game, x: i32, y: i32) -> u64 {
+    let nn = g.nodes.len()
+    if nn == 0 {
+        return 0
+    }
+    walk_nodes(g.flat_nodes, (nn - 1).to_i32(), x, y)
+}
+
+@overflow(wrap)
+pub fn unset_thing_position(mut g: Game, mi: u64) {
+    let m = g.mobjs[mi]
+    if (m.flags & MF_NOSECTOR) == 0 {
+        if m.snext != 0 {
+            g.mobjs[m.snext].sprev = m.sprev
+        }
+        if m.sprev != 0 {
+            g.mobjs[m.sprev].snext = m.snext
+        } else {
+            g.sectors[m.sector].thinglist = m.snext
+        }
+    }
+    if (m.flags & MF_NOBLOCKMAP) == 0 {
+        if m.bnext != 0 {
+            g.mobjs[m.bnext].bprev = m.bprev
+        }
+        if m.bprev != 0 {
+            g.mobjs[m.bprev].bnext = m.bnext
+        } else {
+            let bx = (m.x - g.bmaporgx) >> MAPBLOCKSHIFT
+            let by = (m.y - g.bmaporgy) >> MAPBLOCKSHIFT
+            if bx >= 0 && bx < g.bmapwidth && by >= 0 && by < g.bmapheight {
+                let c = (by * g.bmapwidth + bx).to_u64()
+                if c < g.blocklinks.len() {
+                    g.blocklinks[c] = m.bnext
+                }
+            }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn set_thing_position(mut g: Game, mi: u64) {
+    let x = g.mobjs[mi].x
+    let y = g.mobjs[mi].y
+    let ss = point_in_subsector(g, x, y)
+    let sec = g.subsectors[ss].sector
+    g.mobjs[mi].subsector = ss
+    g.mobjs[mi].sector = sec
+    let flags = g.mobjs[mi].flags
+    if (flags & MF_NOSECTOR) == 0 {
+        let head = g.sectors[sec].thinglist
+        g.mobjs[mi].sprev = 0
+        g.mobjs[mi].snext = head
+        if head != 0 {
+            g.mobjs[head].sprev = mi
+        }
+        g.sectors[sec].thinglist = mi
+    }
+    if (flags & MF_NOBLOCKMAP) == 0 {
+        let bx = (x - g.bmaporgx) >> MAPBLOCKSHIFT
+        let by = (y - g.bmaporgy) >> MAPBLOCKSHIFT
+        let c = (by * g.bmapwidth + bx).to_u64()
+        if bx >= 0 && bx < g.bmapwidth && by >= 0 && by < g.bmapheight && c < g.blocklinks.len() {
+            let head = g.blocklinks[c]
+            g.mobjs[mi].bprev = 0
+            g.mobjs[mi].bnext = head
+            if head != 0 {
+                g.mobjs[head].bprev = mi
+            }
+            g.blocklinks[c] = mi
+        } else {
+            g.mobjs[mi].bnext = 0
+            g.mobjs[mi].bprev = 0
+        }
+    }
+}
+
+// Lines of one blockmap cell. Returns false if the callback stopped.
+@overflow(wrap)
+pub fn block_lines_iterator(mut g: Game, x: i32, y: i32, which: i32) -> bool {
+    if x < 0 || y < 0 || x >= g.bmapwidth || y >= g.bmapheight {
+        return true
+    }
+    let cell = (y * g.bmapwidth + x).to_u64()
+    if 4 + cell >= g.blockmap.len() {
+        return true
+    }
+    let off = (g.blockmap[4 + cell] & 0xFFFF).to_u64()
+    let p = off
+    let n = g.blockmap.len()
+    while p < n {
+        let v = g.blockmap[p]
+        if v == -1 {
+            break
+        }
+        let li = (v & 0xFFFF).to_u64()
+        p = p + 1
+        if li >= g.lines.len() {
+            continue
+        }
+        if g.lines[li].validcount == g.validcount {
+            continue
+        }
+        g.lines[li].validcount = g.validcount
+        let ok = match which {
+            1 => pit_check_line(mut g, li),
+            5 => true,
+            7 => pit_add_line_intercepts(mut g, li),
+            _ => true,
+        }
+        if !ok {
+            return false
+        }
+    }
+    true
+}
+
+@overflow(wrap)
+pub fn block_things_iterator(mut g: Game, x: i32, y: i32, which: i32) -> bool {
+    if x < 0 || y < 0 || x >= g.bmapwidth || y >= g.bmapheight {
+        return true
+    }
+    let cell = (y * g.bmapwidth + x).to_u64()
+    if cell >= g.blocklinks.len() {
+        return true
+    }
+    let mo = g.blocklinks[cell]
+    while mo != 0 {
+        let ok = match which {
+            2 => pit_check_thing(mut g, mo),
+            3 => pit_stomp_thing(mut g, mo),
+            4 => pit_radius_attack(mut g, mo),
+            5 => pit_change_sector(mut g, mo),
+            6 => pit_vile_check(mut g, mo),
+            8 => pit_add_thing_intercepts(mut g, mo),
+            _ => true,
+        }
+        if !ok {
+            return false
+        }
+        mo = g.mobjs[mo].bnext
+    }
+    true
+}
+
+@overflow(wrap)
+fn intercept_overrun(mut g: Game, num: u64, frac: i32, kind: i32) {
+    // num is the 1-based number of this crossing (chapter 05 §14.2)
+    let lo = s16(frac)
+    let hi = s16(frac >> 16)
+    if num == 131 {
+        g.openbottom = kind
+    } else if num == 143 {
+        g.bulletslope = kind
+    } else if num == 145 {
+        g.playerstarts[0].angle = lo
+        g.playerstarts[0].ttype = hi
+        g.playerstarts[0].options = kind
+        g.playerstarts[1].x = 0
+    } else if num == 146 {
+        g.playerstarts[1].ttype = lo
+        g.playerstarts[1].options = hi
+        g.playerstarts[2].x = kind
+        g.playerstarts[2].y = 0
+    } else if num == 147 {
+        g.playerstarts[2].options = lo
+        g.playerstarts[3].x = hi
+        g.playerstarts[3].y = kind
+        g.playerstarts[3].angle = 0
+    } else if num == 148 {
+        g.bmapwidth = kind
+    } else if num == 149 {
+        g.bmaporgx = frac
+        g.bmaporgy = kind
+    } else if num == 150 {
+        g.bmapheight = frac
+    }
+}
+
+@overflow(wrap)
+pub fn pit_add_line_intercepts(mut g: Game, li: u64) -> bool {
+    let s1: i32 = 0
+    let s2: i32 = 0
+    let l = g.lines[li]
+    let v1 = g.vertexes[l.v1]
+    let v2 = g.vertexes[l.v2]
+    if g.trace_dx > FRACUNIT * 16 || g.trace_dy > FRACUNIT * 16 || g.trace_dx < -FRACUNIT * 16 || g.trace_dy < -FRACUNIT * 16 {
+        s1 = point_on_divline_side(v1.x, v1.y, g.trace_x, g.trace_y, g.trace_dx, g.trace_dy)
+        s2 = point_on_divline_side(v2.x, v2.y, g.trace_x, g.trace_y, g.trace_dx, g.trace_dy)
+    } else {
+        s1 = point_on_line_side(g, g.trace_x, g.trace_y, li)
+        s2 = point_on_line_side(g, g.trace_x + g.trace_dx, g.trace_y + g.trace_dy, li)
+    }
+    if s1 == s2 {
+        return true
+    }
+    let frac = intercept_vector(g.trace_x, g.trace_y, g.trace_dx, g.trace_dy, v1.x, v1.y, l.dx, l.dy)
+    if frac < 0 {
+        return true
+    }
+    g.intercepts.push(Intercept { frac, isline: true, idx: li })
+    let n = g.intercepts.len()
+    if n > 130 {
+        intercept_overrun(mut g, n, frac, 1)
+    }
+    true
+}
+
+@overflow(wrap)
+pub fn pit_add_thing_intercepts(mut g: Game, mi: u64) -> bool {
+    let m = g.mobjs[mi]
+    let tracepositive = (g.trace_dx ^ g.trace_dy) > 0
+    let x1 = m.x - m.radius
+    let y1: i32 = 0
+    let x2 = m.x + m.radius
+    let y2: i32 = 0
+    if tracepositive {
+        y1 = m.y + m.radius
+        y2 = m.y - m.radius
+    } else {
+        y1 = m.y - m.radius
+        y2 = m.y + m.radius
+    }
+    let s1 = point_on_divline_side(x1, y1, g.trace_x, g.trace_y, g.trace_dx, g.trace_dy)
+    let s2 = point_on_divline_side(x2, y2, g.trace_x, g.trace_y, g.trace_dx, g.trace_dy)
+    if s1 == s2 {
+        return true
+    }
+    let frac = intercept_vector(g.trace_x, g.trace_y, g.trace_dx, g.trace_dy, x1, y1, x2 - x1, y2 - y1)
+    if frac < 0 {
+        return true
+    }
+    g.intercepts.push(Intercept { frac, isline: false, idx: mi })
+    let n = g.intercepts.len()
+    if n > 130 {
+        intercept_overrun(mut g, n, frac, 0)
+    }
+    true
+}
+
+@overflow(wrap)
+pub fn traverse_intercepts(mut g: Game, which: i32, maxfrac: i32) -> bool {
+    let count = g.intercepts.len()
+    let inn: u64 = 0
+    while count > 0 {
+        count = count - 1
+        let dist = MAXINT
+        let i: u64 = 0
+        let n = g.intercepts.len()
+        while i < n {
+            if g.intercepts[i].frac < dist {
+                dist = g.intercepts[i].frac
+                inn = i
+            }
+            i = i + 1
+        }
+        if dist > maxfrac {
+            return true
+        }
+        let ic = g.intercepts[inn]
+        let ok = match which {
+            1 => ptr_slide_traverse(mut g, ic),
+            2 => ptr_aim_traverse(mut g, ic),
+            3 => ptr_shoot_traverse(mut g, ic),
+            4 => ptr_use_traverse(mut g, ic),
+            _ => true,
+        }
+        if !ok {
+            return false
+        }
+        g.intercepts[inn].frac = MAXINT
+    }
+    true
+}
+
+@overflow(wrap)
+pub fn path_traverse(mut g: Game, x1i: i32, y1i: i32, x2i: i32, y2i: i32, flags: i32, which: i32) -> bool {
+    let x1 = x1i
+    let y1 = y1i
+    let x2 = x2i
+    let y2 = y2i
+    g.validcount = g.validcount + 1
+    g.intercepts.clear()
+    if ((x1 - g.bmaporgx) & (MAPBLOCKSIZE - 1)) == 0 {
+        x1 = x1 + FRACUNIT
+    }
+    if ((y1 - g.bmaporgy) & (MAPBLOCKSIZE - 1)) == 0 {
+        y1 = y1 + FRACUNIT
+    }
+    g.trace_x = x1
+    g.trace_y = y1
+    g.trace_dx = x2 - x1
+    g.trace_dy = y2 - y1
+    x1 = x1 - g.bmaporgx
+    y1 = y1 - g.bmaporgy
+    let xt1 = x1 >> MAPBLOCKSHIFT
+    let yt1 = y1 >> MAPBLOCKSHIFT
+    x2 = x2 - g.bmaporgx
+    y2 = y2 - g.bmaporgy
+    let xt2 = x2 >> MAPBLOCKSHIFT
+    let yt2 = y2 >> MAPBLOCKSHIFT
+    let mapxstep: i32 = 0
+    let mapystep: i32 = 0
+    let partial: i32 = 0
+    let ystep: i32 = 0
+    let xstep: i32 = 0
+    if xt2 > xt1 {
+        mapxstep = 1
+        partial = FRACUNIT - ((x1 >> MAPBTOFRAC) & (FRACUNIT - 1))
+        ystep = fdiv(y2 - y1, iabs(x2 - x1))
+    } else if xt2 < xt1 {
+        mapxstep = -1
+        partial = (x1 >> MAPBTOFRAC) & (FRACUNIT - 1)
+        ystep = fdiv(y2 - y1, iabs(x2 - x1))
+    } else {
+        mapxstep = 0
+        partial = FRACUNIT
+        ystep = 256 * FRACUNIT
+    }
+    let yintercept = (y1 >> MAPBTOFRAC) + fmul(partial, ystep)
+    if yt2 > yt1 {
+        mapystep = 1
+        partial = FRACUNIT - ((y1 >> MAPBTOFRAC) & (FRACUNIT - 1))
+        xstep = fdiv(x2 - x1, iabs(y2 - y1))
+    } else if yt2 < yt1 {
+        mapystep = -1
+        partial = (y1 >> MAPBTOFRAC) & (FRACUNIT - 1)
+        xstep = fdiv(x2 - x1, iabs(y2 - y1))
+    } else {
+        mapystep = 0
+        partial = FRACUNIT
+        xstep = 256 * FRACUNIT
+    }
+    let xintercept = (x1 >> MAPBTOFRAC) + fmul(partial, xstep)
+    let mapx = xt1
+    let mapy = yt1
+    let count: i32 = 0
+    while count < 64 {
+        if (flags & PT_ADDLINES) != 0 {
+            if !block_lines_iterator(mut g, mapx, mapy, IT_ADDLINE) {
+                return false
+            }
+        }
+        if (flags & PT_ADDTHINGS) != 0 {
+            if !block_things_iterator(mut g, mapx, mapy, IT_ADDTHING) {
+                return false
+            }
+        }
+        if mapx == xt2 && mapy == yt2 {
+            break
+        }
+        if (yintercept >> FRACBITS) == mapy {
+            yintercept = yintercept + ystep
+            mapx = mapx + mapxstep
+        } else if (xintercept >> FRACBITS) == mapx {
+            xintercept = xintercept + xstep
+            mapy = mapy + mapystep
+        }
+        count = count + 1
+    }
+    traverse_intercepts(mut g, which, FRACUNIT)
+}

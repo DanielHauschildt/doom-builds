@@ -1,0 +1,446 @@
+namespace ichor
+
+// Flags (flags.json)
+pub const MF_SPECIAL: i32 = 1
+pub const MF_SOLID: i32 = 2
+pub const MF_SHOOTABLE: i32 = 4
+pub const MF_NOSECTOR: i32 = 8
+pub const MF_NOBLOCKMAP: i32 = 16
+pub const MF_AMBUSH: i32 = 32
+pub const MF_JUSTHIT: i32 = 64
+pub const MF_JUSTATTACKED: i32 = 128
+pub const MF_SPAWNCEILING: i32 = 256
+pub const MF_NOGRAVITY: i32 = 512
+pub const MF_DROPOFF: i32 = 1024
+pub const MF_PICKUP: i32 = 2048
+pub const MF_NOCLIP: i32 = 4096
+pub const MF_SLIDE: i32 = 8192
+pub const MF_FLOAT: i32 = 16384
+pub const MF_TELEPORT: i32 = 32768
+pub const MF_MISSILE: i32 = 65536
+pub const MF_DROPPED: i32 = 131072
+pub const MF_SHADOW: i32 = 262144
+pub const MF_NOBLOOD: i32 = 524288
+pub const MF_CORPSE: i32 = 1048576
+pub const MF_INFLOAT: i32 = 2097152
+pub const MF_COUNTKILL: i32 = 4194304
+pub const MF_COUNTITEM: i32 = 8388608
+pub const MF_SKULLFLY: i32 = 16777216
+pub const MF_NOTDMATCH: i32 = 33554432
+pub const MF_TRANSLATION: i32 = 201326592
+pub const MF_TRANSSHIFT: i32 = 26
+
+pub const ML_BLOCKING: i32 = 1
+pub const ML_BLOCKMONSTERS: i32 = 2
+pub const ML_TWOSIDED: i32 = 4
+pub const ML_DONTPEGTOP: i32 = 8
+pub const ML_DONTPEGBOTTOM: i32 = 16
+pub const ML_SECRET: i32 = 32
+pub const ML_SOUNDBLOCK: i32 = 64
+pub const ML_DONTDRAW: i32 = 128
+pub const ML_MAPPED: i32 = 256
+
+pub const ST_HORIZONTAL: i32 = 0
+pub const ST_VERTICAL: i32 = 1
+pub const ST_POSITIVE: i32 = 2
+pub const ST_NEGATIVE: i32 = 3
+
+pub const BOXTOP: u64 = 0
+pub const BOXBOTTOM: u64 = 1
+pub const BOXLEFT: u64 = 2
+pub const BOXRIGHT: u64 = 3
+
+pub const MAXRADIUS: i32 = 2097152
+pub const MAPBLOCKSHIFT: i32 = 23
+pub const MAPBLOCKUNITS: i32 = 128
+pub const MAPBLOCKSIZE: i32 = 8388608
+pub const MAPBTOFRAC: i32 = 7
+
+pub const VIEWHEIGHT: i32 = 2686976
+pub const ONFLOORZ: i32 = -2147483648
+pub const ONCEILINGZ: i32 = 2147483647
+pub const GRAVITY: i32 = 65536
+pub const MAXMOVE: i32 = 1966080
+pub const USERANGE: i32 = 4194304
+pub const MELEERANGE: i32 = 4194304
+pub const MISSILERANGE: i32 = 134217728
+pub const FLOATSPEED: i32 = 262144
+pub const STOPSPEED: i32 = 4096
+pub const FRICTION: i32 = 0xE800
+
+pub const PST_LIVE: i32 = 0
+pub const PST_DEAD: i32 = 1
+pub const PST_REBORN: i32 = 2
+
+pub const PW_INVULN: u64 = 0
+pub const PW_STRENGTH: u64 = 1
+pub const PW_INVIS: u64 = 2
+pub const PW_IRONFEET: u64 = 3
+pub const PW_ALLMAP: u64 = 4
+pub const PW_INFRARED: u64 = 5
+
+pub const INVULNTICS: i32 = 1050
+pub const INVISTICS: i32 = 2100
+pub const INFRATICS: i32 = 4200
+pub const IRONTICS: i32 = 2100
+
+pub const WP_FIST: i32 = 0
+pub const WP_PISTOL: i32 = 1
+pub const WP_SHOTGUN: i32 = 2
+pub const WP_CHAINGUN: i32 = 3
+pub const WP_MISSILE: i32 = 4
+pub const WP_PLASMA: i32 = 5
+pub const WP_BFG: i32 = 6
+pub const WP_CHAINSAW: i32 = 7
+pub const WP_SUPERSHOTGUN: i32 = 8
+pub const WP_NOCHANGE: i32 = 10
+
+pub const AM_CLIP: i32 = 0
+pub const AM_SHELL: i32 = 1
+pub const AM_CELL: i32 = 2
+pub const AM_MISL: i32 = 3
+pub const AM_NOAMMO: i32 = 5
+
+pub const CF_NOCLIP: i32 = 1
+pub const CF_GODMODE: i32 = 2
+pub const CF_NOMOMENTUM: i32 = 4
+
+pub const BT_ATTACK: i32 = 1
+pub const BT_USE: i32 = 2
+pub const BT_CHANGE: i32 = 4
+pub const BT_WEAPONMASK: i32 = 56
+pub const BT_WEAPONSHIFT: i32 = 3
+pub const BT_SPECIAL: i32 = 128
+pub const BTS_PAUSE: i32 = 1
+pub const BTS_SAVEGAME: i32 = 2
+pub const BTS_SAVEMASK: i32 = 28
+pub const BTS_SAVESHIFT: i32 = 2
+
+// game modes / versions
+pub const GM_SHAREWARE: i32 = 0
+pub const GM_REGISTERED: i32 = 1
+pub const GM_RETAIL: i32 = 2
+pub const GM_COMMERCIAL: i32 = 3
+
+pub const GV_12: i32 = 1
+pub const GV_15: i32 = 2
+pub const GV_1666: i32 = 3
+pub const GV_17: i32 = 4
+pub const GV_18: i32 = 5
+pub const GV_19: i32 = 6
+pub const GV_HACX: i32 = 7
+pub const GV_ULTIMATE: i32 = 8
+pub const GV_FINAL: i32 = 9
+pub const GV_FINAL2: i32 = 10
+pub const GV_CHEX: i32 = 11
+
+// game states (phases)
+pub const GS_LEVEL: i32 = 0
+pub const GS_INTERMISSION: i32 = 1
+pub const GS_FINALE: i32 = 2
+pub const GS_DEMOSCREEN: i32 = 3
+
+// pending actions
+pub const GA_NOTHING: i32 = 0
+pub const GA_LOADLEVEL: i32 = 1
+pub const GA_NEWGAME: i32 = 2
+pub const GA_LOADGAME: i32 = 3
+pub const GA_SAVEGAME: i32 = 4
+pub const GA_PLAYDEMO: i32 = 5
+pub const GA_COMPLETED: i32 = 6
+pub const GA_VICTORY: i32 = 7
+pub const GA_WORLDDONE: i32 = 8
+pub const GA_SCREENSHOT: i32 = 9
+
+// thinker kinds
+pub const TK_NONE: i32 = 0
+pub const TK_MOBJ: i32 = 1
+pub const TK_MOVER: i32 = 2
+
+// mover kinds
+pub const MV_CEILING: i32 = 0
+pub const MV_DOOR: i32 = 1
+pub const MV_FLOOR: i32 = 2
+pub const MV_PLAT: i32 = 3
+pub const MV_FLASH: i32 = 4
+pub const MV_STROBE: i32 = 5
+pub const MV_GLOW: i32 = 6
+pub const MV_FIRE: i32 = 7
+
+@derive(Copy)
+pub struct Mobj {
+    x: i32 = 0
+    y: i32 = 0
+    z: i32 = 0
+    snext: u64 = 0
+    sprev: u64 = 0
+    bnext: u64 = 0
+    bprev: u64 = 0
+    angle: u32 = 0
+    sprite: i32 = 0
+    frame: i32 = 0
+    subsector: u64 = 0
+    sector: u64 = 0
+    floorz: i32 = 0
+    ceilingz: i32 = 0
+    radius: i32 = 0
+    height: i32 = 0
+    momx: i32 = 0
+    momy: i32 = 0
+    momz: i32 = 0
+    validcount: i32 = 0
+    mtype: i32 = 0
+    tics: i32 = 0
+    state: i32 = 0
+    flags: i32 = 0
+    health: i32 = 0
+    movedir: i32 = 0
+    movecount: i32 = 0
+    target: u64 = 0
+    reactiontime: i32 = 0
+    threshold: i32 = 0
+    player: i32 = -1
+    lastlook: i32 = 0
+    sp_x: i32 = 0
+    sp_y: i32 = 0
+    sp_angle: i32 = 0
+    sp_type: i32 = 0
+    sp_options: i32 = 0
+    tracer: u64 = 0
+    removed: bool = false
+    thinker: u64 = 0
+    // sound bookkeeping: none needed (sources compared by identity)
+}
+
+@derive(Copy)
+pub struct Ticcmd {
+    forwardmove: i32 = 0
+    sidemove: i32 = 0
+    angleturn: i32 = 0
+    consistancy: i32 = 0
+    chatchar: i32 = 0
+    buttons: i32 = 0
+}
+
+@derive(Copy)
+pub struct Psp {
+    state: i32 = 0
+    tics: i32 = 0
+    sx: i32 = 0
+    sy: i32 = 0
+}
+
+@derive(Copy)
+pub struct Player {
+    mo: u64 = 0
+    playerstate: i32 = 0
+    cmd: Ticcmd = Ticcmd {}
+    viewz: i32 = 0
+    viewheight: i32 = 0
+    deltaviewheight: i32 = 0
+    bob: i32 = 0
+    health: i32 = 0
+    armorpoints: i32 = 0
+    armortype: i32 = 0
+    powers: [i32; 6] = [0; 6]
+    cards: [bool; 6] = [false; 6]
+    backpack: bool = false
+    frags: [i32; 4] = [0; 4]
+    readyweapon: i32 = 0
+    pendingweapon: i32 = 0
+    weaponowned: [bool; 9] = [false; 9]
+    ammo: [i32; 4] = [0; 4]
+    maxammo: [i32; 4] = [0; 4]
+    attackdown: bool = false
+    usedown: bool = false
+    cheats: i32 = 0
+    refire: i32 = 0
+    killcount: i32 = 0
+    itemcount: i32 = 0
+    secretcount: i32 = 0
+    message: i64 = -1
+    damagecount: i32 = 0
+    bonuscount: i32 = 0
+    attacker: u64 = 0
+    extralight: i32 = 0
+    fixedcolormap: i32 = 0
+    colormap: i32 = 0
+    psp: [Psp; 2] = [Psp {}; 2]
+    didsecret: bool = false
+}
+
+@derive(Copy)
+pub struct Vertex {
+    x: i32 = 0
+    y: i32 = 0
+}
+
+@derive(Copy)
+pub struct Sector {
+    floorheight: i32 = 0
+    ceilingheight: i32 = 0
+    floorpic: i32 = 0
+    ceilingpic: i32 = 0
+    lightlevel: i32 = 0
+    special: i32 = 0
+    tag: i32 = 0
+    soundtraversed: i32 = 0
+    soundtarget: u64 = 0
+    bb_top: i32 = 0
+    bb_bottom: i32 = 0
+    bb_left: i32 = 0
+    bb_right: i32 = 0
+    soundorg_x: i32 = 0
+    soundorg_y: i32 = 0
+    validcount: i32 = 0
+    thinglist: u64 = 0
+    specialdata: u64 = 0xFFFFFFFFFFFFFFFF
+    linecount: u64 = 0
+    lines: u64 = 0
+}
+
+@derive(Copy)
+pub struct Side {
+    textureoffset: i32 = 0
+    rowoffset: i32 = 0
+    toptexture: i32 = 0
+    bottomtexture: i32 = 0
+    midtexture: i32 = 0
+    sector: u64 = 0
+}
+
+@derive(Copy)
+pub struct Line {
+    v1: u64 = 0
+    v2: u64 = 0
+    dx: i32 = 0
+    dy: i32 = 0
+    flags: i32 = 0
+    special: i32 = 0
+    tag: i32 = 0
+    side0: u64 = 0
+    side1: u64 = 0xFFFFFFFFFFFFFFFF
+    bb_top: i32 = 0
+    bb_bottom: i32 = 0
+    bb_left: i32 = 0
+    bb_right: i32 = 0
+    slopetype: i32 = 0
+    frontsector: u64 = 0
+    backsector: u64 = 0xFFFFFFFFFFFFFFFF
+    validcount: i32 = 0
+}
+
+@derive(Copy)
+pub struct Seg {
+    v1: u64 = 0
+    v2: u64 = 0
+    offset: i32 = 0
+    angle: u32 = 0
+    sidedef: u64 = 0
+    linedef: u64 = 0
+    frontsector: u64 = 0
+    backsector: u64 = 0xFFFFFFFFFFFFFFFF
+}
+
+@derive(Copy)
+pub struct Subsector {
+    sector: u64 = 0
+    numlines: u64 = 0
+    firstline: u64 = 0
+}
+
+@derive(Copy)
+pub struct Node {
+    x: i32 = 0
+    y: i32 = 0
+    dx: i32 = 0
+    dy: i32 = 0
+    bbox: [i32; 8] = [0; 8]
+    children: [i32; 2] = [0; 2]
+}
+
+@derive(Copy)
+pub struct Thinker {
+    kind: i32 = 0
+    idx: u64 = 0
+}
+
+@derive(Copy)
+pub struct Mover {
+    kind: i32 = 0
+    thinker: u64 = 0
+    mtype: i32 = 0
+    sector: u64 = 0
+    speed: i32 = 0
+    direction: i32 = 0
+    topheight: i32 = 0
+    bottomheight: i32 = 0
+    crush: i32 = 0
+    tag: i32 = 0
+    olddirection: i32 = 0
+    newspecial: i32 = 0
+    texture: i32 = 0
+    topwait: i32 = 0
+    topcountdown: i32 = 0
+    low: i32 = 0
+    high: i32 = 0
+    wait: i32 = 0
+    count: i32 = 0
+    status: i32 = 0
+    oldstatus: i32 = 0
+    minlight: i32 = 0
+    maxlight: i32 = 0
+    maxtime: i32 = 0
+    mintime: i32 = 0
+    darktime: i32 = 0
+    brighttime: i32 = 0
+    removed: bool = false
+}
+
+@derive(Copy)
+pub struct Intercept {
+    frac: i32 = 0
+    isline: bool = false
+    idx: u64 = 0
+}
+
+@derive(Copy)
+pub struct Lump {
+    name: u64 = 0
+    pos: u64 = 0
+    size: u64 = 0
+}
+
+@derive(Copy)
+pub struct ButtonSlot {
+    line: u64 = 0
+    where_: i32 = 0
+    btexture: i32 = 0
+    btimer: i32 = 0
+    sector: u64 = 0
+    used: bool = false
+}
+
+@derive(Copy)
+pub struct AnimDef {
+    istexture: bool = false
+    picnum: i32 = 0
+    basepic: i32 = 0
+    numpics: i32 = 0
+    speed: i32 = 0
+}
+
+@derive(Copy)
+pub struct MapThing {
+    x: i32 = 0
+    y: i32 = 0
+    angle: i32 = 0
+    ttype: i32 = 0
+    options: i32 = 0
+}
+
+@derive(Copy)
+pub struct RespawnItem {
+    mt: MapThing = MapThing {}
+    time: i32 = 0
+}

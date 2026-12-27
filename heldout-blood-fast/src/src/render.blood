@@ -1,0 +1,2636 @@
+namespace ichor
+
+// The 3D picture (chapter 09)
+
+pub const SCREENWIDTH: i32 = 320
+pub const SCREENHEIGHT: i32 = 200
+pub const MAXVISPLANES: u64 = 128
+pub const MAXDRAWSEGS: u64 = 256
+pub const MAXVISSPRITES: u64 = 128
+pub const MAXOPENINGS: i64 = 20480
+pub const SIL_BOTTOM: i32 = 1
+pub const SIL_TOP: i32 = 2
+// fixed clip arrays live at the start of the openings array
+pub const OPEN_SCREENHEIGHT: i64 = 0
+pub const OPEN_NEGONE: i64 = 320
+pub const OPEN_BASE: i64 = 640
+pub const NOCLIP: i64 = -1099511627776
+pub const POOL_PAD: u64 = 4352
+
+@derive(Copy)
+pub struct TexPatch {
+    originx: i32 = 0
+    originy: i32 = 0
+    patch: i32 = 0
+}
+
+@derive(Copy)
+pub struct TexDef {
+    width: i32 = 0
+    height: i32 = 0
+    firstpatch: u64 = 0
+    numpatches: u64 = 0
+}
+
+@derive(Copy)
+pub struct SprFrame {
+    rotate: i32 = -1
+    lump: [i32; 8] = [-1; 8]
+    flip: [bool; 8] = [false; 8]
+}
+
+@derive(Copy)
+pub struct ClipRange {
+    first: i32 = 0
+    last: i32 = 0
+}
+
+@derive(Copy)
+pub struct DrawSeg {
+    curline: u64 = 0
+    x1: i32 = 0
+    x2: i32 = 0
+    scale1: i32 = 0
+    scale2: i32 = 0
+    scalestep: i32 = 0
+    silhouette: i32 = 0
+    bsilheight: i32 = 0
+    tsilheight: i32 = 0
+    sprtopclip: i64 = -1099511627776
+    sprbottomclip: i64 = -1099511627776
+    maskedtexturecol: i64 = -1099511627776
+}
+
+@derive(Copy)
+pub struct VisPlane {
+    height: i32 = 0
+    picnum: i32 = 0
+    lightlevel: i32 = 0
+    minx: i32 = 0
+    maxx: i32 = 0
+}
+
+@derive(Copy)
+pub struct VisSprite {
+    x1: i32 = 0
+    x2: i32 = 0
+    gx: i32 = 0
+    gy: i32 = 0
+    gz: i32 = 0
+    gzt: i32 = 0
+    startfrac: i32 = 0
+    scale: i32 = 0
+    xiscale: i32 = 0
+    texturemid: i32 = 0
+    patch: i32 = 0
+    colormap: i32 = 0
+    mobjflags: i32 = 0
+}
+
+pub struct Rend {
+    // memory for pictures: lumps copied with zero padding, and put-together columns
+    pool: Vec<u8> = []
+    lumpofs: Vec<u64> = []
+    // textures
+    tex_colbase: Vec<u64> = []
+    tex_widthmask: Vec<i32> = []
+    tex_comp_start: Vec<u64> = []
+    tex_comp_size: Vec<u64> = []
+    tex_ready: Vec<bool> = []
+    col_ofs: Vec<u64> = []
+    col_composite: Vec<bool> = []
+    // sprites
+    firstspritelump: u64 = 0
+    numspritelumps: u64 = 0
+    spr_first: Vec<u64> = []
+    spr_numframes: Vec<i32> = []
+    sprframes: Vec<SprFrame> = []
+    spritewidth: Vec<i32> = []
+    spriteoffset: Vec<i32> = []
+    spritetopoffset: Vec<i32> = []
+    // colors
+    colormaps: Vec<u8> = []
+    translations: Vec<u8> = []
+    playpal: Vec<u8> = []
+    // screens
+    screen: Vec<u8> = []
+    back: Vec<u8> = []
+    // view setup
+    viewwidth: i32 = 288
+    scaledviewwidth: i32 = 288
+    viewheight: i32 = 144
+    viewwindowx: i32 = 16
+    viewwindowy: i32 = 12
+    detailshift: i32 = 0
+    centerx: i32 = 144
+    centery: i32 = 72
+    centerxfrac: i32 = 0
+    centeryfrac: i32 = 0
+    projection: i32 = 0
+    viewangletox: Vec<i32> = []
+    xtoviewangle: Vec<u32> = []
+    clipangle: u32 = 0
+    scalelight: Vec<i32> = []
+    zlight: Vec<i32> = []
+    yslope: Vec<i32> = []
+    distscale: Vec<i32> = []
+    pspritescale: i32 = 0
+    pspriteiscale: i32 = 0
+    setblocks: i32 = 9
+    // per frame
+    viewx: i32 = 0
+    viewy: i32 = 0
+    viewz: i32 = 0
+    viewangle: u32 = 0
+    viewsin: i32 = 0
+    viewcos: i32 = 0
+    extralight: i32 = 0
+    fixedcolormap: i32 = -1
+    viewplayer: u64 = 0
+    validcount: i32 = 0
+    sec_validcount: Vec<i32> = []
+    solidsegs: Vec<ClipRange> = []
+    newend: u64 = 0
+    drawsegs: Vec<DrawSeg> = []
+    ds_n: u64 = 0
+    openings: Vec<i32> = []
+    lastopening: i64 = 640
+    ceilingclip: Vec<i32> = []
+    floorclip: Vec<i32> = []
+    planes: Vec<VisPlane> = []
+    pltop: Vec<u8> = []
+    plbot: Vec<u8> = []
+    numplanes: u64 = 0
+    floorplane: u64 = 0
+    ceilingplane: u64 = 0
+    spanstart: Vec<i32> = []
+    basexscale: i32 = 0
+    baseyscale: i32 = 0
+    vissprites: Vec<VisSprite> = []
+    numvis: u64 = 0
+    sortorder: Vec<u64> = []
+    clipbot: Vec<i32> = []
+    cliptop: Vec<i32> = []
+    fuzzpos: u64 = 0
+    // pixel commands for drawing in column bands on several threads
+    defer: bool = false
+    nbands: u64 = 1
+    cmd: Vec<i32> = []
+    bands: Vec<u8> = []
+    // current seg
+    curline: u64 = 0
+    frontsector: u64 = 0
+    backsector: u64 = 0
+    rw_angle1: u32 = 0
+    rw_normalangle: u32 = 0
+    rw_distance: i32 = 0
+    rw_offset: i32 = 0
+    rw_centerangle: u32 = 0
+    rw_scale: i32 = 0
+    rw_scalestep: i32 = 0
+    walllights: i64 = 0
+    spritelights: i64 = 0
+}
+
+const FUZZOFF: [i32; 50] = [
+    1, -1, 1, -1, 1, 1, -1, 1, 1, -1,
+    1, 1, 1, -1, 1, 1, 1, -1, -1, -1,
+    -1, 1, -1, -1, 1, 1, 1, 1, -1, 1,
+    -1, 1, 1, -1, -1, 1, 1, -1, -1, -1,
+    -1, 1, 1, 1, 1, -1, 1, 1, -1, 1,
+]
+
+// ---------------------------------------------------------------- picture memory
+
+// offset of a lump's bytes in the pool (copied on first use, followed by zeros)
+pub fn pool_lump(mut g: Game, lump: u64) -> u64 needs { std.sys.Fs } {
+    let o = g.r.lumpofs[lump]
+    if o != NONE {
+        return o
+    }
+    let pos = lump_pos(mut g, lump)
+    let size = g.wad.lumps[lump].size
+    let start = g.r.pool.len()
+    let total = start + size + POOL_PAD
+    g.r.pool.resize_u8(total, 0u8)
+    if size > 0 {
+        g.r.pool.copy_from_slice(start, g.wad.data, pos, size)
+    }
+    g.r.lumpofs[lump] = start
+    start
+}
+
+@overflow(wrap)
+fn pool_s16(g: Game, o: u64) -> i32 {
+    let v = g.r.pool[o].to_i32() | (g.r.pool[o + 1].to_i32() << 8)
+    if v >= 32768 { v - 65536 } else { v }
+}
+
+@overflow(wrap)
+fn pool_s32(g: Game, o: u64) -> i32 {
+    (g.r.pool[o].to_u32() | (g.r.pool[o + 1].to_u32() << 8) | (g.r.pool[o + 2].to_u32() << 16) | (g.r.pool[o + 3].to_u32() << 24)).to_i32()
+}
+
+// ---------------------------------------------------------------- textures (chapter 03 §4.2, chapter 09 §7)
+
+fn largest_pow2(w: i32) -> i32 {
+    let j: i32 = 1
+    while j * 2 <= w {
+        j = j * 2
+    }
+    j
+}
+
+@overflow(wrap)
+fn generate_texture(mut g: Game, t: u64) needs { std.sys.Fs } {
+    let td = g.textures[t]
+    let w = td.width
+    let base = g.r.tex_colbase[t]
+    let wu = if w > 0 { w.to_u64() } else { 0 }
+    let collump: Vec<i64> = Vec.filled(wu, -1i64)
+    let colofs: Vec<u64> = Vec.filled(wu, 0u64)
+    let count: Vec<i32> = Vec.filled(wu, 0)
+    let i: u64 = 0
+    while i < td.numpatches {
+        let tp = g.texpatches[td.firstpatch + i]
+        let pl = g.patchlump[tp.patch.to_u64()]
+        if pl == NONE {
+            fatal_error(mut g, "R_InitTextures: Missing patch in texture")
+            return
+        }
+        let po = pool_lump(mut g, pl)
+        let pw = pool_s16(g, po)
+        let x1 = tp.originx
+        let x2 = x1 + pw
+        let x = if x1 < 0 { 0 } else { x1 }
+        let xe = if x2 > w { w } else { x2 }
+        while x < xe {
+            count[x.to_u64()] = (count[x.to_u64()] + 1) & 255
+            collump[x.to_u64()] = pl.to_i64()
+            colofs[x.to_u64()] = ((pool_s32(g, po + 8 + (x - x1).to_u64() * 4) + 3) & 0xFFFF).to_u64()
+            x = x + 1
+        }
+        i = i + 1
+    }
+    let compsize: u64 = 0
+    let x: i32 = 0
+    let stopped = false
+    while x < w && !stopped {
+        let xu = x.to_u64()
+        if count[xu] == 0 {
+            stopped = true
+        } else {
+            if count[xu] > 1 {
+                collump[xu] = -1
+                colofs[xu] = compsize & 0xFFFF
+                if compsize.to_i64() > 0x10000 - td.height.to_i64() {
+                    fatal_error(mut g, "R_GenerateLookup: texture is >64k")
+                    return
+                }
+                compsize = compsize + td.height.to_u64()
+            }
+            x = x + 1
+        }
+    }
+    // put-together columns, followed by the memory pattern of chapter 09 §7
+    let n8 = (compsize + 7) & ~7u64
+    let cstart = g.r.pool.len()
+    g.r.pool.resize_u8(cstart + n8 + 512, 0u8)
+    g.r.pool.put_u32_le(cstart + n8, (n8 + 40).to_u32())
+    g.r.pool.put_u32_le(cstart + n8 + 16, 1u32)
+    g.r.pool.put_u32_le(cstart + n8 + 20, 0x1D4A11u32)
+    g.r.tex_comp_start[t] = cstart
+    g.r.tex_comp_size[t] = compsize
+    let th = td.height
+    i = 0
+    while i < td.numpatches {
+        let tp = g.texpatches[td.firstpatch + i]
+        let pl = g.patchlump[tp.patch.to_u64()]
+        let po = pool_lump(mut g, pl)
+        let pw = pool_s16(g, po)
+        let x1 = tp.originx
+        let x2 = x1 + pw
+        let xx = if x1 < 0 { 0 } else { x1 }
+        let xe = if x2 > w { w } else { x2 }
+        while xx < xe {
+            if collump[xx.to_u64()] < 0 {
+                let pc = po + pool_s32(g, po + 8 + (xx - x1).to_u64() * 4).to_u64()
+                let cache = cstart + colofs[xx.to_u64()]
+                // draw the strips of the patch column into the cache
+                let p = pc
+                let guard: i32 = 0
+                while g.r.pool[p] != 255u8 && guard < 1000 {
+                    let len = g.r.pool[p + 1].to_i32()
+                    let count2 = len
+                    let position = tp.originy + g.r.pool[p].to_i32()
+                    if position < 0 {
+                        count2 = count2 + position
+                        position = 0
+                    }
+                    if position + count2 > th {
+                        count2 = th - position
+                    }
+                    let k: i32 = 0
+                    while k < count2 {
+                        g.r.pool[cache + (position + k).to_u64()] = g.r.pool[p + 3 + k.to_u64()]
+                        k = k + 1
+                    }
+                    p = p + len.to_u64() + 4
+                    guard = guard + 1
+                }
+            }
+            xx = xx + 1
+        }
+        i = i + 1
+    }
+    let c: u64 = 0
+    while c < wu {
+        if collump[c] >= 0 {
+            g.r.col_ofs[base + c] = g.r.lumpofs[collump[c].to_u64()] + colofs[c]
+            g.r.col_composite[base + c] = false
+        } else {
+            g.r.col_ofs[base + c] = cstart + colofs[c]
+            g.r.col_composite[base + c] = true
+        }
+        c = c + 1
+    }
+    g.r.tex_ready[t] = true
+}
+
+// pool offset of the pixels of a texture column
+@overflow(wrap)
+pub fn get_column(mut g: Game, tex: i32, col: i32) -> u64 needs { std.sys.Fs } {
+    let t = tex.to_u64()
+    if !g.r.tex_ready[t] {
+        generate_texture(mut g, t)
+    }
+    let c = (col & g.r.tex_widthmask[t]).to_u64()
+    g.r.col_ofs[g.r.tex_colbase[t] + c]
+}
+
+// ---------------------------------------------------------------- setup
+
+pub fn init_render_data(mut g: Game) needs { std.sys.Fs } {
+    let nl = g.wad.lumps.len()
+    g.r.lumpofs = Vec.filled(nl, NONE)
+    g.r.pool = Vec.with_capacity_u8(8000000)
+    // textures
+    let nt = g.textures.len()
+    g.r.tex_colbase = Vec.filled(nt, 0u64)
+    g.r.tex_widthmask = Vec.filled(nt, 0)
+    g.r.tex_comp_start = Vec.filled(nt, 0u64)
+    g.r.tex_comp_size = Vec.filled(nt, 0u64)
+    g.r.tex_ready = Vec.filled(nt, false)
+    let total: u64 = 0
+    let t: u64 = 0
+    while t < nt {
+        g.r.tex_colbase[t] = total
+        g.r.tex_widthmask[t] = largest_pow2(g.textures[t].width) - 1
+        let w = g.textures[t].width
+        total = total + (if w > 0 { w.to_u64() } else { 0 }) + 1
+        t = t + 1
+    }
+    g.r.col_ofs = Vec.filled(total, 0u64)
+    g.r.col_composite = Vec.filled(total, false)
+    // check that every texture's patches exist (fatal otherwise, as at load time)
+    t = 0
+    while t < nt {
+        let td = g.textures[t]
+        let i: u64 = 0
+        while i < td.numpatches {
+            let pn = g.texpatches[td.firstpatch + i].patch
+            if pn < 0 || pn.to_u64() >= g.patchlump.len() || g.patchlump[pn.to_u64()] == NONE {
+                fatal_error(mut g, "R_InitTextures: Missing patch in texture ${key_str(g.texnames[t])}")
+                return
+            }
+            i = i + 1
+        }
+        t = t + 1
+    }
+    // colors
+    let cm = lump_num(mut g, "COLORMAP")
+    let cmo = pool_lump(mut g, cm)
+    g.r.colormaps = Vec.zeroed_u8(34 * 256)
+    let i: u64 = 0
+    while i < 34 * 256 {
+        g.r.colormaps[i] = g.r.pool[cmo + i]
+        i = i + 1
+    }
+    let pp = lump_num(mut g, "PLAYPAL")
+    let ppo = pool_lump(mut g, pp)
+    g.r.playpal = Vec.zeroed_u8(14 * 768)
+    i = 0
+    while i < 14 * 768 {
+        g.r.playpal[i] = g.r.pool[ppo + i]
+        i = i + 1
+    }
+    g.r.translations = Vec.zeroed_u8(3 * 256)
+    i = 0
+    while i < 256 {
+        if i >= 0x70 && i <= 0x7F {
+            g.r.translations[i] = (0x60 + (i & 15)).to_u8()
+            g.r.translations[256 + i] = (0x40 + (i & 15)).to_u8()
+            g.r.translations[512 + i] = (0x20 + (i & 15)).to_u8()
+        } else {
+            g.r.translations[i] = i.to_u8()
+            g.r.translations[256 + i] = i.to_u8()
+            g.r.translations[512 + i] = i.to_u8()
+        }
+        i = i + 1
+    }
+    init_sprites(mut g)
+    g.r.screen = Vec.zeroed_u8(64000)
+    g.r.back = Vec.zeroed_u8(64000)
+    g.r.zlight = Vec.filled(16 * 128, 0)
+    let li: i32 = 0
+    while li < 16 {
+        let startmap = (15 - li) * 4
+        let j: i32 = 0
+        while j < 128 {
+            let scale = fdiv(160 * FRACUNIT, (j + 1) << 20) >> 12
+            let level = startmap - scale / 2
+            let lv = if level < 0 { 0 } else if level > 31 { 31 } else { level }
+            g.r.zlight[(li * 128 + j).to_u64()] = lv * 256
+            j = j + 1
+        }
+        li = li + 1
+    }
+    g.r.solidsegs = Vec.filled(4096, ClipRange {})
+    g.r.drawsegs = Vec.filled(MAXDRAWSEGS, DrawSeg {})
+    g.r.openings = Vec.filled(65536, 0)
+    g.r.ceilingclip = Vec.filled(320, 0)
+    g.r.floorclip = Vec.filled(320, 0)
+    g.r.planes = Vec.filled(MAXVISPLANES, VisPlane {})
+    g.r.pltop = Vec.zeroed_u8(MAXVISPLANES * 322)
+    g.r.plbot = Vec.zeroed_u8(MAXVISPLANES * 322)
+    g.r.spanstart = Vec.filled(200, 0)
+    g.r.vissprites = Vec.filled(MAXVISSPRITES + 1, VisSprite {})
+    g.r.sortorder = Vec.filled(MAXVISSPRITES, 0u64)
+    g.r.clipbot = Vec.filled(320, 0)
+    g.r.cliptop = Vec.filled(320, 0)
+    set_view_size(mut g, 9)
+}
+
+fn sprite_error(mut g: Game, msg: str) {
+    fatal_error(mut g, msg)
+}
+
+@overflow(wrap)
+fn install_sprite_lump(mut g: Game, mut tmp: Vec<SprFrame>, mut maxframe: i32, lump: i32, frame: i32, rotation: i32, flipped: bool, name: str) -> bool {
+    if frame >= 29 || frame < 0 || rotation > 8 || rotation < 0 {
+        sprite_error(mut g, "R_InstallSpriteLump: Bad frame characters in lump ${lump}")
+        return false
+    }
+    if frame > maxframe {
+        maxframe = frame
+    }
+    let f = frame.to_u64()
+    if rotation == 0 {
+        if tmp[f].rotate == 0 {
+            sprite_error(mut g, "R_InitSprites: Sprite ${name} frame ${frame} has multip rot=0 lump")
+            return false
+        }
+        if tmp[f].rotate == 1 {
+            sprite_error(mut g, "R_InitSprites: Sprite ${name} frame ${frame} has rotations and a rot=0 lump")
+            return false
+        }
+        tmp[f].rotate = 0
+        let r: u64 = 0
+        while r < 8 {
+            tmp[f].lump[r] = lump
+            tmp[f].flip[r] = flipped
+            r = r + 1
+        }
+        return true
+    }
+    if tmp[f].rotate == 0 {
+        sprite_error(mut g, "R_InitSprites: Sprite ${name} frame ${frame} has rotations and a rot=0 lump")
+        return false
+    }
+    tmp[f].rotate = 1
+    let ro = (rotation - 1).to_u64()
+    if tmp[f].lump[ro] != -1 {
+        sprite_error(mut g, "R_InitSprites: Sprite ${name} : ${frame} : ${rotation} has two lumps mapped to it")
+        return false
+    }
+    tmp[f].lump[ro] = lump
+    tmp[f].flip[ro] = flipped
+    true
+}
+
+@overflow(wrap)
+fn init_sprites(mut g: Game) needs { std.sys.Fs } {
+    let s = lump_num(mut g, "S_START")
+    let e = lump_num(mut g, "S_END")
+    g.r.firstspritelump = s + 1
+    let last = e - 1
+    let n = last + 1 - g.r.firstspritelump
+    g.r.numspritelumps = n
+    g.r.spritewidth = Vec.filled(n, 0)
+    g.r.spriteoffset = Vec.filled(n, 0)
+    g.r.spritetopoffset = Vec.filled(n, 0)
+    let i: u64 = 0
+    while i < n {
+        let l = g.r.firstspritelump + i
+        let p = lump_pos(mut g, l)
+        if g.wad.lumps[l].size >= 8 {
+            g.r.spritewidth[i] = rd_s16(g.wad.data, p) << 16
+            g.r.spriteoffset[i] = rd_s16(g.wad.data, p + 4) << 16
+            g.r.spritetopoffset[i] = rd_s16(g.wad.data, p + 6) << 16
+        }
+        i = i + 1
+    }
+    let ns = SPRNAMES.len()
+    g.r.spr_first = Vec.filled(ns, 0u64)
+    g.r.spr_numframes = Vec.filled(ns, 0)
+    g.r.sprframes.clear()
+    let si: u64 = 0
+    while si < ns {
+        let nm = SPRNAMES[si].clone()
+        let k0 = nm.byte(0)
+        let k1 = nm.byte(1)
+        let k2 = nm.byte(2)
+        let k3 = nm.byte(3)
+        let tmp: Vec<SprFrame> = Vec.filled(29, SprFrame {})
+        let maxframe: i32 = -1
+        let l: u64 = 0
+        let ok = true
+        while l < n && ok {
+            let li = g.r.firstspritelump + l
+            let key = g.wad.lumps[li].name
+            let c0 = std.text.ascii_upper(((key) & 255).to_u8())
+            let c1 = std.text.ascii_upper(((key >> 8) & 255).to_u8())
+            let c2 = std.text.ascii_upper(((key >> 16) & 255).to_u8())
+            let c3 = std.text.ascii_upper(((key >> 24) & 255).to_u8())
+            if c0 == k0 && c1 == k1 && c2 == k2 && c3 == k3 {
+                let frame = ((key >> 32) & 255).to_i32() - 65
+                let rotation = ((key >> 40) & 255).to_i32() - 48
+                ok = install_sprite_lump(mut g, mut tmp, mut maxframe, l.to_i32(), frame, rotation, false, nm.clone())
+                let c6 = ((key >> 48) & 255).to_i32()
+                if ok && c6 != 0 {
+                    let frame2 = c6 - 65
+                    let rot2 = ((key >> 56) & 255).to_i32() - 48
+                    ok = install_sprite_lump(mut g, mut tmp, mut maxframe, l.to_i32(), frame2, rot2, true, nm.clone())
+                }
+            }
+            l = l + 1
+        }
+        if !ok {
+            return
+        }
+        g.r.spr_first[si] = g.r.sprframes.len()
+        if maxframe == -1 {
+            g.r.spr_numframes[si] = 0
+        } else {
+            let f: i32 = 0
+            while f <= maxframe {
+                let fr = tmp[f.to_u64()]
+                if fr.rotate == -1 {
+                    sprite_error(mut g, "R_InitSprites: No patches found for ${nm} frame ${f}")
+                    return
+                }
+                if fr.rotate == 1 {
+                    let r: u64 = 0
+                    while r < 8 {
+                        if fr.lump[r] == -1 {
+                            sprite_error(mut g, "R_InitSprites: Sprite ${nm} frame ${f} is missing rotations")
+                            return
+                        }
+                        r = r + 1
+                    }
+                }
+                g.r.sprframes.push(fr)
+                f = f + 1
+            }
+            g.r.spr_numframes[si] = maxframe + 1
+        }
+        si = si + 1
+    }
+}
+
+// R_ExecuteSetViewSize
+@overflow(wrap)
+pub fn set_view_size(mut g: Game, blocks: i32) {
+    g.r.setblocks = blocks
+    if blocks == 11 {
+        g.r.scaledviewwidth = 320
+        g.r.viewheight = 200
+    } else {
+        g.r.scaledviewwidth = blocks * 32
+        g.r.viewheight = (blocks * 168 / 10) & ~7
+    }
+    g.r.detailshift = 0
+    g.r.viewwidth = g.r.scaledviewwidth >> g.r.detailshift
+    g.r.centery = g.r.viewheight / 2
+    g.r.centerx = g.r.viewwidth / 2
+    g.r.centerxfrac = g.r.centerx << 16
+    g.r.centeryfrac = g.r.centery << 16
+    g.r.projection = g.r.centerxfrac
+    if g.r.scaledviewwidth == 320 {
+        g.r.viewwindowx = 0
+    } else {
+        g.r.viewwindowx = (320 - g.r.scaledviewwidth) >> 1
+    }
+    if g.r.scaledviewwidth == 320 {
+        g.r.viewwindowy = 0
+    } else {
+        g.r.viewwindowy = (168 - g.r.viewheight) >> 1
+    }
+    let vw = g.r.viewwidth
+    // texture mapping
+    let focallength = fdiv(g.r.centerxfrac, finetan_idx(3072))
+    g.r.viewangletox = Vec.filled(4096, 0)
+    let i: u64 = 0
+    while i < 4096 {
+        let tv = finetan_idx(i)
+        let t: i32 = 0
+        if tv > FRACUNIT * 2 {
+            t = -1
+        } else if tv < -FRACUNIT * 2 {
+            t = vw + 1
+        } else {
+            t = fmul(tv, focallength)
+            t = (g.r.centerxfrac - t + FRACUNIT - 1) >> 16
+            if t < -1 {
+                t = -1
+            } else if t > vw + 1 {
+                t = vw + 1
+            }
+        }
+        g.r.viewangletox[i] = t
+        i = i + 1
+    }
+    g.r.xtoviewangle = Vec.filled(321, 0u32)
+    let x: i32 = 0
+    while x <= vw {
+        let j: u64 = 0
+        while g.r.viewangletox[j] > x {
+            j = j + 1
+        }
+        g.r.xtoviewangle[x.to_u64()] = (j.to_u32() << 19) - ANG90
+        x = x + 1
+    }
+    i = 0
+    while i < 4096 {
+        if g.r.viewangletox[i] == -1 {
+            g.r.viewangletox[i] = 0
+        } else if g.r.viewangletox[i] == vw + 1 {
+            g.r.viewangletox[i] = vw
+        }
+        i = i + 1
+    }
+    g.r.clipangle = g.r.xtoviewangle[0]
+    g.r.pspritescale = FRACUNIT * vw / 320
+    g.r.pspriteiscale = FRACUNIT * 320 / vw
+    // openings: fixed arrays
+    let k: u64 = 0
+    while k < 320 {
+        g.r.openings[k] = g.r.viewheight
+        g.r.openings[320 + k] = -1
+        k = k + 1
+    }
+    g.r.yslope = Vec.filled(200, 0)
+    let y: i32 = 0
+    while y < g.r.viewheight {
+        let dy = ((y - g.r.viewheight / 2) << 16) + FRACUNIT / 2
+        let ady = if dy < 0 { -dy } else { dy }
+        g.r.yslope[y.to_u64()] = fdiv((vw << g.r.detailshift) / 2 * FRACUNIT, ady)
+        y = y + 1
+    }
+    g.r.distscale = Vec.filled(320, 0)
+    x = 0
+    while x < vw {
+        let c = finecosine(g.r.xtoviewangle[x.to_u64()])
+        let ac = if c < 0 { -c } else { c }
+        g.r.distscale[x.to_u64()] = fdiv(FRACUNIT, ac)
+        x = x + 1
+    }
+    g.r.scalelight = Vec.filled(16 * 48, 0)
+    let li: i32 = 0
+    while li < 16 {
+        let startmap = (15 - li) * 4
+        let j: i32 = 0
+        while j < 48 {
+            let level = startmap - j * 320 / (vw << g.r.detailshift) / 2
+            let lv = if level < 0 { 0 } else if level > 31 { 31 } else { level }
+            g.r.scalelight[(li * 48 + j).to_u64()] = lv * 256
+            j = j + 1
+        }
+        li = li + 1
+    }
+}
+
+pub fn level_loaded_render(mut g: Game) {
+    g.r.sec_validcount = Vec.filled(g.sectors.len() + 1, 0)
+}
+
+// ---------------------------------------------------------------- column drawing
+
+// pixel command records: kind, x (y for spans), then six values, all view-relative
+const CMD_COL: i32 = 0
+const CMD_TRANS: i32 = 1
+const CMD_FUZZ: i32 = 2
+const CMD_SPAN: i32 = 3
+const CMDSZ: u64 = 9
+
+// cmd[0] holds the number of used entries; the caller makes room first (cmd_room)
+@inline
+fn rec_cmd(mut cmd: [i32], kind: i32, a: i32, b: i32, c: i32, d: i32, e: i32, f: i32, h: i32, i: i32) {
+    let n = cmd[0].to_u64()
+    cmd[n] = kind
+    cmd[n + 1] = a
+    cmd[n + 2] = b
+    cmd[n + 3] = c
+    cmd[n + 4] = d
+    cmd[n + 5] = e
+    cmd[n + 6] = f
+    cmd[n + 7] = h
+    cmd[n + 8] = i
+    cmd[0] = (n + CMDSZ).to_i32()
+}
+
+fn cmd_room(mut g: Game, records: u64) {
+    let need = g.r.cmd[0].to_u64() + records * CMDSZ
+    if need > g.r.cmd.len() {
+        let nv: Vec<i32> = Vec.filled(need * 2, 0)
+        let k: u64 = 0
+        while k < g.r.cmd.len() {
+            nv[k] = g.r.cmd[k]
+            k = k + 1
+        }
+        g.r.cmd = nv
+    }
+}
+
+@overflow(wrap)
+fn col_loop(mut scr: [u8], cmaps: [u8], pool: [u8], dest0: u64, count: i32, cm: u64, src: u64, frac0: i32, iscale: i32) {
+    let s = pool[src..src + 128]
+    let c = cmaps[cm..cm + 256]
+    let dest = dest0
+    let frac = frac0
+    let n: i32 = 0
+    while n <= count {
+        scr[dest] = c[s[((frac >> 16) & 127).to_u64()].to_u64()]
+        dest = dest + 320
+        frac = frac + iscale
+        n = n + 1
+    }
+}
+
+@overflow(wrap)
+fn draw_column(mut g: Game, x: i32, yl: i32, yh: i32, cmap: i64, src: u64, texturemid: i32, iscale: i32) {
+    let count = yh - yl
+    if count < 0 {
+        return
+    }
+    if x < 0 || x >= SCREENWIDTH || yl < 0 || yh >= SCREENHEIGHT {
+        fatal_error(mut g, "R_DrawColumn: ${yl} to ${yh} at ${x}")
+        return
+    }
+    let dest = ((yl + g.r.viewwindowy) * 320 + g.r.viewwindowx + x).to_u64()
+    let frac = texturemid + (yl - g.r.centery) * iscale
+    if yh + g.r.viewwindowy >= SCREENHEIGHT {
+        count = SCREENHEIGHT - 1 - g.r.viewwindowy - yl
+    }
+    if g.r.defer {
+        cmd_room(mut g, 1)
+        rec_cmd(mut g.r.cmd, CMD_COL, x, yl, count, cmap.to_i32(), src.to_i32(), frac, iscale, 0)
+        return
+    }
+    col_loop(mut g.r.screen, g.r.colormaps, g.r.pool, dest, count, cmap.to_u64(), src, frac, iscale)
+}
+
+@overflow(wrap)
+fn draw_column_translated(mut g: Game, x: i32, yl: i32, yh: i32, cmap: i64, src: u64, texturemid: i32, iscale: i32, trans: u64) {
+    let count = yh - yl
+    if count < 0 {
+        return
+    }
+    if x < 0 || x >= SCREENWIDTH || yl < 0 || yh >= SCREENHEIGHT {
+        fatal_error(mut g, "R_DrawColumn: ${yl} to ${yh} at ${x}")
+        return
+    }
+    let dest = ((yl + g.r.viewwindowy) * 320 + g.r.viewwindowx + x).to_u64()
+    let frac = texturemid + (yl - g.r.centery) * iscale
+    let cm = cmap.to_u64()
+    if yh + g.r.viewwindowy >= SCREENHEIGHT {
+        count = SCREENHEIGHT - 1 - g.r.viewwindowy - yl
+    }
+    if g.r.defer {
+        cmd_room(mut g, 1)
+        rec_cmd(mut g.r.cmd, CMD_TRANS, x, yl, count, cmap.to_i32(), src.to_i32(), frac, iscale, trans.to_i32())
+        return
+    }
+    let n: i32 = 0
+    while n <= count {
+        let px = g.r.pool[(src.to_i64() + (frac >> 16).to_i64()).to_u64()]
+        g.r.screen[dest] = g.r.colormaps[cm + g.r.translations[trans + px.to_u64()].to_u64()]
+        dest = dest + 320
+        frac = frac + iscale
+        n = n + 1
+    }
+}
+
+@overflow(wrap)
+fn draw_fuzz_column(mut g: Game, x: i32, yl0: i32, yh0: i32) {
+    let yl = if yl0 == 0 { 1 } else { yl0 }
+    let yh = if yh0 == g.r.viewheight - 1 { g.r.viewheight - 2 } else { yh0 }
+    let count = yh - yl
+    if count < 0 {
+        return
+    }
+    if x < 0 || x >= SCREENWIDTH || yl < 0 || yh >= SCREENHEIGHT {
+        fatal_error(mut g, "R_DrawFuzzColumn: ${yl} to ${yh} at ${x}")
+        return
+    }
+    if g.r.defer {
+        cmd_room(mut g, 1)
+        rec_cmd(mut g.r.cmd, CMD_FUZZ, x, yl, count, g.r.fuzzpos.to_i32(), 0, 0, 0, 0)
+        g.r.fuzzpos = (g.r.fuzzpos + (count + 1).to_u64()) % 50
+        return
+    }
+    let dest = ((yl + g.r.viewwindowy) * 320 + g.r.viewwindowx + x).to_i64()
+    let n: i32 = 0
+    while n <= count {
+        let o = dest + (FUZZOFF[g.r.fuzzpos] * 320).to_i64()
+        let px = g.r.screen[o.to_u64()]
+        g.r.screen[dest.to_u64()] = g.r.colormaps[6 * 256 + px.to_u64()]
+        g.r.fuzzpos = g.r.fuzzpos + 1
+        if g.r.fuzzpos == 50 {
+            g.r.fuzzpos = 0
+        }
+        dest = dest + 320
+        n = n + 1
+    }
+}
+
+// kind: 0 normal, 1 shadow, 2 translated
+@overflow(wrap)
+fn draw_masked_column(mut g: Game, col0: u64, x: i32, sprtopscreen: i32, spryscale: i32, texturemid: i32, iscale: i32, cmap: i64, kind: i32, trans: u64, topclip: i64, botclip: i64, limit: u64) {
+    let col = col0
+    let guard: i32 = 0
+    while col < limit && g.r.pool[col] != 255u8 && guard < 256 {
+        let topdelta = g.r.pool[col].to_i32()
+        let length = g.r.pool[col + 1].to_i32()
+        let topscreen = sprtopscreen + spryscale * topdelta
+        let bottomscreen = topscreen + spryscale * length
+        let yl = (topscreen + FRACUNIT - 1) >> 16
+        let yh = (bottomscreen - 1) >> 16
+        let fc = g.r.openings[(botclip + x.to_i64()).to_u64()]
+        let cc = g.r.openings[(topclip + x.to_i64()).to_u64()]
+        if yh >= fc {
+            yh = fc - 1
+        }
+        if yl <= cc {
+            yl = cc + 1
+        }
+        if yl <= yh {
+            let tm = texturemid - (topdelta << 16)
+            if kind == 1 {
+                draw_fuzz_column(mut g, x, yl, yh)
+            } else if kind == 2 {
+                draw_column_translated(mut g, x, yl, yh, cmap, col + 3, tm, iscale, trans)
+            } else {
+                draw_column(mut g, x, yl, yh, cmap, col + 3, tm, iscale)
+            }
+        }
+        col = col + length.to_u64() + 4
+        guard = guard + 1
+    }
+}
+
+// ---------------------------------------------------------------- frame setup
+
+fn clamp_light(l: i32) -> i32 {
+    if l < 0 { 0 } else if l > 15 { 15 } else { l }
+}
+
+@overflow(wrap)
+fn setup_frame(mut g: Game, pn: u64) {
+    let p = g.players[pn]
+    let mo = g.mobjs[p.mo]
+    g.r.viewplayer = pn
+    g.r.viewx = mo.x
+    g.r.viewy = mo.y
+    g.r.viewangle = mo.angle
+    g.r.extralight = p.extralight
+    g.r.viewz = p.viewz
+    g.r.viewsin = finesine(g.r.viewangle)
+    g.r.viewcos = finecosine(g.r.viewangle)
+    if p.fixedcolormap != 0 {
+        g.r.fixedcolormap = p.fixedcolormap * 256
+    } else {
+        g.r.fixedcolormap = -1
+    }
+    g.r.validcount = g.r.validcount + 1
+}
+
+fn r_point_to_angle(g: Game, x: i32, y: i32) -> u32 {
+    point_to_angle2(g.r.viewx, g.r.viewy, x, y)
+}
+
+@overflow(wrap)
+fn r_point_to_dist(g: Game, x: i32, y: i32) -> i32 {
+    let dx = iabs(x - g.r.viewx)
+    let dy = iabs(y - g.r.viewy)
+    if dx == 0 && dy == 0 {
+        return 0
+    }
+    if dy > dx {
+        let t = dx
+        dx = dy
+        dy = t
+    }
+    let ang = (tan_to_angle((fdiv(dy, dx) >> 5).to_u32()) + ANG90) >> 19
+    fdiv(dx, fine_sin_idx(ang.to_u64()))
+}
+
+// ---------------------------------------------------------------- planes
+
+@overflow(wrap)
+fn find_plane(mut g: Game, h0: i32, picnum: i32, light0: i32) -> u64 {
+    let height = h0
+    let lightlevel = light0
+    if picnum == g.skyflatnum {
+        height = 0
+        lightlevel = 0
+    }
+    let i: u64 = 0
+    while i < g.r.numplanes {
+        let pl = g.r.planes[i]
+        if pl.height == height && pl.picnum == picnum && pl.lightlevel == lightlevel {
+            return i
+        }
+        i = i + 1
+    }
+    if g.r.numplanes == MAXVISPLANES {
+        fatal_error(mut g, "R_FindPlane: no more visplanes")
+        return 0
+    }
+    let n = g.r.numplanes
+    g.r.numplanes = n + 1
+    g.r.planes[n] = VisPlane { height, picnum, lightlevel, minx: SCREENWIDTH, maxx: -1 }
+    let b = n * 322
+    std.slice.fill(mut g.r.pltop[b..b + 322], 255u8)
+    n
+}
+
+@overflow(wrap)
+fn check_plane(mut g: Game, pli: u64, start: i32, stop: i32) -> u64 {
+    let pl = g.r.planes[pli]
+    let intrl: i32 = 0
+    let unionl: i32 = 0
+    let intrh: i32 = 0
+    let unionh: i32 = 0
+    if start < pl.minx {
+        intrl = pl.minx
+        unionl = start
+    } else {
+        unionl = pl.minx
+        intrl = start
+    }
+    if stop > pl.maxx {
+        intrh = pl.maxx
+        unionh = stop
+    } else {
+        unionh = pl.maxx
+        intrh = stop
+    }
+    let b = pli * 322 + 1
+    let x = intrl
+    while x <= intrh {
+        if g.r.pltop[(b.to_i64() + x.to_i64()).to_u64()] != 255u8 {
+            break
+        }
+        x = x + 1
+    }
+    if x > intrh {
+        g.r.planes[pli].minx = unionl
+        g.r.planes[pli].maxx = unionh
+        return pli
+    }
+    if g.r.numplanes == MAXVISPLANES {
+        fatal_error(mut g, "R_CheckPlane: no more visplanes")
+        return pli
+    }
+    let n = g.r.numplanes
+    g.r.numplanes = n + 1
+    g.r.planes[n] = VisPlane { height: pl.height, picnum: pl.picnum, lightlevel: pl.lightlevel, minx: start, maxx: stop }
+    let nb = n * 322
+    std.slice.fill(mut g.r.pltop[nb..nb + 322], 255u8)
+    n
+}
+
+@overflow(wrap)
+fn map_plane(mut g: Game, y: i32, x1: i32, x2: i32, planeheight: i32, planezlight: u64, src: u64) {
+    let distance = fmul(planeheight, g.r.yslope[y.to_u64()])
+    let xstep = fmul(distance, g.r.basexscale)
+    let ystep = fmul(distance, g.r.baseyscale)
+    let length = fmul(distance, g.r.distscale[x1.to_u64()])
+    let angle = g.r.viewangle + g.r.xtoviewangle[x1.to_u64()]
+    let xfrac = g.r.viewx + fmul(finecosine(angle), length)
+    let yfrac = -g.r.viewy - fmul(finesine(angle), length)
+    let cmap: u64 = 0
+    if g.r.fixedcolormap >= 0 {
+        cmap = g.r.fixedcolormap.to_u64()
+    } else {
+        let index = distance.to_u32() >> 20
+        let ix = if index >= 128 { 127u32 } else { index }
+        cmap = g.r.zlight[planezlight + ix.to_u64()].to_u64()
+    }
+    let position = ((xfrac.to_u32() << 10) & 0xFFFF0000u32) | ((yfrac >> 6).to_u32() & 0xFFFFu32)
+    let step = ((xstep.to_u32() << 10) & 0xFFFF0000u32) | ((ystep >> 6).to_u32() & 0xFFFFu32)
+    if g.r.defer {
+        cmd_room(mut g, 1)
+        rec_cmd(mut g.r.cmd, CMD_SPAN, y, x1, x2 - x1, cmap.to_i32(), src.to_i32(), position.to_i32(), step.to_i32(), 0)
+        return
+    }
+    let dest = ((y + g.r.viewwindowy) * 320 + g.r.viewwindowx + x1).to_u64()
+    span_loop(mut g.r.screen, g.r.colormaps, g.r.pool, dest, x2 - x1, cmap, src, position, step)
+}
+
+@overflow(wrap)
+fn span_loop(mut scr: [u8], cmaps: [u8], pool: [u8], dest0: u64, count: i32, cm: u64, src: u64, pos0: u32, step: u32) {
+    let s = pool[src..src + 4096]
+    let c = cmaps[cm..cm + 256]
+    let dest = dest0
+    let position = pos0
+    let n: i32 = 0
+    while n <= count {
+        let ytemp = (position >> 4) & 0x0FC0u32
+        let xtemp = position >> 26
+        scr[dest] = c[s[(xtemp | ytemp).to_u64()].to_u64()]
+        dest = dest + 1
+        position = position + step
+        n = n + 1
+    }
+}
+
+@derive(Copy)
+struct PlaneParams {
+    b: u64 = 0
+    minx: i32 = 0
+    maxx: i32 = 0
+    ph: i32 = 0
+    planezlight: u64 = 0
+    src: u64 = 0
+    viewangle: u32 = 0
+    viewx: i32 = 0
+    viewy: i32 = 0
+    basexscale: i32 = 0
+    baseyscale: i32 = 0
+    fixedcolormap: i32 = 0
+    vbase: u64 = 0
+}
+
+// R_MapPlane over slices
+@overflow(wrap)
+@inline
+fn plane_span(mut scr: [u8], yslope: [i32], distscale: [i32], xtoviewangle: [u32], zlight: [i32], cmaps: [u8], pool: [u8], pp: PlaneParams, y: i32, x1: i32, x2: i32) {
+    let distance = fmul(pp.ph, yslope[y.to_u64()])
+    let xstep = fmul(distance, pp.basexscale)
+    let ystep = fmul(distance, pp.baseyscale)
+    let length = fmul(distance, distscale[x1.to_u64()])
+    let angle = pp.viewangle + xtoviewangle[x1.to_u64()]
+    let xfrac = pp.viewx + fmul(finecosine(angle), length)
+    let yfrac = -pp.viewy - fmul(finesine(angle), length)
+    let cm: u64 = 0
+    if pp.fixedcolormap >= 0 {
+        cm = pp.fixedcolormap.to_u64()
+    } else {
+        let index = distance.to_u32() >> 20
+        let ix = if index >= 128 { 127u32 } else { index }
+        cm = zlight[pp.planezlight + ix.to_u64()].to_u64()
+    }
+    let position = ((xfrac.to_u32() << 10) & 0xFFFF0000u32) | ((yfrac >> 6).to_u32() & 0xFFFFu32)
+    let step = ((xstep.to_u32() << 10) & 0xFFFF0000u32) | ((ystep >> 6).to_u32() & 0xFFFFu32)
+    let dest = pp.vbase + (y * 320 + x1).to_u64()
+    span_loop(mut scr, cmaps, pool, dest, x2 - x1, cm, pp.src, position, step)
+}
+
+// the span part of R_DrawPlanes for one plane (top/bottom already padded with 255)
+@overflow(wrap)
+fn plane_spans(mut scr: [u8], mut spanstart: [i32], pltop: [u8], plbot: [u8], yslope: [i32], distscale: [i32], xtoviewangle: [u32], zlight: [i32], cmaps: [u8], pool: [u8], pp: PlaneParams) {
+    let top = pltop[pp.b - 1..pp.b + 321]
+    let bot = plbot[pp.b - 1..pp.b + 321]
+    let stop = pp.maxx + 1
+    let x = pp.minx
+    while x <= stop {
+        let xu = x.to_u64()
+        let t1 = top[xu].to_i32()
+        let b1 = bot[xu].to_i32()
+        let t2 = top[xu + 1].to_i32()
+        let b2 = bot[xu + 1].to_i32()
+        while t1 < t2 && t1 <= b1 {
+            plane_span(mut scr, yslope, distscale, xtoviewangle, zlight, cmaps, pool, pp, t1, spanstart[t1.to_u64()], x - 1)
+            t1 = t1 + 1
+        }
+        while b1 > b2 && b1 >= t1 {
+            plane_span(mut scr, yslope, distscale, xtoviewangle, zlight, cmaps, pool, pp, b1, spanstart[b1.to_u64()], x - 1)
+            b1 = b1 - 1
+        }
+        while t2 < t1 && t2 <= b2 {
+            spanstart[t2.to_u64()] = x
+            t2 = t2 + 1
+        }
+        while b2 > b1 && b2 >= t2 {
+            spanstart[b2.to_u64()] = x
+            b2 = b2 - 1
+        }
+        x = x + 1
+    }
+}
+
+@overflow(wrap)
+fn draw_planes(mut g: Game) needs { std.sys.Fs } {
+    if g.r.lastopening - OPEN_BASE > MAXOPENINGS {
+        fatal_error(mut g, "R_DrawPlanes: opening overflow (${g.r.lastopening - OPEN_BASE})")
+        return
+    }
+    let i: u64 = 0
+    while i < g.r.numplanes {
+        let pl = g.r.planes[i]
+        let b = i * 322 + 1
+        if pl.minx <= pl.maxx {
+            if pl.picnum == g.skyflatnum {
+                let iscale = g.r.pspriteiscale >> g.r.detailshift
+                let x = pl.minx
+                while x <= pl.maxx {
+                    let yl = g.r.pltop[b + x.to_u64()].to_i32()
+                    let yh = g.r.plbot[b + x.to_u64()].to_i32()
+                    if yl <= yh {
+                        let angle = (g.r.viewangle + g.r.xtoviewangle[x.to_u64()]) >> 22
+                        let src = get_column(mut g, g.skytexture, angle.to_i32())
+                        draw_column(mut g, x, yl, yh, 0, src, 100 * FRACUNIT, iscale)
+                    }
+                    x = x + 1
+                }
+            } else {
+                let fl = (g.firstflat.to_i64() + g.flattranslation[pl.picnum.to_u64()].to_i64()).to_u64()
+                let src = pool_lump(mut g, fl)
+                let ph = iabs(pl.height - g.r.viewz)
+                let light = clamp_light((pl.lightlevel >> 4) + g.r.extralight)
+                let planezlight = (light * 128).to_u64()
+                g.r.pltop[(b.to_i64() + pl.maxx.to_i64() + 1).to_u64()] = 255u8
+                g.r.pltop[(b.to_i64() + pl.minx.to_i64() - 1).to_u64()] = 255u8
+                if g.r.defer {
+                    let stop = pl.maxx + 1
+                    let x = pl.minx
+                    while x <= stop {
+                        let ia = (b.to_i64() + x.to_i64() - 1).to_u64()
+                        let ib = (b.to_i64() + x.to_i64()).to_u64()
+                        let t1 = g.r.pltop[ia].to_i32()
+                        let b1 = g.r.plbot[ia].to_i32()
+                        let t2 = g.r.pltop[ib].to_i32()
+                        let b2 = g.r.plbot[ib].to_i32()
+                        while t1 < t2 && t1 <= b1 {
+                            map_plane(mut g, t1, g.r.spanstart[t1.to_u64()], x - 1, ph, planezlight, src)
+                            t1 = t1 + 1
+                        }
+                        while b1 > b2 && b1 >= t1 {
+                            map_plane(mut g, b1, g.r.spanstart[b1.to_u64()], x - 1, ph, planezlight, src)
+                            b1 = b1 - 1
+                        }
+                        while t2 < t1 && t2 <= b2 {
+                            g.r.spanstart[t2.to_u64()] = x
+                            t2 = t2 + 1
+                        }
+                        while b2 > b1 && b2 >= t2 {
+                            g.r.spanstart[b2.to_u64()] = x
+                            b2 = b2 - 1
+                        }
+                        x = x + 1
+                    }
+                } else {
+                    let pp = PlaneParams { b: b, minx: pl.minx, maxx: pl.maxx, ph: ph, planezlight: planezlight, src: src, viewangle: g.r.viewangle, viewx: g.r.viewx, viewy: g.r.viewy, basexscale: g.r.basexscale, baseyscale: g.r.baseyscale, fixedcolormap: g.r.fixedcolormap, vbase: (g.r.viewwindowy * 320 + g.r.viewwindowx).to_u64() }
+                    plane_spans(mut g.r.screen, mut g.r.spanstart, g.r.pltop, g.r.plbot, g.r.yslope, g.r.distscale, g.r.xtoviewangle, g.r.zlight, g.r.colormaps, g.r.pool, pp)
+                }
+            }
+        }
+        i = i + 1
+    }
+}
+
+// ---------------------------------------------------------------- walls
+
+@overflow(wrap)
+fn scale_from_global_angle(g: Game, visangle: u32) -> i32 {
+    let anglea = ANG90 + (visangle - g.r.viewangle)
+    let angleb = ANG90 + (visangle - g.r.rw_normalangle)
+    let sinea = finesine(anglea)
+    let sineb = finesine(angleb)
+    let num = fmul(g.r.projection, sineb) << g.r.detailshift
+    let den = fmul(g.r.rw_distance, sinea)
+    if den > (num >> 16) {
+        let scale = fdiv(num, den)
+        if scale > 64 * FRACUNIT {
+            64 * FRACUNIT
+        } else if scale < 256 {
+            256
+        } else {
+            scale
+        }
+    } else {
+        64 * FRACUNIT
+    }
+}
+
+@overflow(wrap)
+fn store_wall_range(mut g: Game, start: i32, stop: i32) needs { std.sys.Fs } {
+    if g.r.ds_n == MAXDRAWSEGS {
+        return
+    }
+    let seg = g.segs[g.r.curline]
+    let sidedef = g.sides[seg.sidedef]
+    let li = seg.linedef
+    g.lines[li].flags = g.lines[li].flags | ML_MAPPED
+    let linedef = g.lines[li]
+    let front = g.sectors[g.r.frontsector]
+    let hasback = g.r.backsector != NONE
+    let back = if hasback { g.sectors[g.r.backsector] } else { Sector {} }
+    g.r.rw_normalangle = seg.angle + ANG90
+    let d = (g.r.rw_normalangle - g.r.rw_angle1).to_i32()
+    let offsetangle = (if d < 0 { -d } else { d }).to_u32()
+    if offsetangle > ANG90 {
+        offsetangle = ANG90
+    }
+    let distangle = ANG90 - offsetangle
+    let v1 = g.vertexes[seg.v1]
+    let v2 = g.vertexes[seg.v2]
+    let hyp = r_point_to_dist(g, v1.x, v1.y)
+    let sineval = finesine(distangle)
+    g.r.rw_distance = fmul(hyp, sineval)
+    let dsi = g.r.ds_n
+    let ds = DrawSeg { curline: g.r.curline, x1: start, x2: stop }
+    let rw_stopx = stop + 1
+    g.r.rw_scale = scale_from_global_angle(g, g.r.viewangle + g.r.xtoviewangle[start.to_u64()])
+    ds.scale1 = g.r.rw_scale
+    if stop > start {
+        ds.scale2 = scale_from_global_angle(g, g.r.viewangle + g.r.xtoviewangle[stop.to_u64()])
+        g.r.rw_scalestep = (ds.scale2 - g.r.rw_scale) / (stop - start)
+        ds.scalestep = g.r.rw_scalestep
+    } else {
+        ds.scale2 = ds.scale1
+        ds.scalestep = g.r.drawsegs[dsi].scalestep
+    }
+    let viewz = g.r.viewz
+    let worldtop = front.ceilingheight - viewz
+    let worldbottom = front.floorheight - viewz
+    let worldhigh: i32 = 0
+    let worldlow: i32 = 0
+    let midtexture: i32 = 0
+    let toptexture: i32 = 0
+    let bottomtexture: i32 = 0
+    let maskedtexture = false
+    let markfloor = false
+    let markceiling = false
+    let rw_midtexturemid: i32 = 0
+    let rw_toptexturemid: i32 = 0
+    let rw_bottomtexturemid: i32 = 0
+    let maskedcol: i64 = NOCLIP
+    if !hasback {
+        midtexture = g.texturetranslation[sidedef.midtexture.to_u64()]
+        markfloor = true
+        markceiling = true
+        if (linedef.flags & ML_DONTPEGBOTTOM) != 0 {
+            let vtop = front.floorheight + g.texheight[sidedef.midtexture.to_u64()]
+            rw_midtexturemid = vtop - viewz
+        } else {
+            rw_midtexturemid = worldtop
+        }
+        rw_midtexturemid = rw_midtexturemid + sidedef.rowoffset
+        ds.silhouette = SIL_BOTH
+        ds.sprtopclip = OPEN_SCREENHEIGHT
+        ds.sprbottomclip = OPEN_NEGONE
+        ds.bsilheight = MAXINT
+        ds.tsilheight = MININT
+    } else {
+        ds.sprtopclip = NOCLIP
+        ds.sprbottomclip = NOCLIP
+        ds.silhouette = 0
+        if front.floorheight > back.floorheight {
+            ds.silhouette = SIL_BOTTOM
+            ds.bsilheight = front.floorheight
+        } else if back.floorheight > viewz {
+            ds.silhouette = SIL_BOTTOM
+            ds.bsilheight = MAXINT
+        }
+        if front.ceilingheight < back.ceilingheight {
+            ds.silhouette = ds.silhouette | SIL_TOP
+            ds.tsilheight = front.ceilingheight
+        } else if back.ceilingheight < viewz {
+            ds.silhouette = ds.silhouette | SIL_TOP
+            ds.tsilheight = MININT
+        }
+        if back.ceilingheight <= front.floorheight {
+            ds.sprbottomclip = OPEN_NEGONE
+            ds.bsilheight = MAXINT
+            ds.silhouette = ds.silhouette | SIL_BOTTOM
+        }
+        if back.floorheight >= front.ceilingheight {
+            ds.sprtopclip = OPEN_SCREENHEIGHT
+            ds.tsilheight = MININT
+            ds.silhouette = ds.silhouette | SIL_TOP
+        }
+        worldhigh = back.ceilingheight - viewz
+        worldlow = back.floorheight - viewz
+        if front.ceilingpic == g.skyflatnum && back.ceilingpic == g.skyflatnum {
+            worldtop = worldhigh
+        }
+        markfloor = worldlow != worldbottom || back.floorpic != front.floorpic || back.lightlevel != front.lightlevel
+        markceiling = worldhigh != worldtop || back.ceilingpic != front.ceilingpic || back.lightlevel != front.lightlevel
+        if back.ceilingheight <= front.floorheight || back.floorheight >= front.ceilingheight {
+            markceiling = true
+            markfloor = true
+        }
+        if worldhigh < worldtop {
+            toptexture = g.texturetranslation[sidedef.toptexture.to_u64()]
+            if (linedef.flags & ML_DONTPEGTOP) != 0 {
+                rw_toptexturemid = worldtop
+            } else {
+                let vtop = back.ceilingheight + g.texheight[sidedef.toptexture.to_u64()]
+                rw_toptexturemid = vtop - viewz
+            }
+        }
+        if worldlow > worldbottom {
+            bottomtexture = g.texturetranslation[sidedef.bottomtexture.to_u64()]
+            if (linedef.flags & ML_DONTPEGBOTTOM) != 0 {
+                rw_bottomtexturemid = worldtop
+            } else {
+                rw_bottomtexturemid = worldlow
+            }
+        }
+        rw_toptexturemid = rw_toptexturemid + sidedef.rowoffset
+        rw_bottomtexturemid = rw_bottomtexturemid + sidedef.rowoffset
+        if sidedef.midtexture != 0 {
+            maskedtexture = true
+            maskedcol = g.r.lastopening - start.to_i64()
+            ds.maskedtexturecol = maskedcol
+            g.r.lastopening = g.r.lastopening + (rw_stopx - start).to_i64()
+            ensure_openings(mut g)
+        }
+    }
+    let segtextured = midtexture != 0 || toptexture != 0 || bottomtexture != 0 || maskedtexture
+    if segtextured {
+        let oa = g.r.rw_normalangle - g.r.rw_angle1
+        if oa > ANG180 {
+            oa = 0u32 - oa
+        }
+        if oa > ANG90 {
+            oa = ANG90
+        }
+        let sv = finesine(oa)
+        g.r.rw_offset = fmul(hyp, sv)
+        if g.r.rw_normalangle - g.r.rw_angle1 < ANG180 {
+            g.r.rw_offset = -g.r.rw_offset
+        }
+        g.r.rw_offset = g.r.rw_offset + sidedef.textureoffset + seg.offset
+        g.r.rw_centerangle = ANG90 + g.r.viewangle - g.r.rw_normalangle
+        if g.r.fixedcolormap < 0 {
+            let lightnum = (front.lightlevel >> 4) + g.r.extralight
+            if v1.y == v2.y {
+                lightnum = lightnum - 1
+            } else if v1.x == v2.x {
+                lightnum = lightnum + 1
+            }
+            g.r.walllights = (clamp_light(lightnum) * 48).to_i64()
+        }
+    }
+    if front.floorheight >= viewz {
+        markfloor = false
+    }
+    if front.ceilingheight <= viewz && front.ceilingpic != g.skyflatnum {
+        markceiling = false
+    }
+    worldtop = worldtop >> 4
+    worldbottom = worldbottom >> 4
+    let rw_scalestep = g.r.rw_scalestep
+    let topstep = -fmul(rw_scalestep, worldtop)
+    let topfrac = (g.r.centeryfrac >> 4) - fmul(worldtop, g.r.rw_scale)
+    let bottomstep = -fmul(rw_scalestep, worldbottom)
+    let bottomfrac = (g.r.centeryfrac >> 4) - fmul(worldbottom, g.r.rw_scale)
+    let pixhigh: i32 = 0
+    let pixhighstep: i32 = 0
+    let pixlow: i32 = 0
+    let pixlowstep: i32 = 0
+    if hasback {
+        worldhigh = worldhigh >> 4
+        worldlow = worldlow >> 4
+        if worldhigh < worldtop {
+            pixhigh = (g.r.centeryfrac >> 4) - fmul(worldhigh, g.r.rw_scale)
+            pixhighstep = -fmul(rw_scalestep, worldhigh)
+        }
+        if worldlow > worldbottom {
+            pixlow = (g.r.centeryfrac >> 4) - fmul(worldlow, g.r.rw_scale)
+            pixlowstep = -fmul(rw_scalestep, worldlow)
+        }
+    }
+    if markceiling {
+        g.r.ceilingplane = check_plane(mut g, g.r.ceilingplane, start, rw_stopx - 1)
+    }
+    if markfloor {
+        g.r.floorplane = check_plane(mut g, g.r.floorplane, start, rw_stopx - 1)
+    }
+    // the seg loop
+    let sp = SegParams {}
+    sp.start = start
+    sp.stop = rw_stopx
+    sp.markceiling = markceiling
+    sp.markfloor = markfloor
+    sp.cpb = g.r.ceilingplane * 322 + 1
+    sp.fpb = g.r.floorplane * 322 + 1
+    sp.rw_scale = g.r.rw_scale
+    sp.rw_scalestep = rw_scalestep
+    sp.topfrac = topfrac
+    sp.topstep = topstep
+    sp.bottomfrac = bottomfrac
+    sp.bottomstep = bottomstep
+    sp.pixhigh = pixhigh
+    sp.pixhighstep = pixhighstep
+    sp.pixlow = pixlow
+    sp.pixlowstep = pixlowstep
+    sp.segtextured = segtextured
+    sp.maskedtexture = maskedtexture
+    sp.maskedcol = maskedcol
+    sp.rw_centerangle = g.r.rw_centerangle
+    sp.rw_offset = g.r.rw_offset
+    sp.rw_distance = g.r.rw_distance
+    sp.fixedcolormap = g.r.fixedcolormap
+    sp.walllights = g.r.walllights
+    sp.vh = g.r.viewheight
+    sp.centery = g.r.centery
+    sp.dest_base = (g.r.viewwindowy * 320 + g.r.viewwindowx).to_u64()
+    sp.midtexmid = rw_midtexturemid
+    sp.toptexmid = rw_toptexturemid
+    sp.bottexmid = rw_bottomtexturemid
+    if midtexture != 0 {
+        let t = midtexture.to_u64()
+        if !g.r.tex_ready[t] {
+            generate_texture(mut g, t)
+        }
+        sp.mid = true
+        sp.midbase = g.r.tex_colbase[t]
+        sp.midmask = g.r.tex_widthmask[t]
+    }
+    if toptexture != 0 {
+        let t = toptexture.to_u64()
+        if !g.r.tex_ready[t] {
+            generate_texture(mut g, t)
+        }
+        sp.top = true
+        sp.topbase = g.r.tex_colbase[t]
+        sp.topmask = g.r.tex_widthmask[t]
+    }
+    if bottomtexture != 0 {
+        let t = bottomtexture.to_u64()
+        if !g.r.tex_ready[t] {
+            generate_texture(mut g, t)
+        }
+        sp.bot = true
+        sp.botbase = g.r.tex_colbase[t]
+        sp.botmask = g.r.tex_widthmask[t]
+    }
+    if g.r.defer {
+        cmd_room(mut g, (sp.stop - sp.start).to_u64() * 3 + 3)
+    }
+    let bad = seg_loop(mut g.r.screen, mut g.r.cmd, g.r.defer, mut g.r.ceilingclip, mut g.r.floorclip, mut g.r.pltop, mut g.r.plbot, mut g.r.openings, g.r.pool, g.r.colormaps, g.r.col_ofs, g.r.xtoviewangle, g.r.scalelight, sp)
+    if bad >= 0 {
+        fatal_error(mut g, "R_DrawColumn: bad column at ${bad}")
+        return
+    }
+    // save sprite clipping info
+    let cnt = (rw_stopx - start).to_i64()
+    if ((ds.silhouette & SIL_TOP) != 0 || maskedtexture) && ds.sprtopclip == NOCLIP {
+        let o = g.r.lastopening
+        g.r.lastopening = o + cnt
+        ensure_openings(mut g)
+        let k: i64 = 0
+        while k < cnt {
+            g.r.openings[(o + k).to_u64()] = g.r.ceilingclip[(start.to_i64() + k).to_u64()]
+            k = k + 1
+        }
+        ds.sprtopclip = o - start.to_i64()
+    }
+    if ((ds.silhouette & SIL_BOTTOM) != 0 || maskedtexture) && ds.sprbottomclip == NOCLIP {
+        let o = g.r.lastopening
+        g.r.lastopening = o + cnt
+        ensure_openings(mut g)
+        let k: i64 = 0
+        while k < cnt {
+            g.r.openings[(o + k).to_u64()] = g.r.floorclip[(start.to_i64() + k).to_u64()]
+            k = k + 1
+        }
+        ds.sprbottomclip = o - start.to_i64()
+    }
+    if maskedtexture && (ds.silhouette & SIL_TOP) == 0 {
+        ds.silhouette = ds.silhouette | SIL_TOP
+        ds.tsilheight = MININT
+    }
+    if maskedtexture && (ds.silhouette & SIL_BOTTOM) == 0 {
+        ds.silhouette = ds.silhouette | SIL_BOTTOM
+        ds.bsilheight = MAXINT
+    }
+    g.r.drawsegs[dsi] = ds
+    g.r.ds_n = dsi + 1
+}
+
+pub const SIL_BOTH: i32 = 3
+
+@derive(Copy)
+pub struct SegParams {
+    start: i32 = 0
+    stop: i32 = 0
+    markceiling: bool = false
+    markfloor: bool = false
+    cpb: u64 = 0
+    fpb: u64 = 0
+    rw_scale: i32 = 0
+    rw_scalestep: i32 = 0
+    topfrac: i32 = 0
+    topstep: i32 = 0
+    bottomfrac: i32 = 0
+    bottomstep: i32 = 0
+    pixhigh: i32 = 0
+    pixhighstep: i32 = 0
+    pixlow: i32 = 0
+    pixlowstep: i32 = 0
+    segtextured: bool = false
+    maskedtexture: bool = false
+    maskedcol: i64 = 0
+    rw_centerangle: u32 = 0
+    rw_offset: i32 = 0
+    rw_distance: i32 = 0
+    fixedcolormap: i32 = -1
+    walllights: i64 = 0
+    vh: i32 = 0
+    centery: i32 = 0
+    dest_base: u64 = 0
+    mid: bool = false
+    midbase: u64 = 0
+    midmask: i32 = 0
+    midtexmid: i32 = 0
+    top: bool = false
+    topbase: u64 = 0
+    topmask: i32 = 0
+    toptexmid: i32 = 0
+    bot: bool = false
+    botbase: u64 = 0
+    botmask: i32 = 0
+    bottexmid: i32 = 0
+}
+
+// one wall column of texture; false if it would leave the screen
+@overflow(wrap)
+@inline
+fn seg_col(mut scr: [u8], mut cmd: [i32], defer: bool, cmaps: [u8], pool: [u8], dest_base: u64, x: i32, yl: i32, yh: i32, cm: u64, src: u64, texturemid: i32, iscale: i32, centery: i32) -> bool {
+    let count = yh - yl
+    if count < 0 {
+        return true
+    }
+    if yl < 0 || yh >= SCREENHEIGHT {
+        return false
+    }
+    let dest = dest_base + (yl * 320 + x).to_u64()
+    if dest + (count * 320).to_u64() >= 64000 {
+        return false
+    }
+    let frac = texturemid + (yl - centery) * iscale
+    if defer {
+        rec_cmd(mut cmd, CMD_COL, x, yl, count, cm.to_i32(), src.to_i32(), frac, iscale, 0)
+        return true
+    }
+    let s = pool[src..src + 128]
+    let c = cmaps[cm..cm + 256]
+    let n: i32 = 0
+    while n <= count {
+        scr[dest] = c[s[((frac >> 16) & 127).to_u64()].to_u64()]
+        dest = dest + 320
+        frac = frac + iscale
+        n = n + 1
+    }
+    true
+}
+
+// R_RenderSegLoop; returns the column of a bad draw, or -1
+@overflow(wrap)
+fn seg_loop(mut scr: [u8], mut cmd: [i32], defer: bool, mut cclipa: [i32], mut fclipa: [i32], mut pltop: [u8], mut plbot: [u8], mut openings: [i32], pool: [u8], cmaps: [u8], colofs: [u64], xtoviewangle: [u32], scalelight: [i32], p: SegParams) -> i32 {
+    let rw_scale = p.rw_scale
+    let topfrac = p.topfrac
+    let bottomfrac = p.bottomfrac
+    let pixhigh = p.pixhigh
+    let pixlow = p.pixlow
+    let x = p.start
+    while x < p.stop {
+        let xu = x.to_u64()
+        let cclip = cclipa[xu]
+        let fclip = fclipa[xu]
+        let yl = (topfrac + 4095) >> 12
+        if yl < cclip + 1 {
+            yl = cclip + 1
+        }
+        if p.markceiling {
+            let top = cclip + 1
+            let bottom = yl - 1
+            if bottom >= fclip {
+                bottom = fclip - 1
+            }
+            if top <= bottom {
+                pltop[p.cpb + xu] = top.to_u8()
+                plbot[p.cpb + xu] = bottom.to_u8()
+            }
+        }
+        let yh = bottomfrac >> 12
+        if yh >= fclip {
+            yh = fclip - 1
+        }
+        if p.markfloor {
+            let top = yh + 1
+            let bottom = fclip - 1
+            if top <= cclip {
+                top = cclip + 1
+            }
+            if top <= bottom {
+                pltop[p.fpb + xu] = top.to_u8()
+                plbot[p.fpb + xu] = bottom.to_u8()
+            }
+        }
+        let texturecolumn: i32 = 0
+        let cm: u64 = 0
+        let iscale: i32 = 0
+        if p.segtextured {
+            let angle = (p.rw_centerangle + xtoviewangle[xu]) >> 19
+            texturecolumn = (p.rw_offset - fmul(finetan_idx(angle.to_u64()), p.rw_distance)) >> 16
+            if p.fixedcolormap >= 0 {
+                cm = p.fixedcolormap.to_u64()
+            } else {
+                let index = rw_scale.to_u32() >> 12
+                let ix = if index >= 48 { 47u32 } else { index }
+                cm = scalelight[(p.walllights + ix.to_i64()).to_u64()].to_u64()
+            }
+            iscale = (0xFFFFFFFFu32 / rw_scale.to_u32()).to_i32()
+        }
+        if p.mid {
+            let src = colofs[p.midbase + (texturecolumn & p.midmask).to_u64()]
+            if !seg_col(mut scr, mut cmd, defer, cmaps, pool, p.dest_base, x, yl, yh, cm, src, p.midtexmid, iscale, p.centery) {
+                return x
+            }
+            cclipa[xu] = p.vh
+            fclipa[xu] = -1
+        } else {
+            if p.top {
+                let mid = pixhigh >> 12
+                pixhigh = pixhigh + p.pixhighstep
+                if mid >= fclip {
+                    mid = fclip - 1
+                }
+                if mid >= yl {
+                    let src = colofs[p.topbase + (texturecolumn & p.topmask).to_u64()]
+                    if !seg_col(mut scr, mut cmd, defer, cmaps, pool, p.dest_base, x, yl, mid, cm, src, p.toptexmid, iscale, p.centery) {
+                        return x
+                    }
+                    cclipa[xu] = s16(mid)
+                } else {
+                    cclipa[xu] = s16(yl - 1)
+                }
+            } else if p.markceiling {
+                cclipa[xu] = s16(yl - 1)
+            }
+            if p.bot {
+                let mid = (pixlow + 4095) >> 12
+                pixlow = pixlow + p.pixlowstep
+                let cc2 = cclipa[xu]
+                if mid <= cc2 {
+                    mid = cc2 + 1
+                }
+                if mid <= yh {
+                    let src = colofs[p.botbase + (texturecolumn & p.botmask).to_u64()]
+                    if !seg_col(mut scr, mut cmd, defer, cmaps, pool, p.dest_base, x, mid, yh, cm, src, p.bottexmid, iscale, p.centery) {
+                        return x
+                    }
+                    fclipa[xu] = s16(mid)
+                } else {
+                    fclipa[xu] = s16(yh + 1)
+                }
+            } else if p.markfloor {
+                fclipa[xu] = s16(yh + 1)
+            }
+            if p.maskedtexture {
+                openings[(p.maskedcol + x.to_i64()).to_u64()] = s16(texturecolumn)
+            }
+        }
+        rw_scale = rw_scale + p.rw_scalestep
+        topfrac = topfrac + p.topstep
+        bottomfrac = bottomfrac + p.bottomstep
+        x = x + 1
+    }
+    -1
+}
+
+fn ensure_openings(mut g: Game) {
+    let need = (g.r.lastopening + 400).to_u64()
+    if need > g.r.openings.len() {
+        let nl = need * 2
+        while g.r.openings.len() < nl {
+            g.r.openings.push(0)
+        }
+    }
+}
+
+fn clip_solid_wall_segment(mut g: Game, first: i32, last: i32) needs { std.sys.Fs } {
+    let start: u64 = 0
+    while g.r.solidsegs[start].last < first - 1 {
+        start = start + 1
+    }
+    if first < g.r.solidsegs[start].first {
+        if last < g.r.solidsegs[start].first - 1 {
+            store_wall_range(mut g, first, last)
+            let next = g.r.newend
+            g.r.newend = g.r.newend + 1
+            if g.r.newend >= g.r.solidsegs.len() {
+                g.r.solidsegs.push(ClipRange {})
+            }
+            while next != start {
+                g.r.solidsegs[next] = g.r.solidsegs[next - 1]
+                next = next - 1
+            }
+            g.r.solidsegs[next] = ClipRange { first, last }
+            return
+        }
+        store_wall_range(mut g, first, g.r.solidsegs[start].first - 1)
+        g.r.solidsegs[start].first = first
+    }
+    if last <= g.r.solidsegs[start].last {
+        return
+    }
+    let next = start
+    let crunch = false
+    while last >= g.r.solidsegs[next + 1].first - 1 {
+        store_wall_range(mut g, g.r.solidsegs[next].last + 1, g.r.solidsegs[next + 1].first - 1)
+        next = next + 1
+        if last <= g.r.solidsegs[next].last {
+            g.r.solidsegs[start].last = g.r.solidsegs[next].last
+            crunch = true
+            break
+        }
+    }
+    if !crunch {
+        store_wall_range(mut g, g.r.solidsegs[next].last + 1, last)
+        g.r.solidsegs[start].last = last
+    }
+    if next == start {
+        return
+    }
+    // copy the rest down (one stale entry stays, as in the original)
+    let s = start
+    let nx = next
+    while nx != g.r.newend {
+        nx = nx + 1
+        s = s + 1
+        g.r.solidsegs[s] = g.r.solidsegs[nx]
+    }
+    g.r.newend = s + 1
+}
+
+fn clip_pass_wall_segment(mut g: Game, first: i32, last: i32) needs { std.sys.Fs } {
+    let start: u64 = 0
+    while g.r.solidsegs[start].last < first - 1 {
+        start = start + 1
+    }
+    if first < g.r.solidsegs[start].first {
+        if last < g.r.solidsegs[start].first - 1 {
+            store_wall_range(mut g, first, last)
+            return
+        }
+        store_wall_range(mut g, first, g.r.solidsegs[start].first - 1)
+    }
+    if last <= g.r.solidsegs[start].last {
+        return
+    }
+    while last >= g.r.solidsegs[start + 1].first - 1 {
+        store_wall_range(mut g, g.r.solidsegs[start].last + 1, g.r.solidsegs[start + 1].first - 1)
+        start = start + 1
+        if last <= g.r.solidsegs[start].last {
+            return
+        }
+    }
+    store_wall_range(mut g, g.r.solidsegs[start].last + 1, last)
+}
+
+@overflow(wrap)
+fn add_line(mut g: Game, segi: u64) needs { std.sys.Fs } {
+    g.r.curline = segi
+    let seg = g.segs[segi]
+    let v1 = g.vertexes[seg.v1]
+    let v2 = g.vertexes[seg.v2]
+    let angle1 = r_point_to_angle(g, v1.x, v1.y)
+    let angle2 = r_point_to_angle(g, v2.x, v2.y)
+    let span = angle1 - angle2
+    if span >= ANG180 {
+        return
+    }
+    g.r.rw_angle1 = angle1
+    angle1 = angle1 - g.r.viewangle
+    angle2 = angle2 - g.r.viewangle
+    let clipangle = g.r.clipangle
+    let tspan = angle1 + clipangle
+    if tspan > 2u32 * clipangle {
+        tspan = tspan - 2u32 * clipangle
+        if tspan >= span {
+            return
+        }
+        angle1 = clipangle
+    }
+    tspan = clipangle - angle2
+    if tspan > 2u32 * clipangle {
+        tspan = tspan - 2u32 * clipangle
+        if tspan >= span {
+            return
+        }
+        angle2 = 0u32 - clipangle
+    }
+    let a1 = (angle1 + ANG90) >> 19
+    let a2 = (angle2 + ANG90) >> 19
+    let x1 = g.r.viewangletox[a1.to_u64()]
+    let x2 = g.r.viewangletox[a2.to_u64()]
+    if x1 == x2 {
+        return
+    }
+    g.r.backsector = seg.backsector
+    if seg.backsector == NONE {
+        clip_solid_wall_segment(mut g, x1, x2 - 1)
+        return
+    }
+    let front = g.sectors[g.r.frontsector]
+    let back = g.sectors[seg.backsector]
+    if back.ceilingheight <= front.floorheight || back.floorheight >= front.ceilingheight {
+        clip_solid_wall_segment(mut g, x1, x2 - 1)
+        return
+    }
+    if back.ceilingheight != front.ceilingheight || back.floorheight != front.floorheight {
+        clip_pass_wall_segment(mut g, x1, x2 - 1)
+        return
+    }
+    if back.ceilingpic == front.ceilingpic && back.floorpic == front.floorpic && back.lightlevel == front.lightlevel && g.sides[seg.sidedef].midtexture == 0 {
+        return
+    }
+    clip_pass_wall_segment(mut g, x1, x2 - 1)
+}
+
+const CHECKCOORD: [u64; 48] = [
+    3, 0, 2, 1,
+    3, 0, 2, 0,
+    3, 1, 2, 0,
+    0, 0, 0, 0,
+    2, 0, 2, 1,
+    0, 0, 0, 0,
+    3, 1, 3, 0,
+    0, 0, 0, 0,
+    2, 0, 3, 1,
+    2, 1, 3, 1,
+    2, 1, 3, 0,
+    0, 0, 0, 0,
+]
+
+@overflow(wrap)
+fn check_bbox(g: Game, ni: u64, side: u64) -> bool {
+    let bo = side * 4
+    let nd = g.nodes[ni]
+    let top = nd.bbox[bo]
+    let bottom = nd.bbox[bo + 1]
+    let left = nd.bbox[bo + 2]
+    let right = nd.bbox[bo + 3]
+    let boxx: u64 = 0
+    let boxy: u64 = 0
+    if g.r.viewx <= left {
+        boxx = 0
+    } else if g.r.viewx < right {
+        boxx = 1
+    } else {
+        boxx = 2
+    }
+    if g.r.viewy >= top {
+        boxy = 0
+    } else if g.r.viewy > bottom {
+        boxy = 1
+    } else {
+        boxy = 2
+    }
+    let boxpos = (boxy << 2) + boxx
+    if boxpos == 5 {
+        return true
+    }
+    let c = boxpos * 4
+    let x1 = nd.bbox[bo + CHECKCOORD[c]]
+    let y1 = nd.bbox[bo + CHECKCOORD[c + 1]]
+    let x2 = nd.bbox[bo + CHECKCOORD[c + 2]]
+    let y2 = nd.bbox[bo + CHECKCOORD[c + 3]]
+    let angle1 = r_point_to_angle(g, x1, y1) - g.r.viewangle
+    let angle2 = r_point_to_angle(g, x2, y2) - g.r.viewangle
+    let span = angle1 - angle2
+    if span >= ANG180 {
+        return true
+    }
+    let clipangle = g.r.clipangle
+    let tspan = angle1 + clipangle
+    if tspan > 2u32 * clipangle {
+        tspan = tspan - 2u32 * clipangle
+        if tspan >= span {
+            return false
+        }
+        angle1 = clipangle
+    }
+    tspan = clipangle - angle2
+    if tspan > 2u32 * clipangle {
+        tspan = tspan - 2u32 * clipangle
+        if tspan >= span {
+            return false
+        }
+        angle2 = 0u32 - clipangle
+    }
+    let a1 = (angle1 + ANG90) >> 19
+    let a2 = (angle2 + ANG90) >> 19
+    let sx1 = g.r.viewangletox[a1.to_u64()]
+    let sx2 = g.r.viewangletox[a2.to_u64()]
+    if sx1 == sx2 {
+        return false
+    }
+    sx2 = sx2 - 1
+    let start: u64 = 0
+    while g.r.solidsegs[start].last < sx2 {
+        start = start + 1
+    }
+    if sx1 >= g.r.solidsegs[start].first && sx2 <= g.r.solidsegs[start].last {
+        return false
+    }
+    true
+}
+
+fn r_subsector(mut g: Game, num: u64) needs { std.sys.Fs } {
+    let sub = g.subsectors[num]
+    g.r.frontsector = sub.sector
+    let front = g.sectors[sub.sector]
+    if front.floorheight < g.r.viewz {
+        g.r.floorplane = find_plane(mut g, front.floorheight, front.floorpic, front.lightlevel)
+    } else {
+        g.r.floorplane = NONE
+    }
+    if front.ceilingheight > g.r.viewz || front.ceilingpic == g.skyflatnum {
+        g.r.ceilingplane = find_plane(mut g, front.ceilingheight, front.ceilingpic, front.lightlevel)
+    } else {
+        g.r.ceilingplane = NONE
+    }
+    add_sprites(mut g, sub.sector)
+    let i: u64 = 0
+    while i < sub.numlines {
+        add_line(mut g, sub.firstline + i)
+        i = i + 1
+    }
+    if g.r.newend > 32 {
+        fatal_error(mut g, "R_Subsector: solidsegs overflow")
+    }
+}
+
+fn render_bsp_node(mut g: Game, bspnum: i32) needs { std.sys.Fs } {
+    if g.fatal {
+        return
+    }
+    if (bspnum & 0x8000) != 0 {
+        if bspnum == -1 {
+            r_subsector(mut g, 0)
+        } else {
+            r_subsector(mut g, (bspnum & 0x7FFF).to_u64())
+        }
+        return
+    }
+    let ni = bspnum.to_u64()
+    let side = point_on_node_side(g, g.r.viewx, g.r.viewy, ni).to_u64()
+    render_bsp_node(mut g, g.nodes[ni].children[side])
+    if check_bbox(g, ni, side ^ 1) {
+        render_bsp_node(mut g, g.nodes[ni].children[side ^ 1])
+    }
+}
+
+// ---------------------------------------------------------------- sprites
+
+@overflow(wrap)
+fn add_sprites(mut g: Game, sec: u64) {
+    if g.r.sec_validcount[sec] == g.r.validcount {
+        return
+    }
+    g.r.sec_validcount[sec] = g.r.validcount
+    let lightnum = (g.sectors[sec].lightlevel >> 4) + g.r.extralight
+    g.r.spritelights = (clamp_light(lightnum) * 48).to_i64()
+    let t = g.sectors[sec].thinglist
+    while t != 0 && t != NONE {
+        project_sprite(mut g, t)
+        t = g.mobjs[t].snext
+    }
+}
+
+@overflow(wrap)
+fn project_sprite(mut g: Game, mi: u64) {
+    let th = g.mobjs[mi]
+    let tr_x = th.x - g.r.viewx
+    let tr_y = th.y - g.r.viewy
+    let gxt = fmul(tr_x, g.r.viewcos)
+    let gyt = -fmul(tr_y, g.r.viewsin)
+    let tz = gxt - gyt
+    if tz < FRACUNIT * 4 {
+        return
+    }
+    let xscale = fdiv(g.r.projection, tz)
+    let gxt2 = -fmul(tr_x, g.r.viewsin)
+    let gyt2 = fmul(tr_y, g.r.viewcos)
+    let tx = -(gyt2 + gxt2)
+    if iabs(tx) > (tz << 2) {
+        return
+    }
+    if th.sprite < 0 || th.sprite.to_u64() >= g.r.spr_first.len() {
+        fatal_error(mut g, "R_ProjectSprite: invalid sprite number ${th.sprite}")
+        return
+    }
+    let fnum = th.frame & 0x7FFF
+    if fnum >= g.r.spr_numframes[th.sprite.to_u64()] {
+        fatal_error(mut g, "R_ProjectSprite: invalid sprite frame ${th.sprite} : ${th.frame}")
+        return
+    }
+    let fr = g.r.sprframes[g.r.spr_first[th.sprite.to_u64()] + fnum.to_u64()]
+    let lump: i32 = 0
+    let flip = false
+    if fr.rotate != 0 {
+        let ang = r_point_to_angle(g, th.x, th.y)
+        let rot = ((ang - th.angle + (ANG45 / 2u32) * 9u32) >> 29).to_u64()
+        lump = fr.lump[rot]
+        flip = fr.flip[rot]
+    } else {
+        lump = fr.lump[0]
+        flip = fr.flip[0]
+    }
+    let lu = lump.to_u64()
+    let tx2 = tx - g.r.spriteoffset[lu]
+    let x1 = (g.r.centerxfrac + fmul(tx2, xscale)) >> 16
+    if x1 > g.r.viewwidth {
+        return
+    }
+    let tx3 = tx2 + g.r.spritewidth[lu]
+    let x2 = ((g.r.centerxfrac + fmul(tx3, xscale)) >> 16) - 1
+    if x2 < 0 {
+        return
+    }
+    if g.r.numvis >= MAXVISSPRITES {
+        return
+    }
+    let vis = VisSprite {}
+    vis.mobjflags = th.flags
+    vis.scale = xscale << g.r.detailshift
+    vis.gx = th.x
+    vis.gy = th.y
+    vis.gz = th.z
+    vis.gzt = th.z + g.r.spritetopoffset[lu]
+    vis.texturemid = vis.gzt - g.r.viewz
+    vis.x1 = if x1 < 0 { 0 } else { x1 }
+    vis.x2 = if x2 >= g.r.viewwidth { g.r.viewwidth - 1 } else { x2 }
+    let iscale = fdiv(FRACUNIT, xscale)
+    if flip {
+        vis.startfrac = g.r.spritewidth[lu] - 1
+        vis.xiscale = -iscale
+    } else {
+        vis.startfrac = 0
+        vis.xiscale = iscale
+    }
+    if vis.x1 > x1 {
+        vis.startfrac = vis.startfrac + vis.xiscale * (vis.x1 - x1)
+    }
+    vis.patch = lump
+    if (th.flags & MF_SHADOW) != 0 {
+        vis.colormap = -1
+    } else if g.r.fixedcolormap >= 0 {
+        vis.colormap = g.r.fixedcolormap
+    } else if (th.frame & 0x8000) != 0 {
+        vis.colormap = 0
+    } else {
+        let index = xscale >> (12 - g.r.detailshift)
+        let ix = if index >= 48 { 47 } else { index }
+        vis.colormap = g.r.scalelight[(g.r.spritelights + ix.to_i64()).to_u64()]
+    }
+    g.r.vissprites[g.r.numvis] = vis
+    g.r.numvis = g.r.numvis + 1
+}
+
+@overflow(wrap)
+fn draw_vis_sprite(mut g: Game, vis: VisSprite, topclip: i64, botclip: i64) needs { std.sys.Fs } {
+    let lump = g.r.firstspritelump + vis.patch.to_u64()
+    let po = pool_lump(mut g, lump)
+    let kind: i32 = 0
+    let trans: u64 = 0
+    if vis.colormap < 0 {
+        kind = 1
+    } else if (vis.mobjflags & MF_TRANSLATION) != 0 {
+        kind = 2
+        trans = (((vis.mobjflags & MF_TRANSLATION) >> 26) - 1).to_u64() * 256
+    }
+    let iscale = iabs(vis.xiscale) >> g.r.detailshift
+    let texturemid = vis.texturemid
+    let frac = vis.startfrac
+    let spryscale = vis.scale
+    let sprtopscreen = g.r.centeryfrac - fmul(texturemid, spryscale)
+    let width = pool_s16(g, po)
+    let x = vis.x1
+    while x <= vis.x2 {
+        let texturecolumn = frac >> 16
+        if texturecolumn < 0 || texturecolumn >= width {
+            fatal_error(mut g, "R_DrawSpriteRange: bad texturecolumn")
+            return
+        }
+        let col = po + pool_s32(g, po + 8 + texturecolumn.to_u64() * 4).to_u64()
+        draw_masked_column(mut g, col, x, sprtopscreen, spryscale, texturemid, iscale, vis.colormap.to_i64(), kind, trans, topclip, botclip, NONE)
+        frac = frac + vis.xiscale
+        x = x + 1
+    }
+}
+
+@overflow(wrap)
+fn point_on_seg_side(g: Game, x: i32, y: i32, segi: u64) -> i32 {
+    let seg = g.segs[segi]
+    let lx = g.vertexes[seg.v1].x
+    let ly = g.vertexes[seg.v1].y
+    let ldx = g.vertexes[seg.v2].x - lx
+    let ldy = g.vertexes[seg.v2].y - ly
+    if ldx == 0 {
+        if x <= lx {
+            return if ldy > 0 { 1 } else { 0 }
+        }
+        return if ldy < 0 { 1 } else { 0 }
+    }
+    if ldy == 0 {
+        if y <= ly {
+            return if ldx < 0 { 1 } else { 0 }
+        }
+        return if ldx > 0 { 1 } else { 0 }
+    }
+    let dx = x - lx
+    let dy = y - ly
+    if ((ldy ^ ldx ^ dx ^ dy) & MININT) != 0 {
+        if ((ldy ^ dx) & MININT) != 0 {
+            return 1
+        }
+        return 0
+    }
+    let left = fmul(ldy >> 16, dx)
+    let right = fmul(dy, ldx >> 16)
+    if right < left { 0 } else { 1 }
+}
+
+@overflow(wrap)
+fn render_masked_seg_range(mut g: Game, dsi: u64, x1: i32, x2: i32) needs { std.sys.Fs } {
+    let ds = g.r.drawsegs[dsi]
+    let seg = g.segs[ds.curline]
+    let front = g.sectors[seg.frontsector]
+    let back = g.sectors[seg.backsector]
+    let side = g.sides[seg.sidedef]
+    let texnum = g.texturetranslation[side.midtexture.to_u64()]
+    let v1 = g.vertexes[seg.v1]
+    let v2 = g.vertexes[seg.v2]
+    let lightnum = (front.lightlevel >> 4) + g.r.extralight
+    if v1.y == v2.y {
+        lightnum = lightnum - 1
+    } else if v1.x == v2.x {
+        lightnum = lightnum + 1
+    }
+    let wl = (clamp_light(lightnum) * 48).to_i64()
+    let maskedcol = ds.maskedtexturecol
+    let step = ds.scalestep
+    let spryscale = ds.scale1 + (x1 - ds.x1) * step
+    let texturemid: i32 = 0
+    if (g.lines[seg.linedef].flags & ML_DONTPEGBOTTOM) != 0 {
+        texturemid = if front.floorheight > back.floorheight { front.floorheight } else { back.floorheight }
+        texturemid = texturemid + g.texheight[texnum.to_u64()] - g.r.viewz
+    } else {
+        texturemid = if front.ceilingheight < back.ceilingheight { front.ceilingheight } else { back.ceilingheight }
+        texturemid = texturemid - g.r.viewz
+    }
+    texturemid = texturemid + side.rowoffset
+    let t = texnum.to_u64()
+    if !g.r.tex_ready[t] {
+        generate_texture(mut g, t)
+    }
+    let x = x1
+    while x <= x2 {
+        let mi = (maskedcol + x.to_i64()).to_u64()
+        let mc = g.r.openings[mi]
+        if mc != 32767 {
+            let cmap: i64 = 0
+            if g.r.fixedcolormap >= 0 {
+                cmap = g.r.fixedcolormap.to_i64()
+            } else {
+                let index = spryscale >> 12
+                let ix = if index >= 48 { 47 } else { index }
+                cmap = g.r.scalelight[(wl + ix.to_i64()).to_u64()].to_i64()
+            }
+            let sprtopscreen = g.r.centeryfrac - fmul(texturemid, spryscale)
+            let iscale = (0xFFFFFFFFu32 / spryscale.to_u32()).to_i32()
+            let c = (mc & g.r.tex_widthmask[t]).to_u64()
+            let ci = g.r.tex_colbase[t] + c
+            let src = g.r.col_ofs[ci]
+            if g.r.col_composite[ci] {
+                let cstart = g.r.tex_comp_start[t]
+                let cend = cstart + g.r.tex_comp_size[t]
+                if src >= cstart + 3 {
+                    draw_masked_column(mut g, src - 3, x, sprtopscreen, spryscale, texturemid, iscale, cmap, 0, 0, ds.sprtopclip, ds.sprbottomclip, cend)
+                }
+            } else {
+                draw_masked_column(mut g, src - 3, x, sprtopscreen, spryscale, texturemid, iscale, cmap, 0, 0, ds.sprtopclip, ds.sprbottomclip, NONE)
+            }
+            g.r.openings[mi] = 32767
+        }
+        spryscale = spryscale + step
+        x = x + 1
+    }
+}
+
+@overflow(wrap)
+fn draw_sprite(mut g: Game, vis: VisSprite) needs { std.sys.Fs } {
+    let x = vis.x1
+    while x <= vis.x2 {
+        g.r.clipbot[x.to_u64()] = -2
+        g.r.cliptop[x.to_u64()] = -2
+        x = x + 1
+    }
+    let dsi = g.r.ds_n
+    while dsi > 0 {
+        dsi = dsi - 1
+        if g.r.drawsegs[dsi].x1 > vis.x2 || g.r.drawsegs[dsi].x2 < vis.x1 {
+            continue
+        }
+        let ds = g.r.drawsegs[dsi]
+        if ds.silhouette == 0 && ds.maskedtexturecol == NOCLIP {
+            continue
+        }
+        let r1 = if ds.x1 < vis.x1 { vis.x1 } else { ds.x1 }
+        let r2 = if ds.x2 > vis.x2 { vis.x2 } else { ds.x2 }
+        let lowscale: i32 = 0
+        let scale: i32 = 0
+        if ds.scale1 > ds.scale2 {
+            lowscale = ds.scale2
+            scale = ds.scale1
+        } else {
+            lowscale = ds.scale1
+            scale = ds.scale2
+        }
+        if scale < vis.scale || (lowscale < vis.scale && point_on_seg_side(g, vis.gx, vis.gy, ds.curline) == 0) {
+            if ds.maskedtexturecol != NOCLIP {
+                render_masked_seg_range(mut g, dsi, r1, r2)
+            }
+            continue
+        }
+        let sil = ds.silhouette
+        if vis.gz >= ds.bsilheight {
+            sil = sil & ~SIL_BOTTOM
+        }
+        if vis.gzt <= ds.tsilheight {
+            sil = sil & ~SIL_TOP
+        }
+        let xx = r1
+        while xx <= r2 {
+            let xu = xx.to_u64()
+            if (sil & 1) != 0 && g.r.clipbot[xu] == -2 {
+                g.r.clipbot[xu] = g.r.openings[(ds.sprbottomclip + xx.to_i64()).to_u64()]
+            }
+            if (sil & 2) != 0 && g.r.cliptop[xu] == -2 {
+                g.r.cliptop[xu] = g.r.openings[(ds.sprtopclip + xx.to_i64()).to_u64()]
+            }
+            xx = xx + 1
+        }
+    }
+    // copy the clips into scratch openings space after lastopening
+    let base = g.r.lastopening
+    ensure_openings(mut g)
+    let need = (base + 700).to_u64()
+    while g.r.openings.len() < need {
+        g.r.openings.push(0)
+    }
+    let topb = base
+    let botb = base + 320
+    x = vis.x1
+    while x <= vis.x2 {
+        let xu = x.to_u64()
+        let cb = g.r.clipbot[xu]
+        let ct = g.r.cliptop[xu]
+        g.r.openings[(botb + x.to_i64()).to_u64()] = if cb == -2 { g.r.viewheight } else { cb }
+        g.r.openings[(topb + x.to_i64()).to_u64()] = if ct == -2 { -1 } else { ct }
+        x = x + 1
+    }
+    draw_vis_sprite(mut g, vis, topb, botb)
+}
+
+fn draw_masked(mut g: Game) needs { std.sys.Fs } {
+    // stable sort by scale, smallest first
+    let n = g.r.numvis
+    let i: u64 = 0
+    while i < n {
+        g.r.sortorder[i] = i
+        i = i + 1
+    }
+    i = 1
+    while i < n {
+        let v = g.r.sortorder[i]
+        let sc = g.r.vissprites[v].scale
+        let j = i
+        while j > 0 && g.r.vissprites[g.r.sortorder[j - 1]].scale > sc {
+            g.r.sortorder[j] = g.r.sortorder[j - 1]
+            j = j - 1
+        }
+        g.r.sortorder[j] = v
+        i = i + 1
+    }
+    i = 0
+    while i < n {
+        let vis = g.r.vissprites[g.r.sortorder[i]]
+        draw_sprite(mut g, vis)
+        if g.fatal {
+            return
+        }
+        i = i + 1
+    }
+    let dsi = g.r.ds_n
+    while dsi > 0 {
+        dsi = dsi - 1
+        if g.r.drawsegs[dsi].maskedtexturecol != NOCLIP {
+            render_masked_seg_range(mut g, dsi, g.r.drawsegs[dsi].x1, g.r.drawsegs[dsi].x2)
+        }
+    }
+    draw_player_sprites(mut g)
+}
+
+@overflow(wrap)
+fn draw_player_sprites(mut g: Game) needs { std.sys.Fs } {
+    let p = g.players[g.r.viewplayer]
+    let mo = g.mobjs[p.mo]
+    let sec = g.subsectors[mo.subsector].sector
+    let lightnum = (g.sectors[sec].lightlevel >> 4) + g.r.extralight
+    g.r.spritelights = (clamp_light(lightnum) * 48).to_i64()
+    let i: u64 = 0
+    while i < 2 {
+        let psp = p.psp[i]
+        if psp.state != 0 {
+            draw_psprite(mut g, psp, p)
+        }
+        i = i + 1
+    }
+}
+
+@overflow(wrap)
+fn draw_psprite(mut g: Game, psp: Psp, p: Player) needs { std.sys.Fs } {
+    let st = psp.state.to_u64()
+    let spr = g.st_sprite[st]
+    let frame = g.st_frame[st]
+    if spr < 0 || spr.to_u64() >= g.r.spr_first.len() {
+        fatal_error(mut g, "R_ProjectSprite: invalid sprite number ${spr}")
+        return
+    }
+    let fnum = frame & 0x7FFF
+    if fnum >= g.r.spr_numframes[spr.to_u64()] {
+        fatal_error(mut g, "R_ProjectSprite: invalid sprite frame ${spr} : ${frame}")
+        return
+    }
+    let fr = g.r.sprframes[g.r.spr_first[spr.to_u64()] + fnum.to_u64()]
+    let lump = fr.lump[0]
+    let flip = fr.flip[0]
+    let lu = lump.to_u64()
+    let tx = psp.sx - 160 * FRACUNIT
+    tx = tx - g.r.spriteoffset[lu]
+    let x1 = (g.r.centerxfrac + fmul(tx, g.r.pspritescale)) >> 16
+    if x1 > g.r.viewwidth {
+        return
+    }
+    tx = tx + g.r.spritewidth[lu]
+    let x2 = ((g.r.centerxfrac + fmul(tx, g.r.pspritescale)) >> 16) - 1
+    if x2 < 0 {
+        return
+    }
+    let vis = VisSprite {}
+    vis.mobjflags = 0
+    vis.texturemid = (100 << 16) + FRACUNIT / 2 - (psp.sy - g.r.spritetopoffset[lu])
+    vis.x1 = if x1 < 0 { 0 } else { x1 }
+    vis.x2 = if x2 >= g.r.viewwidth { g.r.viewwidth - 1 } else { x2 }
+    vis.scale = g.r.pspritescale << g.r.detailshift
+    if flip {
+        vis.xiscale = -g.r.pspriteiscale
+        vis.startfrac = g.r.spritewidth[lu] - 1
+    } else {
+        vis.xiscale = g.r.pspriteiscale
+        vis.startfrac = 0
+    }
+    if vis.x1 > x1 {
+        vis.startfrac = vis.startfrac + vis.xiscale * (vis.x1 - x1)
+    }
+    vis.patch = lump
+    let inv = p.powers[PW_INVIS]
+    if inv > 4 * 32 || (inv & 8) != 0 {
+        vis.colormap = -1
+    } else if g.r.fixedcolormap >= 0 {
+        vis.colormap = g.r.fixedcolormap
+    } else if (frame & 0x8000) != 0 {
+        vis.colormap = 0
+    } else {
+        vis.colormap = g.r.scalelight[(g.r.spritelights + 47).to_u64()]
+    }
+    draw_vis_sprite(mut g, vis, OPEN_NEGONE, OPEN_SCREENHEIGHT)
+}
+
+// ---------------------------------------------------------------- the whole view
+
+// one band of columns [x0, x1) of the view: copy in, run all commands, rows of width bw
+@overflow(wrap)
+fn exec_band(mut band: [u8], bi: u64, bw: i32, vw: i32, bh: i32, vbase: u64, screen: [u8], cmd: [i32], pool: [u8], cmaps: [u8], trans: [u8]) {
+    let x0 = bi.to_i32() * bw
+    let x1 = if x0 + bw > vw { vw } else { x0 + bw }
+    if x1 <= x0 {
+        return
+    }
+    let w = (x1 - x0).to_u64()
+    let bwu = bw.to_u64()
+    let y: u64 = 0
+    while y < bh.to_u64() {
+        let so = vbase + y * 320 + x0.to_u64()
+        std.slice.copy_bytes(mut band[y * bwu..y * bwu + w], screen[so..so + w])
+        y = y + 1
+    }
+    let i: u64 = 1
+    let n = cmd.len()
+    while i < n {
+        let kind = cmd[i]
+        let a = cmd[i + 1]
+        if kind == CMD_SPAN {
+            let xs = cmd[i + 2]
+            let xe = xs + cmd[i + 3]
+            if xs < x1 && xe >= x0 {
+                let cs = if xs < x0 { x0 } else { xs }
+                let ce = if xe >= x1 { x1 - 1 } else { xe }
+                let cm = cmd[i + 4].to_u64()
+                let src = cmd[i + 5].to_u64()
+                let step = cmd[i + 7].to_u32()
+                let pos = cmd[i + 6].to_u32() + step * (cs - xs).to_u32()
+                let s = pool[src..src + 4096]
+                let c = cmaps[cm..cm + 256]
+                let dest = a.to_u64() * bwu + (cs - x0).to_u64()
+                let k = cs
+                while k <= ce {
+                    let ytemp = (pos >> 4) & 0x0FC0u32
+                    let xtemp = pos >> 26
+                    band[dest] = c[s[(xtemp | ytemp).to_u64()].to_u64()]
+                    dest = dest + 1
+                    pos = pos + step
+                    k = k + 1
+                }
+            }
+        } else if a >= x0 && a < x1 {
+            let yl = cmd[i + 2]
+            let count = cmd[i + 3]
+            let dest = yl.to_u64() * bwu + (a - x0).to_u64()
+            if kind == CMD_COL {
+                let cm = cmd[i + 4].to_u64()
+                let src = cmd[i + 5].to_u64()
+                let frac = cmd[i + 6]
+                let iscale = cmd[i + 7]
+                let s = pool[src..src + 128]
+                let c = cmaps[cm..cm + 256]
+                let k: i32 = 0
+                while k <= count {
+                    band[dest] = c[s[((frac >> 16) & 127).to_u64()].to_u64()]
+                    dest = dest + bwu
+                    frac = frac + iscale
+                    k = k + 1
+                }
+            } else if kind == CMD_TRANS {
+                let cm = cmd[i + 4].to_u64()
+                let src = cmd[i + 5].to_i64()
+                let frac = cmd[i + 6]
+                let iscale = cmd[i + 7]
+                let tr = cmd[i + 8].to_u64()
+                let k: i32 = 0
+                while k <= count {
+                    let px = pool[(src + (frac >> 16).to_i64()).to_u64()]
+                    band[dest] = cmaps[cm + trans[tr + px.to_u64()].to_u64()]
+                    dest = dest + bwu
+                    frac = frac + iscale
+                    k = k + 1
+                }
+            } else {
+                let fp = cmd[i + 4].to_u64()
+                let k: i32 = 0
+                while k <= count {
+                    let o = dest.to_i64() + (FUZZOFF[fp] * bw).to_i64()
+                    let px = band[o.to_u64()]
+                    band[dest] = cmaps[6 * 256 + px.to_u64()]
+                    fp = fp + 1
+                    if fp == 50 {
+                        fp = 0
+                    }
+                    dest = dest + bwu
+                    k = k + 1
+                }
+            }
+        }
+        i = i + CMDSZ
+    }
+}
+
+@overflow(wrap)
+fn flush_bands(mut g: Game) needs { std.tasks.Tasks } {
+    let nb = g.r.nbands
+    let vw = g.r.viewwidth
+    let bw = (vw + nb.to_i32() - 1) / nb.to_i32()
+    let bh = SCREENHEIGHT - g.r.viewwindowy
+    let blen = (bw * bh).to_u64()
+    if g.r.bands.len() != blen * nb {
+        g.r.bands = Vec.zeroed_u8(blen * nb)
+    }
+    let vbase = (g.r.viewwindowy * 320 + g.r.viewwindowx).to_u64()
+    let screen = g.r.screen[0..64000]
+    let cmd = g.r.cmd[0..g.r.cmd[0].to_u64()]
+    let pool = g.r.pool[0..g.r.pool.len()]
+    let cmaps = g.r.colormaps[0..g.r.colormaps.len()]
+    let trans = g.r.translations[0..g.r.translations.len()]
+    std.tasks.par_for_chunks_mut(mut g.r.bands, blen) { bi, mut band =>
+        exec_band(mut band, bi, bw, vw, bh, vbase, screen, cmd, pool, cmaps, trans)
+    }
+    let bi: u64 = 0
+    while bi < nb {
+        let x0 = bi.to_i32() * bw
+        let x1 = if x0 + bw > vw { vw } else { x0 + bw }
+        if x1 > x0 {
+            let w = (x1 - x0).to_u64()
+            let y: u64 = 0
+            while y < bh.to_u64() {
+                let so = vbase + y * 320 + x0.to_u64()
+                let bo = bi * blen + y * bw.to_u64()
+                std.slice.copy_bytes(mut g.r.screen[so..so + w], g.r.bands[bo..bo + w])
+                y = y + 1
+            }
+        }
+        bi = bi + 1
+    }
+    g.r.cmd[0] = 1
+}
+
+@overflow(wrap)
+pub fn render_player_view(mut g: Game, pn: u64) needs { std.sys.Fs, std.tasks.Tasks } {
+    let nb = if g.nthreads > 0 && g.nbands > g.nthreads { g.nthreads } else { g.nbands }
+    g.r.defer = nb > 1
+    g.r.nbands = if nb > 1 { nb.to_u64() } else { 1 }
+    if g.r.cmd.len() == 0 {
+        g.r.cmd = Vec.filled(65536, 0)
+    }
+    g.r.cmd[0] = 1
+    render_view(mut g, pn)
+    if g.r.defer && !g.fatal {
+        let t0 = if g.profile { std.perf.now_ns() } else { 0 }
+        flush_bands(mut g)
+        if g.profile {
+            g.prof[5] = g.prof[5] + (std.perf.now_ns() - t0)
+        }
+    }
+    g.r.defer = false
+}
+
+@overflow(wrap)
+fn render_view(mut g: Game, pn: u64) needs { std.sys.Fs } {
+    setup_frame(mut g, pn)
+    // clear clip segs
+    g.r.solidsegs[0] = ClipRange { first: -0x7FFFFFFF, last: -1 }
+    g.r.solidsegs[1] = ClipRange { first: g.r.viewwidth, last: 0x7FFFFFFF }
+    g.r.newend = 2
+    g.r.ds_n = 0
+    // clear planes
+    let x: u64 = 0
+    while x < g.r.viewwidth.to_u64() {
+        g.r.floorclip[x] = g.r.viewheight
+        g.r.ceilingclip[x] = -1
+        x = x + 1
+    }
+    g.r.numplanes = 0
+    g.r.lastopening = OPEN_BASE
+    let angle = g.r.viewangle - ANG90
+    g.r.basexscale = fdiv(finecosine(angle), g.r.centerxfrac)
+    g.r.baseyscale = -fdiv(finesine(angle), g.r.centerxfrac)
+    g.r.numvis = 0
+    let t0 = if g.profile { std.perf.now_ns() } else { 0 }
+    render_bsp_node(mut g, (g.nodes.len().to_i32() - 1))
+    if g.fatal {
+        return
+    }
+    let t1 = if g.profile { std.perf.now_ns() } else { 0 }
+    draw_planes(mut g)
+    if g.fatal {
+        return
+    }
+    let t2 = if g.profile { std.perf.now_ns() } else { 0 }
+    draw_masked(mut g)
+    if g.profile {
+        let t3 = std.perf.now_ns()
+        g.prof[1] = g.prof[1] + (t1 - t0)
+        g.prof[2] = g.prof[2] + (t2 - t1)
+        g.prof[3] = g.prof[3] + (t3 - t2)
+    }
+}

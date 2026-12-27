@@ -1,0 +1,81 @@
+namespace ichor
+
+// Debug output used for verification: periodic trace and per-tic state hash.
+
+@overflow(wrap)
+fn mix(h: u64, v: i32) -> u64 {
+    (h ^ v.to_u64()) * 1099511628211
+}
+
+@overflow(wrap)
+pub fn state_hash(g: Game) -> u64 {
+    let h: u64 = 14695981039346656037
+    h = mix(h, g.gametic)
+    h = mix(h, g.prndindex.to_i32())
+    h = mix(h, g.gamestate)
+    h = mix(h, g.gamemap)
+    let i: u64 = 1
+    let n = g.mobjs.len()
+    while i < n {
+        let m = g.mobjs[i]
+        h = mix(h, m.x)
+        h = mix(h, m.y)
+        h = mix(h, m.z)
+        h = mix(h, m.angle.to_i32())
+        h = mix(h, m.state)
+        h = mix(h, m.health)
+        h = mix(h, m.flags)
+        h = mix(h, m.tics)
+        h = mix(h, m.momx)
+        h = mix(h, m.momy)
+        i = i + 1
+    }
+    let s: u64 = 0
+    while s < g.sectors.len() {
+        h = mix(h, g.sectors[s].floorheight)
+        h = mix(h, g.sectors[s].ceilingheight)
+        h = mix(h, g.sectors[s].lightlevel)
+        s = s + 1
+    }
+    let p: u64 = 0
+    while p < g.players.len() {
+        let pl = g.players[p]
+        h = mix(h, pl.health)
+        h = mix(h, pl.armorpoints)
+        h = mix(h, pl.readyweapon)
+        h = mix(h, pl.ammo[0])
+        h = mix(h, pl.ammo[1])
+        h = mix(h, pl.ammo[2])
+        h = mix(h, pl.ammo[3])
+        h = mix(h, pl.killcount)
+        h = mix(h, pl.viewz)
+        p = p + 1
+    }
+    h
+}
+
+pub fn trace_line(g: Game) -> str {
+    let s = "tic ${g.gametic} gs ${g.gamestate} E${g.gameepisode}M${g.gamemap} lt ${g.leveltime} rnd ${g.prndindex}"
+    let p: u64 = 0
+    while p < g.players.len() {
+        if g.playeringame[p] {
+            let pl = g.players[p]
+            let mo = g.mobjs[pl.mo]
+            s = "${s} | p${p} hp ${pl.health} ar ${pl.armorpoints} w ${pl.readyweapon} am ${pl.ammo[0]},${pl.ammo[1]},${pl.ammo[2]},${pl.ammo[3]} k ${pl.killcount} i ${pl.itemcount} s ${pl.secretcount} pos ${mo.x >> 16},${mo.y >> 16},${mo.z >> 16}"
+        }
+        p = p + 1
+    }
+    s
+}
+
+@overflow(wrap)
+pub fn frame_hash(g: Game) -> u64 {
+    let h: u64 = 14695981039346656037
+    let i: u64 = 0
+    while i < 64000 {
+        h = (h ^ g.r.screen[i].to_u64()) * 1099511628211
+        i = i + 1
+    }
+    h = (h ^ g.ui.palette.to_u64()) * 1099511628211
+    h
+}

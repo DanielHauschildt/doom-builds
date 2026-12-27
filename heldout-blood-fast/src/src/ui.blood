@@ -1,0 +1,1544 @@
+namespace ichor
+
+// Status bar, messages, view border, intermission, finale and cast pictures, the picture loop (chapter 10)
+
+pub const TGT_SCREEN: i32 = 0
+pub const TGT_BACK: i32 = 1
+pub const TGT_STBG: i32 = 2
+
+pub struct Ui {
+    loaded: bool = false
+    font: Vec<u64> = []
+    fontheight: i32 = 7
+    // status bar graphics
+    sbar: u64 = NONE
+    sbar_l: u64 = NONE
+    sbar_r: u64 = NONE
+    faceback: u64 = NONE
+    tallnum: Vec<u64> = []
+    tallpercent: u64 = NONE
+    shortnum: Vec<u64> = []
+    keys: Vec<u64> = []
+    armsbg: u64 = NONE
+    arms_g: Vec<u64> = []
+    faces: Vec<u64> = []
+    sttminus: u64 = NONE
+    stbg: Vec<u8> = []
+    // status bar state
+    st_firsttime: bool = true
+    st_statusbaron: bool = true
+    st_palette: i32 = -1
+    st_oldhealth: i32 = -1
+    oldweaponsowned: [bool; 9] = [false; 9]
+    keyboxes: [i32; 3] = [-1; 3]
+    st_faceindex: i32 = 0
+    st_facecount: i32 = 0
+    st_priority: i32 = 0
+    lastattackdown: i32 = -1
+    st_randomnumber: i32 = 0
+    st_fragscount: i32 = 0
+    pain_lastcalc: i32 = 0
+    pain_oldhealth: i32 = -1
+    ready_ammo: i32 = -1
+    arms_old: [i32; 6] = [-1; 6]
+    face_old: i32 = -1
+    keys_old: [i32; 3] = [-1; 3]
+    armsbg_old: bool = false
+    // messages
+    msg: str = ""
+    message_on: bool = false
+    message_counter: i32 = 0
+    nottobefuckedwith: bool = false
+    dontfuckwithme: bool = false
+    // display
+    d_oldgamestate: i32 = -1
+    viewactivestate: bool = false
+    menuactivestate: bool = false
+    fullscreen: bool = false
+    borderdrawcount: i32 = 0
+    setsizeneeded: bool = true
+    palette: i32 = 0
+    // intermission graphics
+    wi_epsd: i32 = -1
+    wi_commercial: bool = false
+    wi_bg: u64 = NONE
+}
+
+// ---------------------------------------------------------------- pictures
+
+pub fn ui_lump(mut g: Game, name: str) -> u64 {
+    lump_num(mut g, name)
+}
+
+fn opt_lump(g: Game, name: str) -> u64 {
+    wad_find(g.wad, name)
+}
+
+pub fn patch_width(mut g: Game, l: u64) -> i32 needs { std.sys.Fs } {
+    let p = lump_pos(mut g, l)
+    rd_s16(g.wad.data, p)
+}
+
+pub fn patch_height(mut g: Game, l: u64) -> i32 needs { std.sys.Fs } {
+    let p = lump_pos(mut g, l)
+    rd_s16(g.wad.data, p + 2)
+}
+
+pub fn patch_left(mut g: Game, l: u64) -> i32 needs { std.sys.Fs } {
+    let p = lump_pos(mut g, l)
+    rd_s16(g.wad.data, p + 4)
+}
+
+pub fn patch_top(mut g: Game, l: u64) -> i32 needs { std.sys.Fs } {
+    let p = lump_pos(mut g, l)
+    rd_s16(g.wad.data, p + 6)
+}
+
+// draws a picture with its offsets; a picture outside the screen is a fatal error
+@overflow(wrap)
+pub fn draw_patch_ex(mut g: Game, x0: i32, y0: i32, l: u64, tgt: i32, flipped: bool) needs { std.sys.Fs } {
+    if l == NONE || g.fatal {
+        return
+    }
+    let p = lump_pos(mut g, l)
+    let w = rd_s16(g.wad.data, p)
+    let h = rd_s16(g.wad.data, p + 2)
+    let x = x0 - rd_s16(g.wad.data, p + 4)
+    let y = y0 - rd_s16(g.wad.data, p + 6)
+    if x < 0 || x + w > 320 || y < 0 || y + h > 200 {
+        fatal_error(mut g, "Bad V_DrawPatch")
+        return
+    }
+    let col: i32 = 0
+    while col < w {
+        let sc = if flipped { w - 1 - col } else { col }
+        let c = p + rd_s32(g.wad.data, p + 8 + sc.to_u64() * 4).to_u64()
+        let guard: i32 = 0
+        while g.wad.data[c] != 255u8 && guard < 256 {
+            let top = g.wad.data[c].to_i32()
+            let len = g.wad.data[c + 1].to_u64()
+            let dest = ((y + top) * 320 + x + col).to_u64()
+            let k: u64 = 0
+            while k < len {
+                let v = g.wad.data[c + 3 + k]
+                let di = dest + k * 320
+                if di < 64000 {
+                    if tgt == TGT_SCREEN {
+                        g.r.screen[di] = v
+                    } else if tgt == TGT_BACK {
+                        g.r.back[di] = v
+                    } else {
+                        g.ui.stbg[di] = v
+                    }
+                }
+                k = k + 1
+            }
+            c = c + len + 4
+            guard = guard + 1
+        }
+        col = col + 1
+    }
+}
+
+pub fn draw_patch(mut g: Game, x: i32, y: i32, l: u64) needs { std.sys.Fs } {
+    draw_patch_ex(mut g, x, y, l, TGT_SCREEN, false)
+}
+
+// copy a rectangle of the empty status bar to the screen
+fn copy_rect_stbg(mut g: Game, x: i32, sy: i32, w: i32, h: i32, dy: i32) {
+    if x < 0 || x + w > 320 || sy < 0 || sy + h > 200 || dy < 0 || dy + h > 200 {
+        fatal_error(mut g, "Bad V_CopyRect")
+        return
+    }
+    let r: i32 = 0
+    while r < h {
+        let s = ((sy + r) * 320 + x).to_u64()
+        let d = ((dy + r) * 320 + x).to_u64()
+        let wu = w.to_u64()
+        let _ = std.slice.copy_bytes(mut g.r.screen[d..d + wu], g.ui.stbg[s..s + wu])
+        r = r + 1
+    }
+}
+
+// copy from the back screen (border pattern) to the screen
+fn video_erase(mut g: Game, ofs: i32, count: i32) {
+    if count <= 0 {
+        return
+    }
+    let o = ofs.to_u64()
+    let c = count.to_u64()
+    let _ = std.slice.copy_bytes(mut g.r.screen[o..o + c], g.r.back[o..o + c])
+}
+
+// ---------------------------------------------------------------- loading
+
+fn load_ui_graphics(mut g: Game) needs { std.sys.Fs } {
+    if g.ui.loaded {
+        return
+    }
+    g.ui.loaded = true
+    g.ui.font.clear()
+    let i: i32 = 33
+    while i <= 95 {
+        let nm = if i < 100 { "STCFN0${i}" } else { "STCFN${i}" }
+        g.ui.font.push(ui_lump(mut g, nm))
+        i = i + 1
+    }
+    g.ui.fontheight = patch_height(mut g, g.ui.font[0])
+    g.ui.stbg = Vec.zeroed_u8(64000)
+    g.ui.sbar = opt_lump(g, "STBAR")
+    if g.ui.sbar == NONE {
+        g.ui.sbar_l = ui_lump(mut g, "STMBARL")
+        g.ui.sbar_r = ui_lump(mut g, "STMBARR")
+    }
+    g.ui.faceback = opt_lump(g, "STFB${g.consoleplayer}")
+    g.ui.tallnum.clear()
+    g.ui.shortnum.clear()
+    let d: i32 = 0
+    while d < 10 {
+        g.ui.tallnum.push(ui_lump(mut g, "STTNUM${d}"))
+        g.ui.shortnum.push(ui_lump(mut g, "STYSNUM${d}"))
+        d = d + 1
+    }
+    g.ui.tallpercent = ui_lump(mut g, "STTPRCNT")
+    g.ui.keys.clear()
+    let k: i32 = 0
+    while k < 6 {
+        g.ui.keys.push(ui_lump(mut g, "STKEYS${k}"))
+        k = k + 1
+    }
+    g.ui.armsbg = ui_lump(mut g, "STARMS")
+    g.ui.arms_g.clear()
+    let a: i32 = 0
+    while a < 6 {
+        g.ui.arms_g.push(ui_lump(mut g, "STGNUM${a + 2}"))
+        a = a + 1
+    }
+    g.ui.sttminus = opt_lump(g, "STTMINUS")
+    g.ui.faces.clear()
+    let p: i32 = 0
+    while p < 5 {
+        let j: i32 = 0
+        while j < 3 {
+            g.ui.faces.push(ui_lump(mut g, "STFST${p}${j}"))
+            j = j + 1
+        }
+        g.ui.faces.push(ui_lump(mut g, "STFTR${p}0"))
+        g.ui.faces.push(ui_lump(mut g, "STFTL${p}0"))
+        g.ui.faces.push(ui_lump(mut g, "STFOUCH${p}"))
+        g.ui.faces.push(ui_lump(mut g, "STFEVL${p}"))
+        g.ui.faces.push(ui_lump(mut g, "STFKILL${p}"))
+        p = p + 1
+    }
+    g.ui.faces.push(ui_lump(mut g, "STFGOD0"))
+    g.ui.faces.push(ui_lump(mut g, "STFDEAD0"))
+}
+
+// ---------------------------------------------------------------- status bar
+
+pub fn st_start(mut g: Game) needs { std.sys.Fs } {
+    if g.nodraw {
+        return
+    }
+    load_ui_graphics(mut g)
+    // ST_Stop: palette 0
+    g.ui.palette = 0
+    g.ui.st_firsttime = true
+    g.ui.st_statusbaron = true
+    g.ui.st_faceindex = 0
+    g.ui.st_palette = -1
+    g.ui.st_oldhealth = -1
+    let p = g.players[g.consoleplayer]
+    let i: u64 = 0
+    while i < 9 {
+        g.ui.oldweaponsowned[i] = p.weaponowned[i]
+        i = i + 1
+    }
+    g.ui.keyboxes = [-1; 3]
+    // widgets
+    g.ui.arms_old = [-1; 6]
+    g.ui.face_old = -1
+    g.ui.keys_old = [-1; 3]
+    g.ui.armsbg_old = false
+}
+
+fn calc_pain_offset(mut g: Game, health0: i32) -> i32 {
+    let health = if health0 > 100 { 100 } else { health0 }
+    if health != g.ui.pain_oldhealth {
+        g.ui.pain_lastcalc = 8 * (((100 - health) * 5) / 101)
+        g.ui.pain_oldhealth = health
+    }
+    g.ui.pain_lastcalc
+}
+
+@overflow(wrap)
+fn update_face_widget(mut g: Game) {
+    let pn = g.consoleplayer
+    let p = g.players[pn]
+    if g.ui.st_priority < 10 {
+        if p.health == 0 {
+            g.ui.st_priority = 9
+            g.ui.st_faceindex = 41
+            g.ui.st_facecount = 1
+        }
+    }
+    if g.ui.st_priority < 9 {
+        if p.bonuscount != 0 {
+            let doevilgrin = false
+            let i: u64 = 0
+            while i < 9 {
+                if g.ui.oldweaponsowned[i] != p.weaponowned[i] {
+                    doevilgrin = true
+                    g.ui.oldweaponsowned[i] = p.weaponowned[i]
+                }
+                i = i + 1
+            }
+            if doevilgrin {
+                g.ui.st_priority = 8
+                g.ui.st_facecount = 70
+                g.ui.st_faceindex = calc_pain_offset(mut g, p.health) + 6
+            }
+        }
+    }
+    if g.ui.st_priority < 8 {
+        if p.damagecount != 0 && p.attacker != 0 && p.attacker != p.mo {
+            g.ui.st_priority = 7
+            if p.health - g.ui.st_oldhealth > 20 {
+                g.ui.st_facecount = 35
+                g.ui.st_faceindex = calc_pain_offset(mut g, p.health) + 5
+            } else {
+                let mo = g.mobjs[p.mo]
+                let at = g.mobjs[p.attacker]
+                let badguyangle = point_to_angle2(mo.x, mo.y, at.x, at.y)
+                let diffang: u32 = 0
+                let i = false
+                if badguyangle > mo.angle {
+                    diffang = badguyangle - mo.angle
+                    i = diffang > ANG180
+                } else {
+                    diffang = mo.angle - badguyangle
+                    i = diffang <= ANG180
+                }
+                g.ui.st_facecount = 35
+                g.ui.st_faceindex = calc_pain_offset(mut g, p.health)
+                if diffang < ANG45 {
+                    g.ui.st_faceindex = g.ui.st_faceindex + 7
+                } else if i {
+                    g.ui.st_faceindex = g.ui.st_faceindex + 3
+                } else {
+                    g.ui.st_faceindex = g.ui.st_faceindex + 4
+                }
+            }
+        }
+    }
+    if g.ui.st_priority < 7 {
+        if p.damagecount != 0 {
+            if p.health - g.ui.st_oldhealth > 20 {
+                g.ui.st_priority = 7
+                g.ui.st_facecount = 35
+                g.ui.st_faceindex = calc_pain_offset(mut g, p.health) + 5
+            } else {
+                g.ui.st_priority = 6
+                g.ui.st_facecount = 35
+                g.ui.st_faceindex = calc_pain_offset(mut g, p.health) + 7
+            }
+        }
+    }
+    if g.ui.st_priority < 6 {
+        if p.attackdown {
+            if g.ui.lastattackdown == -1 {
+                g.ui.lastattackdown = 70
+            } else {
+                g.ui.lastattackdown = g.ui.lastattackdown - 1
+                if g.ui.lastattackdown == 0 {
+                    g.ui.st_priority = 5
+                    g.ui.st_faceindex = calc_pain_offset(mut g, p.health) + 7
+                    g.ui.st_facecount = 1
+                    g.ui.lastattackdown = 1
+                }
+            }
+        } else {
+            g.ui.lastattackdown = -1
+        }
+    }
+    if g.ui.st_priority < 5 {
+        if (p.cheats & CF_GODMODE) != 0 || p.powers[PW_INVULN] != 0 {
+            g.ui.st_priority = 4
+            g.ui.st_faceindex = 40
+            g.ui.st_facecount = 1
+        }
+    }
+    if g.ui.st_facecount == 0 {
+        g.ui.st_faceindex = calc_pain_offset(mut g, p.health) + (g.ui.st_randomnumber % 3)
+        g.ui.st_facecount = 17
+        g.ui.st_priority = 0
+    }
+    g.ui.st_facecount = g.ui.st_facecount - 1
+}
+
+pub fn st_ticker(mut g: Game) {
+    if g.nodraw {
+        return
+    }
+    g.ui.st_randomnumber = m_random(mut g)
+    let pn = g.consoleplayer
+    let p = g.players[pn]
+    let am = g.wp_ammo[p.readyweapon.to_u64()]
+    g.ui.ready_ammo = if am == 5 { -1 } else { am }
+    update_face_widget(mut g)
+    g.ui.st_fragscount = 0
+    let i: u64 = 0
+    while i < 4 {
+        if i != pn {
+            g.ui.st_fragscount = g.ui.st_fragscount + p.frags[i]
+        } else {
+            g.ui.st_fragscount = g.ui.st_fragscount - p.frags[i]
+        }
+        i = i + 1
+    }
+    let k: u64 = 0
+    while k < 3 {
+        g.ui.keyboxes[k] = if p.cards[k] { k.to_i32() } else { -1 }
+        if p.cards[k + 3] {
+            g.ui.keyboxes[k] = (k + 3).to_i32()
+        }
+        k = k + 1
+    }
+    g.ui.st_oldhealth = g.players[pn].health
+}
+
+@overflow(wrap)
+fn st_draw_num(mut g: Game, x0: i32, y: i32, value: i32, width: i32, digits: Vec<u64>) needs { std.sys.Fs } {
+    let numdigits = width
+    let num = value
+    let w = patch_width(mut g, digits[0])
+    let h = patch_height(mut g, digits[0])
+    let neg = num < 0
+    if neg {
+        if numdigits == 2 && num < -9 {
+            num = -9
+        } else if numdigits == 3 && num < -99 {
+            num = -99
+        }
+        num = -num
+    }
+    let x = x0 - numdigits * w
+    if y - 168 < 0 {
+        fatal_error(mut g, "drawNum: n->y - ST_Y < 0")
+        return
+    }
+    copy_rect_stbg(mut g, x, y - 168, w * numdigits, h, y)
+    if num == 1994 {
+        return
+    }
+    x = x0
+    if num == 0 {
+        draw_patch(mut g, x - w, y, digits[0])
+    }
+    while num != 0 && numdigits > 0 {
+        numdigits = numdigits - 1
+        x = x - w
+        draw_patch(mut g, x, y, digits[(num % 10).to_u64()])
+        num = num / 10
+    }
+    if neg && g.ui.sttminus != NONE {
+        draw_patch(mut g, x - 8, y, g.ui.sttminus)
+    }
+}
+
+fn st_mult_icon(mut g: Game, x: i32, y: i32, on: bool, inum: i32, old: i32, refresh: bool, l: u64, oldl: u64) -> i32 needs { std.sys.Fs } {
+    if on && (old != inum || refresh) && inum != -1 {
+        if old != -1 {
+            let ox = x - patch_left(mut g, oldl)
+            let oy = y - patch_top(mut g, oldl)
+            let w = patch_width(mut g, oldl)
+            let h = patch_height(mut g, oldl)
+            if oy - 168 < 0 {
+                fatal_error(mut g, "updateMultIcon: y - ST_Y < 0")
+                return old
+            }
+            copy_rect_stbg(mut g, ox, oy - 168, w, h, oy)
+        }
+        draw_patch(mut g, x, y, l)
+        return inum
+    }
+    old
+}
+
+fn st_draw_widgets(mut g: Game, refresh: bool) needs { std.sys.Fs } {
+    let p = g.players[g.consoleplayer]
+    let sbon = g.ui.st_statusbaron
+    let armson = sbon && g.deathmatch == 0
+    let fragson = g.deathmatch != 0 && sbon
+    let tall = g.ui.tallnum.clone()
+    let short = g.ui.shortnum.clone()
+    if sbon {
+        let rv = if g.ui.ready_ammo < 0 { 1994 } else { p.ammo[g.ui.ready_ammo.to_u64()] }
+        st_draw_num(mut g, 44, 171, rv, 3, tall.clone())
+        let ys: [i32; 4] = [173, 179, 191, 185]
+        let i: u64 = 0
+        while i < 4 {
+            st_draw_num(mut g, 288, ys[i], p.ammo[i], 3, short.clone())
+            st_draw_num(mut g, 314, ys[i], p.maxammo[i], 3, short.clone())
+            i = i + 1
+        }
+        if refresh {
+            draw_patch(mut g, 90, 171, g.ui.tallpercent)
+        }
+        st_draw_num(mut g, 90, 171, p.health, 3, tall.clone())
+        if refresh {
+            draw_patch(mut g, 221, 171, g.ui.tallpercent)
+        }
+        st_draw_num(mut g, 221, 171, p.armorpoints, 3, tall.clone())
+        // arms background
+        let val = g.deathmatch == 0
+        if g.ui.armsbg_old != val || refresh {
+            if val {
+                draw_patch(mut g, 104, 168, g.ui.armsbg)
+            } else {
+                let l = g.ui.armsbg
+                let x = 104 - patch_left(mut g, l)
+                let y = 168 - patch_top(mut g, l)
+                copy_rect_stbg(mut g, x, y - 168, patch_width(mut g, l), patch_height(mut g, l), y)
+            }
+            g.ui.armsbg_old = val
+        }
+    }
+    let a: u64 = 0
+    while a < 6 {
+        let x = 111 + (a.to_i32() % 3) * 12
+        let y = 172 + (a.to_i32() / 3) * 10
+        let inum = if p.weaponowned[a + 1] { 1 } else { 0 }
+        let old = g.ui.arms_old[a]
+        let l = if inum == 1 { g.ui.shortnum[a + 2] } else { g.ui.arms_g[a] }
+        let oldl = if old == 1 { g.ui.shortnum[a + 2] } else { g.ui.arms_g[a] }
+        g.ui.arms_old[a] = st_mult_icon(mut g, x, y, armson, inum, old, refresh, l, oldl)
+        a = a + 1
+    }
+    let fi = g.ui.st_faceindex
+    let fo = g.ui.face_old
+    let fl = g.ui.faces[fi.to_u64()]
+    let fol = if fo >= 0 { g.ui.faces[fo.to_u64()] } else { NONE }
+    g.ui.face_old = st_mult_icon(mut g, 143, 168, sbon, fi, fo, refresh, fl, fol)
+    let k: u64 = 0
+    while k < 3 {
+        let ki = g.ui.keyboxes[k]
+        let ko = g.ui.keys_old[k]
+        let kl = if ki >= 0 { g.ui.keys[ki.to_u64()] } else { NONE }
+        let kol = if ko >= 0 { g.ui.keys[ko.to_u64()] } else { NONE }
+        g.ui.keys_old[k] = st_mult_icon(mut g, 239, 171 + k.to_i32() * 10, sbon, ki, ko, refresh, kl, kol)
+        k = k + 1
+    }
+    if fragson {
+        st_draw_num(mut g, 138, 171, g.ui.st_fragscount, 2, tall.clone())
+    }
+}
+
+fn st_do_palette_stuff(mut g: Game) {
+    let p = g.players[g.consoleplayer]
+    let cnt = p.damagecount
+    if p.powers[PW_STRENGTH] != 0 {
+        let bzc = 12 - (p.powers[PW_STRENGTH] >> 6)
+        if bzc > cnt {
+            cnt = bzc
+        }
+    }
+    let palette: i32 = 0
+    if cnt != 0 {
+        palette = (cnt + 7) >> 3
+        if palette >= 8 {
+            palette = 7
+        }
+        palette = palette + 1
+    } else if p.bonuscount != 0 {
+        palette = (p.bonuscount + 7) >> 3
+        if palette >= 4 {
+            palette = 3
+        }
+        palette = palette + 9
+    } else if p.powers[PW_IRONFEET] > 4 * 32 || (p.powers[PW_IRONFEET] & 8) != 0 {
+        palette = 13
+    }
+    if palette != g.ui.st_palette {
+        g.ui.st_palette = palette
+        g.ui.palette = palette
+    }
+}
+
+fn st_drawer(mut g: Game, fullscreen: bool, refresh: bool) needs { std.sys.Fs } {
+    g.ui.st_statusbaron = !fullscreen || g.automapactive
+    g.ui.st_firsttime = g.ui.st_firsttime || refresh
+    st_do_palette_stuff(mut g)
+    if g.ui.st_firsttime {
+        g.ui.st_firsttime = false
+        if g.ui.st_statusbaron {
+            if g.ui.sbar != NONE {
+                draw_patch_ex(mut g, 0, 0, g.ui.sbar, TGT_STBG, false)
+            } else {
+                draw_patch_ex(mut g, 0, 0, g.ui.sbar_l, TGT_STBG, false)
+                draw_patch_ex(mut g, 104, 0, g.ui.sbar_r, TGT_STBG, false)
+            }
+            if g.netgame && g.ui.faceback != NONE {
+                draw_patch_ex(mut g, 143, 0, g.ui.faceback, TGT_STBG, false)
+            }
+            copy_rect_stbg(mut g, 0, 0, 320, 32, 168)
+        }
+        st_draw_widgets(mut g, true)
+    } else {
+        st_draw_widgets(mut g, false)
+    }
+}
+
+// ---------------------------------------------------------------- messages
+
+pub fn hu_start(mut g: Game) needs { std.sys.Fs } {
+    if g.nodraw {
+        return
+    }
+    load_ui_graphics(mut g)
+    g.ui.message_on = false
+    g.ui.dontfuckwithme = false
+    g.ui.nottobefuckedwith = false
+    g.ui.msg = ""
+}
+
+pub fn hu_ticker(mut g: Game) {
+    let pn = g.consoleplayer
+    if g.nodraw {
+        g.players[pn].message = -1
+        return
+    }
+    if g.ui.message_counter != 0 {
+        g.ui.message_counter = g.ui.message_counter - 1
+        if g.ui.message_counter == 0 {
+            g.ui.message_on = false
+            g.ui.nottobefuckedwith = false
+        }
+    }
+    let m = g.players[pn].message
+    if m != -1 && (!g.ui.nottobefuckedwith || g.ui.dontfuckwithme) {
+        let txt = if m == -2 { g.turbo_msg.clone() } else { g.texts[m.to_u64()].clone() }
+        let line = ""
+        let i: u64 = 0
+        while i < txt.len() && i < 80 {
+            let b = txt.byte(i)
+            if b < 128u8 {
+                line.push_byte(b)
+            }
+            i = i + 1
+        }
+        g.ui.msg = line
+        g.players[pn].message = -1
+        g.ui.message_on = true
+        g.ui.message_counter = 140
+        g.ui.nottobefuckedwith = g.ui.dontfuckwithme
+        g.ui.dontfuckwithme = false
+    }
+}
+
+fn hu_erase(mut g: Game) {
+    if g.automapactive || g.r.viewwindowx == 0 {
+        return
+    }
+    let lh = g.ui.fontheight + 1
+    // message line at y 0 and chat line below it
+    let y: i32 = 0
+    while y < 2 * lh {
+        let yoff = y * 320
+        if y < g.r.viewwindowy || y >= g.r.viewwindowy + g.r.viewheight {
+            video_erase(mut g, yoff, 320)
+        } else {
+            video_erase(mut g, yoff, g.r.viewwindowx)
+            video_erase(mut g, yoff + g.r.viewwindowx + g.r.viewwidth, g.r.viewwindowx)
+        }
+        y = y + 1
+    }
+}
+
+fn hu_draw_text(mut g: Game, x0: i32, y: i32, s: str) needs { std.sys.Fs } {
+    let x = x0
+    let i: u64 = 0
+    while i < s.len() {
+        let c = std.text.ascii_upper(s.byte(i)).to_i32()
+        if c != 32 && c >= 33 && c <= 95 {
+            let l = g.ui.font[(c - 33).to_u64()]
+            let w = patch_width(mut g, l)
+            if x + w > 320 {
+                break
+            }
+            draw_patch(mut g, x, y, l)
+            x = x + w
+        } else {
+            x = x + 4
+            if x >= 320 {
+                break
+            }
+        }
+        i = i + 1
+    }
+}
+
+fn hu_drawer(mut g: Game) needs { std.sys.Fs } {
+    if g.ui.message_on {
+        let m = g.ui.msg.clone()
+        hu_draw_text(mut g, 0, 0, m)
+    }
+}
+
+// ---------------------------------------------------------------- border
+
+fn fill_back_screen(mut g: Game) needs { std.sys.Fs } {
+    if g.r.scaledviewwidth == 320 {
+        return
+    }
+    let name = if g.commercial { "GRNROCK" } else { "FLOOR7_2" }
+    let fl = ui_lump(mut g, name)
+    let src = pool_lump(mut g, fl)
+    let y: u64 = 0
+    while y < 168 {
+        let x: u64 = 0
+        while x < 320 {
+            g.r.back[y * 320 + x] = g.r.pool[src + ((y & 63) << 6) + (x & 63)]
+            x = x + 1
+        }
+        y = y + 1
+    }
+    let vx = g.r.viewwindowx
+    let vy = g.r.viewwindowy
+    let sw = g.r.scaledviewwidth
+    let vh = g.r.viewheight
+    let t = ui_lump(mut g, "BRDR_T")
+    let b = ui_lump(mut g, "BRDR_B")
+    let l = ui_lump(mut g, "BRDR_L")
+    let r = ui_lump(mut g, "BRDR_R")
+    let xx: i32 = 0
+    while xx < sw {
+        draw_patch_ex(mut g, vx + xx, vy - 8, t, TGT_BACK, false)
+        xx = xx + 8
+    }
+    xx = 0
+    while xx < sw {
+        draw_patch_ex(mut g, vx + xx, vy + vh, b, TGT_BACK, false)
+        xx = xx + 8
+    }
+    let yy: i32 = 0
+    while yy < vh {
+        draw_patch_ex(mut g, vx - 8, vy + yy, l, TGT_BACK, false)
+        yy = yy + 8
+    }
+    yy = 0
+    while yy < vh {
+        draw_patch_ex(mut g, vx + sw, vy + yy, r, TGT_BACK, false)
+        yy = yy + 8
+    }
+    draw_patch_ex(mut g, vx - 8, vy - 8, ui_lump(mut g, "BRDR_TL"), TGT_BACK, false)
+    draw_patch_ex(mut g, vx + sw, vy - 8, ui_lump(mut g, "BRDR_TR"), TGT_BACK, false)
+    draw_patch_ex(mut g, vx - 8, vy + vh, ui_lump(mut g, "BRDR_BL"), TGT_BACK, false)
+    draw_patch_ex(mut g, vx + sw, vy + vh, ui_lump(mut g, "BRDR_BR"), TGT_BACK, false)
+}
+
+fn draw_view_border(mut g: Game) {
+    if g.r.scaledviewwidth == 320 {
+        return
+    }
+    let top = (168 - g.r.viewheight) / 2
+    let side = (320 - g.r.scaledviewwidth) / 2
+    video_erase(mut g, 0, top * 320 + side)
+    let ofs = (g.r.viewheight + top) * 320 - side
+    video_erase(mut g, ofs, top * 320 + side)
+    ofs = top * 320 + 320 - side
+    let side2 = side << 1
+    let i: i32 = 1
+    while i < g.r.viewheight {
+        video_erase(mut g, ofs, side2)
+        ofs = ofs + 320
+        i = i + 1
+    }
+}
+
+// ---------------------------------------------------------------- intermission
+
+const WI_LNODES: [i32; 54] = [
+    185, 164, 148, 143, 69, 122, 209, 102, 116, 89, 166, 55, 71, 56, 135, 29, 71, 24,
+    254, 25, 97, 50, 188, 64, 128, 78, 214, 92, 133, 130, 208, 136, 148, 140, 235, 158,
+    156, 168, 48, 154, 174, 95, 265, 75, 130, 48, 279, 23, 198, 48, 140, 25, 281, 136,
+]
+const WI_E1ANIM: [i32; 20] = [224, 104, 184, 160, 112, 136, 72, 112, 88, 96, 64, 48, 192, 40, 136, 16, 80, 16, 64, 24]
+const WI_E3ANIM: [i32; 12] = [104, 168, 40, 136, 160, 96, 104, 80, 120, 32, 40, 0]
+
+fn wi_num_anims(epsd: i32) -> u64 {
+    if epsd == 0 { 10 } else if epsd == 1 { 9 } else if epsd == 2 { 6 } else { 0 }
+}
+
+fn wi_anim_period(epsd: i32, i: u64) -> i32 {
+    if epsd == 2 && i == 5 { 8 } else { 11 }
+}
+
+fn wi_anim_nanims(epsd: i32, i: u64) -> i32 {
+    if epsd == 1 { if i == 7 { 3 } else { 1 } } else { 3 }
+}
+
+pub fn wi_load_data(mut g: Game) needs { std.sys.Fs } {
+    if g.nodraw {
+        return
+    }
+    load_ui_graphics(mut g)
+    let nm = if g.commercial { "INTERPIC" } else if g.gamemode == GM_RETAIL && g.wi.epsd == 3 { "INTERPIC" } else { "WIMAP${g.wi.epsd}" }
+    let bg = ui_lump(mut g, nm)
+    draw_patch_ex(mut g, 0, 0, bg, TGT_BACK, false)
+}
+
+pub fn wi_init_animated_back(mut g: Game) {
+    if g.nodraw || g.commercial || g.wi.epsd > 2 {
+        return
+    }
+    let n = wi_num_anims(g.wi.epsd)
+    let i: u64 = 0
+    while i < n {
+        g.wi.anim_ctr[i] = -1
+        if g.wi.epsd == 1 {
+            g.wi.anim_nexttic[i] = g.wi.bcnt + 1
+        } else {
+            g.wi.anim_nexttic[i] = g.wi.bcnt + 1 + (m_random(mut g) % wi_anim_period(g.wi.epsd, i))
+        }
+        i = i + 1
+    }
+}
+
+pub fn wi_update_animated_back(mut g: Game) {
+    if g.nodraw || g.commercial || g.wi.epsd > 2 {
+        return
+    }
+    let n = wi_num_anims(g.wi.epsd)
+    let i: u64 = 0
+    while i < n {
+        if g.wi.bcnt == g.wi.anim_nexttic[i] {
+            let period = wi_anim_period(g.wi.epsd, i)
+            if g.wi.epsd != 1 {
+                g.wi.anim_ctr[i] = g.wi.anim_ctr[i] + 1
+                if g.wi.anim_ctr[i] >= 3 {
+                    g.wi.anim_ctr[i] = 0
+                }
+                g.wi.anim_nexttic[i] = g.wi.bcnt + period
+            } else {
+                let data1 = if i == 8 { 8 } else { i.to_i32() + 1 }
+                if !(g.wi.state == WI_STATCOUNT && i == 7) && g.wi.next == data1 {
+                    g.wi.anim_ctr[i] = g.wi.anim_ctr[i] + 1
+                    if g.wi.anim_ctr[i] == wi_anim_nanims(1, i) {
+                        g.wi.anim_ctr[i] = g.wi.anim_ctr[i] - 1
+                    }
+                    g.wi.anim_nexttic[i] = g.wi.bcnt + period
+                }
+            }
+        }
+        i = i + 1
+    }
+}
+
+fn wi_draw_animated_back(mut g: Game) needs { std.sys.Fs } {
+    if g.commercial || g.wi.epsd > 2 {
+        return
+    }
+    let e = g.wi.epsd
+    let n = wi_num_anims(e)
+    let i: u64 = 0
+    while i < n {
+        let c = g.wi.anim_ctr[i]
+        if c >= 0 {
+            let ai = if e == 1 && i == 8 { 4u64 } else { i }
+            let x: i32 = 0
+            let y: i32 = 0
+            if e == 0 {
+                x = WI_E1ANIM[i * 2]
+                y = WI_E1ANIM[i * 2 + 1]
+            } else if e == 1 {
+                if i == 7 {
+                    x = 192
+                    y = 144
+                } else {
+                    x = 128
+                    y = 136
+                }
+            } else {
+                x = WI_E3ANIM[i * 2]
+                y = WI_E3ANIM[i * 2 + 1]
+            }
+            let a2 = if ai < 10 { "0${ai}" } else { "${ai}" }
+            let l = ui_lump(mut g, "WIA${e}${a2}0${c}")
+            draw_patch(mut g, x, y, l)
+        }
+        i = i + 1
+    }
+}
+
+fn wi_slam_background(mut g: Game) {
+    let _ = std.slice.copy_bytes(mut g.r.screen[0..64000], g.r.back[0..64000])
+}
+
+fn wi_lname(mut g: Game, m: i32) -> u64 {
+    if g.commercial {
+        let s = if m < 10 { "0${m}" } else { "${m}" }
+        ui_lump(mut g, "CWILV${s}")
+    } else {
+        ui_lump(mut g, "WILV${g.wi.epsd}${m}")
+    }
+}
+
+fn wi_draw_lf(mut g: Game) needs { std.sys.Fs } {
+    let y: i32 = 2
+    if !g.commercial || g.wi.last < 32 {
+        let l = wi_lname(mut g, g.wi.last)
+        draw_patch(mut g, (320 - patch_width(mut g, l)) / 2, y, l)
+        y = y + (5 * patch_height(mut g, l)) / 4
+        let f = ui_lump(mut g, "WIF")
+        draw_patch(mut g, (320 - patch_width(mut g, f)) / 2, y, f)
+    } else if g.wi.last == 32 {
+        let f = ui_lump(mut g, "WIF")
+        draw_patch(mut g, (320 - patch_width(mut g, f)) / 2, y, f)
+    } else {
+        fatal_error(mut g, "WI_drawLF: Invalid level")
+    }
+}
+
+fn wi_draw_el(mut g: Game) needs { std.sys.Fs } {
+    let y: i32 = 2
+    let e = ui_lump(mut g, "WIENTER")
+    draw_patch(mut g, (320 - patch_width(mut g, e)) / 2, y, e)
+    let l = wi_lname(mut g, g.wi.next)
+    y = y + (5 * patch_height(mut g, l)) / 4
+    draw_patch(mut g, (320 - patch_width(mut g, l)) / 2, y, l)
+}
+
+@overflow(wrap)
+fn wi_draw_num(mut g: Game, x0: i32, y: i32, n0: i32, digits0: i32) -> i32 needs { std.sys.Fs } {
+    let num0 = ui_lump(mut g, "WINUM0")
+    let fontwidth = patch_width(mut g, num0)
+    let digits = digits0
+    let n = n0
+    if digits < 0 {
+        if n == 0 {
+            digits = 1
+        } else {
+            digits = 0
+            let temp = n
+            while temp != 0 {
+                temp = temp / 10
+                digits = digits + 1
+            }
+        }
+    }
+    let neg = n < 0
+    if neg {
+        n = -n
+    }
+    if n == 1994 {
+        return 0
+    }
+    let x = x0
+    while digits > 0 {
+        digits = digits - 1
+        x = x - fontwidth
+        let l = ui_lump(mut g, "WINUM${n % 10}")
+        draw_patch(mut g, x, y, l)
+        n = n / 10
+    }
+    if neg {
+        let mn = opt_lump(g, "WIMINUS")
+        if mn != NONE {
+            x = x - 8
+            draw_patch(mut g, x, y, mn)
+        }
+    }
+    x
+}
+
+fn wi_draw_percent(mut g: Game, x: i32, y: i32, p: i32) needs { std.sys.Fs } {
+    if p < 0 {
+        return
+    }
+    let pc = ui_lump(mut g, "WIPCNT")
+    draw_patch(mut g, x, y, pc)
+    let _ = wi_draw_num(mut g, x, y, p, -1)
+}
+
+fn wi_draw_time(mut g: Game, x0: i32, y: i32, t: i32) needs { std.sys.Fs } {
+    if t < 0 {
+        return
+    }
+    let x = x0
+    if t <= 61 * 59 {
+        let colon = ui_lump(mut g, "WICOLON")
+        let cw = patch_width(mut g, colon)
+        let div: i32 = 1
+        let go = true
+        while go {
+            let n = (t / div) % 60
+            x = wi_draw_num(mut g, x, y, n, 2) - cw
+            div = div * 60
+            if div == 60 || t / div != 0 {
+                draw_patch(mut g, x, y, colon)
+            }
+            go = t / div != 0
+        }
+    } else {
+        let s = ui_lump(mut g, "WISUCKS")
+        draw_patch(mut g, x - patch_width(mut g, s), y, s)
+    }
+}
+
+fn wi_draw_stats(mut g: Game) needs { std.sys.Fs } {
+    let num0 = ui_lump(mut g, "WINUM0")
+    let lh = (3 * patch_height(mut g, num0)) / 2
+    wi_slam_background(mut g)
+    wi_draw_animated_back(mut g)
+    wi_draw_lf(mut g)
+    draw_patch(mut g, 50, 50, ui_lump(mut g, "WIOSTK"))
+    wi_draw_percent(mut g, 270, 50, g.wi.cnt_kills[0])
+    draw_patch(mut g, 50, 50 + lh, ui_lump(mut g, "WIOSTI"))
+    wi_draw_percent(mut g, 270, 50 + lh, g.wi.cnt_items[0])
+    draw_patch(mut g, 50, 50 + 2 * lh, ui_lump(mut g, "WISCRT2"))
+    wi_draw_percent(mut g, 270, 50 + 2 * lh, g.wi.cnt_secret[0])
+    draw_patch(mut g, 16, 168, ui_lump(mut g, "WITIME"))
+    wi_draw_time(mut g, 160 - 16, 168, g.wi.cnt_time)
+    if g.wi.epsd < 3 {
+        draw_patch(mut g, 160 + 16, 168, ui_lump(mut g, "WIPAR"))
+        wi_draw_time(mut g, 320 - 16, 168, g.wi.cnt_par)
+    }
+}
+
+fn wi_draw_netgame_stats(mut g: Game) needs { std.sys.Fs } {
+    let star = ui_lump(mut g, "STFST01")
+    let pct = ui_lump(mut g, "WIPCNT")
+    let pwidth = patch_width(mut g, pct)
+    let dofrags = g.wi.dofrags != 0
+    let statsx = 32 + patch_width(mut g, star) / 2 + (if dofrags { 0 } else { 32 })
+    wi_slam_background(mut g)
+    wi_draw_animated_back(mut g)
+    wi_draw_lf(mut g)
+    let kills = ui_lump(mut g, "WIOSTK")
+    let wiobj = opt_lump(g, "WIOBJ")
+    let items = if wiobj != NONE { wiobj } else { ui_lump(mut g, "WIOSTI") }
+    let secret = ui_lump(mut g, "WIOSTS")
+    draw_patch(mut g, statsx + 64 - patch_width(mut g, kills), 50, kills)
+    draw_patch(mut g, statsx + 128 - patch_width(mut g, items), 50, items)
+    draw_patch(mut g, statsx + 192 - patch_width(mut g, secret), 50, secret)
+    if dofrags {
+        let fr = ui_lump(mut g, "WIFRGS")
+        draw_patch(mut g, statsx + 256 - patch_width(mut g, fr), 50, fr)
+    }
+    let y = 50 + patch_height(mut g, kills)
+    let i: u64 = 0
+    while i < 4 {
+        if g.playeringame[i] {
+            let x = statsx
+            let pl = ui_lump(mut g, "STPB${i}")
+            draw_patch(mut g, x - patch_width(mut g, pl), y, pl)
+            if i == g.wi.me {
+                draw_patch(mut g, x - patch_width(mut g, pl), y, star)
+            }
+            x = x + 64
+            wi_draw_percent(mut g, x - pwidth, y + 10, g.wi.cnt_kills[i])
+            x = x + 64
+            wi_draw_percent(mut g, x - pwidth, y + 10, g.wi.cnt_items[i])
+            x = x + 64
+            wi_draw_percent(mut g, x - pwidth, y + 10, g.wi.cnt_secret[i])
+            x = x + 64
+            if dofrags {
+                let _ = wi_draw_num(mut g, x, y + 10, g.wi.cnt_frags[i], -1)
+            }
+            y = y + 33
+        }
+        i = i + 1
+    }
+}
+
+fn wi_draw_deathmatch_stats(mut g: Game) needs { std.sys.Fs } {
+    wi_slam_background(mut g)
+    wi_draw_animated_back(mut g)
+    wi_draw_lf(mut g)
+    let total = ui_lump(mut g, "WIMSTT")
+    draw_patch(mut g, 269 - patch_width(mut g, total) / 2, 68 - 33 + 10, total)
+    draw_patch(mut g, 10, 100, ui_lump(mut g, "WIKILRS"))
+    draw_patch(mut g, 5, 50, ui_lump(mut g, "WIVCTMS"))
+    let star = ui_lump(mut g, "STFST01")
+    let bstar = ui_lump(mut g, "STFDEAD0")
+    let x = 42 + 40
+    let y = 68
+    let i: u64 = 0
+    while i < 4 {
+        if g.playeringame[i] {
+            let pl = ui_lump(mut g, "STPB${i}")
+            let pw = patch_width(mut g, pl)
+            draw_patch(mut g, x - pw / 2, 68 - 33, pl)
+            draw_patch(mut g, 42 - pw / 2, y, pl)
+            if i == g.wi.me {
+                draw_patch(mut g, x - pw / 2, 68 - 33, bstar)
+                draw_patch(mut g, 42 - pw / 2, y, star)
+            }
+        }
+        x = x + 40
+        y = y + 33
+        i = i + 1
+    }
+    y = 68 + 10
+    let w = patch_width(mut g, ui_lump(mut g, "WINUM0"))
+    i = 0
+    while i < 4 {
+        x = 42 + 40
+        if g.playeringame[i] {
+            let j: u64 = 0
+            while j < 4 {
+                if g.playeringame[j] {
+                    let _ = wi_draw_num(mut g, x + w, y, g.wi.dm_frags[i * 4 + j], 2)
+                }
+                x = x + 40
+                j = j + 1
+            }
+            let _ = wi_draw_num(mut g, 269 + w, y, g.wi.dm_totals[i], 2)
+        }
+        y = y + 33
+        i = i + 1
+    }
+}
+
+// a mark on the episode map; second picture used if the first doesn't fit
+fn wi_draw_on_lnode(mut g: Game, n: i32, c0: u64, c1: u64) needs { std.sys.Fs } {
+    let e = g.wi.epsd.to_u64()
+    let nx = WI_LNODES[e * 18 + n.to_u64() * 2]
+    let ny = WI_LNODES[e * 18 + n.to_u64() * 2 + 1]
+    let i: i32 = 0
+    while i < 2 {
+        let c = if i == 0 { c0 } else { c1 }
+        if c == NONE {
+            return
+        }
+        let left = nx - patch_left(mut g, c)
+        let top = ny - patch_top(mut g, c)
+        let right = left + patch_width(mut g, c)
+        let bottom = top + patch_height(mut g, c)
+        if left >= 0 && right < 320 && top >= 0 && bottom < 200 {
+            draw_patch(mut g, nx, ny, c)
+            return
+        }
+        i = i + 1
+    }
+}
+
+fn wi_draw_show_next_loc(mut g: Game) needs { std.sys.Fs } {
+    wi_slam_background(mut g)
+    wi_draw_animated_back(mut g)
+    if !g.commercial {
+        if g.wi.epsd > 2 {
+            wi_draw_el(mut g)
+            return
+        }
+        let last = if g.wi.last == 8 { g.wi.next - 1 } else { g.wi.last }
+        let splat = ui_lump(mut g, "WISPLAT")
+        let i: i32 = 0
+        while i <= last {
+            wi_draw_on_lnode(mut g, i, splat, NONE)
+            i = i + 1
+        }
+        if g.wi.didsecret {
+            wi_draw_on_lnode(mut g, 8, splat, NONE)
+        }
+        if g.wi.snl_pointeron {
+            let y0 = ui_lump(mut g, "WIURH0")
+            let y1 = ui_lump(mut g, "WIURH1")
+            wi_draw_on_lnode(mut g, g.wi.next, y0, y1)
+        }
+    }
+    if !g.commercial || g.wi.next != 30 {
+        wi_draw_el(mut g)
+    }
+}
+
+fn wi_drawer(mut g: Game) needs { std.sys.Fs } {
+    let st = g.wi.state
+    if st == WI_STATCOUNT {
+        if g.deathmatch != 0 {
+            wi_draw_deathmatch_stats(mut g)
+        } else if g.netgame {
+            wi_draw_netgame_stats(mut g)
+        } else {
+            wi_draw_stats(mut g)
+        }
+    } else if st == WI_SHOWNEXTLOC {
+        wi_draw_show_next_loc(mut g)
+    } else {
+        g.wi.snl_pointeron = true
+        wi_draw_show_next_loc(mut g)
+    }
+}
+
+// ---------------------------------------------------------------- finale
+
+const CAST_TYPES: [i32; 17] = [1, 2, 10, 11, 12, 18, 14, 17, 15, 20, 22, 5, 8, 3, 19, 21, 0]
+
+pub fn start_cast(mut g: Game) {
+    g.wipegamestate = -1
+    g.fin.castnum = 0
+    g.fin.caststate = MI_SEESTATE[CAST_TYPES[0].to_u64()]
+    g.fin.casttics = g.st_tics[g.fin.caststate.to_u64()]
+    g.fin.castdeath = false
+    g.fin.stage = F_STAGE_CAST
+    g.fin.castframes = 0
+    g.fin.castonmelee = 0
+    g.fin.castattacking = false
+    change_music(mut g, "evil", true)
+}
+
+fn cast_sound(st: i32) -> i32 {
+    if st == 154 { SFX_DSHTGN }
+    else if st == 185 { SFX_PISTOL }
+    else if st == 218 { SFX_SHOTGN }
+    else if st == 256 { SFX_VILATK }
+    else if st == 336 { SFX_SKESWG }
+    else if st == 338 { SFX_SKEPCH }
+    else if st == 340 { SFX_SKEATK }
+    else if st == 377 || st == 380 || st == 383 { SFX_FIRSHT }
+    else if st == 417 || st == 418 || st == 419 { SFX_SHOTGN }
+    else if st == 454 { SFX_CLAW }
+    else if st == 486 { SFX_SGTATK }
+    else if st == 505 || st == 538 || st == 567 { SFX_FIRSHT }
+    else if st == 590 { SFX_SKLATK }
+    else if st == 616 || st == 617 { SFX_SHOTGN }
+    else if st == 648 { SFX_PLASMA }
+    else if st == 685 || st == 687 || st == 689 { SFX_RLAUNC }
+    else if st == 710 { SFX_SKLATK }
+    else { 0 }
+}
+
+pub fn cast_ticker(mut g: Game) {
+    g.fin.casttics = g.fin.casttics - 1
+    if g.fin.casttics > 0 {
+        return
+    }
+    let stopattack = false
+    let cs = g.fin.caststate.to_u64()
+    if g.st_tics[cs] == -1 || g.st_next[cs] == 0 {
+        g.fin.castnum = g.fin.castnum + 1
+        g.fin.castdeath = false
+        if g.fin.castnum >= 17 {
+            g.fin.castnum = 0
+        }
+        let t = CAST_TYPES[g.fin.castnum.to_u64()].to_u64()
+        if MI_SEESOUND[t] != 0 {
+            sound_none(mut g, MI_SEESOUND[t])
+        }
+        g.fin.caststate = MI_SEESTATE[t]
+        g.fin.castframes = 0
+    } else {
+        if g.fin.caststate == 154 {
+            stopattack = true
+        } else {
+            let st = g.st_next[cs]
+            g.fin.caststate = st
+            g.fin.castframes = g.fin.castframes + 1
+            let sfx = cast_sound(st)
+            if sfx != 0 {
+                sound_none(mut g, sfx)
+            }
+        }
+    }
+    let t = CAST_TYPES[g.fin.castnum.to_u64()].to_u64()
+    if !stopattack {
+        if g.fin.castframes == 12 {
+            g.fin.castattacking = true
+            if g.fin.castonmelee != 0 {
+                g.fin.caststate = MI_MELEESTATE[t]
+            } else {
+                g.fin.caststate = MI_MISSILESTATE[t]
+            }
+            g.fin.castonmelee = g.fin.castonmelee ^ 1
+            if g.fin.caststate == 0 {
+                if g.fin.castonmelee != 0 {
+                    g.fin.caststate = MI_MELEESTATE[t]
+                } else {
+                    g.fin.caststate = MI_MISSILESTATE[t]
+                }
+            }
+        }
+    }
+    if stopattack || (g.fin.castattacking && (g.fin.castframes == 24 || g.fin.caststate == MI_SEESTATE[t])) {
+        g.fin.castattacking = false
+        g.fin.castframes = 0
+        g.fin.caststate = MI_SEESTATE[t]
+    }
+    g.fin.casttics = g.st_tics[g.fin.caststate.to_u64()]
+    if g.fin.casttics == -1 {
+        g.fin.casttics = 15
+    }
+}
+
+fn font_index(c0: u8) -> i32 {
+    let c = std.text.ascii_upper(c0).to_i32() - 33
+    if c < 0 || c >= 63 { -1 } else { c }
+}
+
+fn f_text_write(mut g: Game) needs { std.sys.Fs } {
+    let fname = g.bgflat[g.fin.flat].clone()
+    let fl = ui_lump(mut g, fname)
+    let src = pool_lump(mut g, fl)
+    let y: u64 = 0
+    while y < 200 {
+        let x: u64 = 0
+        while x < 320 {
+            g.r.screen[y * 320 + x] = g.r.pool[src + ((y & 63) << 6) + (x & 63)]
+            x = x + 1
+        }
+        y = y + 1
+    }
+    let cx: i32 = 10
+    let cy: i32 = 10
+    let text = g.texts[g.fin.text].clone()
+    let count = (g.fin.count - 10) / 3
+    if count < 0 {
+        count = 0
+    }
+    let i: u64 = 0
+    while count > 0 && i < text.len() {
+        let ch = text.byte(i)
+        i = i + 1
+        count = count - 1
+        if ch == 10u8 {
+            cx = 10
+            cy = cy + 11
+            continue
+        }
+        let c = font_index(ch)
+        if c < 0 {
+            cx = cx + 4
+            continue
+        }
+        let l = g.ui.font[c.to_u64()]
+        let w = patch_width(mut g, l)
+        if cx + w > 320 {
+            break
+        }
+        draw_patch(mut g, cx, cy, l)
+        cx = cx + w
+    }
+}
+
+fn f_draw_patch_col(mut g: Game, x: i32, l: u64, col: i32) needs { std.sys.Fs } {
+    let p = lump_pos(mut g, l)
+    let c = p + rd_s32(g.wad.data, p + 8 + col.to_u64() * 4).to_u64()
+    let guard: i32 = 0
+    while g.wad.data[c] != 255u8 && guard < 256 {
+        let top = g.wad.data[c].to_u64()
+        let len = g.wad.data[c + 1].to_u64()
+        let k: u64 = 0
+        while k < len {
+            let di = (top + k) * 320 + x.to_u64()
+            if di < 64000 {
+                g.r.screen[di] = g.wad.data[c + 3 + k]
+            }
+            k = k + 1
+        }
+        c = c + len + 4
+        guard = guard + 1
+    }
+}
+
+fn f_bunny_scroll(mut g: Game) needs { std.sys.Fs } {
+    let p1 = ui_lump(mut g, "PFUB2")
+    let p2 = ui_lump(mut g, "PFUB1")
+    let scrolled = 320 - (g.fin.count - 230) / 2
+    if scrolled > 320 {
+        scrolled = 320
+    }
+    if scrolled < 0 {
+        scrolled = 0
+    }
+    let x: i32 = 0
+    while x < 320 {
+        if x + scrolled < 320 {
+            f_draw_patch_col(mut g, x, p1, x + scrolled)
+        } else {
+            f_draw_patch_col(mut g, x, p2, x + scrolled - 320)
+        }
+        x = x + 1
+    }
+    if g.fin.count < 1130 {
+        return
+    }
+    if g.fin.count < 1180 {
+        draw_patch(mut g, (320 - 13 * 8) / 2, (200 - 8 * 8) / 2, ui_lump(mut g, "END0"))
+        g.fin.laststage = 0
+        return
+    }
+    let stage = (g.fin.count - 1180) / 5
+    if stage > 6 {
+        stage = 6
+    }
+    if stage > g.fin.laststage {
+        sound_none(mut g, SFX_PISTOL)
+        g.fin.laststage = stage
+    }
+    draw_patch(mut g, (320 - 13 * 8) / 2, (200 - 8 * 8) / 2, ui_lump(mut g, "END${stage}"))
+}
+
+fn f_cast_drawer(mut g: Game) needs { std.sys.Fs } {
+    let bgname = g.bgflat[10].clone()
+    draw_patch(mut g, 0, 0, ui_lump(mut g, bgname))
+    let name = g.texts[T_CAST_ZOMBIEMAN + g.fin.castnum.to_u64()].clone()
+    let width: i32 = 0
+    let i: u64 = 0
+    while i < name.len() {
+        let c = font_index(name.byte(i))
+        if c < 0 {
+            width = width + 4
+        } else {
+            width = width + patch_width(mut g, g.ui.font[c.to_u64()])
+        }
+        i = i + 1
+    }
+    let cx = 160 - width / 2
+    i = 0
+    while i < name.len() {
+        let c = font_index(name.byte(i))
+        if c < 0 {
+            cx = cx + 4
+        } else {
+            let l = g.ui.font[c.to_u64()]
+            draw_patch(mut g, cx, 180, l)
+            cx = cx + patch_width(mut g, l)
+        }
+        i = i + 1
+    }
+    let cs = g.fin.caststate.to_u64()
+    let spr = g.st_sprite[cs].to_u64()
+    let fnum = g.st_frame[cs] & 0x7FFF
+    if spr >= g.r.spr_first.len() || fnum >= g.r.spr_numframes[spr] {
+        fatal_error(mut g, "F_CastDrawer: bad sprite frame")
+        return
+    }
+    let fr = g.r.sprframes[g.r.spr_first[spr] + fnum.to_u64()]
+    let lump = g.r.firstspritelump + fr.lump[0].to_u64()
+    draw_patch_ex(mut g, 160, 170, lump, TGT_SCREEN, fr.flip[0])
+}
+
+fn f_drawer(mut g: Game) needs { std.sys.Fs } {
+    if g.fin.stage == F_STAGE_CAST {
+        f_cast_drawer(mut g)
+        return
+    }
+    if g.fin.stage == F_STAGE_TEXT {
+        f_text_write(mut g)
+        return
+    }
+    let e = g.gameepisode
+    if e == 1 {
+        let nm = if g.gamemode == GM_RETAIL { "CREDIT" } else { "HELP2" }
+        draw_patch(mut g, 0, 0, ui_lump(mut g, nm))
+    } else if e == 2 {
+        draw_patch(mut g, 0, 0, ui_lump(mut g, "VICTORY2"))
+    } else if e == 3 {
+        f_bunny_scroll(mut g)
+    } else if e == 4 {
+        draw_patch(mut g, 0, 0, ui_lump(mut g, "ENDPIC"))
+    }
+}
+
+// ---------------------------------------------------------------- automap (never opened without keys)
+
+pub fn am_ticker(mut g: Game) {}
+
+pub fn am_stop(mut g: Game) {
+    g.automapactive = false
+}
+
+// ---------------------------------------------------------------- the picture
+
+pub fn display(mut g: Game) needs { std.sys.Fs, std.tasks.Tasks } {
+    load_ui_graphics(mut g)
+    if g.ui.setsizeneeded {
+        g.ui.setsizeneeded = false
+        set_view_size(mut g, g.r.setblocks)
+        g.ui.d_oldgamestate = -1
+        g.ui.borderdrawcount = 3
+    }
+    let wipe = g.gamestate != g.wipegamestate
+    let gs = g.gamestate
+    if gs == GS_LEVEL && g.gametic != 0 {
+        hu_erase(mut g)
+    }
+    if gs == GS_LEVEL {
+        if g.gametic != 0 {
+            let redrawsbar = wipe || (g.r.viewheight != 200 && g.ui.fullscreen)
+            st_drawer(mut g, g.r.viewheight == 200, redrawsbar)
+            g.ui.fullscreen = g.r.viewheight == 200
+        }
+    } else if gs == GS_INTERMISSION {
+        wi_drawer(mut g)
+    } else if gs == GS_FINALE {
+        f_drawer(mut g)
+    } else if gs == GS_DEMOSCREEN {
+        let pn = g.pagename.clone()
+        draw_patch(mut g, 0, 0, ui_lump(mut g, pn))
+    }
+    if g.fatal {
+        return
+    }
+    if gs == GS_LEVEL && !g.automapactive && g.gametic != 0 {
+        render_player_view(mut g, g.displayplayer)
+    }
+    if g.fatal {
+        return
+    }
+    if gs == GS_LEVEL && g.gametic != 0 {
+        hu_drawer(mut g)
+    }
+    if gs != g.ui.d_oldgamestate && gs != GS_LEVEL {
+        g.ui.palette = 0
+    }
+    if gs == GS_LEVEL && g.ui.d_oldgamestate != GS_LEVEL {
+        g.ui.viewactivestate = false
+        fill_back_screen(mut g)
+    }
+    if gs == GS_LEVEL && !g.automapactive && g.r.scaledviewwidth != 320 {
+        if g.menuactive || g.ui.menuactivestate || !g.ui.viewactivestate {
+            g.ui.borderdrawcount = 3
+        }
+        if g.ui.borderdrawcount != 0 {
+            draw_view_border(mut g)
+            g.ui.borderdrawcount = g.ui.borderdrawcount - 1
+        }
+    }
+    g.ui.menuactivestate = g.menuactive
+    g.ui.viewactivestate = g.viewactive
+    g.ui.d_oldgamestate = gs
+    g.wipegamestate = gs
+    if g.paused {
+        let y = if g.automapactive { 4 } else { g.r.viewwindowy + 4 }
+        draw_patch(mut g, g.r.viewwindowx + (g.r.scaledviewwidth - 68) / 2, y, ui_lump(mut g, "M_PAUSE"))
+    }
+    if wipe {
+        // the melt: its start values take 320 display draws; the steps are not shown
+        let i: i32 = 0
+        while i < 320 {
+            let _ = m_random(mut g)
+            i = i + 1
+        }
+    }
+}
+
+pub fn make_ppm(g: Game) -> Vec<u8> {
+    let v: Vec<u8> = Vec.with_capacity_u8(64000 * 3 + 20)
+    v.push_str("P6\n320 200\n255\n")
+    let pal = (g.ui.palette * 768).to_u64()
+    let i: u64 = 0
+    while i < 64000 {
+        let c = g.r.screen[i].to_u64()
+        let k: u64 = 0
+        while k < 3 {
+            let raw = g.r.playpal[pal + c * 3 + k]
+            let gv = GAMMA[raw.to_u64()]
+            v.push_byte(gv & 252u8)
+            k = k + 1
+        }
+        i = i + 1
+    }
+    v
+}

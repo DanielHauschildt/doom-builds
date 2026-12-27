@@ -1,0 +1,993 @@
+namespace ichor
+
+// Collision, moving, sliding, shots, use, blasts, crushing, sight (chapter 05)
+
+@overflow(wrap)
+fn spechit_add(mut g: Game, li: u64) {
+    let n = g.numspechit.to_u64()
+    if n < g.spechit.len() {
+        g.spechit[n] = li
+    } else {
+        g.spechit.push(li)
+    }
+    g.numspechit = g.numspechit + 1
+    if g.numspechit > 8 {
+        let addr = 0x01C09C98 + 62 * li.to_i32()
+        let k = g.numspechit
+        if k == 9 {
+            g.tmbbox[0] = addr
+        } else if k == 10 {
+            g.tmbbox[1] = addr
+        } else if k == 11 {
+            g.tmbbox[2] = addr
+        } else if k == 12 {
+            g.tmbbox[3] = addr
+        } else if k == 13 {
+            g.crushchange = true
+        } else if k == 14 {
+            g.nofit = false
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn pit_check_line(mut g: Game, li: u64) -> bool {
+    let l = g.lines[li]
+    if g.tmbbox[3] <= l.bb_left || g.tmbbox[2] >= l.bb_right || g.tmbbox[0] <= l.bb_bottom || g.tmbbox[1] >= l.bb_top {
+        return true
+    }
+    if box_on_line_side(g, g.tmbbox[0], g.tmbbox[1], g.tmbbox[2], g.tmbbox[3], li) != -1 {
+        return true
+    }
+    if l.backsector == NONE {
+        return false
+    }
+    let tm = g.tmthing
+    if (g.mobjs[tm].flags & MF_MISSILE) == 0 {
+        if (l.flags & ML_BLOCKING) != 0 {
+            return false
+        }
+        if g.mobjs[tm].player < 0 && (l.flags & ML_BLOCKMONSTERS) != 0 {
+            return false
+        }
+    }
+    line_opening(mut g, li)
+    if g.opentop < g.tmceilingz {
+        g.tmceilingz = g.opentop
+        g.ceilingline = li
+    }
+    if g.openbottom > g.tmfloorz {
+        g.tmfloorz = g.openbottom
+    }
+    if g.lowfloor < g.tmdropoffz {
+        g.tmdropoffz = g.lowfloor
+    }
+    if l.special != 0 {
+        spechit_add(mut g, li)
+    }
+    true
+}
+
+@overflow(wrap)
+pub fn pit_check_thing(mut g: Game, ti: u64) -> bool {
+    let th = g.mobjs[ti]
+    if (th.flags & (MF_SOLID | MF_SPECIAL | MF_SHOOTABLE)) == 0 {
+        return true
+    }
+    let tm = g.tmthing
+    let tmo = g.mobjs[tm]
+    let blockdist = th.radius + tmo.radius
+    if iabs(th.x - g.tmx) >= blockdist || iabs(th.y - g.tmy) >= blockdist {
+        return true
+    }
+    if ti == tm {
+        return true
+    }
+    if (tmo.flags & MF_SKULLFLY) != 0 {
+        let damage = ((p_random(mut g) % 8) + 1) * MI_DAMAGE[tmo.mtype.to_u64()]
+        damage_mobj(mut g, ti, tm, tm, damage)
+        let t2 = g.tmthing
+        g.mobjs[t2].flags = g.mobjs[t2].flags & ~MF_SKULLFLY
+        g.mobjs[t2].momx = 0
+        g.mobjs[t2].momy = 0
+        g.mobjs[t2].momz = 0
+        let ss = MI_SPAWNSTATE[g.mobjs[t2].mtype.to_u64()]
+        set_mobj_state(mut g, t2, ss)
+        return false
+    }
+    if (tmo.flags & MF_MISSILE) != 0 {
+        if tmo.z > th.z + th.height {
+            return true
+        }
+        if tmo.z + tmo.height < th.z {
+            return true
+        }
+        if tmo.target != 0 {
+            let tt = g.mobjs[tmo.target].mtype
+            if tt == th.mtype || (tt == MT_HELL_KNIGHT && th.mtype == MT_BARON) || (tt == MT_BARON && th.mtype == MT_HELL_KNIGHT) {
+                if ti == tmo.target {
+                    return true
+                }
+                if th.mtype != MT_PLAYER && !g.deh_infight {
+                    return false
+                }
+            }
+        }
+        if (th.flags & MF_SHOOTABLE) == 0 {
+            return (th.flags & MF_SOLID) == 0
+        }
+        let damage = ((p_random(mut g) % 8) + 1) * MI_DAMAGE[tmo.mtype.to_u64()]
+        damage_mobj(mut g, ti, tm, tmo.target, damage)
+        return false
+    }
+    if (th.flags & MF_SPECIAL) != 0 {
+        let solid = (th.flags & MF_SOLID) != 0
+        if (g.tmflags & MF_PICKUP) != 0 {
+            touch_special_thing(mut g, ti, tm)
+        }
+        return !solid
+    }
+    (th.flags & MF_SOLID) == 0
+}
+
+@overflow(wrap)
+pub fn check_position(mut g: Game, mi: u64, x: i32, y: i32) -> bool {
+    g.tmthing = mi
+    g.tmflags = g.mobjs[mi].flags
+    g.tmx = x
+    g.tmy = y
+    let r = g.mobjs[mi].radius
+    g.tmbbox[0] = y + r
+    g.tmbbox[1] = y - r
+    g.tmbbox[3] = x + r
+    g.tmbbox[2] = x - r
+    let ss = point_in_subsector(g, x, y)
+    let sec = g.subsectors[ss].sector
+    g.ceilingline = NONE
+    g.tmfloorz = g.sectors[sec].floorheight
+    g.tmdropoffz = g.tmfloorz
+    g.tmceilingz = g.sectors[sec].ceilingheight
+    g.validcount = g.validcount + 1
+    g.numspechit = 0
+    if (g.tmflags & MF_NOCLIP) != 0 {
+        return true
+    }
+    let xl = (g.tmbbox[2] - g.bmaporgx - MAXRADIUS) >> MAPBLOCKSHIFT
+    let xh = (g.tmbbox[3] - g.bmaporgx + MAXRADIUS) >> MAPBLOCKSHIFT
+    let yl = (g.tmbbox[1] - g.bmaporgy - MAXRADIUS) >> MAPBLOCKSHIFT
+    let yh = (g.tmbbox[0] - g.bmaporgy + MAXRADIUS) >> MAPBLOCKSHIFT
+    let bx = xl
+    while bx <= xh {
+        let by = yl
+        while by <= yh {
+            if !block_things_iterator(mut g, bx, by, IT_CHECKTHING) {
+                return false
+            }
+            by = by + 1
+        }
+        bx = bx + 1
+    }
+    let xl2 = (g.tmbbox[2] - g.bmaporgx) >> MAPBLOCKSHIFT
+    let xh2 = (g.tmbbox[3] - g.bmaporgx) >> MAPBLOCKSHIFT
+    let yl2 = (g.tmbbox[1] - g.bmaporgy) >> MAPBLOCKSHIFT
+    let yh2 = (g.tmbbox[0] - g.bmaporgy) >> MAPBLOCKSHIFT
+    bx = xl2
+    while bx <= xh2 {
+        let by = yl2
+        while by <= yh2 {
+            if !block_lines_iterator(mut g, bx, by, IT_CHECKLINE) {
+                return false
+            }
+            by = by + 1
+        }
+        bx = bx + 1
+    }
+    true
+}
+
+@overflow(wrap)
+pub fn try_move(mut g: Game, mi: u64, x: i32, y: i32) -> bool {
+    g.floatok = false
+    if !check_position(mut g, mi, x, y) {
+        return false
+    }
+    let m = g.mobjs[mi]
+    if (m.flags & MF_NOCLIP) == 0 {
+        if g.tmceilingz - g.tmfloorz < m.height {
+            return false
+        }
+        g.floatok = true
+        if (m.flags & MF_TELEPORT) == 0 && g.tmceilingz - m.z < m.height {
+            return false
+        }
+        if (m.flags & MF_TELEPORT) == 0 && g.tmfloorz - m.z > 24 * FRACUNIT {
+            return false
+        }
+        if (m.flags & (MF_DROPOFF | MF_FLOAT)) == 0 && g.tmfloorz - g.tmdropoffz > 24 * FRACUNIT {
+            return false
+        }
+    }
+    unset_thing_position(mut g, mi)
+    let oldx = g.mobjs[mi].x
+    let oldy = g.mobjs[mi].y
+    g.mobjs[mi].floorz = g.tmfloorz
+    g.mobjs[mi].ceilingz = g.tmceilingz
+    g.mobjs[mi].x = x
+    g.mobjs[mi].y = y
+    set_thing_position(mut g, mi)
+    if (g.mobjs[mi].flags & (MF_TELEPORT | MF_NOCLIP)) == 0 {
+        loop {
+            let n = g.numspechit
+            g.numspechit = n - 1
+            if n <= 0 {
+                break
+            }
+            let ld = g.spechit[g.numspechit.to_u64()]
+            let side = point_on_line_side(g, g.mobjs[mi].x, g.mobjs[mi].y, ld)
+            let oldside = point_on_line_side(g, oldx, oldy, ld)
+            if side != oldside {
+                if g.lines[ld].special != 0 {
+                    cross_special_line(mut g, ld, oldside, mi)
+                }
+            }
+        }
+    }
+    true
+}
+
+@overflow(wrap)
+pub fn thing_height_clip(mut g: Game, mi: u64) -> bool {
+    let onfloor = g.mobjs[mi].z == g.mobjs[mi].floorz
+    let x = g.mobjs[mi].x
+    let y = g.mobjs[mi].y
+    check_position(mut g, mi, x, y)
+    g.mobjs[mi].floorz = g.tmfloorz
+    g.mobjs[mi].ceilingz = g.tmceilingz
+    if onfloor {
+        g.mobjs[mi].z = g.mobjs[mi].floorz
+    } else {
+        if g.mobjs[mi].z + g.mobjs[mi].height > g.mobjs[mi].ceilingz {
+            g.mobjs[mi].z = g.mobjs[mi].ceilingz - g.mobjs[mi].height
+        }
+    }
+    if g.mobjs[mi].ceilingz - g.mobjs[mi].floorz < g.mobjs[mi].height {
+        return false
+    }
+    true
+}
+
+@overflow(wrap)
+pub fn ptr_slide_traverse(mut g: Game, ic: Intercept) -> bool {
+    let li = ic.idx
+    let sm = g.mobjs[g.slidemo]
+    let blocking = false
+    if (g.lines[li].flags & ML_TWOSIDED) == 0 {
+        if point_on_line_side(g, sm.x, sm.y, li) != 0 {
+            return true
+        }
+        blocking = true
+    } else {
+        line_opening(mut g, li)
+        if g.openrange < sm.height {
+            blocking = true
+        } else if g.opentop - sm.z < sm.height {
+            blocking = true
+        } else if g.openbottom - sm.z > 24 * FRACUNIT {
+            blocking = true
+        }
+    }
+    if !blocking {
+        return true
+    }
+    if ic.frac < g.bestslidefrac {
+        g.secondslidefrac = g.bestslidefrac
+        g.secondslideline = g.bestslideline
+        g.bestslidefrac = ic.frac
+        g.bestslideline = li
+    }
+    false
+}
+
+@overflow(wrap)
+fn hit_slide_line(mut g: Game, li: u64) {
+    let l = g.lines[li]
+    if l.slopetype == ST_HORIZONTAL {
+        g.tmymove = 0
+        return
+    }
+    if l.slopetype == ST_VERTICAL {
+        g.tmxmove = 0
+        return
+    }
+    let sm = g.mobjs[g.slidemo]
+    let side = point_on_line_side(g, sm.x, sm.y, li)
+    let lineangle = point_to_angle2(0, 0, l.dx, l.dy)
+    if side == 1 {
+        lineangle = lineangle + ANG180
+    }
+    let moveangle = point_to_angle2(0, 0, g.tmxmove, g.tmymove)
+    let deltaangle = moveangle - lineangle
+    if deltaangle > ANG180 {
+        deltaangle = deltaangle + ANG180
+    }
+    let movelen = approx_dist(g.tmxmove, g.tmymove)
+    let newlen = fmul(movelen, finecosine(deltaangle))
+    g.tmxmove = fmul(newlen, finecosine(lineangle))
+    g.tmymove = fmul(newlen, finesine(lineangle))
+}
+
+@overflow(wrap)
+fn stairstep(mut g: Game, mi: u64) {
+    let x = g.mobjs[mi].x
+    let y = g.mobjs[mi].y
+    let mx = g.mobjs[mi].momx
+    let my = g.mobjs[mi].momy
+    if !try_move(mut g, mi, x, y + my) {
+        let x2 = g.mobjs[mi].x
+        let y2 = g.mobjs[mi].y
+        let _ = try_move(mut g, mi, x2 + mx, y2)
+    }
+}
+
+@overflow(wrap)
+pub fn slide_move(mut g: Game, mi: u64) {
+    g.slidemo = mi
+    let hitcount: i32 = 0
+    loop {
+        hitcount = hitcount + 1
+        if hitcount == 3 {
+            stairstep(mut g, mi)
+            return
+        }
+        let m = g.mobjs[mi]
+        let leadx: i32 = 0
+        let trailx: i32 = 0
+        let leady: i32 = 0
+        let traily: i32 = 0
+        if m.momx > 0 {
+            leadx = m.x + m.radius
+            trailx = m.x - m.radius
+        } else {
+            leadx = m.x - m.radius
+            trailx = m.x + m.radius
+        }
+        if m.momy > 0 {
+            leady = m.y + m.radius
+            traily = m.y - m.radius
+        } else {
+            leady = m.y - m.radius
+            traily = m.y + m.radius
+        }
+        g.bestslidefrac = FRACUNIT + 1
+        path_traverse(mut g, leadx, leady, leadx + m.momx, leady + m.momy, PT_ADDLINES, TR_SLIDE)
+        path_traverse(mut g, trailx, leady, trailx + m.momx, leady + m.momy, PT_ADDLINES, TR_SLIDE)
+        path_traverse(mut g, leadx, traily, leadx + m.momx, traily + m.momy, PT_ADDLINES, TR_SLIDE)
+        if g.bestslidefrac == FRACUNIT + 1 {
+            stairstep(mut g, mi)
+            return
+        }
+        g.bestslidefrac = g.bestslidefrac - 0x800
+        if g.bestslidefrac > 0 {
+            let m2 = g.mobjs[mi]
+            let newx = fmul(m2.momx, g.bestslidefrac)
+            let newy = fmul(m2.momy, g.bestslidefrac)
+            if !try_move(mut g, mi, m2.x + newx, m2.y + newy) {
+                stairstep(mut g, mi)
+                return
+            }
+        }
+        g.bestslidefrac = FRACUNIT - (g.bestslidefrac + 0x800)
+        if g.bestslidefrac > FRACUNIT {
+            g.bestslidefrac = FRACUNIT
+        }
+        if g.bestslidefrac <= 0 {
+            return
+        }
+        g.tmxmove = fmul(g.mobjs[mi].momx, g.bestslidefrac)
+        g.tmymove = fmul(g.mobjs[mi].momy, g.bestslidefrac)
+        let bl = g.bestslideline
+        hit_slide_line(mut g, bl)
+        g.mobjs[mi].momx = g.tmxmove
+        g.mobjs[mi].momy = g.tmymove
+        let x = g.mobjs[mi].x
+        let y = g.mobjs[mi].y
+        if try_move(mut g, mi, x + g.tmxmove, y + g.tmymove) {
+            return
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn ptr_aim_traverse(mut g: Game, ic: Intercept) -> bool {
+    if ic.isline {
+        let li = ic.idx
+        let l = g.lines[li]
+        if (l.flags & ML_TWOSIDED) == 0 {
+            return false
+        }
+        line_opening(mut g, li)
+        if g.openbottom >= g.opentop {
+            return false
+        }
+        let dist = fmul(g.attackrange, ic.frac)
+        let nob = l.backsector == NONE
+        if nob || g.sectors[l.frontsector].floorheight != g.sectors[l.backsector].floorheight {
+            let slope = fdiv(g.openbottom - g.shootz, dist)
+            if slope > g.bottomslope {
+                g.bottomslope = slope
+            }
+        }
+        if nob || g.sectors[l.frontsector].ceilingheight != g.sectors[l.backsector].ceilingheight {
+            let slope = fdiv(g.opentop - g.shootz, dist)
+            if slope < g.topslope {
+                g.topslope = slope
+            }
+        }
+        if g.topslope <= g.bottomslope {
+            return false
+        }
+        return true
+    }
+    let ti = ic.idx
+    if ti == g.shootthing {
+        return true
+    }
+    let th = g.mobjs[ti]
+    if (th.flags & MF_SHOOTABLE) == 0 {
+        return true
+    }
+    let dist = fmul(g.attackrange, ic.frac)
+    let thingtopslope = fdiv(th.z + th.height - g.shootz, dist)
+    if thingtopslope < g.bottomslope {
+        return true
+    }
+    let thingbottomslope = fdiv(th.z - g.shootz, dist)
+    if thingbottomslope > g.topslope {
+        return true
+    }
+    if thingtopslope > g.topslope {
+        thingtopslope = g.topslope
+    }
+    if thingbottomslope < g.bottomslope {
+        thingbottomslope = g.bottomslope
+    }
+    g.aimslope = (thingtopslope + thingbottomslope) / 2
+    g.linetarget = ti
+    false
+}
+
+@overflow(wrap)
+pub fn ptr_shoot_traverse(mut g: Game, ic: Intercept) -> bool {
+    if ic.isline {
+        let li = ic.idx
+        if g.lines[li].special != 0 {
+            let st = g.shootthing
+            shoot_special_line(mut g, st, li)
+        }
+        let l = g.lines[li]
+        let hit = false
+        if (l.flags & ML_TWOSIDED) == 0 {
+            hit = true
+        } else {
+            line_opening(mut g, li)
+            let dist = fmul(g.attackrange, ic.frac)
+            if l.backsector == NONE {
+                let slope = fdiv(g.openbottom - g.shootz, dist)
+                if slope > g.aimslope {
+                    hit = true
+                } else {
+                    let slope2 = fdiv(g.opentop - g.shootz, dist)
+                    if slope2 < g.aimslope {
+                        hit = true
+                    }
+                }
+            } else {
+                if g.sectors[l.frontsector].floorheight != g.sectors[l.backsector].floorheight {
+                    let slope = fdiv(g.openbottom - g.shootz, dist)
+                    if slope > g.aimslope {
+                        hit = true
+                    }
+                }
+                if !hit && g.sectors[l.frontsector].ceilingheight != g.sectors[l.backsector].ceilingheight {
+                    let slope = fdiv(g.opentop - g.shootz, dist)
+                    if slope < g.aimslope {
+                        hit = true
+                    }
+                }
+            }
+        }
+        if !hit {
+            return true
+        }
+        let frac = ic.frac - fdiv(4 * FRACUNIT, g.attackrange)
+        let x = g.trace_x + fmul(g.trace_dx, frac)
+        let y = g.trace_y + fmul(g.trace_dy, frac)
+        let z = g.shootz + fmul(g.aimslope, fmul(frac, g.attackrange))
+        let fs = g.sectors[l.frontsector]
+        if fs.ceilingpic == g.skyflatnum {
+            if z > fs.ceilingheight {
+                return false
+            }
+            if l.backsector != NONE && g.sectors[l.backsector].ceilingpic == g.skyflatnum {
+                return false
+            }
+        }
+        spawn_puff(mut g, x, y, z)
+        return false
+    }
+    let ti = ic.idx
+    if ti == g.shootthing {
+        return true
+    }
+    let th = g.mobjs[ti]
+    if (th.flags & MF_SHOOTABLE) == 0 {
+        return true
+    }
+    let dist = fmul(g.attackrange, ic.frac)
+    let thingtopslope = fdiv(th.z + th.height - g.shootz, dist)
+    if thingtopslope < g.aimslope {
+        return true
+    }
+    let thingbottomslope = fdiv(th.z - g.shootz, dist)
+    if thingbottomslope > g.aimslope {
+        return true
+    }
+    let frac = ic.frac - fdiv(10 * FRACUNIT, g.attackrange)
+    let x = g.trace_x + fmul(g.trace_dx, frac)
+    let y = g.trace_y + fmul(g.trace_dy, frac)
+    let z = g.shootz + fmul(g.aimslope, fmul(frac, g.attackrange))
+    if (th.flags & MF_NOBLOOD) != 0 {
+        spawn_puff(mut g, x, y, z)
+    } else {
+        spawn_blood(mut g, x, y, z, g.la_damage)
+    }
+    if g.la_damage != 0 {
+        let st = g.shootthing
+        damage_mobj(mut g, ti, st, st, g.la_damage)
+    }
+    false
+}
+
+@overflow(wrap)
+pub fn aim_line_attack(mut g: Game, t1: u64, angle: u32, distance: i32) -> i32 {
+    g.shootthing = t1
+    let m = g.mobjs[t1]
+    let x2 = m.x + (distance >> FRACBITS) * finecosine(angle)
+    let y2 = m.y + (distance >> FRACBITS) * finesine(angle)
+    g.shootz = m.z + (m.height >> 1) + 8 * FRACUNIT
+    g.topslope = 40960
+    g.bottomslope = -40960
+    g.attackrange = distance
+    g.linetarget = 0
+    path_traverse(mut g, m.x, m.y, x2, y2, PT_ADDLINES | PT_ADDTHINGS, TR_AIM)
+    if g.linetarget != 0 {
+        return g.aimslope
+    }
+    0
+}
+
+@overflow(wrap)
+pub fn line_attack(mut g: Game, t1: u64, angle: u32, distance: i32, slope: i32, damage: i32) {
+    g.shootthing = t1
+    g.la_damage = damage
+    let m = g.mobjs[t1]
+    let x2 = m.x + (distance >> FRACBITS) * finecosine(angle)
+    let y2 = m.y + (distance >> FRACBITS) * finesine(angle)
+    g.shootz = m.z + (m.height >> 1) + 8 * FRACUNIT
+    g.attackrange = distance
+    g.aimslope = slope
+    let _ = path_traverse(mut g, m.x, m.y, x2, y2, PT_ADDLINES | PT_ADDTHINGS, TR_SHOOT)
+}
+
+@overflow(wrap)
+pub fn ptr_use_traverse(mut g: Game, ic: Intercept) -> bool {
+    let li = ic.idx
+    if g.lines[li].special == 0 {
+        line_opening(mut g, li)
+        if g.openrange <= 0 {
+            let u = g.usething
+            sound_mobj(mut g, u, SFX_NOWAY)
+            return false
+        }
+        return true
+    }
+    let u = g.mobjs[g.usething]
+    let side: i32 = 0
+    if point_on_line_side(g, u.x, u.y, li) == 1 {
+        side = 1
+    }
+    let ut = g.usething
+    use_special_line(mut g, ut, li, side)
+    false
+}
+
+@overflow(wrap)
+pub fn use_lines(mut g: Game, p: u64) {
+    let mo = g.players[p].mo
+    g.usething = mo
+    let m = g.mobjs[mo]
+    let x1 = m.x
+    let y1 = m.y
+    let x2 = x1 + (USERANGE >> FRACBITS) * finecosine(m.angle)
+    let y2 = y1 + (USERANGE >> FRACBITS) * finesine(m.angle)
+    let _ = path_traverse(mut g, x1, y1, x2, y2, PT_ADDLINES, TR_USE)
+}
+
+@overflow(wrap)
+pub fn pit_radius_attack(mut g: Game, ti: u64) -> bool {
+    let th = g.mobjs[ti]
+    if (th.flags & MF_SHOOTABLE) == 0 {
+        return true
+    }
+    if th.mtype == MT_CYBERDEMON || th.mtype == MT_SPIDER_MASTERMIND {
+        return true
+    }
+    let bs = g.mobjs[g.bombspot]
+    let dx = iabs(th.x - bs.x)
+    let dy = iabs(th.y - bs.y)
+    let dist = if dx > dy { dx } else { dy }
+    dist = (dist - th.radius) >> FRACBITS
+    if dist < 0 {
+        dist = 0
+    }
+    if dist >= g.bombdamage {
+        return true
+    }
+    let spot = g.bombspot
+    if check_sight(mut g, ti, spot) {
+        let src = g.bombsource
+        damage_mobj(mut g, ti, spot, src, g.bombdamage - dist)
+    }
+    true
+}
+
+@overflow(wrap)
+pub fn radius_attack(mut g: Game, spot: u64, source: u64, damage: i32) {
+    let dist = damage << FRACBITS
+    let s = g.mobjs[spot]
+    let yh = (s.y + dist - g.bmaporgy) >> MAPBLOCKSHIFT
+    let yl = (s.y - dist - g.bmaporgy) >> MAPBLOCKSHIFT
+    let xh = (s.x + dist - g.bmaporgx) >> MAPBLOCKSHIFT
+    let xl = (s.x - dist - g.bmaporgx) >> MAPBLOCKSHIFT
+    g.bombspot = spot
+    g.bombsource = source
+    g.bombdamage = damage
+    let y = yl
+    while y <= yh {
+        let x = xl
+        while x <= xh {
+            block_things_iterator(mut g, x, y, IT_RADIUSATTACK)
+            x = x + 1
+        }
+        y = y + 1
+    }
+}
+
+@overflow(wrap)
+pub fn pit_change_sector(mut g: Game, ti: u64) -> bool {
+    if thing_height_clip(mut g, ti) {
+        return true
+    }
+    if g.mobjs[ti].health <= 0 {
+        set_mobj_state(mut g, ti, 895)
+        g.mobjs[ti].flags = g.mobjs[ti].flags & ~MF_SOLID
+        g.mobjs[ti].height = 0
+        g.mobjs[ti].radius = 0
+        return true
+    }
+    if (g.mobjs[ti].flags & MF_DROPPED) != 0 {
+        remove_mobj(mut g, ti)
+        return true
+    }
+    if (g.mobjs[ti].flags & MF_SHOOTABLE) == 0 {
+        return true
+    }
+    g.nofit = true
+    if g.crushchange && (g.leveltime & 3) == 0 {
+        damage_mobj(mut g, ti, 0, 0, 10)
+        let t = g.mobjs[ti]
+        let mo = spawn_mobj(mut g, t.x, t.y, t.z + t.height / 2, MT_BLOOD)
+        g.mobjs[mo].momx = p_subrandom(mut g) << 12
+        g.mobjs[mo].momy = p_subrandom(mut g) << 12
+    }
+    true
+}
+
+pub fn change_sector(mut g: Game, sec: u64, crunch: bool) -> bool {
+    g.nofit = false
+    g.crushchange = crunch
+    let s = g.sectors[sec]
+    let x = s.bb_left
+    while x <= s.bb_right {
+        let y = s.bb_bottom
+        while y <= s.bb_top {
+            block_things_iterator(mut g, x, y, IT_CHANGESECTOR)
+            y = y + 1
+        }
+        x = x + 1
+    }
+    g.nofit
+}
+
+@overflow(wrap)
+pub fn pit_stomp_thing(mut g: Game, ti: u64) -> bool {
+    let th = g.mobjs[ti]
+    if (th.flags & MF_SHOOTABLE) == 0 {
+        return true
+    }
+    let tm = g.tmthing
+    let blockdist = th.radius + g.mobjs[tm].radius
+    if iabs(th.x - g.tmx) >= blockdist || iabs(th.y - g.tmy) >= blockdist {
+        return true
+    }
+    if ti == tm {
+        return true
+    }
+    if g.mobjs[tm].player < 0 && g.gamemap != 30 {
+        return false
+    }
+    damage_mobj(mut g, ti, tm, tm, 10000)
+    true
+}
+
+@overflow(wrap)
+pub fn teleport_move(mut g: Game, mi: u64, x: i32, y: i32) -> bool {
+    g.tmthing = mi
+    g.tmflags = g.mobjs[mi].flags
+    g.tmx = x
+    g.tmy = y
+    let r = g.mobjs[mi].radius
+    g.tmbbox[0] = y + r
+    g.tmbbox[1] = y - r
+    g.tmbbox[3] = x + r
+    g.tmbbox[2] = x - r
+    let ss = point_in_subsector(g, x, y)
+    let sec = g.subsectors[ss].sector
+    g.ceilingline = NONE
+    g.tmfloorz = g.sectors[sec].floorheight
+    g.tmdropoffz = g.tmfloorz
+    g.tmceilingz = g.sectors[sec].ceilingheight
+    g.validcount = g.validcount + 1
+    g.numspechit = 0
+    let xl = (g.tmbbox[2] - g.bmaporgx - MAXRADIUS) >> MAPBLOCKSHIFT
+    let xh = (g.tmbbox[3] - g.bmaporgx + MAXRADIUS) >> MAPBLOCKSHIFT
+    let yl = (g.tmbbox[1] - g.bmaporgy - MAXRADIUS) >> MAPBLOCKSHIFT
+    let yh = (g.tmbbox[0] - g.bmaporgy + MAXRADIUS) >> MAPBLOCKSHIFT
+    let bx = xl
+    while bx <= xh {
+        let by = yl
+        while by <= yh {
+            if !block_things_iterator(mut g, bx, by, IT_STOMPTHING) {
+                return false
+            }
+            by = by + 1
+        }
+        bx = bx + 1
+    }
+    unset_thing_position(mut g, mi)
+    g.mobjs[mi].floorz = g.tmfloorz
+    g.mobjs[mi].ceilingz = g.tmceilingz
+    g.mobjs[mi].x = x
+    g.mobjs[mi].y = y
+    set_thing_position(mut g, mi)
+    true
+}
+
+// ---- sight (chapter 05 §13) ----
+
+@overflow(wrap)
+fn divline_side(x: i32, y: i32, nx: i32, ny: i32, ndx: i32, ndy: i32) -> i32 {
+    if ndx == 0 {
+        if x == nx {
+            return 2
+        }
+        if x <= nx {
+            return if ndy > 0 { 1 } else { 0 }
+        }
+        return if ndy < 0 { 1 } else { 0 }
+    }
+    if ndy == 0 {
+        if x == ny {
+            return 2
+        }
+        if y <= ny {
+            return if ndx < 0 { 1 } else { 0 }
+        }
+        return if ndx > 0 { 1 } else { 0 }
+    }
+    let dx = x - nx
+    let dy = y - ny
+    let left = (ndy >> FRACBITS) * (dx >> FRACBITS)
+    let right = (dy >> FRACBITS) * (ndx >> FRACBITS)
+    if right < left {
+        return 0
+    }
+    if left == right {
+        return 2
+    }
+    1
+}
+
+@derive(Copy)
+struct SightState {
+    sx: i32 = 0
+    sy: i32 = 0
+    sdx: i32 = 0
+    sdy: i32 = 0
+    t2x: i32 = 0
+    t2y: i32 = 0
+    zstart: i32 = 0
+    topslope: i32 = 0
+    bottomslope: i32 = 0
+    vc: i32 = 0
+}
+
+// compact tables for the sight check, made at level load:
+// per seg: line, front sector, back sector; per line: v1 x/y, v2 x/y, two-sided (with a back side)
+pub fn build_sight_tables(mut g: Game) {
+    let ns = g.segs.len()
+    g.sight_segs = Vec.filled(ns * 3, 0)
+    let i: u64 = 0
+    while i < ns {
+        g.sight_segs[i * 3] = g.segs[i].linedef.to_i32()
+        g.sight_segs[i * 3 + 1] = g.segs[i].frontsector.to_i32()
+        g.sight_segs[i * 3 + 2] = g.segs[i].backsector.to_i32()
+        i = i + 1
+    }
+    let nl = g.lines.len()
+    g.sight_lines = Vec.filled(nl * 5, 0)
+    g.sight_vc = Vec.filled(nl, 0)
+    i = 0
+    while i < nl {
+        let l = g.lines[i]
+        g.sight_lines[i * 5] = g.vertexes[l.v1].x
+        g.sight_lines[i * 5 + 1] = g.vertexes[l.v1].y
+        g.sight_lines[i * 5 + 2] = g.vertexes[l.v2].x
+        g.sight_lines[i * 5 + 3] = g.vertexes[l.v2].y
+        g.sight_lines[i * 5 + 4] = if (l.flags & ML_TWOSIDED) == 0 || l.side1 == NONE { 0 } else { 1 }
+        i = i + 1
+    }
+    let nn = g.nodes.len()
+    g.flat_nodes = Vec.filled(nn * 6, 0)
+    i = 0
+    while i < nn {
+        g.flat_nodes[i * 6] = g.nodes[i].x
+        g.flat_nodes[i * 6 + 1] = g.nodes[i].y
+        g.flat_nodes[i * 6 + 2] = g.nodes[i].dx
+        g.flat_nodes[i * 6 + 3] = g.nodes[i].dy
+        g.flat_nodes[i * 6 + 4] = g.nodes[i].children[0]
+        g.flat_nodes[i * 6 + 5] = g.nodes[i].children[1]
+        i = i + 1
+    }
+}
+
+@overflow(wrap)
+fn cross_subsector(mut st: SightState, mut lvc: [i32], segs: [i32], lines: [i32], ssecs: [Subsector], sectors: [Sector], num: u64) -> bool {
+    let first = ssecs[num].firstline
+    let n = ssecs[num].numlines
+    let i: u64 = 0
+    while i < n {
+        let so = (first + i) * 3
+        i = i + 1
+        let li = segs[so].to_u64()
+        if lvc[li] == st.vc {
+            continue
+        }
+        lvc[li] = st.vc
+        let lo = li * 5
+        let v1x = lines[lo]
+        let v1y = lines[lo + 1]
+        let v2x = lines[lo + 2]
+        let v2y = lines[lo + 3]
+        let s1 = divline_side(v1x, v1y, st.sx, st.sy, st.sdx, st.sdy)
+        let s2 = divline_side(v2x, v2y, st.sx, st.sy, st.sdx, st.sdy)
+        if s1 == s2 {
+            continue
+        }
+        let ddx = v2x - v1x
+        let ddy = v2y - v1y
+        let s3 = divline_side(st.sx, st.sy, v1x, v1y, ddx, ddy)
+        let s4 = divline_side(st.t2x, st.t2y, v1x, v1y, ddx, ddy)
+        if s3 == s4 {
+            continue
+        }
+        if lines[lo + 4] == 0 {
+            return false
+        }
+        let fs = segs[so + 1].to_u64()
+        let bs = segs[so + 2].to_u64()
+        let ff = sectors[fs].floorheight
+        let fc = sectors[fs].ceilingheight
+        let bf = sectors[bs].floorheight
+        let bc = sectors[bs].ceilingheight
+        if ff == bf && fc == bc {
+            continue
+        }
+        let opentop = if fc < bc { fc } else { bc }
+        let openbottom = if ff > bf { ff } else { bf }
+        if openbottom >= opentop {
+            return false
+        }
+        let frac = intercept_vector(st.sx, st.sy, st.sdx, st.sdy, v1x, v1y, ddx, ddy)
+        if ff != bf {
+            let slope = fdiv(openbottom - st.zstart, frac)
+            if slope > st.bottomslope {
+                st.bottomslope = slope
+            }
+        }
+        if fc != bc {
+            let slope = fdiv(opentop - st.zstart, frac)
+            if slope < st.topslope {
+                st.topslope = slope
+            }
+        }
+        if st.topslope <= st.bottomslope {
+            return false
+        }
+    }
+    true
+}
+
+@overflow(wrap)
+fn cross_bsp_node(mut st: SightState, mut lvc: [i32], nodes: [i32], segs: [i32], lines: [i32], ssecs: [Subsector], sectors: [Sector], bspnum: i32) -> bool {
+    if (bspnum & 0x8000) != 0 {
+        if bspnum == -1 {
+            return cross_subsector(mut st, mut lvc, segs, lines, ssecs, sectors, 0)
+        }
+        return cross_subsector(mut st, mut lvc, segs, lines, ssecs, sectors, (bspnum & 0x7FFF).to_u64())
+    }
+    let o = bspnum.to_u64() * 6
+    let nx = nodes[o]
+    let ny = nodes[o + 1]
+    let ndx = nodes[o + 2]
+    let ndy = nodes[o + 3]
+    let side = divline_side(st.sx, st.sy, nx, ny, ndx, ndy)
+    if side == 2 {
+        side = 0
+    }
+    if !cross_bsp_node(mut st, mut lvc, nodes, segs, lines, ssecs, sectors, nodes[o + 4 + side.to_u64()]) {
+        return false
+    }
+    if side == divline_side(st.t2x, st.t2y, nx, ny, ndx, ndy) {
+        return true
+    }
+    cross_bsp_node(mut st, mut lvc, nodes, segs, lines, ssecs, sectors, nodes[o + 4 + (side ^ 1).to_u64()])
+}
+
+@overflow(wrap)
+pub fn check_sight(mut g: Game, t1: u64, t2: u64) -> bool {
+    let a = g.mobjs[t1]
+    let b = g.mobjs[t2]
+    let s1 = g.subsectors[a.subsector].sector
+    let s2 = g.subsectors[b.subsector].sector
+    let pnum = s1 * g.numsectors + s2
+    let bytenum = pnum >> 3
+    let bitnum = 1u8 << (pnum & 7).to_u8()
+    if bytenum < g.reject.len() && (g.reject[bytenum] & bitnum) != 0 {
+        return false
+    }
+    g.validcount = g.validcount + 1
+    let st = SightState {}
+    st.vc = g.validcount
+    st.zstart = a.z + a.height - (a.height >> 2)
+    st.topslope = (b.z + b.height) - st.zstart
+    st.bottomslope = b.z - st.zstart
+    st.sx = a.x
+    st.sy = a.y
+    st.t2x = b.x
+    st.t2y = b.y
+    st.sdx = b.x - a.x
+    st.sdy = b.y - a.y
+    let root = g.nodes.len().to_i32() - 1
+    let r = cross_bsp_node(mut st, mut g.sight_vc, g.flat_nodes, g.sight_segs, g.sight_lines, g.subsectors, g.sectors, root)
+    g.sightzstart = st.zstart
+    g.topslope = st.topslope
+    g.bottomslope = st.bottomslope
+    g.strace_x = st.sx
+    g.strace_y = st.sy
+    g.strace_dx = st.sdx
+    g.strace_dy = st.sdy
+    g.t2x = st.t2x
+    g.t2y = st.t2y
+    r
+}

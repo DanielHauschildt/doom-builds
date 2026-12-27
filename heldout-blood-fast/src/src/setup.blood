@@ -1,0 +1,647 @@
+namespace ichor
+
+// Startup data and level loading (chapter 03)
+
+pub fn lump_num(mut g: Game, name: str) -> u64 {
+    let i = wad_find(g.wad, name)
+    if i == NONE {
+        fatal_error(mut g, "W_GetNumForName: ${name} not found!")
+        return 0
+    }
+    i
+}
+
+// position of a lump's bytes in g.wad.data, read from the file if needed
+pub fn lump_pos(mut g: Game, i: u64) -> u64 needs { std.sys.Fs } {
+    let p = g.wad.lumps[i].pos
+    wad_ensure(mut g.wad, p, g.wad.lumps[i].size)
+    p
+}
+
+pub fn lump_size(g: Game, i: u64) -> u64 {
+    g.wad.lumps[i].size
+}
+
+// texture number by name; "-" is 0; first match counts
+pub fn texture_check(g: Game, name: str) -> i32 {
+    if name.len() > 0 && name.byte(0) == 45u8 {
+        return 0
+    }
+    let k = str_key(name)
+    let n = g.texnames.len()
+    let i: u64 = 0
+    while i < n {
+        if g.texnames[i] == k {
+            return i.to_i32()
+        }
+        i = i + 1
+    }
+    -1
+}
+
+pub fn texture_num(mut g: Game, name: str) -> i32 {
+    let t = texture_check(g, name)
+    if t == -1 {
+        fatal_error(mut g, "R_TextureNumForName: ${name} not found")
+        return 0
+    }
+    t
+}
+
+fn texture_num_key(mut g: Game, k: u64) -> i32 {
+    // first byte '-' means no texture
+    if (k & 0xFF) == 45 {
+        return 0
+    }
+    let n = g.texnames.len()
+    let i: u64 = 0
+    while i < n {
+        if g.texnames[i] == k {
+            return i.to_i32()
+        }
+        i = i + 1
+    }
+    fatal_error(mut g, "R_TextureNumForName: ${key_str(k)} not found")
+    0
+}
+
+pub fn flat_num_key(mut g: Game, k: u64) -> i32 {
+    let i = wad_find_key(g.wad, k)
+    if i == NONE {
+        fatal_error(mut g, "R_FlatNumForName: ${key_str(k)} not found")
+        return 0
+    }
+    (i.to_i64() - g.firstflat.to_i64()).to_i32()
+}
+
+pub fn flat_num(mut g: Game, name: str) -> i32 {
+    flat_num_key(mut g, str_key(name))
+}
+
+// Texture names and sizes (the renderer builds the columns)
+@overflow(wrap)
+pub fn init_textures(mut g: Game) needs { std.sys.Fs } {
+    g.texnames.clear()
+    g.texwidth.clear()
+    g.texheight.clear()
+    g.textures.clear()
+    g.texpatches.clear()
+    let pn = lump_num(mut g, "PNAMES")
+    let pp = lump_pos(mut g, pn)
+    let npn = rd_s32(g.wad.data, pp)
+    let patchlump: Vec<u64> = Vec.with_capacity(npn.to_u64())
+    let i: i32 = 0
+    while i < npn {
+        let k = name_key(g.wad.data, pp + 4 + i.to_u64() * 8)
+        patchlump.push(wad_find_key(g.wad, k))
+        i = i + 1
+    }
+    g.patchlump = patchlump
+    let t: i32 = 1
+    while t <= 2 {
+        let nm = if t == 1 { "TEXTURE1" } else { "TEXTURE2" }
+        let li = wad_find(g.wad, nm)
+        if li != NONE {
+            let base = lump_pos(mut g, li)
+            let size = lump_size(g, li)
+            let n = rd_s32(g.wad.data, base)
+            let j: i32 = 0
+            while j < n {
+                let off = rd_s32(g.wad.data, base + 4 + j.to_u64() * 4).to_u64()
+                if off > size {
+                    fatal_error(mut g, "R_InitTextures: bad texture directory")
+                    return
+                }
+                let tp = base + off
+                g.texnames.push(name_key(g.wad.data, tp))
+                let w = rd_s16(g.wad.data, tp + 12)
+                let h = rd_s16(g.wad.data, tp + 14)
+                g.texwidth.push(w)
+                g.texheight.push(h << FRACBITS)
+                let np = rd_s16(g.wad.data, tp + 20)
+                let first = g.texpatches.len()
+                let q: i32 = 0
+                while q < np {
+                    let pq = tp + 22 + q.to_u64() * 10
+                    g.texpatches.push(TexPatch {
+                        originx: rd_s16(g.wad.data, pq),
+                        originy: rd_s16(g.wad.data, pq + 2),
+                        patch: rd_s16(g.wad.data, pq + 4),
+                    })
+                    q = q + 1
+                }
+                g.textures.push(TexDef { width: w, height: h, firstpatch: first, numpatches: np.to_u64() })
+                j = j + 1
+            }
+        }
+        t = t + 1
+    }
+    g.numtextures = g.texnames.len()
+    g.texturetranslation.clear()
+    let k: u64 = 0
+    while k <= g.numtextures {
+        g.texturetranslation.push(k.to_i32())
+        k = k + 1
+    }
+}
+
+pub fn init_flats(mut g: Game) {
+    let s = lump_num(mut g, "F_START")
+    let e = lump_num(mut g, "F_END")
+    g.firstflat = s + 1
+    let last = e - 1
+    g.numflats = last + 1 - g.firstflat
+    g.flattranslation.clear()
+    let k: u64 = 0
+    while k <= g.numflats {
+        g.flattranslation.push(k.to_i32())
+        k = k + 1
+    }
+}
+
+pub fn init_switches(mut g: Game) {
+    let episode = if g.gamemode == GM_REGISTERED || g.gamemode == GM_RETAIL { 2 } else if g.commercial { 3 } else { 1 }
+    g.switchlist.clear()
+    let i: u64 = 0
+    while i < 40 {
+        if SW_GAME[i] <= episode {
+            let a = texture_num(mut g, SW_OFF[i])
+            let b = texture_num(mut g, SW_ON[i])
+            g.switchlist.push(a)
+            g.switchlist.push(b)
+        }
+        i = i + 1
+    }
+}
+
+pub fn init_pic_anims(mut g: Game) {
+    g.anims.clear()
+    let i: u64 = 0
+    while i < 22 {
+        let istex = AN_ISFLAT[i] == 0
+        let a = AnimDef { istexture: istex, speed: AN_SPEED[i] }
+        let ok = true
+        if istex {
+            if texture_check(g, AN_FIRST[i]) == -1 {
+                ok = false
+            } else {
+                a.picnum = texture_num(mut g, AN_LAST[i])
+                a.basepic = texture_num(mut g, AN_FIRST[i])
+            }
+        } else {
+            if wad_find(g.wad, AN_FIRST[i]) == NONE {
+                ok = false
+            } else {
+                a.picnum = flat_num(mut g, AN_LAST[i])
+                a.basepic = flat_num(mut g, AN_FIRST[i])
+            }
+        }
+        if ok {
+            a.numpics = a.picnum - a.basepic + 1
+            if a.numpics < 2 {
+                fatal_error(mut g, "P_InitPicAnims: bad cycle from ${AN_FIRST[i]} to ${AN_LAST[i]}")
+            }
+            g.anims.push(a)
+        }
+        i = i + 1
+    }
+}
+
+// ---------------------------------------------------------------- level
+
+@overflow(wrap)
+fn load_vertexes(mut g: Game, li: u64) needs { std.sys.Fs } {
+    let p = lump_pos(mut g, li)
+    let n = lump_size(g, li) / 4
+    let v: Vec<Vertex> = Vec.with_capacity(n)
+    let i: u64 = 0
+    while i < n {
+        v.push(Vertex { x: rd_s16(g.wad.data, p + i * 4) << FRACBITS, y: rd_s16(g.wad.data, p + i * 4 + 2) << FRACBITS })
+        i = i + 1
+    }
+    g.vertexes = v
+}
+
+@overflow(wrap)
+fn load_sectors(mut g: Game, li: u64) needs { std.sys.Fs } {
+    let p = lump_pos(mut g, li)
+    let n = lump_size(g, li) / 26
+    g.sectors.clear()
+    let i: u64 = 0
+    while i < n {
+        let q = p + i * 26
+        let s = Sector {
+            floorheight: rd_s16(g.wad.data, q) << FRACBITS,
+            ceilingheight: rd_s16(g.wad.data, q + 2) << FRACBITS,
+            lightlevel: rd_s16(g.wad.data, q + 20),
+            special: rd_s16(g.wad.data, q + 22),
+            tag: rd_s16(g.wad.data, q + 24),
+        }
+        s.floorpic = flat_num_key(mut g, name_key(g.wad.data, q + 4))
+        s.ceilingpic = flat_num_key(mut g, name_key(g.wad.data, q + 12))
+        g.sectors.push(s)
+        i = i + 1
+    }
+    g.numsectors = n
+    // the made-up sector for two-sided pieces without a back side
+    g.sectors.push(Sector { floorheight: 1675863, ceilingheight: 7341812 })
+}
+
+@overflow(wrap)
+fn load_sides(mut g: Game, li: u64) needs { std.sys.Fs } {
+    let p = lump_pos(mut g, li)
+    let n = lump_size(g, li) / 30
+    g.sides.clear()
+    let i: u64 = 0
+    while i < n {
+        let q = p + i * 30
+        let sd = Side {
+            textureoffset: rd_s16(g.wad.data, q) << FRACBITS,
+            rowoffset: rd_s16(g.wad.data, q + 2) << FRACBITS,
+            sector: rd_s16(g.wad.data, q + 28).to_u64(),
+        }
+        sd.toptexture = texture_num_key(mut g, name_key(g.wad.data, q + 4))
+        sd.bottomtexture = texture_num_key(mut g, name_key(g.wad.data, q + 12))
+        sd.midtexture = texture_num_key(mut g, name_key(g.wad.data, q + 20))
+        g.sides.push(sd)
+        i = i + 1
+    }
+}
+
+@overflow(wrap)
+fn load_lines(mut g: Game, li: u64) needs { std.sys.Fs } {
+    let p = lump_pos(mut g, li)
+    let n = lump_size(g, li) / 14
+    g.lines.clear()
+    let i: u64 = 0
+    while i < n {
+        let q = p + i * 14
+        let v1 = rd_u16(g.wad.data, q).to_u64()
+        let v2 = rd_u16(g.wad.data, q + 2).to_u64()
+        let a = g.vertexes[v1]
+        let b = g.vertexes[v2]
+        let l = Line {
+            v1, v2,
+            flags: rd_s16(g.wad.data, q + 4),
+            special: rd_s16(g.wad.data, q + 6),
+            tag: rd_s16(g.wad.data, q + 8),
+        }
+        l.dx = b.x - a.x
+        l.dy = b.y - a.y
+        if l.dx == 0 {
+            l.slopetype = ST_VERTICAL
+        } else if l.dy == 0 {
+            l.slopetype = ST_HORIZONTAL
+        } else if fdiv(l.dy, l.dx) > 0 {
+            l.slopetype = ST_POSITIVE
+        } else {
+            l.slopetype = ST_NEGATIVE
+        }
+        if a.x < b.x {
+            l.bb_left = a.x
+            l.bb_right = b.x
+        } else {
+            l.bb_left = b.x
+            l.bb_right = a.x
+        }
+        if a.y < b.y {
+            l.bb_bottom = a.y
+            l.bb_top = b.y
+        } else {
+            l.bb_bottom = b.y
+            l.bb_top = a.y
+        }
+        let s0 = rd_s16(g.wad.data, q + 10)
+        let s1 = rd_s16(g.wad.data, q + 12)
+        if s0 == -1 {
+            fatal_error(mut g, "P_LoadLineDefs: linedef ${i} without a front side")
+            return
+        }
+        l.side0 = s0.to_u64() & 0xFFFF
+        l.frontsector = g.sides[l.side0].sector
+        if s1 != -1 {
+            l.side1 = s1.to_u64() & 0xFFFF
+            l.backsector = g.sides[l.side1].sector
+        } else {
+            l.side1 = NONE
+            l.backsector = NONE
+        }
+        g.lines.push(l)
+        i = i + 1
+    }
+}
+
+@overflow(wrap)
+fn load_subsectors(mut g: Game, li: u64) needs { std.sys.Fs } {
+    let p = lump_pos(mut g, li)
+    let n = lump_size(g, li) / 4
+    g.subsectors.clear()
+    let i: u64 = 0
+    while i < n {
+        g.subsectors.push(Subsector { numlines: rd_u16(g.wad.data, p + i * 4).to_u64(), firstline: rd_u16(g.wad.data, p + i * 4 + 2).to_u64() })
+        i = i + 1
+    }
+}
+
+@overflow(wrap)
+fn load_nodes(mut g: Game, li: u64) needs { std.sys.Fs } {
+    let p = lump_pos(mut g, li)
+    let n = lump_size(g, li) / 28
+    g.nodes.clear()
+    let i: u64 = 0
+    while i < n {
+        let q = p + i * 28
+        let nd = Node {
+            x: rd_s16(g.wad.data, q) << FRACBITS,
+            y: rd_s16(g.wad.data, q + 2) << FRACBITS,
+            dx: rd_s16(g.wad.data, q + 4) << FRACBITS,
+            dy: rd_s16(g.wad.data, q + 6) << FRACBITS,
+        }
+        let k: u64 = 0
+        while k < 8 {
+            nd.bbox[k] = rd_s16(g.wad.data, q + 8 + k * 2) << FRACBITS
+            k = k + 1
+        }
+        nd.children[0] = rd_u16(g.wad.data, q + 24)
+        nd.children[1] = rd_u16(g.wad.data, q + 26)
+        g.nodes.push(nd)
+        i = i + 1
+    }
+}
+
+@overflow(wrap)
+fn load_segs(mut g: Game, li: u64) needs { std.sys.Fs } {
+    let p = lump_pos(mut g, li)
+    let n = lump_size(g, li) / 12
+    g.segs.clear()
+    let i: u64 = 0
+    while i < n {
+        let q = p + i * 12
+        let sg = Seg {
+            v1: rd_u16(g.wad.data, q).to_u64(),
+            v2: rd_u16(g.wad.data, q + 2).to_u64(),
+            angle: (rd_s16(g.wad.data, q + 4) << 16).to_u32(),
+            offset: rd_s16(g.wad.data, q + 10) << 16,
+        }
+        let ld = rd_u16(g.wad.data, q + 6).to_u64()
+        let side = rd_s16(g.wad.data, q + 8)
+        sg.linedef = ld
+        let l = g.lines[ld]
+        let sd = if side == 0 { l.side0 } else { l.side1 }
+        if sd == NONE {
+            fatal_error(mut g, "P_LoadSegs: seg ${i} references a missing side")
+            return
+        }
+        sg.sidedef = sd
+        sg.frontsector = g.sides[sd].sector
+        if (l.flags & ML_TWOSIDED) != 0 {
+            let other = if side == 0 { l.side1 } else { l.side0 }
+            if other == NONE || other >= g.sides.len() {
+                sg.backsector = g.numsectors
+            } else {
+                sg.backsector = g.sides[other].sector
+            }
+        } else {
+            sg.backsector = NONE
+        }
+        g.segs.push(sg)
+        i = i + 1
+    }
+}
+
+fn load_blockmap(mut g: Game, li: u64) needs { std.sys.Fs } {
+    let p = lump_pos(mut g, li)
+    let n = lump_size(g, li) / 2
+    let b: Vec<i32> = Vec.with_capacity(n)
+    let i: u64 = 0
+    while i < n {
+        b.push(rd_s16(g.wad.data, p + i * 2))
+        i = i + 1
+    }
+    g.blockmap = b
+    g.bmaporgx = g.blockmap[0] << FRACBITS
+    g.bmaporgy = g.blockmap[1] << FRACBITS
+    g.bmapwidth = g.blockmap[2]
+    g.bmapheight = g.blockmap[3]
+    let cells = (g.bmapwidth * g.bmapheight).to_u64()
+    g.blocklinks = Vec.filled(cells, 0u64)
+}
+
+@overflow(wrap)
+fn group_lines(mut g: Game) {
+    let ns = g.subsectors.len()
+    let i: u64 = 0
+    while i < ns {
+        let sg = g.segs[g.subsectors[i].firstline]
+        g.subsectors[i].sector = g.sides[sg.sidedef].sector
+        i = i + 1
+    }
+    let nl = g.lines.len()
+    let counts: Vec<u64> = Vec.filled(g.numsectors + 1, 0u64)
+    let total: u64 = 0
+    let j: u64 = 0
+    while j < nl {
+        let l = g.lines[j]
+        counts[l.frontsector] = counts[l.frontsector] + 1
+        total = total + 1
+        if l.backsector != NONE && l.backsector != l.frontsector {
+            counts[l.backsector] = counts[l.backsector] + 1
+            total = total + 1
+        }
+        j = j + 1
+    }
+    let lb: Vec<u64> = Vec.with_capacity(total)
+    let s: u64 = 0
+    while s < g.numsectors {
+        let top = MININT
+        let right = MININT
+        let bottom = MAXINT
+        let left = MAXINT
+        g.sectors[s].lines = lb.len()
+        g.sectors[s].linecount = counts[s]
+        let k: u64 = 0
+        while k < nl {
+            let l = g.lines[k]
+            if l.frontsector == s || l.backsector == s {
+                lb.push(k)
+                let a = g.vertexes[l.v1]
+                let b = g.vertexes[l.v2]
+                if a.x < left {
+                    left = a.x
+                } else if a.x > right {
+                    right = a.x
+                }
+                if a.y < bottom {
+                    bottom = a.y
+                } else if a.y > top {
+                    top = a.y
+                }
+                if b.x < left {
+                    left = b.x
+                } else if b.x > right {
+                    right = b.x
+                }
+                if b.y < bottom {
+                    bottom = b.y
+                } else if b.y > top {
+                    top = b.y
+                }
+            }
+            k = k + 1
+        }
+        g.sectors[s].soundorg_x = (right + left) / 2
+        g.sectors[s].soundorg_y = (top + bottom) / 2
+        let block = (top - g.bmaporgy + MAXRADIUS) >> MAPBLOCKSHIFT
+        g.sectors[s].bb_top = if block >= g.bmapheight { g.bmapheight - 1 } else { block }
+        block = (bottom - g.bmaporgy - MAXRADIUS) >> MAPBLOCKSHIFT
+        g.sectors[s].bb_bottom = if block < 0 { 0 } else { block }
+        block = (right - g.bmaporgx + MAXRADIUS) >> MAPBLOCKSHIFT
+        g.sectors[s].bb_right = if block >= g.bmapwidth { g.bmapwidth - 1 } else { block }
+        block = (left - g.bmaporgx - MAXRADIUS) >> MAPBLOCKSHIFT
+        g.sectors[s].bb_left = if block < 0 { 0 } else { block }
+        s = s + 1
+    }
+    g.linebuffer = lb
+}
+
+@overflow(wrap)
+fn load_reject(mut g: Game, li: u64) needs { std.sys.Fs } {
+    let need = (g.numsectors * g.numsectors + 7) / 8
+    let p = lump_pos(mut g, li)
+    let have = lump_size(g, li)
+    let r: Vec<u8> = Vec.with_capacity(need + 16)
+    let i: u64 = 0
+    while i < have && i < need {
+        r.push(g.wad.data[p + i])
+        i = i + 1
+    }
+    if have < need {
+        let v = (4 * g.linebuffer.len() + 24).to_u32()
+        let pad: [u32; 4] = [v, 0u32, 50u32, 0x1D4A11u32]
+        let k: u64 = 0
+        while r.len() < need {
+            if k < 16 {
+                let w = pad[k / 4]
+                r.push(((w >> ((k % 4) * 8).to_u32()) & 255).to_u8())
+            } else {
+                r.push(0u8)
+            }
+            k = k + 1
+        }
+    }
+    g.reject = r
+}
+
+@overflow(wrap)
+fn load_things(mut g: Game, li: u64) needs { std.sys.Fs } {
+    let p = lump_pos(mut g, li)
+    let n = lump_size(g, li) / 10
+    let i: u64 = 0
+    while i < n {
+        let q = p + i * 10
+        let mt = MapThing {
+            x: rd_s16(g.wad.data, q),
+            y: rd_s16(g.wad.data, q + 2),
+            angle: rd_s16(g.wad.data, q + 4),
+            ttype: rd_s16(g.wad.data, q + 6),
+            options: rd_s16(g.wad.data, q + 8),
+        }
+        if !g.commercial {
+            let t = mt.ttype
+            if t == 68 || t == 64 || t == 88 || t == 89 || t == 69 || t == 67 || t == 71 || t == 65 || t == 66 || t == 84 {
+                break
+            }
+        }
+        spawn_map_thing(mut g, mt)
+        if g.quit_now {
+            return
+        }
+        i = i + 1
+    }
+}
+
+pub fn map_name(g: Game) -> str {
+    if g.commercial {
+        if g.gamemap < 10 {
+            "MAP0${g.gamemap}"
+        } else {
+            "MAP${g.gamemap}"
+        }
+    } else {
+        "E${g.gameepisode}M${g.gamemap}"
+    }
+}
+
+pub fn setup_level(mut g: Game) needs { std.sys.Fs } {
+    g.totalkills = 0
+    g.totalitems = 0
+    g.totalsecret = 0
+    let i: u64 = 0
+    while i < 4 {
+        g.players[i].killcount = 0
+        g.players[i].secretcount = 0
+        g.players[i].itemcount = 0
+        i = i + 1
+    }
+    g.players[g.consoleplayer].viewz = 1
+    start_level_sound(mut g)
+    // all objects and movers of the previous level are gone
+    g.mobjs.clear()
+    g.mobjs.push(Mobj {})
+    g.thinkers.clear()
+    g.movers.clear()
+    g.thinkers_dirty = false
+    let j: u64 = 0
+    while j < 4 {
+        g.players[j].mo = 0
+        g.players[j].attacker = 0
+        j = j + 1
+    }
+    g.braintargets.clear()
+    let name = map_name(g)
+    let lumpnum = lump_num(mut g, name)
+    if g.quit_now {
+        return
+    }
+    g.leveltime = 0
+    load_blockmap(mut g, lumpnum + 10)
+    load_vertexes(mut g, lumpnum + 4)
+    load_sectors(mut g, lumpnum + 8)
+    load_sides(mut g, lumpnum + 3)
+    load_lines(mut g, lumpnum + 2)
+    load_subsectors(mut g, lumpnum + 6)
+    load_nodes(mut g, lumpnum + 7)
+    load_segs(mut g, lumpnum + 5)
+    group_lines(mut g)
+    build_sight_tables(mut g)
+    load_reject(mut g, lumpnum + 9)
+    if g.quit_now {
+        return
+    }
+    g.bodyqueslot = 0
+    g.deathmatchstarts.clear()
+    g.loading_level = true
+    load_things(mut g, lumpnum + 1)
+    if g.deathmatch != 0 {
+        let k: u64 = 0
+        while k < 4 {
+            if g.playeringame[k] {
+                g.players[k].mo = 0
+                deathmatch_spawn_player(mut g, k)
+            }
+            k = k + 1
+        }
+    } else {
+        let k: u64 = 0
+        while k < 4 {
+            if g.playeringame[k] && g.players[k].mo == 0 {
+                fatal_error(mut g, "P_SetupLevel: missing player ${k + 1} start")
+            }
+            k = k + 1
+        }
+    }
+    g.loading_level = false
+    g.itemrespawn.clear()
+    spawn_specials(mut g)
+    level_loaded_render(mut g)
+}

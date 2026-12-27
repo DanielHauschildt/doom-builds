@@ -1,0 +1,199 @@
+namespace ichor
+
+// WAD file reading (chapter 03 §1)
+
+@derive(Copy, Show)
+pub struct Fatal { code: u64 }
+
+@inline
+pub fn rd_u8(d: [u8], o: u64) -> i32 {
+    d[o].to_i32()
+}
+
+@inline
+pub fn rd_s16(d: [u8], o: u64) -> i32 {
+    let v = d[o].to_i32() | (d[o + 1].to_i32() << 8)
+    if v >= 0x8000 { v - 0x10000 } else { v }
+}
+
+@inline
+pub fn rd_u16(d: [u8], o: u64) -> i32 {
+    d[o].to_i32() | (d[o + 1].to_i32() << 8)
+}
+
+@overflow(wrap)
+@inline
+pub fn rd_s32(d: [u8], o: u64) -> i32 {
+    (d[o].to_u32() | (d[o + 1].to_u32() << 8) | (d[o + 2].to_u32() << 16) | (d[o + 3].to_u32() << 24)).to_i32()
+}
+
+// Pack an up-to-8 character name, upper-cased, ending at a zero byte.
+pub fn name_key(d: [u8], o: u64) -> u64 {
+    let k: u64 = 0
+    let i: u64 = 0
+    while i < 8 {
+        let c = d[o + i]
+        if c == 0 {
+            break
+        }
+        let u = if c >= 97 && c <= 122 { c - 32 } else { c }
+        k = k | (u.to_u64() << (i * 8))
+        i = i + 1
+    }
+    k
+}
+
+pub fn str_key(s: str) -> u64 {
+    let b: [u8] = s
+    let k: u64 = 0
+    let i: u64 = 0
+    while i < 8 && i < b.len() {
+        let c = b[i]
+        if c == 0 {
+            break
+        }
+        let u = if c >= 97 && c <= 122 { c - 32 } else { c }
+        k = k | (u.to_u64() << (i * 8))
+        i = i + 1
+    }
+    k
+}
+
+pub fn key_str(k: u64) -> str {
+    let s = ""
+    let i: u64 = 0
+    while i < 8 {
+        let c = ((k >> (i * 8)) & 255).to_u8()
+        if c == 0 {
+            break
+        }
+        let b = std.bytes.Bytes.new()
+        b.push_byte(c)
+        s.push(std.text.from_utf8_lossy(b.view_of()))
+        i = i + 1
+    }
+    s
+}
+
+pub struct Wad {
+    data: Vec<u8> = []
+    lumps: Vec<Lump> = []
+    map: Map<u64, u64> = Map.new()
+    // the file is read in blocks when first needed (fresh memory is costly to touch)
+    path: str = ""
+    loaded: Vec<bool> = []
+    buf: std.bytes.Bytes = std.bytes.Bytes.new()
+    read_error: bool = false
+}
+
+const WAD_BLOCK: u64 = 262144
+
+fn read_blocks(mut w: Wad, mut fd: std.os.Fd, b0: u64, b1: u64) needs { std.sys.Fs } {
+    let at = b0 * WAD_BLOCK
+    let end0 = b1 * WAD_BLOCK
+    let end = if end0 > w.data.len() { w.data.len() } else { end0 }
+    while at < end {
+        let len = if end - at > WAD_BLOCK { WAD_BLOCK } else { end - at }
+        w.buf.clear()
+        let got = std.sys.Fs.read_at(fd, at, len, mut w.buf) catch { _ => 0 }
+        if got < len {
+            w.read_error = true
+        }
+        w.data.copy_from_slice(at, w.buf.view_of(), 0, got)
+        at = at + len
+    }
+    let b = b0
+    while b < b1 {
+        w.loaded[b] = true
+        b = b + 1
+    }
+}
+
+// make the bytes [pos, pos + size) of the file available in data
+pub fn wad_ensure(mut w: Wad, pos: u64, size: u64) needs { std.sys.Fs } {
+    let n = w.data.len()
+    if pos >= n {
+        return
+    }
+    let e = if pos + size + 8 > n { n } else { pos + size + 8 }
+    let b0 = pos / WAD_BLOCK
+    let b1 = (e + WAD_BLOCK - 1) / WAD_BLOCK
+    let b = b0
+    while b < b1 && w.loaded[b] {
+        b = b + 1
+    }
+    if b == b1 {
+        return
+    }
+    let fd = std.sys.Fs.open(w.path.clone(), .Read) catch { _ => {
+        w.read_error = true
+        return
+    } }
+    while b < b1 {
+        if w.loaded[b] {
+            b = b + 1
+            continue
+        }
+        let c = b
+        while c < b1 && !w.loaded[c] {
+            c = c + 1
+        }
+        read_blocks(mut w, mut fd, b, c)
+        b = c
+    }
+    std.sys.Fs.close(move fd) catch { _ => {} }
+}
+
+pub fn wad_open(path: str) -> Wad needs { std.sys.Fs } fails { std.sys.IoError, Fatal } {
+    let fd = std.sys.Fs.open(path.clone(), .Read)?
+    let fsize = std.sys.Fs.size(fd) catch { _ => 0 }
+    let hdr = std.bytes.Bytes.with_capacity(12)
+    let got = std.sys.Fs.read_at(fd, 0, 12, mut hdr) catch { _ => 0 }
+    if got < 12 || fsize < 12 {
+        std.sys.Fs.close(move fd) catch { _ => {} }
+        fail Fatal { code: 1 }
+    }
+    let hv = hdr.view_of()
+    let n = rd_s32(hv, 4).to_u64()
+    let off = rd_s32(hv, 8).to_u64()
+    let dir = std.bytes.Bytes.with_capacity(n * 16)
+    let dgot = std.sys.Fs.read_at(fd, off, n * 16, mut dir) catch { _ => 0 }
+    std.sys.Fs.close(move fd) catch { _ => {} }
+    if dgot < n * 16 {
+        fail Fatal { code: 1 }
+    }
+    let data = dir.view_of()
+    let w = Wad { data: [], lumps: Vec.with_capacity(n), map: Map.new() }
+    let i: u64 = 0
+    while i < n {
+        let e = i * 16
+        let pos = rd_s32(data, e).to_u64()
+        let size = rd_s32(data, e + 4).to_u64()
+        let k = name_key(data, e + 8)
+        w.lumps.push(Lump { name: k, pos, size })
+        w.map.insert(k, i)
+        i = i + 1
+    }
+    w.data = Vec.zeroed_u8(fsize)
+    w.loaded = Vec.filled((fsize + WAD_BLOCK - 1) / WAD_BLOCK, false)
+    w.buf = std.bytes.Bytes.with_capacity(WAD_BLOCK)
+    w.path = path.clone()
+    w
+}
+
+pub fn wad_find(w: Wad, name: str) -> u64 {
+    let k = str_key(name)
+    w.map.lookup(k).unwrap_or(NONE)
+}
+
+pub fn wad_find_key(w: Wad, k: u64) -> u64 {
+    w.map.lookup(k).unwrap_or(NONE)
+}
+
+pub fn wad_lump_pos(w: Wad, i: u64) -> u64 {
+    w.lumps[i].pos
+}
+
+pub fn wad_lump_size(w: Wad, i: u64) -> u64 {
+    w.lumps[i].size
+}
