@@ -25,7 +25,7 @@ Blood 3.17 and 3.63 ms (two runs), Rust 2.17 ms.
 ## With matching settings (2026-12-28)
 
 Blood uses AVX2 (x86-64-v3) and checks for number overflow by default; our Rust build did neither. So Rust was built again with
-Blood's settings, from the same source (`d8dc406` in the private repo, the version tuned for drawing), each with its own PGO profile.
+Blood's settings, from the same source (the commit "Faster drawing in Blood and Rust", before the work on real play), each with its own PGO profile.
 CPU seconds for all 8 recordings with every picture drawn, one thread, best of 6 runs, the programs taking turns on a shared machine:
 
 | Program | CPU | Blood needs |
@@ -38,6 +38,22 @@ CPU seconds for all 8 recordings with every picture drawn, one thread, best of 6
 
 Differences of about 1 % are noise. All 634 compared pictures are identical in the four Rust versions. Both programs leave the checks out where
 numbers are meant to wrap around. Rust was matched to Blood, not the other way round, and real play was not measured again.
+
+### Run it yourself
+
+On Linux x86-64 with Blood 0.0.22, Rust 1.100.1 and the two Freedoom files (we used `freedoom1.wad` with SHA-256 `7323bcc1…` and
+`freedoom2.wad` with `a8772e08…`):
+
+```
+rustup component add llvm-tools
+cd results/blood-vs-rust-2026-12-27
+./build.sh <folder with the two files> /tmp/blood-vs-rust
+./bench.py <folder with the two files> /tmp/blood-vs-rust 8 9 10 11
+```
+
+The last four numbers are the CPUs to measure on; pick idle ones. Compiler settings for Rust: `-Ctarget-cpu=x86-64-v3` for AVX2 and
+`-Coverflow-checks=on` for the checks. A second run with these scripts, from a fresh clone, gave Blood 5.40 s, Rust 4.31 s, + AVX2 4.34 s,
++ overflow checks 4.41 s, + both 4.42 s. So Blood needs 22 to 25 % more there; the first run said 24 to 26 %.
 
 **Limits.** These are different programs, each written by an agent, so this compares builds and not the languages alone.
 `heldout-blood-fast` also has a known mistake (the face background color in three recordings).
