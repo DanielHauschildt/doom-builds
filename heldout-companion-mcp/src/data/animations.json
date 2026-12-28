@@ -1,0 +1,137 @@
+{
+ "_license": "Values derived from id Software's GPL release of DOOM, GPLv2. Labels are our own. Values are exact; do not edit by hand.",
+ "data": [
+  {
+   "kind": "flat",
+   "first": "NUKAGE1",
+   "last": "NUKAGE3",
+   "tics per picture": 8
+  },
+  {
+   "kind": "flat",
+   "first": "FWATER1",
+   "last": "FWATER4",
+   "tics per picture": 8
+  },
+  {
+   "kind": "flat",
+   "first": "SWATER1",
+   "last": "SWATER4",
+   "tics per picture": 8
+  },
+  {
+   "kind": "flat",
+   "first": "LAVA1",
+   "last": "LAVA4",
+   "tics per picture": 8
+  },
+  {
+   "kind": "flat",
+   "first": "BLOOD1",
+   "last": "BLOOD3",
+   "tics per picture": 8
+  },
+  {
+   "kind": "flat",
+   "first": "RROCK05",
+   "last": "RROCK08",
+   "tics per picture": 8
+  },
+  {
+   "kind": "flat",
+   "first": "SLIME01",
+   "last": "SLIME04",
+   "tics per picture": 8
+  },
+  {
+   "kind": "flat",
+   "first": "SLIME05",
+   "last": "SLIME08",
+   "tics per picture": 8
+  },
+  {
+   "kind": "flat",
+   "first": "SLIME09",
+   "last": "SLIME12",
+   "tics per picture": 8
+  },
+  {
+   "kind": "wall texture",
+   "first": "BLODGR1",
+   "last": "BLODGR4",
+   "tics per picture": 8
+  },
+  {
+   "kind": "wall texture",
+   "first": "SLADRIP1",
+   "last": "SLADRIP3",
+   "tics per picture": 8
+  },
+  {
+   "kind": "wall texture",
+   "first": "BLODRIP1",
+   "last": "BLODRIP4",
+   "tics per picture": 8
+  },
+  {
+   "kind": "wall texture",
+   "first": "FIREWALA",
+   "last": "FIREWALL",
+   "tics per picture": 8
+  },
+  {
+   "kind": "wall texture",
+   "first": "GSTFONT1",
+   "last": "GSTFONT3",
+   "tics per picture": 8
+  },
+  {
+   "kind": "wall texture",
+   "first": "FIRELAV3",
+   "last": "FIRELAVA",
+   "tics per picture": 8
+  },
+  {
+   "kind": "wall texture",
+   "first": "FIREMAG1",
+   "last": "FIREMAG3",
+   "tics per picture": 8
+  },
+  {
+   "kind": "wall texture",
+   "first": "FIREBLU1",
+   "last": "FIREBLU2",
+   "tics per picture": 8
+  },
+  {
+   "kind": "wall texture",
+   "first": "ROCKRED1",
+   "last": "ROCKRED3",
+   "tics per picture": 8
+  },
+  {
+   "kind": "wall texture",
+   "first": "BFALL1",
+   "last": "BFALL4",
+   "tics per picture": 8
+  },
+  {
+   "kind": "wall texture",
+   "first": "SFALL1",
+   "last": "SFALL4",
+   "tics per picture": 8
+  },
+  {
+   "kind": "wall texture",
+   "first": "WFALL1",
+   "last": "WFALL4",
+   "tics per picture": 8
+  },
+  {
+   "kind": "wall texture",
+   "first": "DBRAIN1",
+   "last": "DBRAIN4",
+   "tics per picture": 8
+  }
+ ]
+}

@@ -1,0 +1,346 @@
+;; Weapons of the player (spec 07 §1–3, §10)
+
+;; glue
+(func $psp_addr (param $p i32) (param $pos i32) (result i32)
+  (i32.add (i32.add (local.get $p) (i32.const @PL_PSP0)) (i32.shl (local.get $pos) (i32.const 4))))
+;; glue
+(func $wi_get (param $w i32) (param $field i32) (result i32)
+  (i32.load (i32.add (i32.add (i32.const @T_WEAPONS) (i32.shl (local.get $w) (i32.const 5))) (local.get $field))))
+;; glue
+(func $ammo_addr (param $p i32) (param $a i32) (result i32)
+  (i32.add (i32.add (local.get $p) (i32.const @PL_AMMO)) (i32.shl (local.get $a) (i32.const 2))))
+;; glue
+(func $owned (param $p i32) (param $w i32) (result i32)
+  (i32.load (i32.add (i32.add (local.get $p) (i32.const @PL_WEAPONS)) (i32.shl (local.get $w) (i32.const 2)))))
+;; glue
+(func $power (param $p i32) (param $pw i32) (result i32)
+  (i32.load (i32.add (i32.add (local.get $p) (i32.const @PL_POWERS)) (i32.shl (local.get $pw) (i32.const 2)))))
+
+;; spec 07 §1.1: a picture enters a state
+(func $P_SetPsprite (param $p i32) (param $pos i32) (param $st i32)
+  (local $psp i32) (local $act i32)
+  (local.set $psp (call $psp_addr (local.get $p) (local.get $pos)))
+  (loop $l
+    (if (i32.eqz (local.get $st))
+      (then (i32.store offset=@PSP_STATE (local.get $psp) (i32.const 0)) (return)))
+    (i32.store offset=@PSP_STATE (local.get $psp) (local.get $st))
+    (i32.store offset=@PSP_TICS (local.get $psp) (call $state_get (local.get $st) (i32.const @ST_TICS)))
+    (if (call $state_get (local.get $st) (i32.const @ST_MISC1))
+      (then
+        (i32.store offset=@PSP_SX (local.get $psp) (i32.shl (call $state_get (local.get $st) (i32.const @ST_MISC1)) (i32.const 16)))
+        (i32.store offset=@PSP_SY (local.get $psp) (i32.shl (call $state_get (local.get $st) (i32.const @ST_MISC2)) (i32.const 16)))))
+    (local.set $act (call $state_get (local.get $st) (i32.const @ST_ACTION)))
+    (if (local.get $act)
+      (then
+        (call $P_PspAction (local.get $act) (local.get $p) (local.get $psp))
+        (if (i32.eqz (i32.load offset=@PSP_STATE (local.get $psp))) (then (return)))))
+    (local.set $st (call $state_get (i32.load offset=@PSP_STATE (local.get $psp)) (i32.const @ST_NEXT)))
+    (br_if $l (i32.eqz (i32.load offset=@PSP_TICS (local.get $psp))))))
+
+;; spec 07 §2.1: bringing up a weapon
+(func $P_BringUpWeapon (param $p i32)
+  (local $w i32)
+  (if (i32.eq (i32.load offset=@PL_PENDINGW (local.get $p)) (i32.const @WP_NOCHANGE))
+    (then (i32.store offset=@PL_PENDINGW (local.get $p) (i32.load offset=@PL_READYW (local.get $p)))))
+  (local.set $w (i32.load offset=@PL_PENDINGW (local.get $p)))
+  (if (i32.eq (local.get $w) (i32.const 7))
+    (then (call $S_StartSound (i32.load offset=@PL_MO (local.get $p)) (i32.const @SFX_SAWUP))))
+  (i32.store offset=@PL_PENDINGW (local.get $p) (i32.const @WP_NOCHANGE))
+  (i32.store offset=@PSP_SY (call $psp_addr (local.get $p) (i32.const 0)) (i32.const 8388608))
+  (call $P_SetPsprite (local.get $p) (i32.const 0) (call $wi_get (local.get $w) (i32.const @WI_UP))))
+
+;; spec 07 §2.5: checking the ammo
+(func $P_CheckAmmo (param $p i32) (result i32)
+  (local $ammo i32) (local $count i32) (local $w i32)
+  (local.set $w (i32.load offset=@PL_READYW (local.get $p)))
+  (local.set $ammo (call $wi_get (local.get $w) (i32.const @WI_AMMO)))
+  (local.set $count (if (result i32) (i32.eq (local.get $w) (i32.const 6)) (then (i32.const 40))
+    (else (if (result i32) (i32.eq (local.get $w) (i32.const 8)) (then (i32.const 2)) (else (i32.const 1))))))
+  (if (i32.eq (local.get $ammo) (i32.const 5)) (then (return (i32.const 1))))
+  (if (i32.ge_s (i32.load (call $ammo_addr (local.get $p) (local.get $ammo))) (local.get $count)) (then (return (i32.const 1))))
+  (i32.store offset=@PL_PENDINGW (local.get $p) (call $choose_weapon (local.get $p)))
+  (call $P_SetPsprite (local.get $p) (i32.const 0) (call $wi_get (i32.load offset=@PL_READYW (local.get $p)) (i32.const @WI_DOWN)))
+  (i32.const 0))
+
+;; spec 07 §2.5: the list of weapons to fall back on
+(func $choose_weapon (param $p i32) (result i32)
+  (local $cl i32) (local $sh i32) (local $ce i32) (local $mi i32)
+  (local.set $cl (i32.load (call $ammo_addr (local.get $p) (i32.const 0))))
+  (local.set $sh (i32.load (call $ammo_addr (local.get $p) (i32.const 1))))
+  (local.set $ce (i32.load (call $ammo_addr (local.get $p) (i32.const 2))))
+  (local.set $mi (i32.load (call $ammo_addr (local.get $p) (i32.const 3))))
+  (if (i32.and (i32.and (call $owned (local.get $p) (i32.const 5)) (i32.gt_s (local.get $ce) (i32.const 0))) (i32.eqz (global.get $shareware)))
+    (then (return (i32.const 5))))
+  (if (i32.and (i32.and (call $owned (local.get $p) (i32.const 8)) (i32.gt_s (local.get $sh) (i32.const 2))) (global.get $commercial))
+    (then (return (i32.const 8))))
+  (if (i32.and (call $owned (local.get $p) (i32.const 3)) (i32.gt_s (local.get $cl) (i32.const 0))) (then (return (i32.const 3))))
+  (if (i32.and (call $owned (local.get $p) (i32.const 2)) (i32.gt_s (local.get $sh) (i32.const 0))) (then (return (i32.const 2))))
+  (if (i32.gt_s (local.get $cl) (i32.const 0)) (then (return (i32.const 1))))
+  (if (call $owned (local.get $p) (i32.const 7)) (then (return (i32.const 7))))
+  (if (i32.and (call $owned (local.get $p) (i32.const 4)) (i32.gt_s (local.get $mi) (i32.const 0))) (then (return (i32.const 4))))
+  (if (i32.and (i32.and (call $owned (local.get $p) (i32.const 6)) (i32.gt_s (local.get $ce) (i32.const 40))) (i32.eqz (global.get $shareware)))
+    (then (return (i32.const 6))))
+  (i32.const 0))
+
+;; spec 07 §2.4: firing
+(func $P_FireWeapon (param $p i32)
+  (local $mo i32)
+  (if (i32.eqz (call $P_CheckAmmo (local.get $p))) (then (return)))
+  (local.set $mo (i32.load offset=@PL_MO (local.get $p)))
+  (drop (call $P_SetMobjState (local.get $mo) (i32.const @S_PLAYER_ATTACK_1)))
+  (call $P_SetPsprite (local.get $p) (i32.const 0) (call $wi_get (i32.load offset=@PL_READYW (local.get $p)) (i32.const @WI_ATK)))
+  (call $P_NoiseAlert (local.get $mo) (local.get $mo)))
+
+;; spec 07 §7: the weapon goes down at death
+(func $P_DropWeapon (param $p i32)
+  (call $P_SetPsprite (local.get $p) (i32.const 0) (call $wi_get (i32.load offset=@PL_READYW (local.get $p)) (i32.const @WI_DOWN))))
+
+;; spec 07 §2.3: ready
+(func $A_WeaponReady (param $p i32) (param $psp i32)
+  (local $mo i32) (local $st i32) (local $w i32) (local $a i32)
+  (local.set $mo (i32.load offset=@PL_MO (local.get $p)))
+  (local.set $st (i32.load offset=@MO_STATE (local.get $mo)))
+  (if (i32.or (i32.eq (local.get $st) (i32.const @S_PLAYER_ATTACK_1)) (i32.eq (local.get $st) (i32.const @S_PLAYER_ATTACK_2)))
+    (then (drop (call $P_SetMobjState (local.get $mo) (i32.const @S_PLAYER)))))
+  (local.set $w (i32.load offset=@PL_READYW (local.get $p)))
+  (if (i32.and (i32.eq (local.get $w) (i32.const 7)) (i32.eq (i32.load offset=@PSP_STATE (local.get $psp)) (i32.const @S_CHAINSAW_READY)))
+    (then (call $S_StartSound (local.get $mo) (i32.const @SFX_SAWIDL))))
+  (if (i32.or (i32.ne (i32.load offset=@PL_PENDINGW (local.get $p)) (i32.const @WP_NOCHANGE))
+              (i32.eqz (i32.load offset=@PL_HEALTH (local.get $p))))
+    (then (call $P_SetPsprite (local.get $p) (i32.const 0) (call $wi_get (local.get $w) (i32.const @WI_DOWN))) (return)))
+  (if (i32.and (i32.load8_u offset=@PL_CMD_BTN (local.get $p)) (i32.const 1))
+    (then
+      (if (i32.or (i32.eqz (i32.load offset=@PL_ATTACKDOWN (local.get $p)))
+                  (i32.and (i32.ne (local.get $w) (i32.const 4)) (i32.ne (local.get $w) (i32.const 6))))
+        (then
+          (i32.store offset=@PL_ATTACKDOWN (local.get $p) (i32.const 1))
+          (call $P_FireWeapon (local.get $p))
+          (return))))
+    (else (i32.store offset=@PL_ATTACKDOWN (local.get $p) (i32.const 0))))
+  (local.set $a (i32.and (i32.mul (global.get $leveltime) (i32.const 128)) (i32.const 8191)))
+  (i32.store offset=@PSP_SX (local.get $psp) (i32.add (i32.const @FRACUNIT) (call $FixedMul (i32.load offset=@PL_BOB (local.get $p)) (call $finecosine (local.get $a)))))
+  (local.set $a (i32.and (local.get $a) (i32.const 4095)))
+  (i32.store offset=@PSP_SY (local.get $psp) (i32.add (i32.const 2097152) (call $FixedMul (i32.load offset=@PL_BOB (local.get $p)) (call $finesine (local.get $a))))))
+
+;; spec 07 §2.6: keeping on firing
+(func $A_ReFire (param $p i32)
+  (if (i32.and (i32.and (i32.ne (i32.and (i32.load8_u offset=@PL_CMD_BTN (local.get $p)) (i32.const 1)) (i32.const 0))
+                        (i32.eq (i32.load offset=@PL_PENDINGW (local.get $p)) (i32.const @WP_NOCHANGE)))
+               (i32.ne (i32.load offset=@PL_HEALTH (local.get $p)) (i32.const 0)))
+    (then
+      (i32.store offset=@PL_REFIRE (local.get $p) (i32.add (i32.load offset=@PL_REFIRE (local.get $p)) (i32.const 1)))
+      (call $P_FireWeapon (local.get $p)))
+    (else
+      (i32.store offset=@PL_REFIRE (local.get $p) (i32.const 0))
+      (drop (call $P_CheckAmmo (local.get $p))))))
+
+;; spec 07 §2.2: lowering
+(func $A_Lower (param $p i32) (param $psp i32)
+  (i32.store offset=@PSP_SY (local.get $psp) (i32.add (i32.load offset=@PSP_SY (local.get $psp)) (i32.const 393216)))
+  (if (i32.lt_s (i32.load offset=@PSP_SY (local.get $psp)) (i32.const 8388608)) (then (return)))
+  (if (i32.eq (i32.load offset=@PL_STATE (local.get $p)) (i32.const @PST_DEAD))
+    (then (i32.store offset=@PSP_SY (local.get $psp) (i32.const 8388608)) (return)))
+  (if (i32.eqz (i32.load offset=@PL_HEALTH (local.get $p)))
+    (then (call $P_SetPsprite (local.get $p) (i32.const 0) (i32.const 0)) (return)))
+  (i32.store offset=@PL_READYW (local.get $p) (i32.load offset=@PL_PENDINGW (local.get $p)))
+  (call $P_BringUpWeapon (local.get $p)))
+
+;; spec 07 §2.1: in each raise state
+(func $A_Raise (param $p i32) (param $psp i32)
+  (i32.store offset=@PSP_SY (local.get $psp) (i32.sub (i32.load offset=@PSP_SY (local.get $psp)) (i32.const 393216)))
+  (if (i32.gt_s (i32.load offset=@PSP_SY (local.get $psp)) (i32.const 2097152)) (then (return)))
+  (i32.store offset=@PSP_SY (local.get $psp) (i32.const 2097152))
+  (call $P_SetPsprite (local.get $p) (i32.const 0) (call $wi_get (i32.load offset=@PL_READYW (local.get $p)) (i32.const @WI_READY))))
+
+;; spec 07 §2.7: showing the flash
+(func $A_GunFlash (param $p i32)
+  (drop (call $P_SetMobjState (i32.load offset=@PL_MO (local.get $p)) (i32.const @S_PLAYER_ATTACK_2)))
+  (call $P_SetPsprite (local.get $p) (i32.const 1) (call $wi_get (i32.load offset=@PL_READYW (local.get $p)) (i32.const @WI_FLASH))))
+
+;; spec 07 §3.4: fist
+(func $A_Punch (param $p i32)
+  (local $dmg i32) (local $mo i32) (local $an i32) (local $slope i32) (local $t i32)
+  (local.set $mo (i32.load offset=@PL_MO (local.get $p)))
+  (local.set $dmg (i32.shl (i32.add (i32.rem_u (call $P_Random) (i32.const 10)) (i32.const 1)) (i32.const 1)))
+  (if (call $power (local.get $p) (i32.const @PW_STRENGTH)) (then (local.set $dmg (i32.mul (local.get $dmg) (i32.const 10)))))
+  (local.set $an (i32.add (i32.load offset=@MO_ANGLE (local.get $mo)) (call $P_Spread (i32.const 18))))
+  (local.set $slope (call $P_AimLineAttack (local.get $mo) (local.get $an) (i32.const @MELEERANGE)))
+  (local.set $t (global.get $linetarget))
+  (call $P_LineAttack (local.get $mo) (local.get $an) (i32.const @MELEERANGE) (local.get $slope) (local.get $dmg))
+  (if (local.get $t)
+    (then
+      (call $S_StartSound (local.get $mo) (i32.const @SFX_PUNCH))
+      (i32.store offset=@MO_ANGLE (local.get $mo) (call $PointToAngle2 (i32.load offset=@MO_X (local.get $mo)) (i32.load offset=@MO_Y (local.get $mo))
+        (i32.load offset=@MO_X (local.get $t)) (i32.load offset=@MO_Y (local.get $t)))))))
+
+;; spec 07 §3.5: chainsaw
+(func $A_Saw (param $p i32)
+  (local $dmg i32) (local $mo i32) (local $an i32) (local $slope i32) (local $t i32) (local $d i32)
+  (local.set $mo (i32.load offset=@PL_MO (local.get $p)))
+  (local.set $dmg (i32.shl (i32.add (i32.rem_u (call $P_Random) (i32.const 10)) (i32.const 1)) (i32.const 1)))
+  (local.set $an (i32.add (i32.load offset=@MO_ANGLE (local.get $mo)) (call $P_Spread (i32.const 18))))
+  (local.set $slope (call $P_AimLineAttack (local.get $mo) (local.get $an) (i32.add (i32.const @MELEERANGE) (i32.const 1))))
+  (local.set $t (global.get $linetarget))
+  (call $P_LineAttack (local.get $mo) (local.get $an) (i32.add (i32.const @MELEERANGE) (i32.const 1)) (local.get $slope) (local.get $dmg))
+  (if (i32.eqz (local.get $t)) (then (call $S_StartSound (local.get $mo) (i32.const @SFX_SAWFUL)) (return)))
+  (call $S_StartSound (local.get $mo) (i32.const @SFX_SAWHIT))
+  (local.set $an (call $PointToAngle2 (i32.load offset=@MO_X (local.get $mo)) (i32.load offset=@MO_Y (local.get $mo))
+    (i32.load offset=@MO_X (local.get $t)) (i32.load offset=@MO_Y (local.get $t))))
+  (local.set $d (i32.sub (local.get $an) (i32.load offset=@MO_ANGLE (local.get $mo))))
+  (if (i32.gt_u (local.get $d) (i32.const 0x80000000))
+    (then
+      (if (i32.lt_u (local.get $d) (i32.const 0xFCCCCCCD))
+        (then (i32.store offset=@MO_ANGLE (local.get $mo) (i32.add (local.get $an) (i32.const 0x030C30C3))))
+        (else (i32.store offset=@MO_ANGLE (local.get $mo) (i32.sub (i32.load offset=@MO_ANGLE (local.get $mo)) (i32.const 0x03333333))))))
+    (else
+      (if (i32.gt_u (local.get $d) (i32.const 0x03333333))
+        (then (i32.store offset=@MO_ANGLE (local.get $mo) (i32.sub (local.get $an) (i32.const 0x030C30C3))))
+        (else (i32.store offset=@MO_ANGLE (local.get $mo) (i32.add (i32.load offset=@MO_ANGLE (local.get $mo)) (i32.const 0x03333333)))))))
+  (call $flag_set (local.get $mo) (i32.const @MF_JUST_ATTACKED)))
+
+;; spec 07 §3.1: aiming bullets
+(global $bulletslope (mut i32) (i32.const 0))
+(func $P_BulletSlope (param $mo i32)
+  (local $an i32)
+  (local.set $an (i32.load offset=@MO_ANGLE (local.get $mo)))
+  (global.set $bulletslope (call $P_AimLineAttack (local.get $mo) (local.get $an) (i32.const 67108864)))
+  (if (i32.eqz (global.get $linetarget))
+    (then
+      (local.set $an (i32.add (local.get $an) (i32.const 0x04000000)))
+      (global.set $bulletslope (call $P_AimLineAttack (local.get $mo) (local.get $an) (i32.const 67108864)))
+      (if (i32.eqz (global.get $linetarget))
+        (then
+          (local.set $an (i32.sub (local.get $an) (i32.const 0x08000000)))
+          (global.set $bulletslope (call $P_AimLineAttack (local.get $mo) (local.get $an) (i32.const 67108864))))))))
+
+;; spec 07 §3.2: one bullet
+(func $P_GunShot (param $mo i32) (param $accurate i32)
+  (local $dmg i32) (local $an i32)
+  (local.set $dmg (i32.mul (i32.const 5) (i32.add (i32.rem_u (call $P_Random) (i32.const 3)) (i32.const 1))))
+  (local.set $an (i32.load offset=@MO_ANGLE (local.get $mo)))
+  (if (i32.eqz (local.get $accurate)) (then (local.set $an (i32.add (local.get $an) (call $P_Spread (i32.const 18))))))
+  (call $P_LineAttack (local.get $mo) (local.get $an) (i32.const @MISSILERANGE) (global.get $bulletslope) (local.get $dmg)))
+
+;; glue: lower the carried weapon's ammo
+(func $use_ammo (param $p i32) (param $n i32)
+  (local $a i32)
+  (local.set $a (call $ammo_addr (local.get $p) (call $wi_get (i32.load offset=@PL_READYW (local.get $p)) (i32.const @WI_AMMO))))
+  (i32.store (local.get $a) (i32.sub (i32.load (local.get $a)) (local.get $n))))
+
+;; spec 07 §3.3: pistol, shotguns, chaingun
+(func $A_FireBullets (param $p i32) (param $psp i32) (param $kind i32)
+  (local $mo i32) (local $i i32) (local $dmg i32) (local $an i32) (local $sl i32)
+  (local.set $mo (i32.load offset=@PL_MO (local.get $p)))
+  (call $S_StartSound (local.get $mo)
+    (if (result i32) (i32.eq (local.get $kind) (i32.const 2)) (then (i32.const @SFX_SHOTGN))
+      (else (if (result i32) (i32.eq (local.get $kind) (i32.const 8)) (then (i32.const @SFX_DSHTGN)) (else (i32.const @SFX_PISTOL))))))
+  (if (i32.eq (local.get $kind) (i32.const 3))
+    (then (if (i32.eqz (i32.load (call $ammo_addr (local.get $p) (call $wi_get (i32.load offset=@PL_READYW (local.get $p)) (i32.const @WI_AMMO)))))
+      (then (return)))))
+  (drop (call $P_SetMobjState (local.get $mo) (i32.const @S_PLAYER_ATTACK_2)))
+  (call $use_ammo (local.get $p) (if (result i32) (i32.eq (local.get $kind) (i32.const 8)) (then (i32.const 2)) (else (i32.const 1))))
+  (if (i32.eq (local.get $kind) (i32.const 3))
+    (then (call $P_SetPsprite (local.get $p) (i32.const 1)
+      (i32.add (call $wi_get (i32.load offset=@PL_READYW (local.get $p)) (i32.const @WI_FLASH))
+               (i32.sub (i32.load offset=@PSP_STATE (local.get $psp)) (i32.const @S_CHAINGUN_FIRE_1)))))
+    (else (call $P_SetPsprite (local.get $p) (i32.const 1) (call $wi_get (i32.load offset=@PL_READYW (local.get $p)) (i32.const @WI_FLASH)))))
+  (call $P_BulletSlope (local.get $mo))
+  (if (i32.or (i32.eq (local.get $kind) (i32.const 1)) (i32.eq (local.get $kind) (i32.const 3)))
+    (then (call $P_GunShot (local.get $mo) (i32.eqz (i32.load offset=@PL_REFIRE (local.get $p)))) (return)))
+  (if (i32.eq (local.get $kind) (i32.const 2))
+    (then
+      (loop $l
+        (call $P_GunShot (local.get $mo) (i32.const 0))
+        (local.set $i (i32.add (local.get $i) (i32.const 1)))
+        (br_if $l (i32.lt_s (local.get $i) (i32.const 7))))
+      (return)))
+  (loop $l2
+    (local.set $dmg (i32.mul (i32.const 5) (i32.add (i32.rem_u (call $P_Random) (i32.const 3)) (i32.const 1))))
+    (local.set $an (i32.add (i32.load offset=@MO_ANGLE (local.get $mo)) (call $P_Spread (i32.const 19))))
+    (local.set $sl (i32.add (global.get $bulletslope) (call $P_Spread (i32.const 5))))
+    (call $P_LineAttack (local.get $mo) (local.get $an) (i32.const @MISSILERANGE) (local.get $sl) (local.get $dmg))
+    (local.set $i (i32.add (local.get $i) (i32.const 1)))
+    (br_if $l2 (i32.lt_s (local.get $i) (i32.const 20)))))
+
+;; spec 07 §3.7: BFG rays
+(func $A_BFGSpray (param $mo i32)
+  (local $i i32) (local $j i32) (local $an i32) (local $t i32) (local $dmg i32) (local $src i32)
+  (local.set $src (i32.load offset=@MO_TARGET (local.get $mo)))
+  (loop $l
+    (local.set $an (i32.add (i32.sub (i32.load offset=@MO_ANGLE (local.get $mo)) (i32.const @ANG45)) (i32.mul (local.get $i) (i32.const 0x01999999))))
+    (drop (call $P_AimLineAttack (local.get $src) (local.get $an) (i32.const 67108864)))
+    (local.set $t (global.get $linetarget))
+    (if (local.get $t)
+      (then
+        (drop (call $P_SpawnMobj (i32.load offset=@MO_X (local.get $t)) (i32.load offset=@MO_Y (local.get $t))
+          (i32.add (i32.load offset=@MO_Z (local.get $t)) (i32.shr_s (i32.load offset=@MO_HEIGHT (local.get $t)) (i32.const 2))) (i32.const @MT_BFG_HIT)))
+        (local.set $dmg (i32.const 0))
+        (local.set $j (i32.const 0))
+        (loop $l2
+          (local.set $dmg (i32.add (local.get $dmg) (i32.add (i32.and (call $P_Random) (i32.const 7)) (i32.const 1))))
+          (local.set $j (i32.add (local.get $j) (i32.const 1)))
+          (br_if $l2 (i32.lt_s (local.get $j) (i32.const 15))))
+        (call $P_DamageMobj (local.get $t) (local.get $src) (local.get $src) (local.get $dmg))))
+    (local.set $i (i32.add (local.get $i) (i32.const 1)))
+    (br_if $l (i32.lt_s (local.get $i) (i32.const 40)))))
+
+;; spec 07 §1.2: the pictures take their tic
+(func $P_MovePsprites (param $p i32)
+  (local $i i32) (local $psp i32) (local $w i32)
+  (loop $l
+    (local.set $psp (call $psp_addr (local.get $p) (local.get $i)))
+    (if (i32.load offset=@PSP_STATE (local.get $psp))
+      (then (if (i32.ne (i32.load offset=@PSP_TICS (local.get $psp)) (i32.const -1))
+        (then
+          (i32.store offset=@PSP_TICS (local.get $psp) (i32.sub (i32.load offset=@PSP_TICS (local.get $psp)) (i32.const 1)))
+          (if (i32.eqz (i32.load offset=@PSP_TICS (local.get $psp)))
+            (then (call $P_SetPsprite (local.get $p) (local.get $i)
+              (call $state_get (i32.load offset=@PSP_STATE (local.get $psp)) (i32.const @ST_NEXT)))))))))
+    (local.set $i (i32.add (local.get $i) (i32.const 1)))
+    (br_if $l (i32.lt_s (local.get $i) (i32.const 2))))
+  (local.set $w (call $psp_addr (local.get $p) (i32.const 0)))
+  (local.set $psp (call $psp_addr (local.get $p) (i32.const 1)))
+  (i32.store offset=@PSP_SX (local.get $psp) (i32.load offset=@PSP_SX (local.get $w)))
+  (i32.store offset=@PSP_SY (local.get $psp) (i32.load offset=@PSP_SY (local.get $w))))
+
+;; spec 07 §1.3: when a player enters a level
+(func $P_SetupPsprites (param $p i32)
+  (i32.store offset=@PSP_STATE (call $psp_addr (local.get $p) (i32.const 0)) (i32.const 0))
+  (i32.store offset=@PSP_STATE (call $psp_addr (local.get $p) (i32.const 1)) (i32.const 0))
+  (i32.store offset=@PL_PENDINGW (local.get $p) (i32.load offset=@PL_READYW (local.get $p)))
+  (call $P_BringUpWeapon (local.get $p)))
+
+;; spec 07 §10: which action name means which rule (for the weapon pictures)
+(func $P_PspAction (param $act i32) (param $p i32) (param $psp i32)
+  (local $mo i32)
+  (local.set $mo (i32.load offset=@PL_MO (local.get $p)))
+  (block $done
+    (if (i32.eq (local.get $act) (i32.const @A_WEAPON_READY)) (then (call $A_WeaponReady (local.get $p) (local.get $psp)) (br $done)))
+    (if (i32.eq (local.get $act) (i32.const @A_RAISE_WEAPON)) (then (call $A_Raise (local.get $p) (local.get $psp)) (br $done)))
+    (if (i32.eq (local.get $act) (i32.const @A_LOWER_WEAPON)) (then (call $A_Lower (local.get $p) (local.get $psp)) (br $done)))
+    (if (i32.eq (local.get $act) (i32.const @A_REFIRE)) (then (call $A_ReFire (local.get $p)) (br $done)))
+    (if (i32.eq (local.get $act) (i32.const @A_CHECK_RELOAD)) (then (drop (call $P_CheckAmmo (local.get $p))) (br $done)))
+    (if (i32.eq (local.get $act) (i32.const @A_GUN_FLASH)) (then (call $A_GunFlash (local.get $p)) (br $done)))
+    (if (i32.eq (local.get $act) (i32.const @A_LIGHT_OFF)) (then (i32.store offset=@PL_EXTRALIGHT (local.get $p) (i32.const 0)) (br $done)))
+    (if (i32.eq (local.get $act) (i32.const @A_LIGHT_1)) (then (i32.store offset=@PL_EXTRALIGHT (local.get $p) (i32.const 1)) (br $done)))
+    (if (i32.eq (local.get $act) (i32.const @A_LIGHT_2)) (then (i32.store offset=@PL_EXTRALIGHT (local.get $p) (i32.const 2)) (br $done)))
+    (if (i32.eq (local.get $act) (i32.const @A_PUNCH)) (then (call $A_Punch (local.get $p)) (br $done)))
+    (if (i32.eq (local.get $act) (i32.const @A_SAW)) (then (call $A_Saw (local.get $p)) (br $done)))
+    (if (i32.eq (local.get $act) (i32.const @A_FIRE_PISTOL)) (then (call $A_FireBullets (local.get $p) (local.get $psp) (i32.const 1)) (br $done)))
+    (if (i32.eq (local.get $act) (i32.const @A_FIRE_SHOTGUN)) (then (call $A_FireBullets (local.get $p) (local.get $psp) (i32.const 2)) (br $done)))
+    (if (i32.eq (local.get $act) (i32.const @A_FIRE_SUPER_SHOTGUN)) (then (call $A_FireBullets (local.get $p) (local.get $psp) (i32.const 8)) (br $done)))
+    (if (i32.eq (local.get $act) (i32.const @A_FIRE_CHAINGUN)) (then (call $A_FireBullets (local.get $p) (local.get $psp) (i32.const 3)) (br $done)))
+    (if (i32.eq (local.get $act) (i32.const @A_OPEN_SUPER_SHOTGUN)) (then (call $S_StartSound (local.get $mo) (i32.const @SFX_DBOPN)) (br $done)))
+    (if (i32.eq (local.get $act) (i32.const @A_LOAD_SUPER_SHOTGUN)) (then (call $S_StartSound (local.get $mo) (i32.const @SFX_DBLOAD)) (br $done)))
+    (if (i32.eq (local.get $act) (i32.const @A_CLOSE_SUPER_SHOTGUN))
+      (then (call $S_StartSound (local.get $mo) (i32.const @SFX_DBCLS)) (call $A_ReFire (local.get $p)) (br $done)))
+    (if (i32.eq (local.get $act) (i32.const @A_FIRE_ROCKET))
+      (then (call $use_ammo (local.get $p) (i32.const 1)) (call $P_SpawnPlayerMissile (local.get $mo) (i32.const @MT_ROCKET)) (br $done)))
+    (if (i32.eq (local.get $act) (i32.const @A_FIRE_PLASMA))
+      (then (call $use_ammo (local.get $p) (i32.const 1))
+            (call $P_SetPsprite (local.get $p) (i32.const 1)
+              (i32.add (call $wi_get (i32.load offset=@PL_READYW (local.get $p)) (i32.const @WI_FLASH)) (i32.and (call $P_Random) (i32.const 1))))
+            (call $P_SpawnPlayerMissile (local.get $mo) (i32.const @MT_PLASMA_SHOT)) (br $done)))
+    (if (i32.eq (local.get $act) (i32.const @A_BFG_CHARGE_SOUND)) (then (call $S_StartSound (local.get $mo) (i32.const @SFX_BFG)) (br $done)))
+    (if (i32.eq (local.get $act) (i32.const @A_FIRE_BFG))
+      (then (call $use_ammo (local.get $p) (i32.const 40)) (call $P_SpawnPlayerMissile (local.get $mo) (i32.const @MT_BFG_SHOT)) (br $done)))))

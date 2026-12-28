@@ -1,0 +1,277 @@
+{
+ "_license": "Values derived from id Software's GPL release of DOOM, GPLv2. Labels are our own. Values are exact; do not edit by hand.",
+ "data": [
+  {
+   "music": 0,
+   "name": "0"
+  },
+  {
+   "music": 1,
+   "name": "e1m1"
+  },
+  {
+   "music": 2,
+   "name": "e1m2"
+  },
+  {
+   "music": 3,
+   "name": "e1m3"
+  },
+  {
+   "music": 4,
+   "name": "e1m4"
+  },
+  {
+   "music": 5,
+   "name": "e1m5"
+  },
+  {
+   "music": 6,
+   "name": "e1m6"
+  },
+  {
+   "music": 7,
+   "name": "e1m7"
+  },
+  {
+   "music": 8,
+   "name": "e1m8"
+  },
+  {
+   "music": 9,
+   "name": "e1m9"
+  },
+  {
+   "music": 10,
+   "name": "e2m1"
+  },
+  {
+   "music": 11,
+   "name": "e2m2"
+  },
+  {
+   "music": 12,
+   "name": "e2m3"
+  },
+  {
+   "music": 13,
+   "name": "e2m4"
+  },
+  {
+   "music": 14,
+   "name": "e2m5"
+  },
+  {
+   "music": 15,
+   "name": "e2m6"
+  },
+  {
+   "music": 16,
+   "name": "e2m7"
+  },
+  {
+   "music": 17,
+   "name": "e2m8"
+  },
+  {
+   "music": 18,
+   "name": "e2m9"
+  },
+  {
+   "music": 19,
+   "name": "e3m1"
+  },
+  {
+   "music": 20,
+   "name": "e3m2"
+  },
+  {
+   "music": 21,
+   "name": "e3m3"
+  },
+  {
+   "music": 22,
+   "name": "e3m4"
+  },
+  {
+   "music": 23,
+   "name": "e3m5"
+  },
+  {
+   "music": 24,
+   "name": "e3m6"
+  },
+  {
+   "music": 25,
+   "name": "e3m7"
+  },
+  {
+   "music": 26,
+   "name": "e3m8"
+  },
+  {
+   "music": 27,
+   "name": "e3m9"
+  },
+  {
+   "music": 28,
+   "name": "inter"
+  },
+  {
+   "music": 29,
+   "name": "intro"
+  },
+  {
+   "music": 30,
+   "name": "bunny"
+  },
+  {
+   "music": 31,
+   "name": "victor"
+  },
+  {
+   "music": 32,
+   "name": "introa"
+  },
+  {
+   "music": 33,
+   "name": "runnin"
+  },
+  {
+   "music": 34,
+   "name": "stalks"
+  },
+  {
+   "music": 35,
+   "name": "countd"
+  },
+  {
+   "music": 36,
+   "name": "betwee"
+  },
+  {
+   "music": 37,
+   "name": "doom"
+  },
+  {
+   "music": 38,
+   "name": "the_da"
+  },
+  {
+   "music": 39,
+   "name": "shawn"
+  },
+  {
+   "music": 40,
+   "name": "ddtblu"
+  },
+  {
+   "music": 41,
+   "name": "in_cit"
+  },
+  {
+   "music": 42,
+   "name": "dead"
+  },
+  {
+   "music": 43,
+   "name": "stlks2"
+  },
+  {
+   "music": 44,
+   "name": "theda2"
+  },
+  {
+   "music": 45,
+   "name": "doom2"
+  },
+  {
+   "music": 46,
+   "name": "ddtbl2"
+  },
+  {
+   "music": 47,
+   "name": "runni2"
+  },
+  {
+   "music": 48,
+   "name": "dead2"
+  },
+  {
+   "music": 49,
+   "name": "stlks3"
+  },
+  {
+   "music": 50,
+   "name": "romero"
+  },
+  {
+   "music": 51,
+   "name": "shawn2"
+  },
+  {
+   "music": 52,
+   "name": "messag"
+  },
+  {
+   "music": 53,
+   "name": "count2"
+  },
+  {
+   "music": 54,
+   "name": "ddtbl3"
+  },
+  {
+   "music": 55,
+   "name": "ampie"
+  },
+  {
+   "music": 56,
+   "name": "theda3"
+  },
+  {
+   "music": 57,
+   "name": "adrian"
+  },
+  {
+   "music": 58,
+   "name": "messg2"
+  },
+  {
+   "music": 59,
+   "name": "romer2"
+  },
+  {
+   "music": 60,
+   "name": "tense"
+  },
+  {
+   "music": 61,
+   "name": "shawn3"
+  },
+  {
+   "music": 62,
+   "name": "openin"
+  },
+  {
+   "music": 63,
+   "name": "evil"
+  },
+  {
+   "music": 64,
+   "name": "ultima"
+  },
+  {
+   "music": 65,
+   "name": "read_m"
+  },
+  {
+   "music": 66,
+   "name": "dm2ttl"
+  },
+  {
+   "music": 67,
+   "name": "dm2int"
+  }
+ ]
+}

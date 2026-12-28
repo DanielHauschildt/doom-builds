@@ -1,0 +1,1229 @@
+{
+ "args": [
+  "-warp",
+  "1",
+  "1",
+  "-skill",
+  "3"
+ ],
+ "orders": [
+  {
+   "tool": "doom_look",
+   "args": {}
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 28,
+      "forward": true,
+      "run": true
+     },
+     {
+      "tics": 6
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 10,
+      "forward": true,
+      "run": true
+     },
+     {
+      "tics": 8
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 1,
+      "use": true
+     },
+     {
+      "tics": 50
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 1,
+      "turn": 2
+     },
+     {
+      "tics": 35,
+      "fire": true
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 1,
+      "turn": -3
+     },
+     {
+      "tics": 14,
+      "forward": true,
+      "run": true,
+      "fire": true
+     },
+     {
+      "tics": 30,
+      "fire": true
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 15,
+      "forward": true,
+      "run": true
+     },
+     {
+      "tics": 1,
+      "turn": 30
+     },
+     {
+      "tics": 4
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 2,
+      "turn": 24
+     },
+     {
+      "tics": 40,
+      "fire": true
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 1,
+      "turn": 15
+     },
+     {
+      "tics": 30,
+      "fire": true
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 1,
+      "turn": 2
+     },
+     {
+      "tics": 15,
+      "forward": true,
+      "run": true
+     },
+     {
+      "tics": 4,
+      "forward": true
+     },
+     {
+      "tics": 1,
+      "use": true
+     },
+     {
+      "tics": 30
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 1,
+      "turn": -4
+     },
+     {
+      "tics": 1,
+      "use": true
+     },
+     {
+      "tics": 30
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 2,
+      "turn": 34
+     },
+     {
+      "tics": 14,
+      "forward": true,
+      "run": true
+     },
+     {
+      "tics": 4
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 1,
+      "turn": -9
+     },
+     {
+      "tics": 30,
+      "fire": true
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 6,
+      "strafe_right": true,
+      "run": true
+     },
+     {
+      "tics": 1,
+      "turn": 16
+     },
+     {
+      "tics": 30,
+      "fire": true
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 1,
+      "turn": 4
+     },
+     {
+      "tics": 12,
+      "fire": true,
+      "strafe_left": true
+     },
+     {
+      "tics": 12,
+      "fire": true,
+      "strafe_right": true
+     },
+     {
+      "tics": 10,
+      "fire": true
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 1,
+      "turn": -20
+     },
+     {
+      "tics": 25,
+      "fire": true
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 1,
+      "turn": 14
+     },
+     {
+      "tics": 30,
+      "fire": true
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 6,
+      "strafe_left": true,
+      "run": true
+     },
+     {
+      "tics": 1,
+      "turn": -2
+     },
+     {
+      "tics": 20,
+      "fire": true
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 2,
+      "turn": -21
+     },
+     {
+      "tics": 25,
+      "fire": true
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 1,
+      "turn": 3
+     },
+     {
+      "tics": 15,
+      "fire": true
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 1,
+      "turn": 9
+     },
+     {
+      "tics": 16,
+      "forward": true,
+      "run": true
+     },
+     {
+      "tics": 5
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 8,
+      "forward": true,
+      "run": true
+     },
+     {
+      "tics": 3,
+      "turn": -47
+     },
+     {
+      "tics": 1
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_look",
+   "args": {
+    "picture": false
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 4,
+      "turn": -61,
+      "weapon": 3
+     },
+     {
+      "tics": 20
+     },
+     {
+      "tics": 20,
+      "fire": true
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 8,
+      "turn": -149
+     },
+     {
+      "tics": 14,
+      "forward": true,
+      "run": true
+     },
+     {
+      "tics": 4
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 9,
+      "forward": true,
+      "run": true
+     },
+     {
+      "tics": 4
+     },
+     {
+      "tics": 1,
+      "use": true
+     },
+     {
+      "tics": 25
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 2,
+      "turn": -33
+     },
+     {
+      "tics": 1,
+      "use": true
+     },
+     {
+      "tics": 30
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 30
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 1,
+      "use": true
+     },
+     {
+      "tics": 40
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 9,
+      "turn": 180
+     },
+     {
+      "tics": 1,
+      "fire": true
+     },
+     {
+      "tics": 14
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 8,
+      "turn": 141
+     },
+     {
+      "tics": 12,
+      "forward": true,
+      "run": true
+     },
+     {
+      "tics": 4
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 3,
+      "turn": 45
+     },
+     {
+      "tics": 8,
+      "forward": true,
+      "run": true
+     },
+     {
+      "tics": 3,
+      "turn": -50
+     },
+     {
+      "tics": 3
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 2,
+      "turn": -32
+     },
+     {
+      "tics": 10,
+      "forward": true,
+      "run": true
+     },
+     {
+      "tics": 3
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 2,
+      "turn": -33
+     },
+     {
+      "tics": 8,
+      "forward": true
+     },
+     {
+      "tics": 2
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_look",
+   "args": {
+    "picture": false
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 7,
+      "turn": 125
+     },
+     {
+      "tics": 2
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 2,
+      "turn": 30
+     },
+     {
+      "tics": 12,
+      "forward": true,
+      "run": true
+     },
+     {
+      "tics": 2,
+      "turn": -30
+     },
+     {
+      "tics": 3
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 2,
+      "turn": 40
+     },
+     {
+      "tics": 12,
+      "forward": true,
+      "run": true
+     },
+     {
+      "tics": 3
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 4,
+      "turn": -64
+     },
+     {
+      "tics": 3
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 5,
+      "turn": -90
+     },
+     {
+      "tics": 1
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_look",
+   "args": {
+    "picture": false
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 1,
+      "turn": 1,
+      "weapon": 2
+     },
+     {
+      "tics": 12
+     },
+     {
+      "tics": 30,
+      "fire": true
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 1,
+      "turn": 5
+     },
+     {
+      "tics": 35,
+      "fire": true
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 1,
+      "turn": 14
+     },
+     {
+      "tics": 35,
+      "fire": true
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 1,
+      "turn": -2
+     },
+     {
+      "tics": 25,
+      "fire": true
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 1,
+      "turn": -3
+     },
+     {
+      "tics": 15,
+      "forward": true,
+      "run": true
+     },
+     {
+      "tics": 4
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 1,
+      "turn": 6
+     },
+     {
+      "tics": 9,
+      "forward": true
+     },
+     {
+      "tics": 2,
+      "turn": -40
+     },
+     {
+      "tics": 6,
+      "forward": true
+     },
+     {
+      "tics": 3
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 8,
+      "turn": 143
+     },
+     {
+      "tics": 1
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 3,
+      "forward": true
+     },
+     {
+      "tics": 1,
+      "use": true
+     },
+     {
+      "tics": 20
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 5,
+      "turn": 90
+     },
+     {
+      "tics": 1
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 14,
+      "forward": true,
+      "run": true
+     },
+     {
+      "tics": 4,
+      "turn": -70
+     },
+     {
+      "tics": 3
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 2,
+      "turn": 35
+     },
+     {
+      "tics": 10,
+      "forward": true,
+      "run": true
+     },
+     {
+      "tics": 3
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 3,
+      "turn": -45
+     },
+     {
+      "tics": 12,
+      "forward": true,
+      "run": true
+     },
+     {
+      "tics": 3
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 4,
+      "backward": true,
+      "run": true
+     },
+     {
+      "tics": 1,
+      "turn": -10
+     },
+     {
+      "tics": 4
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 4,
+      "turn": -50
+     },
+     {
+      "tics": 4,
+      "forward": true,
+      "run": true
+     },
+     {
+      "tics": 5,
+      "turn": 90
+     },
+     {
+      "tics": 22,
+      "forward": true,
+      "run": true
+     },
+     {
+      "tics": 3
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 7,
+      "turn": -130
+     },
+     {
+      "tics": 3,
+      "backward": true
+     },
+     {
+      "tics": 24,
+      "forward": true,
+      "run": true
+     },
+     {
+      "tics": 3
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 5,
+      "turn": -90
+     },
+     {
+      "tics": 5,
+      "forward": true,
+      "run": true
+     },
+     {
+      "tics": 5,
+      "turn": 90
+     },
+     {
+      "tics": 18,
+      "forward": true,
+      "run": true
+     },
+     {
+      "tics": 3
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 14,
+      "forward": true,
+      "run": true
+     },
+     {
+      "tics": 5,
+      "turn": 90
+     },
+     {
+      "tics": 3
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 1,
+      "turn": 4,
+      "weapon": 3
+     },
+     {
+      "tics": 10,
+      "backward": true
+     },
+     {
+      "tics": 24,
+      "fire": true,
+      "backward": true
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 8
+     },
+     {
+      "tics": 1,
+      "turn": -1
+     },
+     {
+      "tics": 40,
+      "fire": true
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 1,
+      "turn": 19
+     },
+     {
+      "tics": 22,
+      "forward": true,
+      "run": true
+     },
+     {
+      "tics": 3
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 24,
+      "forward": true,
+      "run": true
+     },
+     {
+      "tics": 6
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 1,
+      "turn": -2
+     },
+     {
+      "tics": 3,
+      "forward": true
+     },
+     {
+      "tics": 1,
+      "use": true
+     },
+     {
+      "tics": 30
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 1,
+      "turn": 4
+     },
+     {
+      "tics": 3,
+      "forward": true
+     },
+     {
+      "tics": 1,
+      "use": true
+     },
+     {
+      "tics": 20
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 1,
+      "turn": 17
+     },
+     {
+      "tics": 1,
+      "fire": true
+     },
+     {
+      "tics": 30
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 1,
+      "turn": -10
+     },
+     {
+      "tics": 12,
+      "forward": true,
+      "run": true
+     },
+     {
+      "tics": 4
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 4,
+      "strafe_left": true
+     },
+     {
+      "tics": 10,
+      "forward": true,
+      "run": true
+     },
+     {
+      "tics": 4
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 1,
+      "turn": -14
+     },
+     {
+      "tics": 6,
+      "forward": true
+     },
+     {
+      "tics": 1,
+      "use": true
+     },
+     {
+      "tics": 10
+     }
+    ]
+   }
+  },
+  {
+   "tool": "doom_move",
+   "args": {
+    "moves": [
+     {
+      "tics": 2,
+      "turn": -27
+     },
+     {
+      "tics": 1,
+      "use": true
+     },
+     {
+      "tics": 10
+     }
+    ]
+   }
+  }
+ ]
+}

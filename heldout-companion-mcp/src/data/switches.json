@@ -1,0 +1,205 @@
+{
+ "_license": "Values derived from id Software's GPL release of DOOM, GPLv2. Labels are our own. Values are exact; do not edit by hand.",
+ "data": [
+  {
+   "off": "SW1BRCOM",
+   "on": "SW2BRCOM",
+   "game": 1
+  },
+  {
+   "off": "SW1BRN1",
+   "on": "SW2BRN1",
+   "game": 1
+  },
+  {
+   "off": "SW1BRN2",
+   "on": "SW2BRN2",
+   "game": 1
+  },
+  {
+   "off": "SW1BRNGN",
+   "on": "SW2BRNGN",
+   "game": 1
+  },
+  {
+   "off": "SW1BROWN",
+   "on": "SW2BROWN",
+   "game": 1
+  },
+  {
+   "off": "SW1COMM",
+   "on": "SW2COMM",
+   "game": 1
+  },
+  {
+   "off": "SW1COMP",
+   "on": "SW2COMP",
+   "game": 1
+  },
+  {
+   "off": "SW1DIRT",
+   "on": "SW2DIRT",
+   "game": 1
+  },
+  {
+   "off": "SW1EXIT",
+   "on": "SW2EXIT",
+   "game": 1
+  },
+  {
+   "off": "SW1GRAY",
+   "on": "SW2GRAY",
+   "game": 1
+  },
+  {
+   "off": "SW1GRAY1",
+   "on": "SW2GRAY1",
+   "game": 1
+  },
+  {
+   "off": "SW1METAL",
+   "on": "SW2METAL",
+   "game": 1
+  },
+  {
+   "off": "SW1PIPE",
+   "on": "SW2PIPE",
+   "game": 1
+  },
+  {
+   "off": "SW1SLAD",
+   "on": "SW2SLAD",
+   "game": 1
+  },
+  {
+   "off": "SW1STARG",
+   "on": "SW2STARG",
+   "game": 1
+  },
+  {
+   "off": "SW1STON1",
+   "on": "SW2STON1",
+   "game": 1
+  },
+  {
+   "off": "SW1STON2",
+   "on": "SW2STON2",
+   "game": 1
+  },
+  {
+   "off": "SW1STONE",
+   "on": "SW2STONE",
+   "game": 1
+  },
+  {
+   "off": "SW1STRTN",
+   "on": "SW2STRTN",
+   "game": 1
+  },
+  {
+   "off": "SW1BLUE",
+   "on": "SW2BLUE",
+   "game": 2
+  },
+  {
+   "off": "SW1CMT",
+   "on": "SW2CMT",
+   "game": 2
+  },
+  {
+   "off": "SW1GARG",
+   "on": "SW2GARG",
+   "game": 2
+  },
+  {
+   "off": "SW1GSTON",
+   "on": "SW2GSTON",
+   "game": 2
+  },
+  {
+   "off": "SW1HOT",
+   "on": "SW2HOT",
+   "game": 2
+  },
+  {
+   "off": "SW1LION",
+   "on": "SW2LION",
+   "game": 2
+  },
+  {
+   "off": "SW1SATYR",
+   "on": "SW2SATYR",
+   "game": 2
+  },
+  {
+   "off": "SW1SKIN",
+   "on": "SW2SKIN",
+   "game": 2
+  },
+  {
+   "off": "SW1VINE",
+   "on": "SW2VINE",
+   "game": 2
+  },
+  {
+   "off": "SW1WOOD",
+   "on": "SW2WOOD",
+   "game": 2
+  },
+  {
+   "off": "SW1PANEL",
+   "on": "SW2PANEL",
+   "game": 3
+  },
+  {
+   "off": "SW1ROCK",
+   "on": "SW2ROCK",
+   "game": 3
+  },
+  {
+   "off": "SW1MET2",
+   "on": "SW2MET2",
+   "game": 3
+  },
+  {
+   "off": "SW1WDMET",
+   "on": "SW2WDMET",
+   "game": 3
+  },
+  {
+   "off": "SW1BRIK",
+   "on": "SW2BRIK",
+   "game": 3
+  },
+  {
+   "off": "SW1MOD1",
+   "on": "SW2MOD1",
+   "game": 3
+  },
+  {
+   "off": "SW1ZIM",
+   "on": "SW2ZIM",
+   "game": 3
+  },
+  {
+   "off": "SW1STON6",
+   "on": "SW2STON6",
+   "game": 3
+  },
+  {
+   "off": "SW1TEK",
+   "on": "SW2TEK",
+   "game": 3
+  },
+  {
+   "off": "SW1MARB",
+   "on": "SW2MARB",
+   "game": 3
+  },
+  {
+   "off": "SW1SKULL",
+   "on": "SW2SKULL",
+   "game": 3
+  }
+ ]
+}

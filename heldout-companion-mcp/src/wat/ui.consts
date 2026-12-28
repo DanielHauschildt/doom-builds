@@ -1,0 +1,68 @@
+# user interface (spec 10) — fixed memory 0x20000..0x5FFFF
+UI_PALBUF 0x20000          # 768 bytes: palette in effect, gamma applied, low two bits cleared
+UI_NAMEBUF 0x20400         # 16 bytes: lump name being built
+UI_FONT 0x20500            # 63 patch pointers, stcfn033..stcfn095
+UI_TMPSTR 0x20600          # 256 bytes: formatted text
+UI_TMPSTR2 0x20700         # 256 bytes
+# status bar
+ST_TALLNUM 0x20800         # 10 pointers sttnum0..9
+ST_SHORTNUM 0x20830        # 10 pointers stysnum0..9
+ST_ARMS 0x20860            # 6 x 2 pointers: stgnum2..7 (not owned), stysnum2..7 (owned)
+ST_FACES 0x20900           # 42 pointers
+ST_KEYS 0x209B0            # 6 pointers stkeys0..5
+ST_OLDWEAPONS 0x209D0      # 9 i32
+ST_KEYBOXES 0x20A00        # 3 i32
+ST_ARMS_OLD 0x20A10        # 6 i32 oldinum of the weapon numbers
+ST_KEYS_OLD 0x20A30        # 3 i32
+ST_FACE_OLD 0x20A40        # 1 i32 oldinum of the face
+# messages
+HU_MSGLINE 0x20B00         # 88 bytes: message line (len @0, chars @4, 0 after them)
+HU_TITLELINE 0x20B60       # 88 bytes
+HU_CHATLINE 0x20BC0        # 88 bytes
+HU_INPUT 0x20C20           # 4 x 88 bytes: lines of the other players
+HU_QUEUE 0x20D80           # 128 bytes chat queue
+HU_LASTMSG 0x20E00         # 128 bytes
+HU_CHATDEST 0x20E80        # 4 i32
+HU_LINESIZE 88
+# automap
+AM_MARKS 0x21000           # 10 x (x, y)
+AM_MARKNUMS 0x21060        # 10 pointers ammnum0..9
+AM_LINE 0x21090            # 4 i32: line a.x a.y b.x b.y (map units)
+AM_FLINE 0x210B0           # 4 i32 frame-buffer line
+AM_SHAPES 0x210D0          # shape tables (built at init): arrow 7 lines, cheat arrow 16, object 3; 16 bytes per line
+AM_MSGBUF 0x21300          # 40 bytes: "marked spot n"
+AM_EVENT 0x21340           # 16 bytes: key 0 for the cheats
+# menus
+MN_MENUS 0x22000           # 9 menus x 32 bytes: numitems, prev, items, draw, x, y, lastOn
+MN_ITEMS 0x22200           # items x 16 bytes: status, name[8] @4, routine @12 (u8), key @13 (u8)
+MN_SAVESTR 0x22800         # 6 x 32 bytes descriptions
+MN_SAVEOLD 0x228C0         # 32 bytes
+MN_MSGBUF 0x22900          # 512 bytes question text
+MN_LINEBUF 0x22B00         # 128 bytes one line of a question
+MN_SAVESTATUS 0x22B80      # 6 i32: can be chosen for loading
+# intermission
+WI_ANIMS 0x23000           # 10 animations x 64 bytes: info copy (24), nexttic @24, ctr @28, pictures @32
+WI_CNT_KILLS 0x23400       # 4 i32
+WI_CNT_ITEMS 0x23410
+WI_CNT_SECRET 0x23420
+WI_CNT_FRAGS 0x23430
+WI_DM_FRAGS 0x23440        # 4 x 4 i32
+WI_DM_TOTALS 0x23480       # 4 i32
+WI_LNODES 0x23500          # 3 x 9 x (x, y) i32
+WI_ANIMINFO 0x23700        # 3 episodes x 10 x 24 bytes: type (0 always, 2 level), period, pictures, x, y, map
+WI_NUMS 0x23A00            # 10 pointers winum0..9
+# screens
+UI_SCR_BACK 1
+UI_SCR_WIPEOLD 2
+UI_SCR_WIPENEW 3
+UI_SCR_STBG 4
+# menu numbers
+MN_MAIN 0
+MN_EPI 1
+MN_SKILL 2
+MN_OPTIONS 3
+MN_READ1 4
+MN_READ2 5
+MN_SOUND 6
+MN_LOAD 7
+MN_SAVE 8

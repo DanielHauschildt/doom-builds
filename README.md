@@ -45,6 +45,7 @@ The code will differ each time. The behavior must not, and the state check of th
 | `heldout-blood-fast` | Blood, the original game, as fast as possible on one named machine, no window (ichor-fast) |
 | `heldout-zerolang` | zerolang: x86-64 machine code typed as hex, checked by the zerolang verifier, terminal and X11 (Zerodoom) |
 | `heldout-speedrun` | Rust, the variant Speedrun: a ghost of your best run (Ghostrun) |
+| [`heldout-companion-mcp`](heldout-companion-mcp/README.md) | WebAssembly text, the variant Companion: DOOM as an MCP app, Claude guides and plays. One try. **Play it in Claude:** its README says how to run it on your computer |
 | `heldout-control` | Control built **without** the spec, from the model's memory |
 | `rust` | Development build, tuned against the reference. Not proof of anything |
 | `play-wgsl`, `play-superhot` | Playable copies with hand-made changes. Not scored |

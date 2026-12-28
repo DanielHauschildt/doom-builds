@@ -1,0 +1,1432 @@
+;; Companion: targets, the plan of a route, the guide and the autopilot (VARIANT-companion §4, §6)
+
+;; ---------------------------------------------------------------- targets (§4.1)
+(global $tg_on (mut i32) (i32.const 0))       ;; a target exists (guide or goal)
+(global $tg_kind (mut i32) (i32.const 0))     ;; 1 object, 2 place, 3 exit of the level (finish)
+(global $tg_obj (mut i32) (i32.const 0))
+(global $tg_num (mut i32) (i32.const 0))
+(global $tg_class (mut i32) (i32.const 0))    ;; word: 5 health 6 armor 7 ammo 8 weapon: picking up any of these counts
+(global $tg_reached (mut i32) (i32.const 0))
+(global $tg_gone (mut i32) (i32.const 0))
+(global $tg_removed (mut i32) (i32.const 0))   ;; the target object was taken out of the level
+(global $picked_class (mut i32) (i32.const 0)) ;; bits of classes picked up since the order began
+(global $guide_on (mut i32) (i32.const 0))
+(global $guide_why (mut i32) (i32.const 0))   ;; why the guide ended: 1 reached 2 gone 3 level ended 4 off 5 player 6 level completed
+(global $guide_near_tics (mut i32) (i32.const 0))
+(global $guide_hint i32 (i32.const 0x6A0700)) ;; 81 bytes
+(global $hint_shown (mut i32) (i32.const 0))
+(global $outlined i32 (i32.const 0x6A0780))   ;; 8 numbers
+(global $n_outlined (mut i32) (i32.const 0))
+(global $outline_attackers (mut i32) (i32.const 0))
+
+;; VARIANT-companion §4.1: the item class of an object type: 1 key, 5 health, 6 armor, 7 ammo, 8 weapon, 0 other
+(func $item_class (param $t i32) (result i32)
+  (if (i32.and (i32.ge_u (local.get $t) (i32.const 47)) (i32.le_u (local.get $t) (i32.const 52))) (then (return (i32.const 1))))
+  (if (i32.or (i32.or (i32.eq (local.get $t) (i32.const 45)) (i32.eq (local.get $t) (i32.const 53)))
+              (i32.or (i32.or (i32.eq (local.get $t) (i32.const 54)) (i32.eq (local.get $t) (i32.const 55))) (i32.or (i32.eq (local.get $t) (i32.const 62)) (i32.eq (local.get $t) (i32.const 57)))))
+    (then (return (i32.const 5))))
+  (if (i32.or (i32.eq (local.get $t) (i32.const 43)) (i32.or (i32.eq (local.get $t) (i32.const 44)) (i32.eq (local.get $t) (i32.const 46)))) (then (return (i32.const 6))))
+  (if (i32.and (i32.ge_u (local.get $t) (i32.const 63)) (i32.le_u (local.get $t) (i32.const 71))) (then (return (i32.const 7))))
+  (if (i32.and (i32.ge_u (local.get $t) (i32.const 72)) (i32.le_u (local.get $t) (i32.const 78))) (then (return (i32.const 8))))
+  (i32.const 0))
+;; glue: key color of a key object: 0 blue 1 yellow 2 red
+(func $key_color (param $t i32) (result i32)
+  (if (i32.or (i32.eq (local.get $t) (i32.const 47)) (i32.eq (local.get $t) (i32.const 52))) (then (return (i32.const 0))))
+  (if (i32.or (i32.eq (local.get $t) (i32.const 49)) (i32.eq (local.get $t) (i32.const 50))) (then (return (i32.const 1))))
+  (i32.const 2))
+
+;; VARIANT-companion §4.1: does an object fit a target word
+(func $fits_word (param $mo i32) (param $w i32) (result i32)
+  (local $c i32) (local $t i32)
+  (local.set $t (i32.load offset=@MO_TYPE (local.get $mo)))
+  (local.set $c (call $thing_class (local.get $mo)))
+  (if (i32.le_s (local.get $w) (i32.const 4))
+    (then
+      (if (i32.ne (call $item_class (local.get $t)) (i32.const 1)) (then (return (i32.const 0))))
+      ;; 2 red, 3 blue, 4 yellow
+      (return (i32.eq (call $key_color (local.get $t))
+        (if (result i32) (i32.eq (local.get $w) (i32.const 2)) (then (i32.const 2)) (else (if (result i32) (i32.eq (local.get $w) (i32.const 3)) (then (i32.const 0)) (else (i32.const 1)))))))))
+  (if (i32.le_s (local.get $w) (i32.const 8)) (then (return (i32.and (i32.eq (local.get $c) (i32.const 2)) (i32.eq (call $item_class (local.get $t)) (local.get $w))))))
+  (if (i32.eq (local.get $w) (i32.const 9)) (then (return (i32.eq (local.get $c) (i32.const 1)))))
+  (i32.const 0))
+
+;; VARIANT-companion §4.1: turn a target of an order into one object or place. Result 0 if it doesn't exist
+(func $resolve_target (param $kind i32) (param $num i32) (result i32)
+  (local $mo i32) (local $th i32) (local $best i32) (local $bc i32) (local $c i32) (local $i i32) (local $pmo i32) (local $k i32) (local $r i32)
+  (global.set $tg_class (i32.const 0))
+  (global.set $tg_reached (i32.const 0))
+  (global.set $tg_gone (i32.const 0))
+  (global.set $tg_removed (i32.const 0))
+  (local.set $pmo (i32.load offset=@PL_MO (call $player (global.get $consoleplayer))))
+  (if (i32.eq (local.get $kind) (i32.const 1))
+    (then
+      (if (i32.and (i32.ge_s (local.get $num) (i32.const 1)) (i32.le_s (local.get $num) (global.get $numplaces)))
+        (then (global.set $tg_kind (i32.const 2)) (global.set $tg_num (local.get $num)) (return (call $place_alive (local.get $num)))))
+      (local.set $mo (call $obj_by_num (local.get $num)))
+      (if (i32.eqz (local.get $mo)) (then (return (i32.const 0))))
+      (global.set $tg_kind (i32.const 1)) (global.set $tg_obj (local.get $mo)) (global.set $tg_num (local.get $num))
+      (return (i32.const 1))))
+  (if (i32.lt_s (local.get $kind) (i32.const 2)) (then (return (i32.const 0))))
+  ;; a word: the nearest fitting one along the route
+  (call $nav_prepare)
+  (local.set $bc (i32.const 0x7fffffff))
+  (if (i32.le_s (local.get $kind) (i32.const 9))
+    (then
+      (local.set $th (i32.load offset=@TH_NEXT (global.get $thinkercap)))
+      (block $b (loop $l
+        (br_if $b (i32.eq (local.get $th) (global.get $thinkercap)))
+        (if (i32.eq (i32.load offset=@TH_KIND (local.get $th)) (i32.const @TK_MOBJ))
+          (then (if (call $fits_word (local.get $th) (local.get $kind))
+            (then
+              (local.set $c (call $obj_cost (local.get $th)))
+              (if (i32.lt_s (local.get $c) (local.get $bc)) (then (local.set $bc (local.get $c)) (local.set $best (local.get $th))))))))
+        (local.set $th (i32.load offset=@TH_NEXT (local.get $th)))
+        (br $l)))
+      (if (i32.eqz (local.get $best)) (then (return (i32.const 0))))
+      (global.set $tg_kind (i32.const 1)) (global.set $tg_obj (local.get $best)) (global.set $tg_num (call $obj_num (local.get $best)))
+      (if (i32.and (i32.ge_s (local.get $kind) (i32.const 5)) (i32.le_s (local.get $kind) (i32.const 8))) (then (global.set $tg_class (local.get $kind))))
+      (return (i32.const 1))))
+  ;; places: 10 secret, 11 exit, 12 secret exit
+  (local.set $k (if (result i32) (i32.eq (local.get $kind) (i32.const 10)) (then (i32.const 7)) (else (if (result i32) (i32.eq (local.get $kind) (i32.const 11)) (then (i32.const 3)) (else (i32.const 4))))))
+  (local.set $i (i32.const 1))
+  (block $b2 (loop $l2
+    (br_if $b2 (i32.gt_s (local.get $i) (global.get $numplaces)))
+    (local.set $r (call $place_rec (local.get $i)))
+    (if (i32.and (i32.eq (i32.load (local.get $r)) (local.get $k)) (call $place_alive (local.get $i)))
+      (then
+        (local.set $c (call $place_cost (local.get $i)))
+        (if (i32.lt_s (local.get $c) (local.get $bc)) (then (local.set $bc (local.get $c)) (local.set $best (local.get $i))))))
+    (local.set $i (i32.add (local.get $i) (i32.const 1)))
+    (br $l2)))
+  (if (i32.eqz (local.get $best)) (then (return (i32.const 0))))
+  (global.set $tg_kind (i32.const 2)) (global.set $tg_num (local.get $best))
+  (i32.const 1))
+
+;; glue: route cost to an object or a place after nav_prepare; unreachable ones cost more than reachable ones, by straight distance
+(func $obj_cost (param $mo i32) (result i32)
+  (local $c i32)
+  (local.set $c (call $nav_best_near (i32.load offset=@MO_X (local.get $mo)) (i32.load offset=@MO_Y (local.get $mo)) (i32.const 32)))
+  (if (i32.ge_s (local.get $c) (i32.const 0)) (then (return (global.get $best_cost))))
+  (i32.add (i32.const 0x1000000) (call $dist_to_player (i32.load offset=@MO_X (local.get $mo)) (i32.load offset=@MO_Y (local.get $mo)))))
+;; VARIANT-companion §4.1
+(func $place_cost (param $n i32) (result i32)
+  (local $c i32)
+  (local.set $c (call $place_goal_cell (local.get $n)))
+  (if (i32.ge_s (local.get $c) (i32.const 0)) (then (return (global.get $best_cost))))
+  (drop (call $place_dist (local.get $n) (i32.load offset=@MO_X (call $pmo)) (i32.load offset=@MO_Y (call $pmo))))
+  (i32.add (i32.const 0x1000000) (call $dist_to_player (global.get $np_x) (global.get $np_y))))
+;; glue
+(func $pmo (result i32) (i32.load offset=@PL_MO (call $player (global.get $consoleplayer))))
+;; glue
+(func $dist_to_player (param $x i32) (param $y i32) (result i32)
+  (call $dist_units (i32.sub (local.get $x) (i32.load offset=@MO_X (call $pmo))) (i32.sub (local.get $y) (i32.load offset=@MO_Y (call $pmo)))))
+
+;; VARIANT-companion §4.2: the cell from which a place is reached (in front of a switch, the door itself, near a secret)
+(func $place_goal_cell (param $n i32) (result i32)
+  (local $r i32) (local $k i32)
+  (local.set $r (call $place_rec (local.get $n)))
+  (local.set $k (i32.load (local.get $r)))
+  (if (i32.eq (local.get $k) (i32.const 7))
+    (then
+      ;; a cell inside the sector
+      (return (call $sector_cell (i32.load offset=4 (local.get $r))))))
+  (if (i32.or (i32.eq (local.get $k) (i32.const 2)) (i32.or (i32.eq (local.get $k) (i32.const 3)) (i32.eq (local.get $k) (i32.const 4))))
+    (then (if (call $is_use_special (i32.load offset=8 (local.get $r)))
+      (then (return (call $nav_best_line (i32.load offset=4 (local.get $r)) (i32.const 1)))))))
+  (call $nav_best_line (i32.load offset=4 (local.get $r)) (i32.const 0)))
+;; glue: the cheapest reached cell whose center sector is this one
+(func $sector_cell (param $s i32) (result i32)
+  (local $i i32) (local $best i32) (local $d i32) (local $n i32)
+  (local.set $best (i32.const -1))
+  (global.set $best_cost (i32.const 0x7fffffff))
+  (local.set $n (i32.add (call $secidx (local.get $s)) (i32.const 1)))
+  (block $b (loop $l
+    (br_if $b (i32.ge_s (local.get $i) (global.get $ncells)))
+    (if (i32.eq (i32.load16_u (i32.add (global.get $cells) (i32.mul (local.get $i) (i32.const 12)))) (local.get $n))
+      (then
+        (local.set $d (i32.load (i32.add (global.get $cdist) (i32.shl (local.get $i) (i32.const 2)))))
+        (if (i32.and (i32.ge_s (local.get $d) (i32.const 0)) (i32.lt_s (local.get $d) (global.get $best_cost)))
+          (then (global.set $best_cost (local.get $d)) (local.set $best (local.get $i))))))
+    (local.set $i (i32.add (local.get $i) (i32.const 1)))
+    (br $l)))
+  (local.get $best))
+
+;; glue: the player's keys as route bits
+(func $held_keys (result i32)
+  (local $p i32) (local $k i32) (local $i i32)
+  (local.set $p (call $player (global.get $consoleplayer)))
+  (loop $l
+    (if (call $sp_has_key (local.get $p) (local.get $i)) (then (local.set $k (i32.or (local.get $k) (i32.shl (i32.const 1) (local.get $i))))))
+    (local.set $i (i32.add (local.get $i) (i32.const 1)))
+    (br_if $l (i32.lt_s (local.get $i) (i32.const 3))))
+  (local.get $k))
+
+;; VARIANT-companion §4.2: search from the player with the heights of now
+(func $nav_prepare
+  (local $mo i32)
+  (if (i32.eqz (global.get $nav_ok)) (then (return)))
+  (global.set $nav_keys (call $held_keys))
+  (call $nav_reset_heights)
+  (local.set $mo (call $pmo))
+  (global.set $avoid_dmg (i32.eqz (call $suit_ok)))
+  (call $nav_search (call $cell_of (i32.load offset=@MO_X (local.get $mo)) (i32.load offset=@MO_Y (local.get $mo)))))
+;; VARIANT-companion §4.2: a radiation suit with enough time left
+(func $suit_ok (result i32)
+  (i32.gt_s (i32.load offset=@PL_POWERS (i32.add (call $player (global.get $consoleplayer)) (i32.const 12))) (i32.const 175)))
+
+;; glue: the goal cell of the target after a search; -1 if not reached
+(func $target_cell (result i32)
+  (if (i32.eq (global.get $tg_kind) (i32.const 1))
+    (then (return (call $nav_best_near (i32.load offset=@MO_X (global.get $tg_obj)) (i32.load offset=@MO_Y (global.get $tg_obj)) (call $reach_r (global.get $tg_obj))))))
+  (call $place_goal_cell (global.get $tg_num)))
+;; spec 07 §4 (touching): an item is picked up when the bodies overlap, also from below a ledge less than 56 high;
+;; so a cell within the reach counts as reaching it. Monsters and others: 24 units
+(func $reach_r (param $mo i32) (result i32)
+  (if (i32.and (i32.load offset=@MO_FLAGS (local.get $mo)) (i32.const @MF_PICKUP)) (then (return (i32.const 44))))
+  (i32.const 24))
+
+;; ---------------------------------------------------------------- the plan (§4.2 "something needed first")
+;; steps: kind (1 pick up object, 2 use line, 3 cross line), pointer
+(global $steps i32 (i32.const 0x6A0800))      ;; 8 × 8 bytes
+(global $nsteps (mut i32) (i32.const 0))
+(global $plan_ok (mut i32) (i32.const 0))     ;; 1 a route exists
+(global $plan_len (mut i32) (i32.const 0))    ;; route length in units
+(global $plan_why (mut i32) (i32.const 0))    ;; why there is no route: 1 no way found, 2+k needs key k
+(global $plan_tic (mut i32) (i32.const -100))
+(global $plan_x (mut i32) (i32.const 0))
+(global $plan_y (mut i32) (i32.const 0))
+(global $path i32 (i32.const 0x6E0000))       ;; cells of the route to the next step, from the player on; up to 1024
+(global $npath (mut i32) (i32.const 0))
+(global $cand_n (mut i32) (i32.const 0))
+(global $cands i32 (i32.const 0x6A0900))      ;; candidates: kind, pointer, cost; 32 × 12
+
+;; VARIANT-companion §4.2: work out the plan and the route to its first step
+(func $plan_compute
+  (local $c i32) (local $i i32) (local $k i32) (local $p i32) (local $ok i32) (local $j i32) (local $c2 i32)
+  (global.set $plan_tic (global.get $leveltime))
+  (global.set $plan_x (i32.load offset=@MO_X (call $pmo)))
+  (global.set $plan_y (i32.load offset=@MO_Y (call $pmo)))
+  (global.set $nsteps (i32.const 0))
+  (global.set $npath (i32.const 0))
+  (global.set $plan_ok (i32.const 0))
+  (global.set $plan_why (i32.const 1))
+  (if (i32.or (i32.eqz (global.get $nav_ok)) (i32.eqz (global.get $tg_on))) (then (return)))
+  (call $nav_prepare)
+  (local.set $c (call $target_cell))
+  (if (i32.ge_s (local.get $c) (i32.const 0))
+    (then (call $plan_finish (local.get $c)) (return)))
+  ;; something is needed first: try the reachable keys and trigger lines, one, then two deep
+  (call $collect_cands)
+  (local.set $i (i32.const 0))
+  (block $b (loop $l
+    (br_if $b (i32.ge_s (local.get $i) (global.get $cand_n)))
+    (local.set $k (i32.load (i32.add (global.get $cands) (i32.mul (local.get $i) (i32.const 12)))))
+    (local.set $p (i32.load offset=4 (i32.add (global.get $cands) (i32.mul (local.get $i) (i32.const 12)))))
+    (if (call $try_steps (local.get $k) (local.get $p) (i32.const 0) (i32.const 0))
+      (then
+        (call $push_step (local.get $k) (local.get $p))
+        (call $nav_prepare)
+        (call $plan_finish (call $step_cell (local.get $k) (local.get $p)))
+        (return)))
+    (local.set $i (i32.add (local.get $i) (i32.const 1)))
+    (br $l)))
+  ;; two deep: limited
+  (local.set $i (i32.const 0))
+  (block $b2 (loop $l2
+    (br_if $b2 (i32.ge_s (local.get $i) (if (result i32) (i32.lt_s (global.get $cand_n) (i32.const 8)) (then (global.get $cand_n)) (else (i32.const 8)))))
+    (local.set $k (i32.load (i32.add (global.get $cands) (i32.mul (local.get $i) (i32.const 12)))))
+    (local.set $p (i32.load offset=4 (i32.add (global.get $cands) (i32.mul (local.get $i) (i32.const 12)))))
+    (local.set $j (call $try_second (local.get $k) (local.get $p)))
+    (if (local.get $j)
+      (then
+        (call $push_step (local.get $k) (local.get $p))
+        (call $push_step (global.get $second_k) (global.get $second_p))
+        (call $nav_prepare)
+        (call $plan_finish (call $step_cell (local.get $k) (local.get $p)))
+        (return)))
+    (local.set $i (i32.add (local.get $i) (i32.const 1)))
+    (br $l2)))
+  ;; no route: name a locked door if one is in the way
+  (call $nav_prepare)
+  (global.set $plan_why (call $blocking_key))
+  ;; and for the autopilot, explore: the nearest key, or the nearest line that opens up more of the map
+  (if (global.get $ap_active) (then (call $plan_explore)
+    ;; nothing left to try: doors given up on and lines already used may have changed since; try them all again
+    (if (i32.and (i32.eqz (global.get $plan_ok)) (i32.gt_s (i32.sub (global.get $leveltime) (global.get $ap_rearm_t)) (i32.const 350)))
+      (then
+        (global.set $ap_rearm_t (global.get $leveltime))
+        (call $memset (global.get $tried) (i32.const 0) (global.get $numlines))
+        (call $nav_mark_doors (i32.const 0))
+        (call $nav_reset_heights)
+        (call $collect_cands)
+        (call $plan_explore))))))
+(global $ap_rearm_t (mut i32) (i32.const -10000))
+
+;; VARIANT-companion §6.3: when the target can't be reached yet, do the step that makes the most new room reachable
+(func $plan_explore
+  (local $base i32) (local $i i32) (local $k i32) (local $p i32) (local $n i32) (local $c i32) (local $lim i32)
+  (call $nav_prepare)
+  (local.set $base (call $reach_count))
+  (local.set $lim (if (result i32) (i32.lt_s (global.get $cand_n) (i32.const 16)) (then (global.get $cand_n)) (else (i32.const 16))))
+  (block $b (loop $l
+    (br_if $b (i32.ge_s (local.get $i) (local.get $lim)))
+    (local.set $k (i32.load (i32.add (global.get $cands) (i32.mul (local.get $i) (i32.const 12)))))
+    (local.set $p (i32.load offset=4 (i32.add (global.get $cands) (i32.mul (local.get $i) (i32.const 12)))))
+    (if (i32.eq (local.get $k) (i32.const 1)) (then (call $explore_take (local.get $k) (local.get $p)) (return)))
+    (call $nav_prepare)
+    (local.set $c (call $step_cell (local.get $k) (local.get $p)))
+    (if (i32.ge_s (local.get $c) (i32.const 0))
+      (then
+        (call $nav_reset_heights)
+        (call $apply_step (local.get $k) (local.get $p))
+        (call $nav_search (local.get $c))
+        (if (i32.gt_s (call $reach_count) (local.get $base))
+          (then (call $explore_take (local.get $k) (local.get $p)) (return)))))
+    (local.set $i (i32.add (local.get $i) (i32.const 1)))
+    (br $l))))
+;; VARIANT-companion §6.3
+(func $explore_take (param $k i32) (param $p i32)
+  (call $push_step (local.get $k) (local.get $p))
+  (call $nav_prepare)
+  (call $plan_finish (call $step_cell (local.get $k) (local.get $p))))
+;; glue: how many cells the last search reached
+(func $reach_count (result i32)
+  (local $i i32) (local $n i32) (local $a i32) (local $e i32)
+  (local.set $a (global.get $cdist))
+  (local.set $e (i32.add (local.get $a) (i32.shl (global.get $ncells) (i32.const 2))))
+  (block $b (loop $l
+    (br_if $b (i32.ge_u (local.get $a) (local.get $e)))
+    (if (i32.ge_s (i32.load (local.get $a)) (i32.const 0)) (then (local.set $n (i32.add (local.get $n) (i32.const 1)))))
+    (local.set $a (i32.add (local.get $a) (i32.const 4)))
+    (br $l)))
+  (local.get $n))
+;; glue: mark a line step as tried
+(func $mark_tried (param $k i32) (param $p i32)
+  (if (i32.ge_s (local.get $k) (i32.const 2))
+    (then (i32.store8 (i32.add (global.get $tried) (i32.load offset=@LI_INDEX (local.get $p))) (i32.const 1)))))
+(global $second_k (mut i32) (i32.const 0))
+(global $second_p (mut i32) (i32.const 0))
+
+;; glue: the cell where a step is done
+(func $step_cell (param $k i32) (param $p i32) (result i32)
+  (if (i32.eq (local.get $k) (i32.const 1))
+    (then (return (call $nav_best_near (i32.load offset=@MO_X (local.get $p)) (i32.load offset=@MO_Y (local.get $p)) (call $reach_r (local.get $p))))))
+  (call $nav_best_line (local.get $p) (i32.eq (local.get $k) (i32.const 2))))
+;; VARIANT-companion §6.3
+(func $push_step (param $k i32) (param $p i32)
+  (if (i32.eqz (global.get $nsteps)) (then (if (i32.ne (local.get $p) (global.get $ap_last_step)) (then (global.set $ap_step_t (i32.const 0)) (global.set $ap_last_step (local.get $p))))))
+  (if (i32.ge_s (global.get $nsteps) (i32.const 8)) (then (return)))
+  (i32.store (i32.add (global.get $steps) (i32.shl (global.get $nsteps) (i32.const 3))) (local.get $k))
+  (i32.store offset=4 (i32.add (global.get $steps) (i32.shl (global.get $nsteps) (i32.const 3))) (local.get $p))
+  (global.set $nsteps (i32.add (global.get $nsteps) (i32.const 1))))
+
+;; VARIANT-companion §4.2: keys and trigger lines that the player can reach now
+(func $collect_cands
+  (local $th i32) (local $c i32) (local $i i32) (local $ld i32) (local $sp i32) (local $k i32)
+  (global.set $cand_n (i32.const 0))
+  (local.set $th (i32.load offset=@TH_NEXT (global.get $thinkercap)))
+  (block $b (loop $l
+    (br_if $b (i32.eq (local.get $th) (global.get $thinkercap)))
+    (if (i32.eq (i32.load offset=@TH_KIND (local.get $th)) (i32.const @TK_MOBJ))
+      (then (if (i32.eq (call $item_class (i32.load offset=@MO_TYPE (local.get $th))) (i32.const 1))
+        (then (if (i32.eqz (i32.and (global.get $nav_keys) (i32.shl (i32.const 1) (call $key_color (i32.load offset=@MO_TYPE (local.get $th))))))
+          (then
+            (local.set $c (call $step_cell (i32.const 1) (local.get $th)))
+            (if (i32.ge_s (local.get $c) (i32.const 0)) (then (call $add_cand (i32.const 1) (local.get $th) (global.get $best_cost))))))))))
+    (local.set $th (i32.load offset=@TH_NEXT (local.get $th)))
+    (br $l)))
+  (block $b2 (loop $l2
+    (br_if $b2 (i32.ge_s (local.get $i) (global.get $numlines)))
+    (local.set $ld (i32.add (global.get $lines) (i32.mul (local.get $i) (i32.const @LI_SIZE))))
+    (local.set $sp (i32.load offset=@LI_SPECIAL (local.get $ld)))
+    (local.set $k (call $trigger_kind (local.get $sp)))
+    (if (i32.load8_u (i32.add (global.get $tried) (local.get $i))) (then (local.set $k (i32.const 0))))
+    (if (local.get $k)
+      (then
+        (local.set $c (call $step_cell (local.get $k) (local.get $ld)))
+        (if (i32.ge_s (local.get $c) (i32.const 0)) (then (call $add_cand (local.get $k) (local.get $ld) (global.get $best_cost))))))
+    (local.set $i (i32.add (local.get $i) (i32.const 1)))
+    (br $l2))))
+;; VARIANT-companion §4.2: lines that change the map for routes: 2 used, 3 crossed, 0 others
+(func $trigger_kind (param $sp i32) (result i32)
+  (local $sk i32)
+  (if (i32.eqz (local.get $sp)) (then (return (i32.const 0))))
+  (local.set $sk (call $special_kind (local.get $sp)))
+  (if (i32.eqz (i32.or (i32.or (i32.eq (local.get $sk) (i32.const @SK_DOOR)) (i32.eq (local.get $sk) (i32.const @SK_LOCKED_DOOR)))
+                       (i32.or (i32.or (i32.eq (local.get $sk) (i32.const @SK_FLOOR)) (i32.eq (local.get $sk) (i32.const @SK_STAIRS)))
+                               (i32.or (i32.eq (local.get $sk) (i32.const @SK_LIFT)) (i32.eq (local.get $sk) (i32.const @SK_CEILING))))))
+    (then (return (i32.const 0))))
+  (if (i32.eq (call $place_kind (local.get $sp)) (i32.const 1)) (then (return (i32.const 0))))
+  (if (call $is_use_special (local.get $sp)) (then (return (i32.const 2))))
+  (if (call $is_shoot_special (local.get $sp)) (then (return (i32.const 0))))
+  (i32.const 3))
+;; VARIANT-companion §4.2
+(func $add_cand (param $k i32) (param $p i32) (param $cost i32)
+  (local $i i32) (local $r i32)
+  ;; keep the 32 cheapest, sorted
+  (local.set $i (global.get $cand_n))
+  (if (i32.ge_s (local.get $i) (i32.const 32))
+    (then
+      (if (i32.ge_s (local.get $cost) (i32.load offset=8 (i32.add (global.get $cands) (i32.mul (i32.const 31) (i32.const 12))))) (then (return)))
+      (local.set $i (i32.const 31)))
+    (else (global.set $cand_n (i32.add (global.get $cand_n) (i32.const 1)))))
+  (block $b (loop $l
+    (br_if $b (i32.eqz (local.get $i)))
+    (local.set $r (i32.add (global.get $cands) (i32.mul (i32.sub (local.get $i) (i32.const 1)) (i32.const 12))))
+    (br_if $b (i32.le_s (i32.load offset=8 (local.get $r)) (local.get $cost)))
+    (i64.store offset=12 (local.get $r) (i64.load (local.get $r)))
+    (i32.store offset=20 (local.get $r) (i32.load offset=8 (local.get $r)))
+    (local.set $i (i32.sub (local.get $i) (i32.const 1)))
+    (br $l)))
+  (local.set $r (i32.add (global.get $cands) (i32.mul (local.get $i) (i32.const 12))))
+  (i32.store (local.get $r) (local.get $k))
+  (i32.store offset=4 (local.get $r) (local.get $p))
+  (i32.store offset=8 (local.get $r) (local.get $cost)))
+
+;; glue: apply a step to the route heights
+(func $apply_step (param $k i32) (param $p i32)
+  (if (i32.eq (local.get $k) (i32.const 1))
+    (then
+      (global.set $nav_keys (i32.or (global.get $nav_keys) (i32.shl (i32.const 1) (call $key_color (i32.load offset=@MO_TYPE (local.get $p))))))
+      (return)))
+  (drop (call $v_apply (local.get $p))))
+;; VARIANT-companion §4.2: would the target be reachable after these steps (from the place of the last one)
+(func $try_steps (param $k i32) (param $p i32) (param $k2 i32) (param $p2 i32) (result i32)
+  (local $c i32)
+  (local.set $c (call $step_cell (local.get $k) (local.get $p)))
+  (if (i32.lt_s (local.get $c) (i32.const 0)) (then (return (i32.const 0))))
+  (global.set $nav_keys (call $held_keys))
+  (call $nav_reset_heights)
+  (call $apply_step (local.get $k) (local.get $p))
+  (if (local.get $k2) (then (call $apply_step (local.get $k2) (local.get $p2))))
+  (if (i32.eq (local.get $k) (i32.const 1)) (then (call $nav_reset_heights) (call $apply_step (local.get $k) (local.get $p))
+    (if (local.get $k2) (then (call $apply_step (local.get $k2) (local.get $p2))))))
+  (call $nav_search (local.get $c))
+  (i32.ge_s (call $target_cell) (i32.const 0)))
+;; VARIANT-companion §4.2: one step, then a second that becomes reachable after it
+(func $try_second (param $k i32) (param $p i32) (result i32)
+  (local $c i32) (local $i i32) (local $n i32) (local $k2 i32) (local $p2 i32) (local $save i32)
+  (local.set $c (call $step_cell (local.get $k) (local.get $p)))
+  (if (i32.lt_s (local.get $c) (i32.const 0)) (then (return (i32.const 0))))
+  (global.set $nav_keys (call $held_keys))
+  (call $nav_reset_heights)
+  (call $apply_step (local.get $k) (local.get $p))
+  (if (i32.eq (local.get $k) (i32.const 1)) (then (call $nav_reset_heights)))
+  (call $nav_search (local.get $c))
+  ;; new candidates from there, copied aside
+  (call $memcpy (i32.const 0x6E2000) (global.get $cands) (i32.const 384))
+  (local.set $save (global.get $cand_n))
+  (call $collect_cands)
+  (local.set $n (if (result i32) (i32.lt_s (global.get $cand_n) (i32.const 24)) (then (global.get $cand_n)) (else (i32.const 24))))
+  (call $memcpy (i32.const 0x6E2200) (global.get $cands) (i32.const 288))
+  (call $memcpy (global.get $cands) (i32.const 0x6E2000) (i32.const 384))
+  (global.set $cand_n (local.get $save))
+  (block $b (loop $l
+    (br_if $b (i32.ge_s (local.get $i) (local.get $n)))
+    (local.set $k2 (i32.load (i32.add (i32.const 0x6E2200) (i32.mul (local.get $i) (i32.const 12)))))
+    (local.set $p2 (i32.load offset=4 (i32.add (i32.const 0x6E2200) (i32.mul (local.get $i) (i32.const 12)))))
+    (if (i32.ne (local.get $p2) (local.get $p))
+      (then
+        (global.set $nav_keys (call $held_keys))
+        (call $nav_reset_heights)
+        (call $apply_step (local.get $k) (local.get $p))
+        (if (i32.eq (local.get $k) (i32.const 1)) (then (call $nav_reset_heights) (call $apply_step (local.get $k) (local.get $p))))
+        (call $nav_search (local.get $c))
+        (if (i32.ge_s (call $step_cell (local.get $k2) (local.get $p2)) (i32.const 0))
+          (then (if (call $try_steps (local.get $k2) (local.get $p2) (local.get $k) (local.get $p))
+            (then (global.set $second_k (local.get $k2)) (global.set $second_p (local.get $p2)) (return (i32.const 1))))))))
+    (local.set $i (i32.add (local.get $i) (i32.const 1)))
+    (br $l)))
+  (i32.const 0))
+
+;; VARIANT-companion §4.2: a locked door at the edge of where the player can go, whose key isn't held: 2 + key color
+(func $blocking_key (result i32)
+  (local $i i32) (local $ld i32) (local $sp i32) (local $k i32) (local $c i32)
+  (block $b (loop $l
+    (br_if $b (i32.ge_s (local.get $i) (global.get $numlines)))
+    (local.set $ld (i32.add (global.get $lines) (i32.mul (local.get $i) (i32.const @LI_SIZE))))
+    (local.set $sp (i32.load offset=@LI_SPECIAL (local.get $ld)))
+    (local.set $k (call $special_key (local.get $sp)))
+    (if (local.get $k)
+      (then (if (i32.eqz (i32.and (global.get $nav_keys) (i32.shl (i32.const 1) (i32.sub (local.get $k) (i32.const 1)))))
+        (then
+          (local.set $c (call $nav_best_line (local.get $ld) (i32.const 0)))
+          (if (i32.ge_s (local.get $c) (i32.const 0)) (then (return (i32.add (i32.const 1) (local.get $k)))))))))
+    (local.set $i (i32.add (local.get $i) (i32.const 1)))
+    (br $l)))
+  (i32.const 1))
+
+;; glue: the route to a cell after a search from the player: cells into $path, length into plan_len
+(func $plan_finish (param $goal i32)
+  (local $c i32) (local $n i32) (local $i i32) (local $t i32)
+  (if (i32.lt_s (local.get $goal) (i32.const 0)) (then (global.set $plan_ok (i32.const 0)) (return)))
+  (global.set $plan_ok (i32.const 1))
+  (global.set $plan_why (i32.const 0))
+  (global.set $plan_len (i32.load (i32.add (global.get $cdist) (i32.shl (local.get $goal) (i32.const 2)))))
+  (local.set $c (local.get $goal))
+  (block $b (loop $l
+    (br_if $b (i32.lt_s (local.get $c) (i32.const 0)))
+    (br_if $b (i32.ge_s (local.get $n) (i32.const 1024)))
+    (i32.store (i32.add (global.get $path) (i32.shl (local.get $n) (i32.const 2))) (local.get $c))
+    (local.set $n (i32.add (local.get $n) (i32.const 1)))
+    (local.set $c (i32.load (i32.add (global.get $cpar) (i32.shl (local.get $c) (i32.const 2)))))
+    (br $l)))
+  ;; reverse: from the player on
+  (local.set $i (i32.const 0))
+  (block $b2 (loop $l2
+    (br_if $b2 (i32.ge_s (local.get $i) (i32.shr_u (local.get $n) (i32.const 1))))
+    (local.set $t (i32.load (i32.add (global.get $path) (i32.shl (local.get $i) (i32.const 2)))))
+    (i32.store (i32.add (global.get $path) (i32.shl (local.get $i) (i32.const 2)))
+      (i32.load (i32.add (global.get $path) (i32.shl (i32.sub (i32.sub (local.get $n) (i32.const 1)) (local.get $i)) (i32.const 2)))))
+    (i32.store (i32.add (global.get $path) (i32.shl (i32.sub (i32.sub (local.get $n) (i32.const 1)) (local.get $i)) (i32.const 2))) (local.get $t))
+    (local.set $i (i32.add (local.get $i) (i32.const 1)))
+    (br $l2)))
+  (global.set $npath (local.get $n))
+  (global.set $trail_dirty (i32.const 1)))
+
+;; VARIANT-companion §4.2: keep the route up to date: when the player left it by 96 units, a step was done, or at most every 18 tics
+(func $plan_update
+  (local $d i32) (local $k i32) (local $p i32)
+  (if (i32.eqz (global.get $tg_on)) (then (return)))
+  ;; a step that is done drops out
+  (if (global.get $nsteps)
+    (then
+      (local.set $k (i32.load (global.get $steps)))
+      (local.set $p (i32.load offset=4 (global.get $steps)))
+      (if (call $step_done (local.get $k) (local.get $p))
+        (then (call $mark_tried (local.get $k) (local.get $p)) (call $memcpy (global.get $steps) (i32.add (global.get $steps) (i32.const 8)) (i32.const 56))
+              (global.set $nsteps (i32.sub (global.get $nsteps) (i32.const 1)))
+              (call $plan_compute) (return)))))
+  (if (i32.ge_s (i32.sub (global.get $leveltime) (global.get $plan_tic)) (i32.const 18)) (then (call $plan_compute) (return)))
+  (local.set $d (call $path_offset))
+  (if (i32.gt_s (local.get $d) (i32.const 96)) (then (call $plan_compute))))
+;; glue: how far the player is from the route
+(func $path_offset (result i32)
+  (local $i i32) (local $best i32) (local $d i32) (local $c i32) (local $x i32) (local $y i32)
+  (local.set $best (i32.const 0x7fffffff))
+  (local.set $x (i32.load offset=@MO_X (call $pmo)))
+  (local.set $y (i32.load offset=@MO_Y (call $pmo)))
+  (block $b (loop $l
+    (br_if $b (i32.ge_s (local.get $i) (global.get $npath)))
+    (local.set $c (i32.load (i32.add (global.get $path) (i32.shl (local.get $i) (i32.const 2)))))
+    (local.set $d (call $dist_units (i32.sub (i32.shl (call $cell_cx (local.get $c)) (i32.const 16)) (local.get $x))
+                                    (i32.sub (i32.shl (call $cell_cy (local.get $c)) (i32.const 16)) (local.get $y))))
+    (if (i32.lt_s (local.get $d) (local.get $best)) (then (local.set $best (local.get $d))))
+    (local.set $i (i32.add (local.get $i) (i32.const 4)))
+    (br $l)))
+  (if (result i32) (global.get $npath) (then (local.get $best)) (else (i32.const 0))))
+
+;; VARIANT-companion §4.2: is a step done: the key is held, the line was used or crossed (it works or lost its special)
+(func $step_done (param $k i32) (param $p i32) (result i32)
+  (local $t i32) (local $s i32)
+  (if (i32.eq (local.get $k) (i32.const 1))
+    (then (return (i32.or (i32.eqz (i32.load offset=@TH_KIND (local.get $p))) (i32.ne (i32.load offset=@MO_TYPE (local.get $p)) (i32.load offset=@MO_TYPE (local.get $p)))))))
+  (if (i32.eqz (i32.load offset=@LI_SPECIAL (local.get $p))) (then (return (i32.const 1))))
+  (local.set $t (i32.const -1))
+  (block $b (loop $l
+    (local.set $t (call $P_FindSectorFromLineTag (local.get $p) (local.get $t)))
+    (br_if $b (i32.lt_s (local.get $t) (i32.const 0)))
+    (if (i32.load offset=@SE_SPECDATA (call $sector_at (local.get $t))) (then (return (i32.const 1))))
+    (br $l)))
+  (i32.const 0))
+
+;; ---------------------------------------------------------------- target reached (§4.1)
+;; VARIANT-companion §4.1: is the target reached now
+(func $target_reached (result i32)
+  (local $mo i32) (local $r i32) (local $k i32) (local $s i32)
+  (if (global.get $tg_reached) (then (return (i32.const 1))))
+  (if (i32.and (i32.ne (global.get $tg_class) (i32.const 0)) (i32.ne (i32.and (global.get $picked_class) (i32.shl (i32.const 1) (global.get $tg_class))) (i32.const 0))) (then (return (i32.const 1))))
+  (if (i32.eq (global.get $tg_kind) (i32.const 1))
+    (then
+      (if (global.get $tg_removed) (then (return (i32.const 1))))
+      (local.set $mo (global.get $tg_obj))
+      (if (i32.eq (call $thing_class (local.get $mo)) (i32.const 1)) (then (return (i32.const 0))))
+      (if (i32.and (i32.eqz (i32.load offset=@MO_CNUM (local.get $mo))) (i32.const 1)) (then (nop)))
+      (if (i32.and (i32.ne (i32.load offset=@TH_KIND (local.get $mo)) (i32.const @TK_MOBJ)) (i32.ne (call $item_class (i32.load offset=@MO_TYPE (local.get $mo))) (i32.const 0)))
+        (then (return (i32.const 1))))
+      (if (i32.le_s (i32.load offset=@MO_HEALTH (local.get $mo)) (i32.const 0)) (then (if (i32.eq (call $item_class (i32.load offset=@MO_TYPE (local.get $mo))) (i32.const 0)) (then (return (i32.const 1))))))
+      (if (call $item_class (i32.load offset=@MO_TYPE (local.get $mo))) (then (return (i32.const 0))))
+      (return (i32.le_s (call $dist_to_player (i32.load offset=@MO_X (local.get $mo)) (i32.load offset=@MO_Y (local.get $mo))) (i32.const 64)))))
+  (if (i32.eq (global.get $tg_kind) (i32.const 2))
+    (then
+      (local.set $r (call $place_rec (global.get $tg_num)))
+      (local.set $k (i32.load (local.get $r)))
+      (if (i32.eq (local.get $k) (i32.const 7)) (then (return (i32.ne (i32.load offset=@SE_SPECIAL (i32.load offset=4 (local.get $r))) (i32.const 9)))))
+      (if (i32.or (i32.eq (local.get $k) (i32.const 3)) (i32.eq (local.get $k) (i32.const 4))) (then (return (i32.const 0))))
+      (if (i32.eq (local.get $k) (i32.const 2)) (then (return (call $step_done (i32.const 2) (i32.load offset=4 (local.get $r))))))
+      (if (i32.eq (local.get $k) (i32.const 1))
+        (then
+          (local.set $s (i32.load offset=@LI_BACK (i32.load offset=4 (local.get $r))))
+          (return (i32.ge_s (i32.sub (i32.load offset=@SE_CEILH (local.get $s)) (i32.load offset=@SE_FLOORH (local.get $s))) (i32.const 0x380000)))))
+      (drop (call $place_dist (global.get $tg_num) (i32.load offset=@MO_X (call $pmo)) (i32.load offset=@MO_Y (call $pmo))))
+      (return (i32.le_s (call $dist_to_player (global.get $np_x) (global.get $np_y)) (i32.const 64)))))
+  (i32.const 0))
+;; VARIANT-companion §4: does the target still exist
+(func $target_exists (result i32)
+  (if (i32.and (i32.eq (global.get $tg_kind) (i32.const 1)) (i32.ne (global.get $tg_removed) (i32.const 0))) (then (return (i32.const 0))))
+  (if (i32.eq (global.get $tg_kind) (i32.const 1))
+    (then (return (i32.eq (i32.load offset=@TH_KIND (global.get $tg_obj)) (i32.const @TK_MOBJ)))))
+  (if (i32.eq (global.get $tg_kind) (i32.const 2)) (then (return (call $place_alive (global.get $tg_num)))))
+  (i32.const 1))
+
+;; ---------------------------------------------------------------- guide (§4)
+;; VARIANT-companion §4: an order for the guide
+(func $C_GuideOrder (param $o i32)
+  (local $n i32) (local $i i32) (local $p i32) (local $c i32)
+  (if (i32.load offset=4 (local.get $o))
+    (then (call $C_GuideOff (i32.const 4)) (call $answer_report) (return)))
+  (if (i32.ne (global.get $gamestate) (i32.const @GS_LEVEL)) (then (call $answer_refuse (i32.const @STR_GR_NOLEVEL)) (return)))
+  (if (i32.ne (i32.load offset=@PL_STATE (call $player (global.get $consoleplayer))) (i32.const @PST_LIVE)) (then (call $answer_refuse (i32.const @STR_GR_DEAD)) (return)))
+  (if (i32.eqz (i32.load offset=8 (local.get $o))) (then (call $answer_refuse (i32.const @STR_GR_NOTARGET)) (return)))
+  (if (i32.eqz (call $resolve_target (i32.load offset=8 (local.get $o)) (i32.load offset=12 (local.get $o))))
+    (then (call $answer_refuse (i32.const @STR_GR_GONE)) (return)))
+  ;; a new order replaces target, hint and outlines
+  (call $clear_outlines)
+  (global.set $tg_on (i32.const 1))
+  (global.set $guide_on (i32.const 1))
+  (global.set $guide_why (i32.const 0))
+  (global.set $picked_class (i32.const 0))
+  (global.set $outline_attackers (i32.ne (i32.load offset=16 (local.get $o)) (i32.const 0)))
+  (local.set $n (i32.load offset=20 (local.get $o)))
+  (if (i32.gt_s (local.get $n) (i32.const 8)) (then (local.set $n (i32.const 8))))
+  (global.set $n_outlined (local.get $n))
+  (call $memcpy (global.get $outlined) (i32.add (local.get $o) (i32.const 24)) (i32.shl (local.get $n) (i32.const 2)))
+  ;; the hint: at most 80 characters
+  (call $memcpy (global.get $guide_hint) (i32.add (local.get $o) (i32.const 64)) (i32.const 80))
+  (i32.store8 offset=80 (global.get $guide_hint) (i32.const 0))
+  (global.set $hint_shown (i32.eqz (i32.load8_u (global.get $guide_hint))))
+  (call $hint_clean (global.get $guide_hint))
+  (call $hint_start)
+  (global.set $guide_near_tics (i32.const 0))
+  (if (call $target_reached_now_near) (then (global.set $guide_near_tics (i32.const 140))))
+  (call $plan_compute)
+  (global.set $redraw (i32.const 1))
+  (call $answer_report))
+(; str GR_NOLEVEL "No level is shown, so the guide can't be turned on." ;)
+(; str GR_DEAD "The player is dead, so the guide can't be turned on." ;)
+(; str GR_NOTARGET "Give a target: a number from the report, a word such as \"exit\" or \"blue key\", or \"off\"." ;)
+(; str GR_GONE "That target doesn't exist in this level. Use a number from the report or another word." ;)
+;; VARIANT-companion §4.1: already within 64 units when the order arrives
+(func $target_reached_now_near (result i32)
+  (if (i32.eq (global.get $tg_kind) (i32.const 1))
+    (then (return (i32.le_s (call $dist_to_player (i32.load offset=@MO_X (global.get $tg_obj)) (i32.load offset=@MO_Y (global.get $tg_obj))) (i32.const 64)))))
+  (drop (call $place_dist (global.get $tg_num) (i32.load offset=@MO_X (call $pmo)) (i32.load offset=@MO_Y (call $pmo))))
+  (i32.le_s (call $dist_to_player (global.get $np_x) (global.get $np_y)) (i32.const 64)))
+
+;; VARIANT-companion §4: the guide ends
+(func $C_GuideOff (param $why i32)
+  (if (i32.eqz (global.get $guide_on)) (then (return)))
+  (global.set $guide_on (i32.const 0))
+  (global.set $guide_why (local.get $why))
+  (if (i32.eqz (global.get $run_kind)) (then (global.set $tg_on (i32.const 0))))
+  (call $clear_outlines)
+  (global.set $hint_shown (i32.const 1))
+  ;; §4.5: a hint not shown yet is dropped; one on the screen runs its time
+  (if (i32.and (global.get $hint_on) (i32.ge_s (global.get $hint_left) (i32.const 140)))
+    (then (global.set $hint_on (i32.const 0)) (global.set $dd_borderdrawcount (i32.const 3))))
+  (global.set $redraw (i32.const 1)))
+;; glue
+(func $C_GuideIsOn (result i32) (global.get $guide_on))
+;; glue
+(func $clear_outlines
+  (local $th i32)
+  (global.set $n_outlined (i32.const 0))
+  (global.set $outline_attackers (i32.const 0))
+  (if (i32.eqz (global.get $thinkercap)) (then (return)))
+  (local.set $th (i32.load offset=@TH_NEXT (global.get $thinkercap)))
+  (block $b (loop $l
+    (br_if $b (i32.or (i32.eqz (local.get $th)) (i32.eq (local.get $th) (global.get $thinkercap))))
+    (if (i32.eq (i32.load offset=@TH_KIND (local.get $th)) (i32.const @TK_MOBJ)) (then (i32.store8 offset=@MO_OUTLINE (local.get $th) (i32.const 0))))
+    (local.set $th (i32.load offset=@TH_NEXT (local.get $th)))
+    (br $l))))
+
+;; VARIANT-companion §4, §4.4: after every tic: reached, gone, route, outlines
+(func $C_GuideTic
+  (local $th i32) (local $c i32) (local $pmo i32) (local $i i32)
+  (call $hint_tic)
+  (if (i32.ne (global.get $gamestate) (i32.const @GS_LEVEL)) (then (return)))
+  (if (i32.eqz (global.get $tg_on)) (then (return)))
+  (if (global.get $guide_on)
+    (then
+      (if (global.get $guide_near_tics)
+        (then
+          (global.set $guide_near_tics (i32.sub (global.get $guide_near_tics) (i32.const 1)))
+          (if (i32.eqz (global.get $guide_near_tics)) (then (call $C_GuideOff (i32.const 1)) (return))))
+        (else
+          (if (call $target_reached) (then (call $C_GuideOff (i32.const 1)) (return)))
+          (if (i32.eqz (call $target_exists)) (then (call $C_GuideOff (i32.const 2)) (return)))))))
+  (if (i32.eqz (global.get $guide_near_tics)) (then (call $plan_update)))
+  (global.set $trail_dirty (i32.const 1))
+  ;; outlines
+  (if (i32.eqz (global.get $guide_on)) (then (return)))
+  (local.set $pmo (call $pmo))
+  (local.set $th (i32.load offset=@TH_NEXT (global.get $thinkercap)))
+  (block $b (loop $l
+    (br_if $b (i32.eq (local.get $th) (global.get $thinkercap)))
+    (if (i32.eq (i32.load offset=@TH_KIND (local.get $th)) (i32.const @TK_MOBJ))
+      (then
+        (local.set $c (i32.const 0))
+        (if (i32.and (global.get $outline_attackers) (i32.and (i32.eq (call $thing_class (local.get $th)) (i32.const 1)) (i32.eq (i32.load offset=@MO_TARGET (local.get $th)) (local.get $pmo))))
+          (then (local.set $c (i32.const 176))))
+        (if (i32.eqz (local.get $c))
+          (then
+            (if (i32.and (i32.eq (global.get $tg_kind) (i32.const 1)) (i32.eq (local.get $th) (global.get $tg_obj))) (then (local.set $c (i32.const 231))))
+            (if (i32.load offset=@MO_CNUM (local.get $th))
+              (then
+                (local.set $i (i32.const 0))
+                (block $f (loop $l2
+                  (br_if $f (i32.ge_s (local.get $i) (global.get $n_outlined)))
+                  (if (i32.eq (i32.load (i32.add (global.get $outlined) (i32.shl (local.get $i) (i32.const 2)))) (i32.load offset=@MO_CNUM (local.get $th)))
+                    (then (local.set $c (i32.const 231)) (br $f)))
+                  (local.set $i (i32.add (local.get $i) (i32.const 1)))
+                  (br $l2)))))))
+        (i32.store8 offset=@MO_OUTLINE (local.get $th) (local.get $c))))
+    (local.set $th (i32.load offset=@TH_NEXT (local.get $th)))
+    (br $l))))
+
+;; VARIANT-companion §3.1 "guide": target, route length, or why there is none; steps first
+(func $C_GuideReport
+  (local $i i32) (local $k i32) (local $p i32) (local $t i32)
+  (if (i32.and (i32.eqz (global.get $guide_on)) (i32.eqz (global.get $guide_why))) (then (return)))
+  (call $j_key (i32.const @STR_G_GUIDE)) (call $j_open (i32.const 123))
+  (if (i32.eqz (global.get $guide_on))
+    (then (call $j_kstr (i32.const @STR_G_ENDED) (call $guide_why_name (global.get $guide_why))) (call $j_close (i32.const 125)) (return)))
+  (call $j_kint (i32.const @STR_G_TARGET) (global.get $tg_num))
+  (if (global.get $plan_ok)
+    (then
+      (call $j_kint (i32.const @STR_G_LENGTH) (call $route_length))
+      (if (global.get $nsteps)
+        (then
+          (call $j_key (i32.const @STR_G_FIRST)) (call $j_open (i32.const 91))
+          (local.set $i (i32.const 0))
+          (block $b (loop $l
+            (br_if $b (i32.ge_s (local.get $i) (global.get $nsteps)))
+            (local.set $k (i32.load (i32.add (global.get $steps) (i32.shl (local.get $i) (i32.const 3)))))
+            (local.set $p (i32.load offset=4 (i32.add (global.get $steps) (i32.shl (local.get $i) (i32.const 3)))))
+            (call $j_str (call $step_text (local.get $k) (local.get $p)))
+            (local.set $i (i32.add (local.get $i) (i32.const 1)))
+            (br $l)))
+          (call $j_close (i32.const 93)))))
+    (else (if (i32.eqz (global.get $guide_near_tics))
+      (then (call $j_kstr (i32.const @STR_G_NOROUTE) (call $why_text (global.get $plan_why)))))))
+  (call $j_close (i32.const 125)))
+;; VARIANT-companion §3.1 "guide"
+(func $route_length (result i32)
+  (local $i i32) (local $n i32) (local $a i32) (local $b i32)
+  ;; units along the path cells
+  (block $bl (loop $l
+    (br_if $bl (i32.ge_s (i32.add (local.get $i) (i32.const 1)) (global.get $npath)))
+    (local.set $a (i32.load (i32.add (global.get $path) (i32.shl (local.get $i) (i32.const 2)))))
+    (local.set $b (i32.load offset=4 (i32.add (global.get $path) (i32.shl (local.get $i) (i32.const 2)))))
+    (local.set $n (i32.add (local.get $n) (call $dist_units (i32.shl (i32.sub (call $cell_cx (local.get $b)) (call $cell_cx (local.get $a))) (i32.const 16))
+                                                         (i32.shl (i32.sub (call $cell_cy (local.get $b)) (call $cell_cy (local.get $a))) (i32.const 16)))))
+    (local.set $i (i32.add (local.get $i) (i32.const 1)))
+    (br $l)))
+  (local.get $n))
+;; VARIANT-companion §3.1 "guide"
+(func $step_text (param $k i32) (param $p i32) (result i32)
+  (local $d i32)
+  (local.set $d (i32.const 0x6A0500))
+  (if (i32.eq (local.get $k) (i32.const 1))
+    (then (call $strcpy (local.get $d) (i32.const @STR_G_PICKUP)) (call $strcat (local.get $d) (call $label_of (local.get $p)))
+          (call $strcat (local.get $d) (i32.const @STR_EV_NUM)) (call $str_append_int (local.get $d) (call $obj_num (local.get $p))) (return (local.get $d))))
+  (call $strcpy (local.get $d) (if (result i32) (i32.eq (local.get $k) (i32.const 2)) (then (i32.const @STR_G_USE)) (else (i32.const @STR_G_CROSS))))
+  (if (i32.load offset=@LI_CNUM (local.get $p))
+    (then (call $strcat (local.get $d) (i32.const @STR_G_PLACE)) (call $str_append_int (local.get $d) (i32.load offset=@LI_CNUM (local.get $p)))))
+  (if (call $special_does (i32.load offset=@LI_SPECIAL (local.get $p)))
+    (then (call $strcat (local.get $d) (i32.const @STR_G_THAT)) (call $strcat (local.get $d) (call $special_does (i32.load offset=@LI_SPECIAL (local.get $p))))))
+  (local.get $d))
+;; VARIANT-companion §3.1 "guide"
+(func $why_text (param $w i32) (result i32)
+  (if (i32.ge_s (local.get $w) (i32.const 3))
+    (then (call $strcpy (i32.const 0x6A0500) (i32.const @STR_G_NEEDKEY)) (call $strcat (i32.const 0x6A0500) (call $key_name (i32.sub (local.get $w) (i32.const 2))))
+          (call $strcat (i32.const 0x6A0500) (i32.const @STR_G_KEYWORD)) (return (i32.const 0x6A0500))))
+  (i32.const @STR_G_NOWAY))
+;; VARIANT-companion §3.1 "guide"
+(func $guide_why_name (param $w i32) (result i32)
+  (if (i32.eq (local.get $w) (i32.const 1)) (then (return (i32.const @STR_G_W_REACHED))))
+  (if (i32.eq (local.get $w) (i32.const 2)) (then (return (i32.const @STR_G_W_GONE))))
+  (if (i32.eq (local.get $w) (i32.const 5)) (then (return (i32.const @STR_G_W_PLAYER))))
+  (if (i32.eq (local.get $w) (i32.const 6)) (then (return (i32.const @STR_G_W_LEVEL))))
+  (if (i32.eq (local.get $w) (i32.const 0)) (then (return (i32.const @STR_G_W_LEVEL))))
+  (i32.const @STR_G_W_OFF))
+(; str G_GUIDE "guide" ;)
+(; str G_ENDED "ended" ;)
+(; str G_TARGET "target" ;)
+(; str G_LENGTH "route length" ;)
+(; str G_FIRST "first" ;)
+(; str G_NOROUTE "can't be reached" ;)
+(; str G_PICKUP "pick up " ;)
+(; str G_USE "use the switch" ;)
+(; str G_CROSS "walk over the line" ;)
+(; str G_PLACE " #" ;)
+(; str G_THAT " that " ;)
+(; str G_NEEDKEY "the way needs the " ;)
+(; str G_KEYWORD " key" ;)
+(; str G_NOWAY "no way found from here" ;)
+(; str G_W_REACHED "the target was reached" ;)
+(; str G_W_GONE "the target is gone" ;)
+(; str G_W_PLAYER "the player hid it" ;)
+(; str G_W_LEVEL "the level ended" ;)
+(; str G_W_OFF "turned off" ;)
+
+;; ---------------------------------------------------------------- autopilot (§6)
+(global $ap_goal (mut i32) (i32.const 0))
+(global $ap_active (mut i32) (i32.const 0))
+(global $ap_noroute (mut i32) (i32.const 0))  ;; tics without a route and without a fight  ;; an autopilot order runs (exploring allowed)
+(global $ap_best_rest (mut i32) (i32.const 0x7fffffff))
+(global $ap_noprog (mut i32) (i32.const 0))
+(global $ap_home_x (mut i32) (i32.const 0))
+(global $ap_home_y (mut i32) (i32.const 0))
+(global $ap_last_x (mut i32) (i32.const 0))
+(global $ap_last_y (mut i32) (i32.const 0))
+(global $ap_stuck (mut i32) (i32.const 0))
+(global $ap_unstick (mut i32) (i32.const 0))
+(global $ap_use_t (mut i32) (i32.const 0))
+(global $ap_step_t (mut i32) (i32.const 0))
+(global $ap_last_step (mut i32) (i32.const 0))
+(global $ap_progress (mut i32) (i32.const 0))
+(global $ap_fighting (mut i32) (i32.const 0))
+(global $ap_waiting (mut i32) (i32.const 0))
+(global $ap_strafe (mut i32) (i32.const 1))
+(global $ap_detour (mut i32) (i32.const 0))   ;; a detour for health or ammo: the saved target
+(global $ap_why (mut i32) (i32.const 0))      ;; what stops the progress, for the report
+
+;; VARIANT-companion §6.1: an order for a goal begins. Result 0 if it was refused (answer written)
+(func $C_AutoBegin (param $o i32) (result i32)
+  (local $g i32)
+  (local.set $g (i32.load offset=4 (local.get $o)))
+  (global.set $ap_goal (local.get $g))
+  (global.set $ap_active (i32.const 1))
+  (global.set $dt_on (i32.const 0))
+  (global.set $picked_class (i32.const 0))
+  (global.set $ap_best_rest (i32.const 0x7fffffff))
+  (global.set $ap_noprog (i32.const 0))
+  (global.set $ap_noroute (i32.const 0))
+  (global.set $ap_stuck (i32.const 0))
+  (global.set $ap_detour (i32.const 0))
+  (global.set $ap_home_x (i32.load offset=@MO_X (call $pmo)))
+  (global.set $ap_home_y (i32.load offset=@MO_Y (call $pmo)))
+  (if (i32.eq (local.get $g) (i32.const 1))
+    (then
+      (if (i32.eqz (call $resolve_target (i32.load offset=8 (local.get $o)) (i32.load offset=12 (local.get $o))))
+        (then (call $answer_refuse (i32.const @STR_GR_GONE)) (return (i32.const 0))))
+      (global.set $tg_on (i32.const 1))))
+  (if (i32.and (i32.ge_s (local.get $g) (i32.const 3)) (i32.le_s (local.get $g) (i32.const 6)))
+    (then
+      ;; the nearest item of the kind along the route
+      (if (i32.eqz (call $resolve_target (i32.add (local.get $g) (i32.const 2)) (i32.const 0)))
+        (then (call $answer_refuse (i32.const @STR_AP_NONE)) (return (i32.const 0))))
+      (global.set $tg_class (i32.add (local.get $g) (i32.const 2)))
+      (global.set $tg_on (i32.const 1))))
+  (if (i32.eq (local.get $g) (i32.const 7))
+    (then
+      (if (i32.eqz (call $resolve_target (i32.const 11) (i32.const 0)))
+        (then (call $answer_refuse (i32.const @STR_AP_NOEXIT)) (return (i32.const 0))))
+      (global.set $tg_on (i32.const 1))))
+  (if (i32.or (i32.eq (local.get $g) (i32.const 2)) (i32.eq (local.get $g) (i32.const 8))) (then (if (i32.eqz (global.get $guide_on)) (then (global.set $tg_on (i32.const 0))))))
+  (if (global.get $tg_on) (then (call $plan_compute)))
+  (i32.const 1))
+(; str AP_NONE "There is no item of that kind left in this level." ;)
+(; str AP_NOEXIT "This level has no exit that can be found." ;)
+
+;; VARIANT-companion §6.1: the order ends: the target stays only for a guide
+(func $C_AutoOrderEnded
+  (global.set $ap_active (i32.const 0))
+  ;; §5.4: between orders the place to hold is where the player stands now
+  (if (call $pmo) (then
+    (global.set $ap_home_x (i32.load offset=@MO_X (call $pmo)))
+    (global.set $ap_home_y (i32.load offset=@MO_Y (call $pmo)))))
+  (if (global.get $dt_on) (then (global.set $dt_on (i32.const 0))
+    (global.set $tg_kind (global.get $dt_kind)) (global.set $tg_obj (global.get $dt_obj)) (global.set $tg_num (global.get $dt_num)) (global.set $tg_class (global.get $dt_class))))
+  (if (i32.eqz (global.get $guide_on)) (then (global.set $tg_on (i32.const 0)))))
+
+;; VARIANT-companion §6.1, §5.3: should the goal end now; result: reason or 0
+(func $C_AutoCheckEnd (result i32)
+  (local $g i32)
+  (local.set $g (global.get $ap_goal))
+  (if (global.get $dt_on)
+    (then (if (i32.or (call $target_reached) (i32.eqz (call $target_exists))) (then (call $detour_end)))
+          (return (i32.const 0))))
+  (if (i32.or (i32.eq (local.get $g) (i32.const 1)) (i32.and (i32.ge_s (local.get $g) (i32.const 3)) (i32.le_s (local.get $g) (i32.const 6))))
+    (then
+      (if (call $target_reached) (then (return (i32.const 2))))
+      (if (i32.and (i32.ge_s (local.get $g) (i32.const 3)) (i32.ne (i32.and (global.get $picked_class) (i32.shl (i32.const 1) (i32.add (local.get $g) (i32.const 2)))) (i32.const 0)))
+        (then (return (i32.const 2))))
+      (if (i32.eqz (call $target_exists)) (then (return (i32.const 4))))))
+  (if (i32.eq (local.get $g) (i32.const 2)) (then (if (i32.eqz (call $clear_left)) (then (return (i32.const 2))))))
+  (if (i32.and (i32.ne (local.get $g) (i32.const 2)) (i32.ne (local.get $g) (i32.const 8)))
+    (then
+      (if (i32.ge_s (global.get $ap_noroute) (i32.const 35)) (then (return (i32.const 3))))
+      (if (i32.ge_s (global.get $ap_noprog) (i32.const 175)) (then (return (i32.const 5))))))
+  (i32.const 0))
+
+;; VARIANT-companion §6.1 "progress": hooks
+(global $ap_hurt_src (mut i32) (i32.const 0))
+(global $ap_hurt_t (mut i32) (i32.const 0))
+;; VARIANT-companion §6.3: remember who hurt the player, to turn toward it
+(func $C_AutoHurt (param $src i32)
+  (if (i32.and (i32.ne (local.get $src) (i32.const 0)) (i32.ne (local.get $src) (call $pmo)))
+    (then (global.set $ap_hurt_src (local.get $src)) (global.set $ap_hurt_t (i32.const 35)))))
+;; VARIANT-companion §6.3
+(func $C_AutoKilled (param $mo i32) (global.set $ap_progress (i32.const 1)))
+;; VARIANT-companion §6.3
+(func $C_AutoPicked (param $mo i32)
+  (global.set $ap_progress (i32.const 1))
+  (global.set $picked_class (i32.or (global.get $picked_class) (i32.shl (i32.const 1) (call $item_class (i32.load offset=@MO_TYPE (local.get $mo)))))))
+;; VARIANT-companion §6.3
+(func $C_AutoReport
+  (if (i32.eq (global.get $last_end) (i32.const 5)) (then (call $j_kstr (i32.const @STR_AP_INWAY) (call $why_text (global.get $plan_why))))))
+(; str AP_INWAY "in the way" ;)
+
+;; VARIANT-companion §6.3: the nearest monster to fight, or 0. clear: also visible monsters without a target
+(global $th_dist (mut i32) (i32.const 0))
+(func $threat (param $clear i32) (result i32)
+  (local $th i32) (local $pmo i32) (local $best i32) (local $bd i32) (local $d i32) (local $ok i32)
+  (local.set $pmo (call $pmo))
+  (local.set $bd (i32.const 0x7fffffff))
+  (local.set $th (i32.load offset=@TH_NEXT (global.get $thinkercap)))
+  (block $b (loop $l
+    (br_if $b (i32.eq (local.get $th) (global.get $thinkercap)))
+    (if (i32.eq (i32.load offset=@TH_KIND (local.get $th)) (i32.const @TK_MOBJ))
+      (then (if (i32.eq (call $thing_class (local.get $th)) (i32.const 1))
+        (then
+          (local.set $d (call $dist_to_player (i32.load offset=@MO_X (local.get $th)) (i32.load offset=@MO_Y (local.get $th))))
+          (local.set $ok (i32.const 0))
+          (if (i32.lt_s (local.get $d) (i32.const 1024))
+            (then
+              (if (i32.eq (i32.load offset=@MO_TARGET (local.get $th)) (local.get $pmo))
+                (then (local.set $ok (call $P_CheckSight (local.get $pmo) (local.get $th))))
+                (else (if (local.get $clear) (then (local.set $ok (call $P_CheckSight (local.get $pmo) (local.get $th)))))))))
+          (if (i32.and (local.get $ok) (i32.lt_s (local.get $d) (local.get $bd)))
+            (then (if (call $can_hit (local.get $pmo) (local.get $th))
+              (then (local.set $bd (local.get $d)) (local.set $best (local.get $th))))))))))
+    (local.set $th (i32.load offset=@TH_NEXT (local.get $th)))
+    (br $l)))
+  (global.set $th_dist (local.get $bd))
+  (local.get $best))
+
+;; VARIANT-companion §6.1 "clear the area": a living monster within 1024 units that can be seen from here or is after the player
+(func $clear_left (result i32)
+  (local $th i32) (local $pmo i32)
+  (local.set $pmo (call $pmo))
+  (local.set $th (i32.load offset=@TH_NEXT (global.get $thinkercap)))
+  (block $b (loop $l
+    (br_if $b (i32.eq (local.get $th) (global.get $thinkercap)))
+    (if (i32.eq (i32.load offset=@TH_KIND (local.get $th)) (i32.const @TK_MOBJ))
+      (then (if (i32.eq (call $thing_class (local.get $th)) (i32.const 1))
+        (then (if (i32.lt_s (call $dist_to_player (i32.load offset=@MO_X (local.get $th)) (i32.load offset=@MO_Y (local.get $th))) (i32.const 1024))
+          (then (if (i32.or (i32.eq (i32.load offset=@MO_TARGET (local.get $th)) (local.get $pmo)) (call $P_CheckSight (local.get $pmo) (local.get $th)))
+            (then (return (i32.const 1))))))))))
+    (local.set $th (i32.load offset=@TH_NEXT (local.get $th)))
+    (br $l)))
+  (i32.const 0))
+;; VARIANT-companion §6.3: a shot toward the monster would hit something that can be hurt (not a wall in between)
+(func $can_hit (param $pmo i32) (param $m i32) (result i32)
+  (drop (call $P_AimLineAttack (local.get $pmo)
+    (call $PointToAngle2 (i32.load offset=@MO_X (local.get $pmo)) (i32.load offset=@MO_Y (local.get $pmo)) (i32.load offset=@MO_X (local.get $m)) (i32.load offset=@MO_Y (local.get $m)))
+    (i32.const 0x4000000)))
+  (i32.ne (global.get $linetarget) (i32.const 0)))
+;; glue: turn toward an angle by at most 10° in a command; result: the angle error left
+(func $aim_turn (param $cmd i32) (param $want i32) (result i32)
+  (local $d i32) (local $t i32)
+  (local.set $d (i32.sub (local.get $want) (i32.load offset=@MO_ANGLE (call $pmo))))
+  (local.set $t (i32.shr_s (local.get $d) (i32.const 16)))
+  (if (i32.gt_s (local.get $t) (i32.const 1820)) (then (local.set $t (i32.const 1820))))
+  (if (i32.lt_s (local.get $t) (i32.const -1820)) (then (local.set $t (i32.const -1820))))
+  (i32.store16 offset=2 (local.get $cmd) (local.get $t))
+  (i32.sub (local.get $d) (i32.shl (local.get $t) (i32.const 16))))
+
+;; VARIANT-companion §6.3 "Weapons": the best owned weapon with ammo for a distance; 0 keep
+(func $pick_weapon (param $dist i32) (result i32)
+  (local $p i32)
+  (local.set $p (call $player (global.get $consoleplayer)))
+  (if (i32.and (call $has_w (local.get $p) (i32.const 5) (i32.const 2) (i32.const 1)) (i32.ge_s (local.get $dist) (i32.const 64))) (then (return (i32.const 6))))
+  (if (i32.and (call $has_w (local.get $p) (i32.const 8) (i32.const 1) (i32.const 2)) (i32.lt_s (local.get $dist) (i32.const 400))) (then (return (i32.const 3))))
+  (if (i32.and (call $has_w (local.get $p) (i32.const 2) (i32.const 1) (i32.const 1)) (i32.lt_s (local.get $dist) (i32.const 512))) (then (return (i32.const 3))))
+  (if (call $has_w (local.get $p) (i32.const 3) (i32.const 0) (i32.const 1)) (then (return (i32.const 4))))
+  (if (i32.and (call $has_w (local.get $p) (i32.const 4) (i32.const 3) (i32.const 1)) (i32.ge_s (local.get $dist) (i32.const 256))) (then (return (i32.const 5))))
+  (if (call $has_w (local.get $p) (i32.const 2) (i32.const 1) (i32.const 1)) (then (return (i32.const 3))))
+  (if (call $has_w (local.get $p) (i32.const 1) (i32.const 0) (i32.const 1)) (then (return (i32.const 2))))
+  (if (i32.and (call $has_w (local.get $p) (i32.const 7) (i32.const -1) (i32.const 0)) (i32.lt_s (local.get $dist) (i32.const 80))) (then (return (i32.const 1))))
+  (i32.const 1))
+;; VARIANT-companion §6.3 "Weapons"
+(func $has_w (param $p i32) (param $w i32) (param $am i32) (param $need i32) (result i32)
+  (if (i32.eqz (i32.load (i32.add (i32.add (local.get $p) (i32.const @PL_WEAPONS)) (i32.shl (local.get $w) (i32.const 2))))) (then (return (i32.const 0))))
+  (if (i32.lt_s (local.get $am) (i32.const 0)) (then (return (i32.const 1))))
+  (i32.ge_s (i32.load (i32.add (i32.add (local.get $p) (i32.const @PL_AMMO)) (i32.shl (local.get $am) (i32.const 2)))) (local.get $need)))
+;; glue: the weapon key that selects a weapon number
+(func $weapon_key_of (param $w i32) (result i32)
+  (if (i32.eqz (local.get $w)) (then (return (i32.const 1))))
+  (if (i32.eq (local.get $w) (i32.const 7)) (then (return (i32.const 1))))
+  (if (i32.eq (local.get $w) (i32.const 8)) (then (return (i32.const 3))))
+  (i32.add (local.get $w) (i32.const 1)))
+
+;; VARIANT-companion §6.2, §6.3: the autopilot's command for one tic
+(func $C_AutoCommand (param $cmd i32) (param $goal i32)
+  (local $p i32) (local $pmo i32) (local $m i32) (local $a i32) (local $err i32) (local $w i32) (local $key i32) (local $fwd i32) (local $side i32)
+  (local $x i32) (local $y i32) (local $moved i32) (local $dodge i32)
+  (local.set $p (call $player (global.get $consoleplayer)))
+  (local.set $pmo (i32.load offset=@PL_MO (local.get $p)))
+  (if (i32.or (i32.ne (global.get $gamestate) (i32.const @GS_LEVEL)) (i32.eqz (local.get $pmo))) (then (return)))
+  (if (i32.ne (i32.load offset=@PL_STATE (local.get $p)) (i32.const @PST_LIVE)) (then (return)))
+  (global.set $ap_fighting (i32.const 0))
+  (global.set $ap_waiting (i32.const 0))
+  (if (i32.gt_s (global.get $ap_use_t) (i32.const 0)) (then (global.set $ap_use_t (i32.sub (global.get $ap_use_t) (i32.const 1)))))
+  (if (global.get $plan_ok) (then (global.set $ap_noroute (i32.const 0))) (else (global.set $ap_noroute (i32.add (global.get $ap_noroute) (i32.const 1)))))
+  ;; detours for health and ammo (only on the way to a target)
+  (if (i32.and (i32.ne (local.get $goal) (i32.const 8)) (i32.ne (local.get $goal) (i32.const 2))) (then (call $detour_check (local.get $p))))
+  ;; progress (§6.1)
+  (if (global.get $ap_progress) (then (global.set $ap_noprog (i32.const 0)) (global.set $ap_progress (i32.const 0))))
+  (local.set $dodge (call $missile_dodge (local.get $pmo)))
+  ;; fighting
+  (local.set $m (call $threat (i32.or (i32.eq (local.get $goal) (i32.const 2)) (i32.and (i32.eq (global.get $tg_kind) (i32.const 1)) (i32.eq (call $thing_class (global.get $tg_obj)) (i32.const 1))))))
+  ;; with nothing but the fist (no berserk) it doesn't stand and punch on the way: it goes on, toward ammo if it knows some
+  (if (i32.and (i32.ne (local.get $m) (i32.const 0))
+               (i32.and (call $no_ammo (local.get $p)) (i32.eqz (i32.load (i32.add (i32.add (local.get $p) (i32.const @PL_POWERS)) (i32.const 4))))))
+    (then (if (i32.and (global.get $tg_on) (i32.ne (local.get $goal) (i32.const 8))) (then (local.set $m (i32.const 0))))))
+  (if (local.get $m)
+    (then
+      (global.set $ap_fighting (i32.const 1))
+      (global.set $ap_noroute (i32.const 0))
+      (local.set $a (call $PointToAngle2 (i32.load offset=@MO_X (local.get $pmo)) (i32.load offset=@MO_Y (local.get $pmo))
+                                         (i32.load offset=@MO_X (local.get $m)) (i32.load offset=@MO_Y (local.get $m))))
+      (local.set $err (call $aim_turn (local.get $cmd) (local.get $a)))
+      (local.set $w (call $pick_weapon (global.get $th_dist)))
+      (local.set $key (call $weapon_key_of (i32.load offset=@PL_READYW (local.get $p))))
+      (if (i32.and (i32.ne (local.get $w) (local.get $key)) (i32.eq (i32.load offset=@PL_PENDINGW (local.get $p)) (i32.const 10)))
+        (then (i32.store8 offset=7 (local.get $cmd) (i32.or (i32.const 4) (i32.shl (i32.sub (local.get $w) (i32.const 1)) (i32.const 3))))))
+      ;; fire only when the shot can hit; not rockets or BFG nearer than 192; no barrels within 128
+      (if (i32.lt_u (call $abs (local.get $err)) (call $hit_tolerance (local.get $m)))
+        (then (if (call $may_fire (local.get $p) (local.get $m))
+          (then (i32.store8 offset=7 (local.get $cmd) (i32.or (i32.load8_u offset=7 (local.get $cmd)) (i32.const 1)))))))
+      ;; dodge sideways when there is room
+      (if (i32.eqz (i32.rem_u (global.get $leveltime) (i32.const 35))) (then (global.set $ap_strafe (i32.sub (i32.const 0) (global.get $ap_strafe)))))
+      (local.set $side (i32.mul (global.get $ap_strafe) (i32.const 24)))
+      (if (i32.lt_s (call $room (local.get $pmo) (i32.sub (i32.load offset=@MO_ANGLE (local.get $pmo)) (i32.mul (global.get $ap_strafe) (i32.const 0x40000000)))) (i32.const 32))
+        (then (global.set $ap_strafe (i32.sub (i32.const 0) (global.get $ap_strafe))) (local.set $side (i32.const 0))))
+      (if (i32.eq (local.get $goal) (i32.const 8)) (then (local.set $side (call $hold_side (local.get $side)))))
+      (if (local.get $dodge) (then (local.set $side (local.get $dodge))))
+      (i32.store8 offset=1 (local.get $cmd) (local.get $side))
+      ;; keep away from biters, and from everything when hurt
+      (if (i32.or (i32.and (i32.eqz (call $info_get (local.get $m) (i32.const @IN_MISSILESTATE))) (i32.lt_s (global.get $th_dist) (i32.const 224)))
+                  (i32.and (i32.lt_s (i32.load offset=@PL_HEALTH (local.get $p)) (i32.const 50)) (i32.lt_s (global.get $th_dist) (i32.const 400))))
+        (then (if (i32.gt_s (call $room (local.get $pmo) (i32.add (i32.load offset=@MO_ANGLE (local.get $pmo)) (i32.const 0x80000000))) (i32.const 24))
+          (then (i32.store8 (local.get $cmd) (i32.const -25))))))
+      (return)))
+  (global.set $ap_noprog (i32.add (global.get $ap_noprog) (i32.const 1)))
+  ;; hold the place: stay within 64 units of where it began
+  (if (i32.or (i32.eq (local.get $goal) (i32.const 8)) (i32.eqz (global.get $tg_on)))
+    (then
+      (global.set $ap_noprog (i32.const 0))
+      (if (i32.gt_s (call $dist_to_player (global.get $ap_home_x) (global.get $ap_home_y)) (i32.const 48))
+        (then (call $walk_to (local.get $cmd) (global.get $ap_home_x) (global.get $ap_home_y) (i32.const 25)))
+        (else
+          ;; turn toward an attacker that isn't seen
+          (if (i32.and (i32.gt_s (global.get $ap_hurt_t) (i32.const 0)) (i32.ne (global.get $ap_hurt_src) (i32.const 0)))
+            (then
+              (global.set $ap_hurt_t (i32.sub (global.get $ap_hurt_t) (i32.const 1)))
+              (if (i32.eq (i32.load offset=@TH_KIND (global.get $ap_hurt_src)) (i32.const @TK_MOBJ))
+                (then (drop (call $aim_turn (local.get $cmd)
+                  (call $PointToAngle2 (i32.load offset=@MO_X (local.get $pmo)) (i32.load offset=@MO_Y (local.get $pmo))
+                    (i32.load offset=@MO_X (global.get $ap_hurt_src)) (i32.load offset=@MO_Y (global.get $ap_hurt_src)))))))))))
+      (return)))
+  (if (i32.eq (local.get $goal) (i32.const 2)) (then (global.set $ap_noprog (i32.const 0)) (return)))
+  ;; walking along the route
+  (call $follow_route (local.get $cmd))
+  (if (local.get $dodge) (then (i32.store8 offset=1 (local.get $cmd) (local.get $dodge))))
+  ;; progress: the rest of the route at least 32 units shorter than ever
+  (if (global.get $plan_ok)
+    (then (if (i32.lt_s (i32.add (call $rest_of_route) (i32.const 32)) (global.get $ap_best_rest))
+      (then (global.set $ap_best_rest (call $rest_of_route)) (global.set $ap_noprog (i32.const 0))))))
+  (if (global.get $ap_waiting) (then (global.set $ap_noprog (i32.sub (global.get $ap_noprog) (i32.const 1))))))
+;; VARIANT-companion §6.2, §6.3
+(func $hold_side (param $s i32) (result i32)
+  (if (i32.gt_s (call $dist_to_player (global.get $ap_home_x) (global.get $ap_home_y)) (i32.const 40)) (then (return (i32.const 0))))
+  (local.get $s))
+;; glue: the angle error within which a shot hits a monster
+(func $hit_tolerance (param $m i32) (result i32)
+  (local $d i32) (local $r i32)
+  (local.set $d (call $dist_to_player (i32.load offset=@MO_X (local.get $m)) (i32.load offset=@MO_Y (local.get $m))))
+  (if (i32.lt_s (local.get $d) (i32.const 1)) (then (local.set $d (i32.const 1))))
+  (local.set $r (i32.shr_s (i32.load offset=@MO_RADIUS (local.get $m)) (i32.const 16)))
+  ;; about atan(r/d) × 0.7 in angle units
+  (i32.trunc_sat_f64_u (f64.mul (f64.const 683565275.6) (f64.mul (f64.const 0.7) (f64.div (f64.convert_i32_s (local.get $r)) (f64.convert_i32_s (local.get $d)))))))
+;; VARIANT-companion §6.3: may the autopilot fire now
+(func $may_fire (param $p i32) (param $m i32) (result i32)
+  (local $w i32) (local $th i32) (local $pmo i32) (local $d i32)
+  (local.set $w (i32.load offset=@PL_READYW (local.get $p)))
+  (local.set $d (call $dist_to_player (i32.load offset=@MO_X (local.get $m)) (i32.load offset=@MO_Y (local.get $m))))
+  (if (i32.and (i32.or (i32.eq (local.get $w) (i32.const 4)) (i32.eq (local.get $w) (i32.const 6))) (i32.lt_s (local.get $d) (i32.const 192))) (then (return (i32.const 0))))
+  (if (i32.and (i32.or (i32.eqz (local.get $w)) (i32.eq (local.get $w) (i32.const 7))) (i32.gt_s (local.get $d) (i32.const 80))) (then (return (i32.const 0))))
+  (local.set $pmo (call $pmo))
+  (if (i32.eqz (call $P_CheckSight (local.get $pmo) (local.get $m))) (then (return (i32.const 0))))
+  ;; a barrel near the player and in the line of fire
+  (local.set $th (i32.load offset=@TH_NEXT (global.get $thinkercap)))
+  (block $b (loop $l
+    (br_if $b (i32.eq (local.get $th) (global.get $thinkercap)))
+    (if (i32.eq (i32.load offset=@TH_KIND (local.get $th)) (i32.const @TK_MOBJ))
+      (then (if (i32.eq (call $thing_class (local.get $th)) (i32.const 3))
+        (then (if (i32.le_s (call $dist_to_player (i32.load offset=@MO_X (local.get $th)) (i32.load offset=@MO_Y (local.get $th))) (i32.const 128))
+          (then (if (i32.lt_u (call $abs (i32.sub (call $PointToAngle2 (i32.load offset=@MO_X (local.get $pmo)) (i32.load offset=@MO_Y (local.get $pmo))
+                                                                       (i32.load offset=@MO_X (local.get $th)) (i32.load offset=@MO_Y (local.get $th)))
+                                                      (i32.load offset=@MO_ANGLE (local.get $pmo)))) (i32.const 0x08000000))
+            (then (return (i32.const 0))))))))))
+    (local.set $th (i32.load offset=@TH_NEXT (local.get $th)))
+    (br $l)))
+  (i32.const 1))
+
+;; glue: walk toward a point: turn at most 10°, forward when facing it
+(func $walk_to (param $cmd i32) (param $x i32) (param $y i32) (param $speed i32)
+  (local $a i32) (local $err i32) (local $f i32)
+  (local.set $a (call $PointToAngle2 (i32.load offset=@MO_X (call $pmo)) (i32.load offset=@MO_Y (call $pmo)) (local.get $x) (local.get $y)))
+  (local.set $err (call $abs (call $aim_turn (local.get $cmd) (local.get $a))))
+  (local.set $f (local.get $speed))
+  (if (i32.gt_u (local.get $err) (i32.const 0x20000000)) (then (local.set $f (i32.const 0))))
+  (if (i32.and (i32.gt_u (local.get $err) (i32.const 0x0C000000)) (i32.le_u (local.get $err) (i32.const 0x20000000))) (then (local.set $f (i32.shr_s (local.get $speed) (i32.const 1)))))
+  (i32.store8 (local.get $cmd) (local.get $f)))
+
+;; glue: route cost left from the player's place
+(func $rest_of_route (result i32)
+  (local $i i32) (local $best i32) (local $bi i32) (local $d i32) (local $c i32) (local $n i32)
+  (local.set $best (i32.const 0x7fffffff))
+  (block $b (loop $l
+    (br_if $b (i32.ge_s (local.get $i) (global.get $npath)))
+    (local.set $c (i32.load (i32.add (global.get $path) (i32.shl (local.get $i) (i32.const 2)))))
+    (local.set $d (call $dist_to_player (i32.shl (call $cell_cx (local.get $c)) (i32.const 16)) (i32.shl (call $cell_cy (local.get $c)) (i32.const 16))))
+    (if (i32.lt_s (local.get $d) (local.get $best)) (then (local.set $best (local.get $d)) (local.set $bi (local.get $i))))
+    (local.set $i (i32.add (local.get $i) (i32.const 1)))
+    (br $l)))
+  (i32.add (i32.mul (i32.sub (global.get $npath) (local.get $bi)) (i32.const 16)) (i32.mul (global.get $nsteps) (i32.const 1000))))
+
+;; VARIANT-companion §6.3 "Walking": follow the route, open doors, use switches, wait for lifts, get free when stuck
+(func $follow_route (param $cmd i32)
+  (local $i i32) (local $bi i32) (local $best i32) (local $d i32) (local $c i32) (local $la i32) (local $pmo i32) (local $s i32) (local $k i32)
+  (local $p i32) (local $ld i32) (local $tx i32) (local $ty i32) (local $j i32) (local $moved i32) (local $sec i32) (local $z i32)
+  (local.set $pmo (call $pmo))
+  (if (i32.eqz (global.get $npath)) (then (return)))
+  ;; stuck: back off and step aside for a while
+  (local.set $moved (call $dist_to_player (global.get $ap_last_x) (global.get $ap_last_y)))
+  (if (i32.eqz (i32.rem_u (global.get $leveltime) (i32.const 12)))
+    (then
+      (if (i32.lt_s (local.get $moved) (i32.const 6)) (then (global.set $ap_stuck (i32.add (global.get $ap_stuck) (i32.const 1)))) (else (global.set $ap_stuck (i32.const 0))))
+      (global.set $ap_last_x (i32.load offset=@MO_X (local.get $pmo)))
+      (global.set $ap_last_y (i32.load offset=@MO_Y (local.get $pmo)))))
+  (if (global.get $ap_unstick)
+    (then
+      (global.set $ap_unstick (i32.sub (global.get $ap_unstick) (i32.const 1)))
+      (global.set $ap_dbg (i32.const 1))
+      (i32.store8 (local.get $cmd) (i32.const -25))
+      (i32.store8 offset=1 (local.get $cmd) (i32.mul (global.get $ap_strafe) (i32.const 40)))
+      (return)))
+  ;; the nearest route cell, and a point 3 cells further on
+  (local.set $best (i32.const 0x7fffffff))
+  (block $b (loop $l
+    (br_if $b (i32.ge_s (local.get $i) (global.get $npath)))
+    (local.set $c (i32.load (i32.add (global.get $path) (i32.shl (local.get $i) (i32.const 2)))))
+    (local.set $d (call $dist_to_player (i32.shl (call $cell_cx (local.get $c)) (i32.const 16)) (i32.shl (call $cell_cy (local.get $c)) (i32.const 16))))
+    (if (i32.le_s (local.get $d) (local.get $best)) (then (local.set $best (local.get $d)) (local.set $bi (local.get $i))))
+    (local.set $i (i32.add (local.get $i) (i32.const 1)))
+    (br $l)))
+  (local.set $la (i32.add (local.get $bi) (i32.const 3)))
+  (if (i32.ge_s (local.get $la) (global.get $npath)) (then (local.set $la (i32.sub (global.get $npath) (i32.const 1)))))
+  ;; don't look past a teleport or a change of height
+  (local.set $j (i32.add (local.get $bi) (i32.const 1)))
+  (block $b2 (loop $l2
+    (br_if $b2 (i32.gt_s (local.get $j) (local.get $la)))
+    (local.set $c (i32.load (i32.add (global.get $path) (i32.shl (local.get $j) (i32.const 2)))))
+    (if (i32.gt_s (call $dist_units (i32.shl (i32.sub (call $cell_cx (local.get $c)) (call $cell_cx (i32.load (i32.add (global.get $path) (i32.shl (i32.sub (local.get $j) (i32.const 1)) (i32.const 2)))))) (i32.const 16))
+                                     (i32.shl (i32.sub (call $cell_cy (local.get $c)) (call $cell_cy (i32.load (i32.add (global.get $path) (i32.shl (i32.sub (local.get $j) (i32.const 1)) (i32.const 2)))))) (i32.const 16))) (i32.const 40))
+      (then (local.set $la (i32.sub (local.get $j) (i32.const 1))) (br $b2)))
+    (local.set $j (i32.add (local.get $j) (i32.const 1)))
+    (br $l2)))
+  (local.set $c (i32.load (i32.add (global.get $path) (i32.shl (local.get $la) (i32.const 2)))))
+  (local.set $tx (i32.shl (call $cell_cx (local.get $c)) (i32.const 16)))
+  (local.set $ty (i32.shl (call $cell_cy (local.get $c)) (i32.const 16)))
+  ;; near the end of the route to a step: do the step
+  (if (i32.and (i32.ne (global.get $nsteps) (i32.const 0)) (i32.ge_s (local.get $bi) (i32.sub (global.get $npath) (i32.const 3))))
+    (then
+      (local.set $k (i32.load (global.get $steps)))
+      (local.set $ld (i32.load offset=4 (global.get $steps)))
+      (global.set $ap_step_t (i32.add (global.get $ap_step_t) (i32.const 1)))
+      (if (i32.gt_s (global.get $ap_step_t) (i32.const 140))
+        (then (call $mark_tried (local.get $k) (local.get $ld)) (global.set $ap_step_t (i32.const 0)) (global.set $plan_tic (i32.const -100))))
+      (if (i32.eq (local.get $k) (i32.const 2)) (then (global.set $ap_dbg (i32.const 2)) (call $use_line (local.get $cmd) (local.get $ld)) (return)))
+      (if (i32.eq (local.get $k) (i32.const 3)) (then (global.set $ap_dbg (i32.const 3)) (call $cross_line (local.get $cmd) (local.get $ld)) (return)))))
+  ;; at the end of the route to a switch or exit target: use it
+  (if (i32.and (i32.eqz (global.get $nsteps)) (i32.ge_s (local.get $bi) (i32.sub (global.get $npath) (i32.const 3))))
+    (then (if (i32.eq (global.get $tg_kind) (i32.const 2))
+      (then
+        (local.set $p (call $place_rec (global.get $tg_num)))
+        (if (call $is_use_special (i32.load offset=8 (local.get $p))) (then (global.set $ap_dbg (i32.const 4)) (call $use_line (local.get $cmd) (i32.load offset=4 (local.get $p))) (return)))
+        (if (i32.ne (i32.load (local.get $p)) (i32.const 7)) (then (global.set $ap_dbg (i32.const 5)) (call $cross_line (local.get $cmd) (i32.load offset=4 (local.get $p))) (return)))))))
+  ;; a closed door or a lift ahead
+  (local.set $j (local.get $bi))
+  (block $b3 (loop $l3
+    (br_if $b3 (i32.gt_s (local.get $j) (i32.add (local.get $bi) (i32.const 5))))
+    (br_if $b3 (i32.ge_s (local.get $j) (global.get $npath)))
+    (local.set $c (i32.load (i32.add (global.get $path) (i32.shl (local.get $j) (i32.const 2)))))
+    ;; a door may be thinner than a cell: look at every sector the body's square touches there
+    (local.set $k (i32.const 0))
+    (block $bk (loop $lk
+      (br_if $bk (i32.ge_s (local.get $k) (i32.const 4)))
+      (local.set $sec (i32.load16_u (i32.add (i32.add (global.get $cells) (i32.mul (local.get $c) (i32.const 12))) (i32.shl (local.get $k) (i32.const 1)))))
+      (if (local.get $sec)
+        (then
+          (local.set $s (call $sector_at (i32.sub (local.get $sec) (i32.const 1))))
+          (if (i32.load (i32.add (global.get $secdoor) (i32.shl (i32.sub (local.get $sec) (i32.const 1)) (i32.const 2))))
+            (then (if (i32.lt_s (i32.sub (i32.load offset=@SE_CEILH (local.get $s)) (i32.load offset=@SE_FLOORH (local.get $s))) (i32.const 0x380000))
+              (then
+                (global.set $ap_waiting (i32.const 1))
+                (global.set $ap_dbg (i32.const 6))
+                (call $open_door (local.get $cmd) (local.get $s))
+                (return)))))))
+      (local.set $k (i32.add (local.get $k) (i32.const 1)))
+      (br $lk)))
+    (local.set $sec (i32.load16_u (i32.add (global.get $cells) (i32.mul (local.get $c) (i32.const 12)))))
+    (if (local.get $sec)
+      (then
+        (local.set $s (call $sector_at (i32.sub (local.get $sec) (i32.const 1))))
+        ;; a lift that is up: wait at its foot and call it
+        (if (i32.gt_s (i32.sub (i32.load offset=@SE_FLOORH (local.get $s)) (i32.load offset=@MO_Z (local.get $pmo))) (i32.const 0x180000))
+          (then
+            (if (call $call_lift (local.get $cmd) (local.get $s))
+              (then
+                (global.set $ap_waiting (i32.const 1))
+                (global.set $ap_dbg (i32.const 7))
+                (return)))))))
+    (local.set $j (i32.add (local.get $j) (i32.const 1)))
+    (br $l3)))
+  ;; standing on a moving floor: wait
+  (local.set $s (i32.load offset=@SS_SECTOR (i32.load offset=@MO_SUBSEC (local.get $pmo))))
+  (if (i32.and (i32.ne (i32.load offset=@SE_SPECDATA (local.get $s)) (i32.const 0)) (i32.eqz (i32.load (i32.add (global.get $secdoor) (i32.shl (call $secidx (local.get $s)) (i32.const 2))))))
+    (then (if (i32.eqz (call $lift_leaving (i32.load offset=@SE_SPECDATA (local.get $s)) (local.get $pmo)))
+      (then (global.set $ap_dbg (i32.const 8)) (global.set $ap_waiting (i32.const 1)) (return)))))
+  (if (i32.ge_s (global.get $ap_stuck) (i32.const 2))
+    (then (global.set $ap_stuck (i32.const 0)) (global.set $ap_unstick (i32.const 10)) (global.set $ap_strafe (i32.sub (i32.const 0) (global.get $ap_strafe)))
+          (global.set $plan_tic (i32.const -100))))
+  (global.set $ap_dbg (i32.const 9))
+  (global.set $ap_door_t (i32.const 0))
+  (call $walk_to (local.get $cmd) (local.get $tx) (local.get $ty) (i32.const 50)))
+
+;; VARIANT-companion §6.3 "waits for lifts": a lift that has just begun to sink from its top: walk off now instead of riding it down
+(func $lift_leaving (param $pt i32) (param $pmo i32) (result i32)
+  (if (i32.ne (i32.load offset=@TH_KIND (local.get $pt)) (i32.const @TK_PLAT)) (then (return (i32.const 0))))
+  ;; stopped at the bottom or the top: walk on
+  (if (i32.eq (i32.load offset=@PT_STATUS (local.get $pt)) (i32.const 2)) (then (return (i32.const 1))))
+  (if (i32.ne (i32.load offset=@PT_STATUS (local.get $pt)) (i32.const 1)) (then (return (i32.const 0))))
+  (i32.ge_s (i32.load offset=@MO_Z (local.get $pmo)) (i32.sub (i32.load offset=@PT_HIGH (local.get $pt)) (i32.const 0x100000))))
+;; glue: face a line's middle and press use every other tic
+(func $use_line (param $cmd i32) (param $ld i32)
+  (local $mx i32) (local $my i32) (local $d i32) (local $a i32) (local $sx i32) (local $sy i32) (local $err i32)
+  (local.set $mx (i32.add (i32.shr_s (i32.load (i32.load offset=@LI_V1 (local.get $ld))) (i32.const 1)) (i32.shr_s (i32.load (i32.load offset=@LI_V2 (local.get $ld))) (i32.const 1))))
+  (local.set $my (i32.add (i32.shr_s (i32.load offset=4 (i32.load offset=@LI_V1 (local.get $ld))) (i32.const 1)) (i32.shr_s (i32.load offset=4 (i32.load offset=@LI_V2 (local.get $ld))) (i32.const 1))))
+  ;; stand 30 units in front of the middle, on the player's side, then face the middle and press once
+  (local.set $a (i32.add (call $line_angle (local.get $ld))
+    (if (result i32) (call $P_PointOnLineSide (i32.load offset=@MO_X (call $pmo)) (i32.load offset=@MO_Y (call $pmo)) (local.get $ld))
+      (then (i32.const 0x40000000)) (else (i32.const 0xC0000000)))))
+  (local.set $sx (i32.add (local.get $mx) (call $FixedMul (call $finecosine (call $fineidx (local.get $a))) (i32.const 0x1E0000))))
+  (local.set $sy (i32.add (local.get $my) (call $FixedMul (call $finesine (call $fineidx (local.get $a))) (i32.const 0x1E0000))))
+  (local.set $d (call $dist_to_player (local.get $sx) (local.get $sy)))
+  (global.set $ap_waiting (i32.const 1))
+  (if (i32.gt_s (local.get $d) (i32.const 10))
+    (then
+      (call $walk_to (local.get $cmd) (local.get $sx) (local.get $sy) (if (result i32) (i32.gt_s (local.get $d) (i32.const 48)) (then (i32.const 25)) (else (i32.const 12))))
+      ;; close enough to the line already and facing it: press anyway
+      (if (i32.gt_s (call $line_dist (local.get $ld) (i32.load offset=@MO_X (call $pmo)) (i32.load offset=@MO_Y (call $pmo))) (i32.const 40)) (then (return)))))
+  (local.set $err (call $abs (call $aim_turn (local.get $cmd)
+    (call $PointToAngle2 (i32.load offset=@MO_X (call $pmo)) (i32.load offset=@MO_Y (call $pmo)) (local.get $mx) (local.get $my)))))
+  (if (i32.le_s (local.get $d) (i32.const 10)) (then (i32.store8 (local.get $cmd) (i32.const 0))))
+  (if (i32.lt_u (local.get $err) (i32.const 0x08000000))
+    (then
+      ;; one press, then wait: pressing again would send a moving door back
+      (if (i32.le_s (global.get $ap_use_t) (i32.const 0))
+        (then (i32.store8 offset=7 (local.get $cmd) (i32.or (i32.load8_u offset=7 (local.get $cmd)) (i32.const 2)))
+              (global.set $ap_use_t (i32.const 50)))))))
+;; glue: walk over a line to its other side
+(func $cross_line (param $cmd i32) (param $ld i32)
+  (local $side i32) (local $mx i32) (local $my i32) (local $a i32)
+  (local.set $side (call $P_PointOnLineSide (i32.load offset=@MO_X (call $pmo)) (i32.load offset=@MO_Y (call $pmo)) (local.get $ld)))
+  (local.set $mx (i32.add (i32.shr_s (i32.load (i32.load offset=@LI_V1 (local.get $ld))) (i32.const 1)) (i32.shr_s (i32.load (i32.load offset=@LI_V2 (local.get $ld))) (i32.const 1))))
+  (local.set $my (i32.add (i32.shr_s (i32.load offset=4 (i32.load offset=@LI_V1 (local.get $ld))) (i32.const 1)) (i32.shr_s (i32.load offset=4 (i32.load offset=@LI_V2 (local.get $ld))) (i32.const 1))))
+  ;; 32 units beyond the middle, on the other side
+  (local.set $a (i32.add (call $line_angle (local.get $ld)) (if (result i32) (local.get $side) (then (i32.const 0xC0000000)) (else (i32.const 0x40000000)))))
+  (local.set $a (i32.add (local.get $a) (i32.const 0x80000000)))
+  (call $walk_to (local.get $cmd)
+    (i32.add (local.get $mx) (call $FixedMul (call $finecosine (call $fineidx (local.get $a))) (i32.const 0x200000)))
+    (i32.add (local.get $my) (call $FixedMul (call $finesine (call $fineidx (local.get $a))) (i32.const 0x200000)))
+    (i32.const 25)))
+;; glue: open a direct door of a sector: the nearest of its door lines
+(func $open_door (param $cmd i32) (param $s i32)
+  (local $i i32) (local $ld i32) (local $best i32) (local $bd i32) (local $d i32)
+  (local.set $bd (i32.const 0x7fffffff))
+  (block $b (loop $l
+    (br_if $b (i32.ge_s (local.get $i) (i32.load offset=@SE_LINECOUNT (local.get $s))))
+    (local.set $ld (call $sec_line (local.get $s) (local.get $i)))
+    (if (i32.and (i32.eq (call $place_kind (i32.load offset=@LI_SPECIAL (local.get $ld))) (i32.const 1))
+                 (i32.eqz (call $P_PointOnLineSide (i32.load offset=@MO_X (call $pmo)) (i32.load offset=@MO_Y (call $pmo)) (local.get $ld))))
+      (then
+        (local.set $d (call $line_dist (local.get $ld) (i32.load offset=@MO_X (call $pmo)) (i32.load offset=@MO_Y (call $pmo))))
+        (if (i32.lt_s (local.get $d) (local.get $bd)) (then (local.set $bd (local.get $d)) (local.set $best (local.get $ld))))))
+    (local.set $i (i32.add (local.get $i) (i32.const 1)))
+    (br $l)))
+  ;; spec 08 §3: a door opens only from the front of its lines; from here it's a wall
+  (global.set $ap_door_t (i32.add (global.get $ap_door_t) (i32.const 1)))
+  (if (i32.or (i32.eqz (local.get $best)) (i32.gt_s (global.get $ap_door_t) (i32.const 175)))
+    (then
+      (i32.store (i32.add (global.get $secdoor) (i32.shl (call $secidx (local.get $s)) (i32.const 2))) (i32.const 0))
+      (global.set $ap_door_t (i32.const 0))
+      (call $nav_reset_heights)
+      (global.set $plan_tic (i32.const -100))
+      (return)))
+  (call $use_line (local.get $cmd) (local.get $best)))
+(global $ap_door_t (mut i32) (i32.const 0))
+;; glue: call a lift down: use or cross the nearest line that lowers it, or wait while it moves. 0 if it isn't a lift
+(func $call_lift (param $cmd i32) (param $s i32) (result i32)
+  (local $i i32) (local $ld i32) (local $best i32) (local $bd i32) (local $d i32) (local $sp i32)
+  (if (i32.load offset=@SE_SPECDATA (local.get $s)) (then (return (i32.const 1))))
+  (local.set $bd (i32.const 0x7fffffff))
+  (block $b (loop $l
+    (br_if $b (i32.ge_s (local.get $i) (global.get $numlines)))
+    (local.set $ld (i32.add (global.get $lines) (i32.mul (local.get $i) (i32.const @LI_SIZE))))
+    (local.set $sp (i32.load offset=@LI_SPECIAL (local.get $ld)))
+    (if (i32.and (call $is_downlift (local.get $sp)) (i32.eq (i32.load offset=@LI_TAG (local.get $ld)) (i32.load offset=@SE_TAG (local.get $s))))
+      (then
+        (local.set $d (call $line_dist (local.get $ld) (i32.load offset=@MO_X (call $pmo)) (i32.load offset=@MO_Y (call $pmo))))
+        (if (i32.lt_s (local.get $d) (local.get $bd)) (then (local.set $bd (local.get $d)) (local.set $best (local.get $ld))))))
+    (local.set $i (i32.add (local.get $i) (i32.const 1)))
+    (br $l)))
+  (if (i32.eqz (local.get $best)) (then (return (i32.const 0))))
+  (if (call $is_use_special (i32.load offset=@LI_SPECIAL (local.get $best)))
+    (then (call $use_line (local.get $cmd) (local.get $best)))
+    (else (call $cross_line (local.get $cmd) (local.get $best))))
+  (i32.const 1))
+
+;; glue: test aids (state of the autopilot)
+(global $ap_dbg (mut i32) (i32.const 0))
+(func (export "ap_state") (param $i i32) (result i32)
+  (if (i32.eqz (local.get $i)) (then (return (global.get $ap_dbg))))
+  (if (i32.eq (local.get $i) (i32.const 1)) (then (return (global.get $plan_ok))))
+  (if (i32.eq (local.get $i) (i32.const 2)) (then (return (global.get $nsteps))))
+  (if (i32.eq (local.get $i) (i32.const 3)) (then (return (global.get $npath))))
+  (if (i32.eq (local.get $i) (i32.const 4)) (then (return (global.get $plan_why))))
+  (if (i32.eq (local.get $i) (i32.const 5)) (then (return (global.get $ap_fighting))))
+  (if (i32.eq (local.get $i) (i32.const 6)) (then (return (if (result i32) (global.get $nsteps) (then (i32.load offset=4 (global.get $steps))) (else (i32.const 0))))))
+  (if (i32.eq (local.get $i) (i32.const 7)) (then (return (global.get $tg_kind))))
+  (if (i32.eq (local.get $i) (i32.const 8)) (then (return (global.get $tg_num))))
+  (if (i32.eq (local.get $i) (i32.const 9)) (then (return (global.get $nav_ok))))
+  (i32.const 0))
+
+;; VARIANT-companion §6.3 "Health and ammo": a short detour to an item when health or ammo is low
+(global $dt_on (mut i32) (i32.const 0))
+(global $dt_kind (mut i32) (i32.const 0))
+(global $dt_obj (mut i32) (i32.const 0))
+(global $dt_num (mut i32) (i32.const 0))
+(global $dt_class (mut i32) (i32.const 0))
+(global $dt_item (mut i32) (i32.const 0))
+(global $dt_tics (mut i32) (i32.const 0))
+(func $detour_check (param $p i32)
+  (local $want i32) (local $th i32) (local $best i32) (local $bc i32) (local $c i32)
+  (if (global.get $dt_on)
+    (then
+      (global.set $dt_tics (i32.add (global.get $dt_tics) (i32.const 1)))
+      (if (i32.or (i32.or (i32.or (i32.eqz (global.get $dt_item)) (i32.ne (i32.load offset=@TH_KIND (global.get $dt_item)) (i32.const @TK_MOBJ))) (i32.gt_s (global.get $dt_tics) (i32.const 350)))
+                  (i32.eqz (global.get $plan_ok)))
+        (then (call $detour_end)))
+      (return)))
+  (if (i32.rem_u (global.get $leveltime) (i32.const 35)) (then (return)))
+  (if (i32.eqz (global.get $tg_on)) (then (return)))
+  (if (i32.lt_s (i32.load offset=@PL_HEALTH (local.get $p)) (i32.const 30)) (then (local.set $want (i32.const 5))))
+  (if (i32.eqz (local.get $want)) (then (if (call $no_ammo (local.get $p)) (then (local.set $want (i32.const 7))))))
+  (if (i32.eqz (local.get $want)) (then (return)))
+  ;; not when the goal is within 256 units
+  (if (i32.and (global.get $plan_ok) (i32.lt_s (call $rest_of_route) (i32.const 256))) (then (return)))
+  (call $nav_prepare)
+  (local.set $bc (i32.const 900))
+  (local.set $th (i32.load offset=@TH_NEXT (global.get $thinkercap)))
+  (block $b (loop $l
+    (br_if $b (i32.eq (local.get $th) (global.get $thinkercap)))
+    (if (i32.eq (i32.load offset=@TH_KIND (local.get $th)) (i32.const @TK_MOBJ))
+      (then (if (i32.or (i32.eq (call $item_class (i32.load offset=@MO_TYPE (local.get $th))) (local.get $want))
+                        (i32.and (i32.eq (local.get $want) (i32.const 7)) (i32.eq (call $item_class (i32.load offset=@MO_TYPE (local.get $th))) (i32.const 8))))
+        (then
+          (if (i32.ge_s (call $nav_best_near (i32.load offset=@MO_X (local.get $th)) (i32.load offset=@MO_Y (local.get $th)) (call $reach_r (local.get $th))) (i32.const 0))
+            (then (if (i32.lt_s (global.get $best_cost) (local.get $bc))
+              (then (local.set $bc (global.get $best_cost)) (local.set $best (local.get $th))))))))))
+    (local.set $th (i32.load offset=@TH_NEXT (local.get $th)))
+    (br $l)))
+  (if (i32.eqz (local.get $best)) (then (return)))
+  (global.set $dt_on (i32.const 1)) (global.set $dt_tics (i32.const 0)) (global.set $dt_item (local.get $best))
+  (global.set $dt_kind (global.get $tg_kind)) (global.set $dt_obj (global.get $tg_obj)) (global.set $dt_num (global.get $tg_num)) (global.set $dt_class (global.get $tg_class))
+  (global.set $tg_kind (i32.const 1)) (global.set $tg_obj (local.get $best)) (global.set $tg_class (i32.const 0))
+  (call $plan_compute))
+;; VARIANT-companion §6.3: no ammo for any weapon that uses some
+(func $no_ammo (param $p i32) (result i32)
+  (if (call $has_w (local.get $p) (i32.const 1) (i32.const 0) (i32.const 1)) (then (return (i32.const 0))))
+  (if (call $has_w (local.get $p) (i32.const 2) (i32.const 1) (i32.const 1)) (then (return (i32.const 0))))
+  (if (call $has_w (local.get $p) (i32.const 3) (i32.const 0) (i32.const 1)) (then (return (i32.const 0))))
+  (if (call $has_w (local.get $p) (i32.const 4) (i32.const 3) (i32.const 1)) (then (return (i32.const 0))))
+  (if (call $has_w (local.get $p) (i32.const 5) (i32.const 2) (i32.const 1)) (then (return (i32.const 0))))
+  (if (call $has_w (local.get $p) (i32.const 6) (i32.const 2) (i32.const 1)) (then (return (i32.const 0))))
+  (if (call $has_w (local.get $p) (i32.const 8) (i32.const 1) (i32.const 1)) (then (return (i32.const 0))))
+  (i32.const 1))
+;; VARIANT-companion §6.3
+(func $detour_end
+  (global.set $dt_on (i32.const 0))
+  (global.set $tg_kind (global.get $dt_kind)) (global.set $tg_obj (global.get $dt_obj)) (global.set $tg_num (global.get $dt_num)) (global.set $tg_class (global.get $dt_class))
+  (call $plan_compute))
+;; glue: test aid: route cost from the player to the cell at (x, y) in map units, -1 if not reached
+(func (export "nav_cost") (param $x i32) (param $y i32) (result i32)
+  (local $c i32)
+  (call $nav_prepare)
+  (local.set $c (call $cell_of (i32.shl (local.get $x) (i32.const 16)) (i32.shl (local.get $y) (i32.const 16))))
+  (if (i32.lt_s (local.get $c) (i32.const 0)) (then (return (i32.const -2))))
+  (i32.load (i32.add (global.get $cdist) (i32.shl (local.get $c) (i32.const 2)))))
+;; glue: tests only: put the player at a map point (spec 06 teleport move)
+(func (export "test_place") (param $x i32) (param $y i32) (result i32)
+  (local $mo i32)
+  (local.set $mo (call $pmo))
+  (if (i32.eqz (call $P_TeleportMove (local.get $mo) (i32.shl (local.get $x) (i32.const 16)) (i32.shl (local.get $y) (i32.const 16)))) (then (return (i32.const 0))))
+  (i32.store offset=@MO_Z (local.get $mo) (i32.load offset=@MO_FLOORZ (local.get $mo)))
+  (i32.const 1))
+;; VARIANT-companion §6.3 "Dodging": a missile in sight that will pass within 36 units in the next 40 tics: step sideways off its line.
+;; Gives the sideways move (-40 left, 40 right) or 0.
+(func $missile_dodge (param $pmo i32) (result i32)
+  (local $th i32) (local $rx f64) (local $ry f64) (local $vx f64) (local $vy f64) (local $t f64) (local $cx f64) (local $cy f64)
+  (local $best f64) (local $bx f64) (local $by f64) (local $a f64) (local $found i32)
+  (local.set $best (f64.const 41))
+  (local.set $th (i32.load offset=@TH_NEXT (global.get $thinkercap)))
+  (block $b (loop $l
+    (br_if $b (i32.eq (local.get $th) (global.get $thinkercap)))
+    (if (i32.and (i32.eq (i32.load offset=@TH_KIND (local.get $th)) (i32.const @TK_MOBJ))
+                 (i32.and (i32.eq (call $thing_class (local.get $th)) (i32.const 4)) (i32.ne (i32.load offset=@MO_TARGET (local.get $th)) (local.get $pmo))))
+      (then
+        (local.set $rx (f64.div (f64.convert_i32_s (i32.sub (i32.load offset=@MO_X (local.get $pmo)) (i32.load offset=@MO_X (local.get $th)))) (f64.const 65536)))
+        (local.set $ry (f64.div (f64.convert_i32_s (i32.sub (i32.load offset=@MO_Y (local.get $pmo)) (i32.load offset=@MO_Y (local.get $th)))) (f64.const 65536)))
+        (local.set $vx (f64.div (f64.convert_i32_s (i32.load offset=@MO_MOMX (local.get $th))) (f64.const 65536)))
+        (local.set $vy (f64.div (f64.convert_i32_s (i32.load offset=@MO_MOMY (local.get $th))) (f64.const 65536)))
+        (if (f64.gt (f64.add (f64.mul (local.get $vx) (local.get $vx)) (f64.mul (local.get $vy) (local.get $vy))) (f64.const 1))
+          (then
+            (local.set $t (f64.div (f64.add (f64.mul (local.get $rx) (local.get $vx)) (f64.mul (local.get $ry) (local.get $vy)))
+                                   (f64.add (f64.mul (local.get $vx) (local.get $vx)) (f64.mul (local.get $vy) (local.get $vy)))))
+            (if (i32.and (f64.gt (local.get $t) (f64.const 0)) (f64.lt (local.get $t) (local.get $best)))
+              (then
+                (local.set $cx (f64.sub (local.get $rx) (f64.mul (local.get $vx) (local.get $t))))
+                (local.set $cy (f64.sub (local.get $ry) (f64.mul (local.get $vy) (local.get $t))))
+                (if (f64.lt (f64.add (f64.mul (local.get $cx) (local.get $cx)) (f64.mul (local.get $cy) (local.get $cy))) (f64.const 1296))
+                  (then (if (call $P_CheckSight (local.get $pmo) (local.get $th))
+                    (then
+                      (local.set $best (local.get $t)) (local.set $found (i32.const 1))
+                      ;; away from its line; straight at the player: across it
+                      (if (f64.lt (f64.add (f64.mul (local.get $cx) (local.get $cx)) (f64.mul (local.get $cy) (local.get $cy))) (f64.const 4))
+                        (then (local.set $cx (f64.neg (local.get $vy))) (local.set $cy (local.get $vx))))
+                      (local.set $bx (local.get $cx)) (local.set $by (local.get $cy))))))))))))
+    (local.set $th (i32.load offset=@TH_NEXT (local.get $th)))
+    (br $l)))
+  (if (i32.eqz (local.get $found)) (then (return (i32.const 0))))
+  ;; the player's right is its angle minus 90 degrees
+  (local.set $a (f64.sub
+    (f64.mul (local.get $bx) (f64.convert_i32_s (call $finesine (call $fineidx (i32.load offset=@MO_ANGLE (local.get $pmo))))))
+    (f64.mul (local.get $by) (f64.convert_i32_s (call $finecosine (call $fineidx (i32.load offset=@MO_ANGLE (local.get $pmo))))))))
+  (if (result i32) (f64.gt (local.get $a) (f64.const 0))
+    (then (i32.const 40)) (else (i32.const -40))))

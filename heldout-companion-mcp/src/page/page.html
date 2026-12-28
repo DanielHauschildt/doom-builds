@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kestrel — Freedoom with a companion</title>
+<style>
+  :root { --bg: transparent; --fg: #2b2b2b; --muted: #6b6b6b; --btn: #f1f0ec; --btnb: #d8d6cf; --btnh: #e7e5de; --bar: #8a8577; }
+  :root.dark { --fg: #e8e6e1; --muted: #a8a49b; --btn: #2c2b28; --btnb: #45433e; --btnh: #383632; --bar: #b5ae9c; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #wrap { max-width: 800px; margin: 0 auto; }
+  #screen { position: relative; width: 100%; aspect-ratio: 4 / 3; background: #000; border-radius: 6px; overflow: hidden; outline: none; }
+  #screen:focus-visible { box-shadow: 0 0 0 2px var(--bar); }
+  canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+  #over { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #ddd; background: #000; text-align: center; padding: 16px; box-sizing: border-box; }
+  #over[hidden] { display: none; }
+  #prog { width: 60%; height: 6px; background: #333; border-radius: 3px; overflow: hidden; }
+  #prog > div { height: 100%; width: 0; background: #b5ae9c; transition: width .2s; }
+  #net { margin-top: 4px; font-size: 13px; }
+  #row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
+  button { font: inherit; color: var(--fg); background: var(--btn); border: 1px solid var(--btnb); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+  button:hover { background: var(--btnh); }
+  button[hidden] { display: none; }
+  #restart { color: #ddd; background: #333; border-color: #555; }
+  #src { margin-left: auto; color: var(--muted); font-size: 11px; text-decoration: underline; cursor: pointer; background: none; border: none; padding: 0; }
+  :root.full #wrap { max-width: none; height: 100vh; display: flex; flex-direction: column; }
+  :root.full #screen { flex: 1; aspect-ratio: auto; border-radius: 0; }
+  :root.full canvas { object-fit: contain; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="screen" tabindex="0">
+    <canvas id="cv" width="320" height="240"></canvas>
+    <div id="over"><div id="msg">Loading the game…</div><div id="prog"><div></div></div><button id="restart" hidden>Start again</button></div>
+  </div>
+  <div id="row">
+    <button id="bfull">Fullscreen</button>
+    <button id="bhelp">Help me</button>
+    <button id="bplay">Play for me</button>
+    <button id="bagree" hidden>Let Claude play</button>
+    <button id="bguide" hidden>Hide the guide</button>
+    <button id="src">Source and licenses</button>
+  </div>
+  <div id="net" hidden>The server can't be reached right now; trying again.</div>
+</div>
+<script>
+// glue: the host page of the Kestrel engine. All game rules are in the WebAssembly module.
+"use strict";
+const WASM_B64 = "__WASM_B64__";
+const WAD_URL = "__WAD_URL__";
+const APP = { name: "Kestrel", version: "__PAGE_HASH__" };
+const PAGE_ID = crypto.randomUUID();
+const $ = (id) => document.getElementById(id);
+const cv = $("cv"), ctx2 = cv.getContext("2d"), screenEl = $("screen");
+const img = new ImageData(320, 200);
+let ex = null, mem = null, started = false, dead = null, levelShown = false;
+let session = null, openArgs = null, wadBytes = null;
+const enc = new TextEncoder(), dec = new TextDecoder("latin1");
+
+// ---------------------------------------------------------------- host messages (glue)
+let rpcId = 1; const pending = new Map();
+function hostSend(msg) { window.parent.postMessage(msg, "*"); }
+function request(method, params) {
+  const id = rpcId++;
+  return new Promise((res, rej) => { pending.set(id, { res, rej }); hostSend({ jsonrpc: "2.0", id, method, params }); });
+}
+function notify(method, params) { hostSend({ jsonrpc: "2.0", method, params }); }
+window.addEventListener("message", (e) => {
+  if (e.source !== window.parent) return;
+  const m = e.data; if (!m || m.jsonrpc !== "2.0") return;
+  if (m.id !== undefined && (m.result !== undefined || m.error !== undefined) && pending.has(m.id)) {
+    const p = pending.get(m.id); pending.delete(m.id);
+    m.error ? p.rej(new Error(m.error.message || "error")) : p.res(m.result); return;
+  }
+  if (m.method && m.id !== undefined) { hostSend({ jsonrpc: "2.0", id: m.id, result: {} }); return; }
+  if (m.method === "ui/notifications/tool-result") onToolResult(m.params || {});
+  else if (m.method === "ui/notifications/host-context-changed") applyContext(m.params || {});
+});
+function applyContext(c) {
+  if (c.theme) document.documentElement.classList.toggle("dark", c.theme === "dark");
+  if (c.availableDisplayModes) $("bfull").hidden = !c.availableDisplayModes.includes("fullscreen");
+  if (c.displayMode) document.documentElement.classList.toggle("full", c.displayMode === "fullscreen");
+}
+function onToolResult(r) {
+  let s = r.structuredContent;
+  if (!s || !s.session) {
+    const t = (r.content || []).map((c) => c.text || "").join(" ");
+    const g = (k) => { const m = t.match(new RegExp(k + ":\\s*([\\w-]+)")); return m ? m[1] : undefined; };
+    s = { session: g("session"), episode: +g("episode") || 1, map: +g("map") || 1, skill: +g("skill") || 3 };
+  }
+  if (!s.session || session) return;
+  session = s.session; openArgs = s;
+  syncLoop();
+  maybeStart();
+}
+async function hostInit() {
+  try {
+    const r = await request("ui/initialize", { protocolVersion: "2026-01-26", appInfo: APP, appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] } });
+    applyContext((r && r.hostContext) || {});
+    const hc = (r && r.hostContext) || {};
+    if (!hc.availableDisplayModes) $("bfull").hidden = true;
+  } catch (e) { $("bfull").hidden = true; }
+  notify("ui/notifications/initialized", {});
+  reportSize();
+}
+function reportSize() { const b = document.body.getBoundingClientRect(); notify("ui/notifications/size-changed", { width: Math.ceil(b.width), height: Math.ceil(b.height) }); }
+new ResizeObserver(reportSize).observe(document.body);
+
+// ---------------------------------------------------------------- loading (glue)
+function say(text, progress) {
+  $("over").hidden = false; $("msg").textContent = text;
+  $("prog").style.display = progress === undefined ? "none" : "block";
+  if (progress !== undefined) $("prog").firstElementChild.style.width = Math.round(progress * 100) + "%";
+}
+async function loadWad() {
+  let resp = null, cache = null;
+  try { cache = await caches.open("kestrel-wad"); resp = await cache.match(WAD_URL); } catch (e) { cache = null; }
+  if (!resp) {
+    for (let pause = 1000; ; pause = Math.min(pause * 2, 30000)) {
+      try { resp = await fetch(WAD_URL); if (resp.ok) break; } catch (e) {}
+      say("The game file can't be reached right now; trying again.", 0);
+      await new Promise((r) => setTimeout(r, pause));
+    }
+    if (cache) { try { await cache.put(WAD_URL, resp.clone()); } catch (e) {} }
+  }
+  const total = +resp.headers.get("content-length") || 10e6;
+  let got = 0;
+  const counted = resp.body.pipeThrough(new TransformStream({ transform(ch, c) { got += ch.length; say("Loading the game…", Math.min(got / total, 1)); c.enqueue(ch); } }));
+  const out = counted.pipeThrough(new DecompressionStream("gzip"));
+  wadBytes = new Uint8Array(await new Response(out).arrayBuffer());
+}
+async function loadEngine() {
+  if (typeof WebAssembly !== "object") throw new Error("This browser can't run WebAssembly, so the game can't start.");
+  const bin = Uint8Array.from(atob(WASM_B64), (c) => c.charCodeAt(0));
+  const env = {
+    log: (p, n) => console.log(dec.decode(new Uint8Array(mem.buffer, p, n))),
+    fatal: (p, n) => { dead = dec.decode(new Uint8Array(mem.buffer, p, n)); },
+    screenshot: () => {},
+    timedemo: () => {},
+    write_demo: () => {},
+    save_write: (slot, p, n) => { try { localStorage.setItem("kestrel-save-" + slot, b64(new Uint8Array(mem.buffer, p, n))); } catch (e) {} },
+    save_read: (slot, p, max) => {
+      try { const s = localStorage.getItem("kestrel-save-" + slot); if (!s) return -1; const b = unb64(s); if (b.length > max) return -1; new Uint8Array(mem.buffer, p, b.length).set(b); return b.length; } catch (e) { return -1; }
+    },
+    config_write: (p, n) => { try { localStorage.setItem("kestrel-config", dec.decode(new Uint8Array(mem.buffer, p, n))); } catch (e) {} },
+  };
+  const { instance } = await WebAssembly.instantiate(bin, { env });
+  ex = instance.exports; mem = ex.memory;
+}
+function b64(u8) { let s = ""; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode.apply(null, u8.subarray(i, i + 32768)); return btoa(s); }
+function unb64(s) { return Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); }
+
+function guard(f) {
+  if (dead) return 0;
+  try { return f(); } catch (e) {
+    if (ex && ex.quit_flag.value) dead = "The game was quit.";
+    else dead = dead ? "The game stopped with an error: " + dead : "The game stopped with an error.";
+    showDead(); return 0;
+  }
+}
+function showDead() {
+  say(dead); $("restart").hidden = false;
+  for (const id of running.keys()) finishOrder(id, { text: dead + " Start it again with the button under the picture, or open a new game.", isError: true });
+}
+$("restart").onclick = () => location.reload();
+
+async function maybeStart() {
+  if (started || !ex || !wadBytes || !openArgs) return;
+  started = true;
+  const len = wadBytes.length, p = ex.wad_alloc(len);
+  new Uint8Array(mem.buffer, p, len).set(wadBytes);
+  wadBytes = null;
+  ex.wad_add(p, len, 1, 0);
+  const words = ["kestrel", "-iwad", "freedoom1.wad", "-warp", String(openArgs.episode || 1), String(openArgs.map || 1), "-skill", String(openArgs.skill || 3)];
+  let a = ex.args_buf(), n = 0;
+  for (const w of words) { const b = enc.encode(w); new Uint8Array(mem.buffer, a + n, b.length).set(b); n += b.length; new Uint8Array(mem.buffer)[a + n++] = 0; }
+  try { const c = localStorage.getItem("kestrel-config"); if (c && ex.config_buf) { const b = enc.encode(c).slice(0, 8000); new Uint8Array(mem.buffer, ex.config_buf(), b.length).set(b); ex.set_config_len(b.length); } } catch (e) {}
+  guard(() => ex.start(n));
+  if (dead) return;
+  ex.set_focus(document.hasFocus() && document.activeElement === screenEl ? 1 : 0);
+  $("over").hidden = true;
+  requestAnimationFrame(rafLoop);
+  setInterval(() => step(), 200);
+}
+
+// ---------------------------------------------------------------- picture and time (glue)
+function step() {
+  if (!started || dead) return;
+  const drew = guard(() => ex.frame(performance.now()));
+  if (dead) return;
+  if (drew) blit();
+  if (!levelShown && ex.level_visible()) levelShown = true;
+  pollOrders();
+  updateButtons();
+}
+function rafLoop() { step(); if (!dead) requestAnimationFrame(rafLoop); }
+function blit() {
+  img.data.set(new Uint8Array(mem.buffer, ex.rgba_ptr(), 320 * 200 * 4));
+  // 4:3: each of the 200 rows is shown 1.2 times as tall; the canvas is 320x240 and the browser scales it sharply
+  if (!blit.tmp) { blit.tmp = document.createElement("canvas"); blit.tmp.width = 320; blit.tmp.height = 200; }
+  blit.tmp.getContext("2d").putImageData(img, 0, 0);
+  ctx2.imageSmoothingEnabled = false;
+  ctx2.drawImage(blit.tmp, 0, 0, 320, 240);
+}
+function updateButtons() {
+  $("bagree").hidden = !!ex.permission.value;
+  $("bguide").hidden = !ex.guide_on();
+}
+
+// ---------------------------------------------------------------- input (glue)
+const KEYS = { ArrowLeft: 0xac, ArrowRight: 0xae, ArrowUp: 0xad, ArrowDown: 0xaf, Escape: 27, Enter: 13, Tab: 9, Backspace: 127, Space: 32,
+  ShiftLeft: 0xb6, ShiftRight: 0xb6, ControlLeft: 0x9d, ControlRight: 0x9d, AltLeft: 0xb8, AltRight: 0xb8, Pause: 0xff, Minus: 0x2d, Equal: 0x3d,
+  F1: 0xbb, F2: 0xbc, F3: 0xbd, F4: 0xbe, F5: 0xbf, F6: 0xc0, F7: 0xc1, F8: 0xc2, F9: 0xc3, F10: 0xc4, F11: 0xd7, F12: 0xd8 };
+function doomKey(e) {
+  if (KEYS[e.code] !== undefined) return KEYS[e.code];
+  if (/^Key[A-Z]$/.test(e.code)) return e.code.charCodeAt(3) + 32;
+  if (/^Digit[0-9]$/.test(e.code)) return e.code.charCodeAt(5);
+  if (e.key && e.key.length === 1) { const c = e.key.toLowerCase().charCodeAt(0); if (c < 127) return c; }
+  return 0;
+}
+let audioStarted = false;
+function post(type, d1, d2, d3) {
+  if (!started || dead) return;
+  if (ex.wiping.value) ex.melt_key(type, d1);
+  ex.post_event(type, d1, d2 || 0, d3 || 0);
+}
+screenEl.addEventListener("keydown", (e) => {
+  startAudio();
+  const k = doomKey(e); if (!k) return;
+  e.preventDefault();
+  if (e.repeat) { post(0, k); return; }
+  post(0, k);
+});
+screenEl.addEventListener("keyup", (e) => { const k = doomKey(e); if (!k) return; e.preventDefault(); post(1, k); });
+let buttons = 0;
+screenEl.addEventListener("mousedown", (e) => {
+  startAudio();
+  screenEl.focus();
+  if (document.pointerLockElement !== screenEl) {
+    // the first click only catches the mouse; during a takeover or the standstill after one it is the player's button (VARIANT §5.6)
+    if (started && !dead && (ex.takeover.value || ex.after_still.value)) { post(2, 1, 0, 0); post(2, 0, 0, 0); }
+    try { Promise.resolve(screenEl.requestPointerLock()).catch(() => {}); } catch (er) {}
+    return;
+  }
+  buttons |= 1 << [0, 2, 1][e.button]; post(2, buttons, 0, 0); e.preventDefault();
+});
+window.addEventListener("mouseup", (e) => { if (document.pointerLockElement !== screenEl) return; buttons &= ~(1 << [0, 2, 1][e.button]); post(2, buttons, 0, 0); });
+window.addEventListener("mousemove", (e) => { if (document.pointerLockElement !== screenEl) return; if (e.movementX) post(2, buttons, Math.round(e.movementX * 2), 0); });
+screenEl.addEventListener("contextmenu", (e) => e.preventDefault());
+document.addEventListener("pointerlockchange", () => { if (document.pointerLockElement !== screenEl && buttons) { buttons = 0; post(2, 0, 0, 0); } });
+function focusChanged() { if (started && !dead) ex.set_focus(document.hasFocus() && document.activeElement === screenEl ? 1 : 0); }
+screenEl.addEventListener("focus", focusChanged); screenEl.addEventListener("blur", focusChanged);
+window.addEventListener("focus", focusChanged); window.addEventListener("blur", focusChanged);
+
+// ---------------------------------------------------------------- sound (glue)
+let actx = null;
+function startAudio() {
+  if (audioStarted || !started || dead) return;
+  audioStarted = true;
+  try {
+    actx = new AudioContext({ sampleRate: ex.snd_rate() });
+    const node = actx.createScriptProcessor(2048, 0, 2);
+    node.onaudioprocess = (ev) => {
+      const L = ev.outputBuffer.getChannelData(0), R = ev.outputBuffer.getChannelData(1);
+      if (dead) { L.fill(0); R.fill(0); return; }
+      const n = L.length;
+      const p = guard(() => ex.snd_mix(n));
+      if (!p) { L.fill(0); R.fill(0); return; }
+      const f = new Float32Array(mem.buffer, p, n * 2);
+      for (let i = 0; i < n; i++) { L[i] = f[2 * i]; R[i] = f[2 * i + 1]; }
+    };
+    node.connect(actx.destination);
+  } catch (e) {}
+}
+
+// ---------------------------------------------------------------- buttons (glue)
+$("bfull").onclick = async () => {
+  const want = document.documentElement.classList.contains("full") ? "inline" : "fullscreen";
+  try { const r = await request("ui/request-display-mode", { mode: want }); document.documentElement.classList.toggle("full", r && r.mode === "fullscreen"); } catch (e) {}
+};
+const userMsg = (t) => request("ui/message", { role: "user", content: [{ type: "text", text: t }] }).catch(() => {});
+$("bhelp").onclick = () => userMsg("Help me: look at my game and guide me.");
+$("bplay").onclick = () => { if (started && !dead) ex.agree(); userMsg("Play for me: take over the game and play on."); };
+$("bagree").onclick = () => { if (started && !dead) ex.agree(); updateButtons(); };
+$("bguide").onclick = () => { if (started && !dead) ex.hide_guide(); updateButtons(); };
+$("src").onclick = () => request("ui/open-link", { url: "https://github.com/DanielHauschildt/doom-builds" }).catch(() => {});
+
+// ---------------------------------------------------------------- orders (glue)
+const WORDS = ["red key", "blue key", "yellow key", "health", "armor", "ammo", "weapon", "monster", "secret", "exit", "secret exit"];
+const GOALS = ["go", "clear", "health", "armor", "ammo", "weapon", "finish", "hold"];
+const TOOLS = { doom_look: 1, doom_guide: 2, doom_move: 3, doom_play: 4, doom_speed: 5, doom_stop: 6 };
+const answered = new Map();   // id -> result
+const running = new Map();    // id -> {tool, args, since, kind}
+let unsent = [];              // answers whose sync failed
+let runningGameOrder = null;  // id of the order that runs in the game
+function putTarget(o, t) {
+  if (typeof t === "number") { o[2] = 1; o[3] = t; }
+  else if (typeof t === "string" && WORDS.includes(t)) { o[2] = 2 + WORDS.indexOf(t); }
+}
+function marshal(tool, a) {
+  const o = new Int32Array(mem.buffer, ex.order_buf(), 64);
+  o.fill(0); new Uint8Array(mem.buffer, ex.order_buf() + 64, 256).fill(0);
+  o[0] = TOOLS[tool];
+  const milli = (v) => (v === undefined || v === null ? -1 : Math.round(Math.max(0, Math.min(1, v)) * 1e6));
+  if (tool === "doom_look") o[1] = a.picture === false ? 0 : 1;
+  if (tool === "doom_guide") {
+    if (a.target === "off" || a.target === undefined) o[1] = 1; else putTarget(o, a.target);
+    o[4] = a.outline_attackers ? 1 : 0;
+    const ol = (a.outline || []).slice(0, 8); o[5] = ol.length; ol.forEach((n, i) => { o[6 + i] = n; });
+    const h = enc.encode(String(a.hint || "")).slice(0, 255); new Uint8Array(mem.buffer, ex.order_buf() + 64, h.length).set(h);
+  }
+  if (tool === "doom_move") {
+    const mv = a.moves || []; o[1] = mv.length; o[2] = milli(a.speed_after);
+    const names = ["forward", "backward", "strafe_left", "strafe_right", "turn_left", "turn_right", "run", "fire", "use"];
+    mv.slice(0, 12).forEach((m, i) => {
+      let c = 0; names.forEach((nm, b) => { if (m[nm]) c |= 1 << b; });
+      if (typeof m.turn === "number") c |= 512;
+      o[4 + i * 4] = m.tics | 0; o[5 + i * 4] = c; o[6 + i * 4] = Math.round((m.turn || 0) * 1000); o[7 + i * 4] = m.weapon | 0;
+    });
+  }
+  if (tool === "doom_play") { o[1] = GOALS.indexOf(a.goal) + 1; putTarget(o, a.target); o[4] = a.tics | 0; o[5] = milli(a.speed_after); }
+  if (tool === "doom_speed") o[1] = milli(a.speed);
+}
+function readText(p, n) { return new TextDecoder("latin1").decode(new Uint8Array(mem.buffer, p, n)); }
+function onOrder(ord) {
+  if (answered.has(ord.id)) { sendAnswers([{ id: ord.id, result: answered.get(ord.id) }]); return; }
+  if (running.has(ord.id)) return;
+  running.set(ord.id, { tool: ord.tool, args: ord.args || {}, since: performance.now(), begun: false });
+  pollOrders();
+}
+let pictureWaits = [];
+function wantsPicture(o) { return o.tool === "doom_move" || o.tool === "doom_play" || (o.tool === "doom_look" && o.args.picture !== false); }
+function pollOrders() {
+  // an order that has ended is answered first, so that the next one isn't refused as busy
+  if (runningGameOrder && started && !dead && running.get(runningGameOrder)?.async && ex.order_done()) collectRunning();
+  for (const [id, o] of running) {
+    if (dead) { finishOrder(id, { text: dead + " Start it again with the button under the picture, or open a new game.", isError: true }); continue; }
+    if (!o.begun) {
+      if (!started || !levelShown) {
+        if (performance.now() - o.since > 8000) finishOrder(id, { text: "The game is still loading. Try again in a few seconds.", isError: true });
+        continue;
+      }
+      marshal(o.tool, o.args);
+      const r = guard(() => ex.order_begin());
+      if (dead) continue;
+      o.begun = true;
+      if (r === 1) { runningGameOrder = id; o.async = true; continue; }
+      const text = readText(ex.answer_now_ptr(), ex.answer_now_len.value);
+      const err = !!ex.answer_now_err.value;
+      if (o.tool === "doom_stop" && runningGameOrder && !ex.order_running()) collectRunning();
+      if (err || !wantsPicture(o)) finishOrder(id, { text, isError: err });
+      else withPicture(id, text);
+      continue;
+    }
+    if (o.async && runningGameOrder === id && ex.order_done()) collectRunning();
+  }
+}
+setInterval(pollOrders, 500); // glue: the 8-second answer for orders that wait for loading needs a timer before the game has started
+function collectRunning() {
+  const id = runningGameOrder; if (!id) return;
+  runningGameOrder = null;
+  const text = readText(ex.answer_run_ptr(), ex.answer_run_len.value);
+  withPicture(id, text);
+}
+function withPicture(id, text) {
+  const o = running.get(id); if (o) o.picture = true;
+  const tryIt = () => {
+    if (dead) return;
+    if (ex.wiping.value) { setTimeout(tryIt, 50); return; }
+    pngOf(new Uint8Array(mem.buffer, ex.rgba_ptr(), 320 * 200 * 4).slice()).then((image) => finishOrder(id, { text, image, isError: false }));
+  };
+  tryIt();
+}
+function finishOrder(id, result) {
+  if (!running.has(id)) return;
+  running.delete(id);
+  if (runningGameOrder === id) runningGameOrder = null;
+  answered.set(id, result);
+  sendAnswers([{ id, result }]);
+}
+
+// glue: PNG with CompressionStream
+const crcT = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+function crc(buf) { let c = 0xffffffff; for (const b of buf) c = crcT[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+function chunk(type, data) {
+  const out = new Uint8Array(12 + data.length), dv = new DataView(out.buffer);
+  dv.setUint32(0, data.length); out.set(enc.encode(type), 4); out.set(data, 8);
+  dv.setUint32(8 + data.length, crc(out.subarray(4, 8 + data.length))); return out;
+}
+async function pngOf(rgba) {
+  const W = 320, H = 240, raw = new Uint8Array((W * 3 + 1) * H);
+  for (let y = 0; y < H; y++) {
+    const sy = Math.floor(y * 200 / 240); raw[y * (W * 3 + 1)] = 0;
+    for (let x = 0; x < W; x++) { const s = (sy * 320 + x) * 4, d = y * (W * 3 + 1) + 1 + x * 3; raw[d] = rgba[s]; raw[d + 1] = rgba[s + 1]; raw[d + 2] = rgba[s + 2]; }
+  }
+  const z = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer());
+  const hdr = new Uint8Array(13), dv = new DataView(hdr.buffer); dv.setUint32(0, W); dv.setUint32(4, H); hdr[8] = 8; hdr[9] = 2;
+  const parts = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", hdr), chunk("IDAT", z), chunk("IEND", new Uint8Array(0))];
+  return b64(new Uint8Array(await new Blob(parts).arrayBuffer()));
+}
+
+// ---------------------------------------------------------------- sync with the server (glue)
+let replaced = false;
+async function callSync(answers) {
+  const have = [...running.keys()];
+  const r = await request("tools/call", { name: "doom_sync", arguments: { session, page: PAGE_ID, have, answers } });
+  if (r && r.isError) { const t = (r.content || []).map((c) => c.text || "").join(" "); throw Object.assign(new Error(t), { form: true }); }
+  const s = (r && r.structuredContent) || JSON.parse(((r && r.content) || [{ text: "{}" }])[0].text || "{}");
+  if (s.replaced) { replaced = true; say("The game goes on in another place, so this copy has stopped."); return; }
+  for (const o of s.orders || []) onOrder(o);
+}
+async function sendAnswers(list) {
+  const answers = unsent.concat(list); unsent = [];
+  if (!session || replaced) { unsent = answers; return; }
+  try { await callSync(answers); } catch (e) { if (e.form) { formError(e); return; } unsent = unsent.concat(answers); }
+}
+function formError(e) { say("The game's connection was refused, which is a mistake in this app: " + e.message); replaced = true; }
+async function syncLoop() {
+  let pause = 1000;
+  while (!replaced) {
+    const answers = unsent; unsent = [];
+    try { await callSync(answers); pause = 1000; $("net").hidden = true; }
+    catch (e) {
+      if (e.form) { formError(e); return; }
+      $("net").hidden = false;
+      unsent = answers.concat(unsent);
+      await new Promise((r) => setTimeout(r, pause)); pause = Math.min(pause * 2, 30000);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- start (glue)
+hostInit();
+(async () => {
+  try {
+    await loadEngine();
+    await loadWad();
+    say("Waiting for the game to be opened…");
+    maybeStart();
+  } catch (e) { dead = e.message && e.message.length < 200 ? e.message : "The game couldn't start."; say(dead); }
+})();
+</script>
+</body>
+</html>

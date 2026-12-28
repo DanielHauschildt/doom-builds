@@ -1,0 +1,32 @@
+{
+ "_license": "Values derived from id Software's GPL release of DOOM, GPLv2. Labels are our own. Values are exact; do not edit by hand.",
+ "data": {
+  "pickup": 1,
+  "solid": 2,
+  "shootable": 4,
+  "not in sector list": 8,
+  "not in blockmap": 16,
+  "ambush": 32,
+  "just hurt": 64,
+  "just attacked": 128,
+  "hangs from ceiling": 256,
+  "no gravity": 512,
+  "crosses ledges": 1024,
+  "picks up items": 2048,
+  "no clipping": 4096,
+  "slides": 8192,
+  "floats": 16384,
+  "teleporting": 32768,
+  "missile": 65536,
+  "dropped": 131072,
+  "shadowed": 262144,
+  "no blood": 524288,
+  "corpse": 1048576,
+  "adjusting height": 2097152,
+  "counts as kill": 4194304,
+  "counts as item": 8388608,
+  "charging": 16777216,
+  "not in deathmatch": 33554432,
+  "color": 201326592
+ }
+}

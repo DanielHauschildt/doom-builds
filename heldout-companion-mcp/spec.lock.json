@@ -1,0 +1,5233 @@
+{
+ "version": 1,
+ "recipe": {
+  "name": "doom-spec",
+  "commit": "f4d7c6efb55c348ac15e7ff46c92fa2957566536",
+  "content": "fbc30fde1e57eab7779ad35b33d06ca39e9d670abe2badb67d5a10ee385096dd"
+ },
+ "variant": "variants/companion.md",
+ "builds_on": [],
+ "style": null,
+ "code": {
+  "path": "src",
+  "commit": "1e6d3ee505d1751e812d2971742e0a372665c463",
+  "tree": "4d84dd09d23944eb2484c76f4b402c3d2557fd9b"
+ },
+ "map": {
+  "00 §2": [
+   {
+    "file": "src/wat/00_base.wat",
+    "line": 137,
+    "how": "explicit"
+   }
+  ],
+  "00 §3": [
+   {
+    "file": "src/wat/00_base.wat",
+    "line": 212,
+    "how": "explicit"
+   }
+  ],
+  "00 §5": [
+   {
+    "file": "src/wat/00_base.wat",
+    "line": 19,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 20,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/07_mobj.wat",
+    "line": 6,
+    "how": "explicit"
+   }
+  ],
+  "01 §1": [
+   {
+    "file": "src/wat/17_main.wat",
+    "line": 1,
+    "how": "explicit"
+   }
+  ],
+  "01 §1.1": [
+   {
+    "file": "src/wat/17_main.wat",
+    "line": 314,
+    "how": "explicit"
+   }
+  ],
+  "01 §1.2": [
+   {
+    "file": "src/wat/17_main.wat",
+    "line": 37,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/17_main.wat",
+    "line": 47,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/17_main.wat",
+    "line": 224,
+    "how": "explicit"
+   }
+  ],
+  "01 §10": [
+   {
+    "file": "src/wat/17_main.wat",
+    "line": 333,
+    "how": "explicit"
+   }
+  ],
+  "01 §2.1": [
+   {
+    "file": "src/wat/17_main.wat",
+    "line": 375,
+    "how": "explicit"
+   }
+  ],
+  "01 §2.2": [
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 265,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/17_main.wat",
+    "line": 388,
+    "how": "explicit"
+   }
+  ],
+  "01 §2.5": [
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 158,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 256,
+    "how": "explicit"
+   }
+  ],
+  "01 §2.6": [
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 122,
+    "how": "explicit"
+   }
+  ],
+  "01 §3.1": [
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 334,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 424,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/17_main.wat",
+    "line": 428,
+    "how": "explicit"
+   }
+  ],
+  "01 §3.2": [
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 443,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 462,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 464,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/core.consts",
+    "line": 429,
+    "how": "explicit"
+   }
+  ],
+  "01 §3.3": [
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 362,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 402,
+    "how": "explicit"
+   }
+  ],
+  "01 §3.5": [
+   {
+    "file": "src/wat/17_main.wat",
+    "line": 1,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/17_main.wat",
+    "line": 400,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/17_main.wat",
+    "line": 422,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/17_main.wat",
+    "line": 443,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/17_main.wat",
+    "line": 583,
+    "how": "explicit"
+   }
+  ],
+  "01 §3.6": [
+   {
+    "file": "src/wat/17_main.wat",
+    "line": 545,
+    "how": "explicit"
+   }
+  ],
+  "01 §4.1": [
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 606,
+    "how": "explicit"
+   }
+  ],
+  "01 §4.2": [
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 326,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 567,
+    "how": "explicit"
+   }
+  ],
+  "01 §4.3": [
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 650,
+    "how": "explicit"
+   }
+  ],
+  "01 §4.4": [
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 588,
+    "how": "explicit"
+   }
+  ],
+  "01 §5.1": [
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 546,
+    "how": "explicit"
+   }
+  ],
+  "01 §6.1": [
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 669,
+    "how": "explicit"
+   }
+  ],
+  "01 §6.2": [
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 680,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 711,
+    "how": "explicit"
+   }
+  ],
+  "01 §6.4": [
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 782,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 793,
+    "how": "explicit"
+   }
+  ],
+  "01 §6.5": [
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 692,
+    "how": "explicit"
+   }
+  ],
+  "01 §7": [
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 801,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 802,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 806,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 808,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 813,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 818,
+    "how": "explicit"
+   }
+  ],
+  "01 §7.1": [
+   {
+    "file": "src/wat/17_main.wat",
+    "line": 366,
+    "how": "explicit"
+   }
+  ],
+  "01 §8": [
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 70,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/18_config.wat",
+    "line": 1,
+    "how": "explicit"
+   }
+  ],
+  "01 §8.1": [
+   {
+    "file": "src/wat/18_config.wat",
+    "line": 128,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/18_config.wat",
+    "line": 145,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/18_config.wat",
+    "line": 166,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/18_config.wat",
+    "line": 219,
+    "how": "explicit"
+   }
+  ],
+  "01 §9": [
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 854,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 857,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 879,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 884,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 902,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 927,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 1062,
+    "how": "explicit"
+   }
+  ],
+  "01 §9.1": [
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 859,
+    "how": "explicit"
+   }
+  ],
+  "01 §9.2": [
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 931,
+    "how": "explicit"
+   }
+  ],
+  "01 §9.4": [
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 1022,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 1047,
+    "how": "explicit"
+   }
+  ],
+  "02 §1": [
+   {
+    "file": "src/wat/00_base.wat",
+    "line": 125,
+    "how": "explicit"
+   }
+  ],
+  "02 §2": [
+   {
+    "file": "src/wat/00_base.wat",
+    "line": 122,
+    "how": "explicit"
+   }
+  ],
+  "02 §3": [
+   {
+    "file": "src/wat/00_base.wat",
+    "line": 128,
+    "how": "explicit"
+   }
+  ],
+  "02 §4": [
+   {
+    "file": "src/tools/genwasm.py",
+    "line": 117,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/00_base.wat",
+    "line": 149,
+    "how": "explicit"
+   }
+  ],
+  "02 §5": [
+   {
+    "file": "src/wat/00_base.wat",
+    "line": 152,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/00_base.wat",
+    "line": 159,
+    "how": "explicit"
+   }
+  ],
+  "02 §6": [
+   {
+    "file": "src/wat/00_base.wat",
+    "line": 191,
+    "how": "explicit"
+   }
+  ],
+  "02 §7": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 344,
+    "how": "explicit"
+   }
+  ],
+  "02 §9": [
+   {
+    "file": "src/wat/00_base.wat",
+    "line": 202,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/00_base.wat",
+    "line": 206,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/00_base.wat",
+    "line": 210,
+    "how": "explicit"
+   }
+  ],
+  "03 §1": [
+   {
+    "file": "src/wat/01_wad.wat",
+    "line": 1,
+    "how": "explicit"
+   }
+  ],
+  "03 §1.1": [
+   {
+    "file": "src/wat/01_wad.wat",
+    "line": 14,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/01_wad.wat",
+    "line": 41,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/01_wad.wat",
+    "line": 77,
+    "how": "explicit"
+   }
+  ],
+  "03 §1.2": [
+   {
+    "file": "src/wat/01_wad.wat",
+    "line": 14,
+    "how": "line"
+   }
+  ],
+  "03 §1.3": [
+   {
+    "file": "src/wat/00_base.wat",
+    "line": 81,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/01_wad.wat",
+    "line": 52,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/01_wad.wat",
+    "line": 63,
+    "how": "explicit"
+   }
+  ],
+  "03 §2": [
+   {
+    "file": "src/wat/03_setup.wat",
+    "line": 1,
+    "how": "explicit"
+   }
+  ],
+  "03 §2.10": [
+   {
+    "file": "src/wat/03_setup.wat",
+    "line": 231,
+    "how": "explicit"
+   }
+  ],
+  "03 §2.2": [
+   {
+    "file": "src/wat/03_setup.wat",
+    "line": 115,
+    "how": "explicit"
+   }
+  ],
+  "03 §2.3": [
+   {
+    "file": "src/wat/03_setup.wat",
+    "line": 96,
+    "how": "explicit"
+   }
+  ],
+  "03 §2.4": [
+   {
+    "file": "src/wat/03_setup.wat",
+    "line": 56,
+    "how": "explicit"
+   }
+  ],
+  "03 §2.5": [
+   {
+    "file": "src/wat/03_setup.wat",
+    "line": 90,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/03_setup.wat",
+    "line": 201,
+    "how": "explicit"
+   }
+  ],
+  "03 §2.6": [
+   {
+    "file": "src/wat/03_setup.wat",
+    "line": 166,
+    "how": "explicit"
+   }
+  ],
+  "03 §2.7": [
+   {
+    "file": "src/wat/03_setup.wat",
+    "line": 180,
+    "how": "explicit"
+   }
+  ],
+  "03 §2.8": [
+   {
+    "file": "src/wat/03_setup.wat",
+    "line": 70,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/03_setup.wat",
+    "line": 256,
+    "how": "explicit"
+   }
+  ],
+  "03 §2.9": [
+   {
+    "file": "src/wat/03_setup.wat",
+    "line": 243,
+    "how": "explicit"
+   }
+  ],
+  "03 §3": [
+   {
+    "file": "src/wat/03_setup.wat",
+    "line": 1,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/03_setup.wat",
+    "line": 350,
+    "how": "explicit"
+   }
+  ],
+  "03 §4": [
+   {
+    "file": "src/wat/02_data.wat",
+    "line": 1,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/02_data.wat",
+    "line": 371,
+    "how": "explicit"
+   }
+  ],
+  "03 §4.2": [
+   {
+    "file": "src/wat/02_data.wat",
+    "line": 26,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/02_data.wat",
+    "line": 117,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/02_data.wat",
+    "line": 167,
+    "how": "explicit"
+   }
+  ],
+  "03 §4.3": [
+   {
+    "file": "src/wat/02_data.wat",
+    "line": 228,
+    "how": "explicit"
+   }
+  ],
+  "03 §4.4": [
+   {
+    "file": "src/wat/02_data.wat",
+    "line": 245,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/02_data.wat",
+    "line": 260,
+    "how": "explicit"
+   }
+  ],
+  "03 §4.5": [
+   {
+    "file": "src/wat/02_data.wat",
+    "line": 273,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/02_data.wat",
+    "line": 279,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/02_data.wat",
+    "line": 307,
+    "how": "explicit"
+   }
+  ],
+  "04 §1.1": [
+   {
+    "file": "src/wat/07_mobj.wat",
+    "line": 48,
+    "how": "explicit"
+   }
+  ],
+  "04 §1.2": [
+   {
+    "file": "src/wat/07_mobj.wat",
+    "line": 28,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/07_mobj.wat",
+    "line": 38,
+    "how": "explicit"
+   }
+  ],
+  "04 §1.3": [
+   {
+    "file": "src/wat/07_mobj.wat",
+    "line": 38,
+    "how": "explicit"
+   }
+  ],
+  "04 §2": [
+   {
+    "file": "src/wat/07_mobj.wat",
+    "line": 90,
+    "how": "explicit"
+   }
+  ],
+  "04 §3.1": [
+   {
+    "file": "src/wat/07_mobj.wat",
+    "line": 111,
+    "how": "explicit"
+   }
+  ],
+  "04 §3.2": [
+   {
+    "file": "src/wat/07_mobj.wat",
+    "line": 144,
+    "how": "explicit"
+   }
+  ],
+  "04 §4": [
+   {
+    "file": "src/wat/07_mobj.wat",
+    "line": 162,
+    "how": "explicit"
+   }
+  ],
+  "04 §4.1": [
+   {
+    "file": "src/wat/07_mobj.wat",
+    "line": 189,
+    "how": "explicit"
+   }
+  ],
+  "04 §4.2": [
+   {
+    "file": "src/wat/07_mobj.wat",
+    "line": 276,
+    "how": "explicit"
+   }
+  ],
+  "04 §5.1": [
+   {
+    "file": "src/wat/03_setup.wat",
+    "line": 399,
+    "how": "explicit"
+   }
+  ],
+  "04 §5.2": [
+   {
+    "file": "src/wat/07_mobj.wat",
+    "line": 330,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/07_mobj.wat",
+    "line": 375,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/07_mobj.wat",
+    "line": 419,
+    "how": "explicit"
+   }
+  ],
+  "04 §6": [
+   {
+    "file": "src/wat/07_mobj.wat",
+    "line": 462,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/07_mobj.wat",
+    "line": 463,
+    "how": "explicit"
+   }
+  ],
+  "04 §6.1": [
+   {
+    "file": "src/wat/07_mobj.wat",
+    "line": 468,
+    "how": "explicit"
+   }
+  ],
+  "04 §6.2": [
+   {
+    "file": "src/wat/07_mobj.wat",
+    "line": 479,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/07_mobj.wat",
+    "line": 488,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/07_mobj.wat",
+    "line": 513,
+    "how": "explicit"
+   }
+  ],
+  "04 §6.3": [
+   {
+    "file": "src/wat/07_mobj.wat",
+    "line": 540,
+    "how": "explicit"
+   }
+  ],
+  "04 §6.4": [
+   {
+    "file": "src/wat/07_mobj.wat",
+    "line": 550,
+    "how": "explicit"
+   }
+  ],
+  "04 §7.1": [
+   {
+    "file": "src/wat/07_mobj.wat",
+    "line": 387,
+    "how": "explicit"
+   }
+  ],
+  "04 §7.2": [
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 494,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 546,
+    "how": "explicit"
+   }
+  ],
+  "04 §7.3": [
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 528,
+    "how": "explicit"
+   }
+  ],
+  "04 §7.4": [
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 467,
+    "how": "explicit"
+   }
+  ],
+  "04 §8.1": [
+   {
+    "file": "src/wat/07_mobj.wat",
+    "line": 180,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/07_mobj.wat",
+    "line": 334,
+    "how": "explicit"
+   }
+  ],
+  "04 §8.2": [
+   {
+    "file": "src/wat/07_mobj.wat",
+    "line": 355,
+    "how": "explicit"
+   }
+  ],
+  "04 §9": [
+   {
+    "file": "src/wat/13_user.wat",
+    "line": 1,
+    "how": "explicit"
+   }
+  ],
+  "04 §9.2": [
+   {
+    "file": "src/wat/13_user.wat",
+    "line": 105,
+    "how": "explicit"
+   }
+  ],
+  "04 §9.3": [
+   {
+    "file": "src/wat/13_user.wat",
+    "line": 5,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/13_user.wat",
+    "line": 45,
+    "how": "explicit"
+   }
+  ],
+  "04 §9.4": [
+   {
+    "file": "src/wat/13_user.wat",
+    "line": 13,
+    "how": "explicit"
+   }
+  ],
+  "04 §9.5": [
+   {
+    "file": "src/wat/13_user.wat",
+    "line": 129,
+    "how": "explicit"
+   }
+  ],
+  "04 §9.6": [
+   {
+    "file": "src/wat/13_user.wat",
+    "line": 61,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/13_user.wat",
+    "line": 94,
+    "how": "explicit"
+   }
+  ],
+  "04 §9.7": [
+   {
+    "file": "src/wat/13_user.wat",
+    "line": 101,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/13_user.wat",
+    "line": 148,
+    "how": "explicit"
+   }
+  ],
+  "05 §1": [
+   {
+    "file": "src/wat/05_maputl.wat",
+    "line": 1,
+    "how": "explicit"
+   }
+  ],
+  "05 §1.1": [
+   {
+    "file": "src/wat/05_maputl.wat",
+    "line": 17,
+    "how": "explicit"
+   }
+  ],
+  "05 §1.2": [
+   {
+    "file": "src/wat/05_maputl.wat",
+    "line": 33,
+    "how": "explicit"
+   }
+  ],
+  "05 §1.3": [
+   {
+    "file": "src/wat/05_maputl.wat",
+    "line": 50,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/05_maputl.wat",
+    "line": 71,
+    "how": "explicit"
+   }
+  ],
+  "05 §1.4": [
+   {
+    "file": "src/wat/05_maputl.wat",
+    "line": 84,
+    "how": "explicit"
+   }
+  ],
+  "05 §1.5": [
+   {
+    "file": "src/wat/05_maputl.wat",
+    "line": 96,
+    "how": "explicit"
+   }
+  ],
+  "05 §10": [
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 533,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 534,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 548,
+    "how": "explicit"
+   }
+  ],
+  "05 §11": [
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 559,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 560,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 577,
+    "how": "explicit"
+   }
+  ],
+  "05 §12": [
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 600,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 601,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 614,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 638,
+    "how": "explicit"
+   }
+  ],
+  "05 §13": [
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 659,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 679,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 732,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 750,
+    "how": "explicit"
+   }
+  ],
+  "05 §13.3": [
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 660,
+    "how": "explicit"
+   }
+  ],
+  "05 §14.1": [
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 74,
+    "how": "line"
+   }
+  ],
+  "05 §14.2": [
+   {
+    "file": "src/wat/05_maputl.wat",
+    "line": 1,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/05_maputl.wat",
+    "line": 210,
+    "how": "explicit"
+   }
+  ],
+  "05 §2": [
+   {
+    "file": "src/wat/05_maputl.wat",
+    "line": 1,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/05_maputl.wat",
+    "line": 112,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/05_maputl.wat",
+    "line": 113,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/05_maputl.wat",
+    "line": 117,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/05_maputl.wat",
+    "line": 144,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/05_maputl.wat",
+    "line": 174,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/05_maputl.wat",
+    "line": 194,
+    "how": "explicit"
+   }
+  ],
+  "05 §3.1": [
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 167,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 189,
+    "how": "explicit"
+   }
+  ],
+  "05 §3.2": [
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 113,
+    "how": "explicit"
+   }
+  ],
+  "05 §3.3": [
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 47,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 74,
+    "how": "explicit"
+   }
+  ],
+  "05 §4": [
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 228,
+    "how": "explicit"
+   }
+  ],
+  "05 §5": [
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 274,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 288,
+    "how": "explicit"
+   }
+  ],
+  "05 §6": [
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 315,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 316,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 335,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 351,
+    "how": "explicit"
+   }
+  ],
+  "05 §7": [
+   {
+    "file": "src/wat/05_maputl.wat",
+    "line": 1,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/05_maputl.wat",
+    "line": 209,
+    "how": "explicit"
+   }
+  ],
+  "05 §7.1": [
+   {
+    "file": "src/wat/05_maputl.wat",
+    "line": 315,
+    "how": "explicit"
+   }
+  ],
+  "05 §7.2": [
+   {
+    "file": "src/wat/05_maputl.wat",
+    "line": 245,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/05_maputl.wat",
+    "line": 268,
+    "how": "explicit"
+   }
+  ],
+  "05 §7.3": [
+   {
+    "file": "src/wat/05_maputl.wat",
+    "line": 293,
+    "how": "explicit"
+   }
+  ],
+  "05 §8": [
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 406,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 407,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 444,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 461,
+    "how": "explicit"
+   }
+  ],
+  "05 §9": [
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 406,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 407,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 461,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 519,
+    "how": "explicit"
+   }
+  ],
+  "06 §0.2": [
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 12,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 21,
+    "how": "explicit"
+   }
+  ],
+  "06 §1": [
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 32,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 60,
+    "how": "explicit"
+   }
+  ],
+  "06 §12": [
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 792,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 875,
+    "how": "explicit"
+   }
+  ],
+  "06 §2": [
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 231,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 256,
+    "how": "explicit"
+   }
+  ],
+  "06 §2.1": [
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 202,
+    "how": "explicit"
+   }
+  ],
+  "06 §3.1": [
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 66,
+    "how": "explicit"
+   }
+  ],
+  "06 §3.2": [
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 77,
+    "how": "explicit"
+   }
+  ],
+  "06 §4.1": [
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 105,
+    "how": "explicit"
+   }
+  ],
+  "06 §4.2": [
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 142,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 148,
+    "how": "explicit"
+   }
+  ],
+  "06 §4.3": [
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 153,
+    "how": "explicit"
+   }
+  ],
+  "06 §5": [
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 261,
+    "how": "explicit"
+   }
+  ],
+  "06 §6.1": [
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 319,
+    "how": "explicit"
+   }
+  ],
+  "06 §6.2": [
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 330,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 337,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 346,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 360,
+    "how": "explicit"
+   }
+  ],
+  "06 §6.3": [
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 371,
+    "how": "explicit"
+   }
+  ],
+  "06 §6.4": [
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 385,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 397,
+    "how": "explicit"
+   }
+  ],
+  "06 §6.5": [
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 536,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 544,
+    "how": "explicit"
+   }
+  ],
+  "06 §6.6": [
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 435,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 453,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 494,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 507,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 519,
+    "how": "explicit"
+   }
+  ],
+  "06 §6.7": [
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 568,
+    "how": "explicit"
+   }
+  ],
+  "06 §6.8": [
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 586,
+    "how": "explicit"
+   }
+  ],
+  "06 §7": [
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 610,
+    "how": "explicit"
+   }
+  ],
+  "06 §7.1": [
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 623,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 696,
+    "how": "explicit"
+   }
+  ],
+  "06 §8": [
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 703,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 721,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 731,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 742,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 747,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 764,
+    "how": "explicit"
+   }
+  ],
+  "07 §1": [
+   {
+    "file": "src/wat/11_weapons.wat",
+    "line": 1,
+    "how": "explicit"
+   }
+  ],
+  "07 §1.1": [
+   {
+    "file": "src/wat/11_weapons.wat",
+    "line": 19,
+    "how": "explicit"
+   }
+  ],
+  "07 §1.2": [
+   {
+    "file": "src/wat/11_weapons.wat",
+    "line": 287,
+    "how": "explicit"
+   }
+  ],
+  "07 §1.3": [
+   {
+    "file": "src/wat/11_weapons.wat",
+    "line": 306,
+    "how": "explicit"
+   }
+  ],
+  "07 §10": [
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 792,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/08_enemy.wat",
+    "line": 875,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/11_weapons.wat",
+    "line": 1,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/11_weapons.wat",
+    "line": 313,
+    "how": "explicit"
+   }
+  ],
+  "07 §2.1": [
+   {
+    "file": "src/wat/11_weapons.wat",
+    "line": 40,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/11_weapons.wat",
+    "line": 148,
+    "how": "explicit"
+   }
+  ],
+  "07 §2.2": [
+   {
+    "file": "src/wat/11_weapons.wat",
+    "line": 137,
+    "how": "explicit"
+   }
+  ],
+  "07 §2.3": [
+   {
+    "file": "src/wat/11_weapons.wat",
+    "line": 98,
+    "how": "explicit"
+   }
+  ],
+  "07 §2.4": [
+   {
+    "file": "src/wat/11_weapons.wat",
+    "line": 85,
+    "how": "explicit"
+   }
+  ],
+  "07 §2.5": [
+   {
+    "file": "src/wat/11_weapons.wat",
+    "line": 52,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/11_weapons.wat",
+    "line": 65,
+    "how": "explicit"
+   }
+  ],
+  "07 §2.6": [
+   {
+    "file": "src/wat/11_weapons.wat",
+    "line": 125,
+    "how": "explicit"
+   }
+  ],
+  "07 §2.7": [
+   {
+    "file": "src/wat/11_weapons.wat",
+    "line": 155,
+    "how": "explicit"
+   }
+  ],
+  "07 §3.1": [
+   {
+    "file": "src/wat/11_weapons.wat",
+    "line": 201,
+    "how": "explicit"
+   }
+  ],
+  "07 §3.2": [
+   {
+    "file": "src/wat/11_weapons.wat",
+    "line": 216,
+    "how": "explicit"
+   }
+  ],
+  "07 §3.3": [
+   {
+    "file": "src/wat/11_weapons.wat",
+    "line": 230,
+    "how": "explicit"
+   }
+  ],
+  "07 §3.4": [
+   {
+    "file": "src/wat/11_weapons.wat",
+    "line": 160,
+    "how": "explicit"
+   }
+  ],
+  "07 §3.5": [
+   {
+    "file": "src/wat/11_weapons.wat",
+    "line": 176,
+    "how": "explicit"
+   }
+  ],
+  "07 §3.7": [
+   {
+    "file": "src/wat/11_weapons.wat",
+    "line": 265,
+    "how": "explicit"
+   }
+  ],
+  "07 §4": [
+   {
+    "file": "src/wat/12_inter.wat",
+    "line": 1,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 182,
+    "how": "explicit"
+   }
+  ],
+  "07 §4.1": [
+   {
+    "file": "src/wat/12_inter.wat",
+    "line": 21,
+    "how": "explicit"
+   }
+  ],
+  "07 §4.2": [
+   {
+    "file": "src/wat/12_inter.wat",
+    "line": 55,
+    "how": "explicit"
+   }
+  ],
+  "07 §4.3": [
+   {
+    "file": "src/wat/12_inter.wat",
+    "line": 79,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/12_inter.wat",
+    "line": 87,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/12_inter.wat",
+    "line": 96,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/12_inter.wat",
+    "line": 104,
+    "how": "explicit"
+   }
+  ],
+  "07 §5": [
+   {
+    "file": "src/wat/12_inter.wat",
+    "line": 127,
+    "how": "explicit"
+   }
+  ],
+  "07 §5.1": [
+   {
+    "file": "src/wat/12_inter.wat",
+    "line": 120,
+    "how": "file"
+   }
+  ],
+  "07 §6": [
+   {
+    "file": "src/wat/12_inter.wat",
+    "line": 331,
+    "how": "explicit"
+   }
+  ],
+  "07 §6.1": [
+   {
+    "file": "src/wat/12_inter.wat",
+    "line": 344,
+    "how": "explicit"
+   }
+  ],
+  "07 §6.2": [
+   {
+    "file": "src/wat/12_inter.wat",
+    "line": 364,
+    "how": "explicit"
+   }
+  ],
+  "07 §7": [
+   {
+    "file": "src/wat/11_weapons.wat",
+    "line": 94,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/12_inter.wat",
+    "line": 280,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/12_inter.wat",
+    "line": 325,
+    "how": "explicit"
+   }
+  ],
+  "08 §0.1": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 35,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 43,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 135,
+    "how": "explicit"
+   }
+  ],
+  "08 §0.2": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 50,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 63,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 76,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 97,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 110,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 122,
+    "how": "explicit"
+   }
+  ],
+  "08 §0.3": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 147,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 155,
+    "how": "explicit"
+   }
+  ],
+  "08 §1": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 1223,
+    "how": "explicit"
+   }
+  ],
+  "08 §1.1": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 1357,
+    "how": "explicit"
+   }
+  ],
+  "08 §1.2": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 1463,
+    "how": "explicit"
+   }
+  ],
+  "08 §1.3": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 1538,
+    "how": "explicit"
+   }
+  ],
+  "08 §10": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 1120,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 1144,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 1170,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 1223,
+    "how": "line"
+   }
+  ],
+  "08 §11": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 1223,
+    "how": "line"
+   }
+  ],
+  "08 §11.1": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 1196,
+    "how": "explicit"
+   }
+  ],
+  "08 §12": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 1276,
+    "how": "explicit"
+   }
+  ],
+  "08 §2": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 1357,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 1463,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 1552,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 236,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 246,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 249,
+    "how": "explicit"
+   }
+  ],
+  "08 §3": [
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 1273,
+    "how": "explicit"
+   }
+  ],
+  "08 §3.1": [
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 801,
+    "how": "explicit"
+   }
+  ],
+  "08 §3.2": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 1320,
+    "how": "explicit"
+   }
+  ],
+  "08 §4.1": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 919,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 931,
+    "how": "explicit"
+   }
+  ],
+  "08 §4.2": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 945,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 960,
+    "how": "explicit"
+   }
+  ],
+  "08 §4.3": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 974,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 985,
+    "how": "explicit"
+   }
+  ],
+  "08 §4.4": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 997,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 1007,
+    "how": "explicit"
+   }
+  ],
+  "08 §4.5": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 1026,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 1048,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 1060,
+    "how": "explicit"
+   }
+  ],
+  "08 §5.1": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 161,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/specials.consts",
+    "line": 19,
+    "how": "file"
+   }
+  ],
+  "08 §5.2": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 264,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 308,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 319,
+    "how": "explicit"
+   }
+  ],
+  "08 §5.3": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 203,
+    "how": "explicit"
+   }
+  ],
+  "08 §5.4": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 332,
+    "how": "explicit"
+   }
+  ],
+  "08 §5.5": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 380,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 391,
+    "how": "explicit"
+   }
+  ],
+  "08 §6.1": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 405,
+    "how": "explicit"
+   }
+  ],
+  "08 §6.2": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 425,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 450,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 475,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/53_cmp_route.wat",
+    "line": 315,
+    "how": "explicit"
+   }
+  ],
+  "08 §6.3": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 535,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 574,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/53_cmp_route.wat",
+    "line": 345,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/53_cmp_route.wat",
+    "line": 378,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/specials.consts",
+    "line": 23,
+    "how": "file"
+   }
+  ],
+  "08 §6.4": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 585,
+    "how": "explicit"
+   }
+  ],
+  "08 §7.1": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 680,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/specials.consts",
+    "line": 1,
+    "how": "file"
+   }
+  ],
+  "08 §7.2": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 718,
+    "how": "explicit"
+   }
+  ],
+  "08 §7.3": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 626,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 636,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 650,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 663,
+    "how": "explicit"
+   }
+  ],
+  "08 §8.1": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 815,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/specials.consts",
+    "line": 8,
+    "how": "file"
+   }
+  ],
+  "08 §8.2": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 874,
+    "how": "explicit"
+   }
+  ],
+  "08 §8.3": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 761,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 772,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 787,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 800,
+    "how": "explicit"
+   }
+  ],
+  "08 §9": [
+   {
+    "file": "src/wat/10_specials.wat",
+    "line": 1073,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/53_cmp_route.wat",
+    "line": 153,
+    "how": "explicit"
+   }
+  ],
+  "09 §1": [
+   {
+    "file": "src/wat/40_video.wat",
+    "line": 1,
+    "how": "explicit"
+   }
+  ],
+  "09 §1.2": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1676,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1677,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1714,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1717,
+    "how": "explicit"
+   }
+  ],
+  "09 §1.3": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1800,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/40_video.wat",
+    "line": 88,
+    "how": "explicit"
+   }
+  ],
+  "09 §10": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1264,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1323,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1365,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1584,
+    "how": "line"
+   }
+  ],
+  "09 §11": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1489,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1490,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1536,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1584,
+    "how": "line"
+   }
+  ],
+  "09 §12": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 404,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1290,
+    "how": "line"
+   }
+  ],
+  "09 §12.1": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 412,
+    "how": "explicit"
+   }
+  ],
+  "09 §12.2": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 178,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 224,
+    "how": "explicit"
+   }
+  ],
+  "09 §13": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1584,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1608,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1668,
+    "how": "explicit"
+   }
+  ],
+  "09 §14": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1676,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1714,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1717,
+    "how": "line"
+   }
+  ],
+  "09 §14.1": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1721,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1781,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/40_video.wat",
+    "line": 73,
+    "how": "explicit"
+   }
+  ],
+  "09 §14.2": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1810,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1812,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1815,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1832,
+    "how": "explicit"
+   }
+  ],
+  "09 §15": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 404,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 584,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 938,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 944,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 986,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1224,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1634,
+    "how": "line"
+   }
+  ],
+  "09 §2": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 242,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 248,
+    "how": "explicit"
+   }
+  ],
+  "09 §3": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1608,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1609,
+    "how": "explicit"
+   }
+  ],
+  "09 §3.1": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 248,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 312,
+    "how": "explicit"
+   }
+  ],
+  "09 §4": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 178,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 210,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 248,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 295,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 380,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 746,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1189,
+    "how": "line"
+   }
+  ],
+  "09 §5": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 637,
+    "how": "explicit"
+   }
+  ],
+  "09 §5.1": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 938,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 944,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 996,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1019,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1068,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1114,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1117,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1144,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/render.consts",
+    "line": 2,
+    "how": "explicit"
+   }
+  ],
+  "09 §5.2": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 638,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 758,
+    "how": "explicit"
+   }
+  ],
+  "09 §5.3": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 839,
+    "how": "explicit"
+   }
+  ],
+  "09 §5.4": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 653,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1634,
+    "how": "explicit"
+   }
+  ],
+  "09 §5.5": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 404,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 758,
+    "how": "line"
+   }
+  ],
+  "09 §5.6": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 357,
+    "how": "explicit"
+   }
+  ],
+  "09 §6": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 502,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 507,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 584,
+    "how": "explicit"
+   }
+  ],
+  "09 §6.1": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 522,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 538,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1634,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/render.consts",
+    "line": 17,
+    "how": "explicit"
+   }
+  ],
+  "09 §6.2": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 248,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 279,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 454,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 477,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 561,
+    "how": "explicit"
+   }
+  ],
+  "09 §6.3": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 584,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 596,
+    "how": "explicit"
+   }
+  ],
+  "09 §7": [
+   {
+    "file": "src/wat/02_data.wat",
+    "line": 167,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/02_data.wat",
+    "line": 217,
+    "how": "explicit"
+   }
+  ],
+  "09 §8": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1160,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/render.consts",
+    "line": 27,
+    "how": "explicit"
+   }
+  ],
+  "09 §8.1": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1167,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1175,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1189,
+    "how": "explicit"
+   }
+  ],
+  "09 §8.2": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1189,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1290,
+    "how": "explicit"
+   }
+  ],
+  "09 §8.3": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 404,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1264,
+    "how": "explicit"
+   }
+  ],
+  "09 §9": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1160,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/render.consts",
+    "line": 2,
+    "how": "line"
+   }
+  ],
+  "09 §9.1": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 758,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 916,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1419,
+    "how": "line"
+   }
+  ],
+  "09 §9.2": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1383,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1419,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1584,
+    "how": "explicit"
+   }
+  ],
+  "10 §0": [
+   {
+    "file": "src/wat/40_video.wat",
+    "line": 1,
+    "how": "explicit"
+   }
+  ],
+  "10 §0.2": [
+   {
+    "file": "src/wat/40_video.wat",
+    "line": 19,
+    "how": "explicit"
+   }
+  ],
+  "10 §0.3": [
+   {
+    "file": "src/wat/40_video.wat",
+    "line": 103,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/40_video.wat",
+    "line": 104,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/40_video.wat",
+    "line": 107,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/40_video.wat",
+    "line": 112,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/40_video.wat",
+    "line": 123,
+    "how": "explicit"
+   }
+  ],
+  "10 §0.4": [
+   {
+    "file": "src/wat/42_hud.wat",
+    "line": 159,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 779,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/47_display.wat",
+    "line": 1,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/47_display.wat",
+    "line": 14,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/47_display.wat",
+    "line": 19,
+    "how": "explicit"
+   }
+  ],
+  "10 §0.5": [
+   {
+    "file": "src/wat/42_hud.wat",
+    "line": 145,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/47_display.wat",
+    "line": 1,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/47_display.wat",
+    "line": 52,
+    "how": "explicit"
+   }
+  ],
+  "10 §1": [
+   {
+    "file": "src/wat/41_stbar.wat",
+    "line": 1,
+    "how": "explicit"
+   }
+  ],
+  "10 §1.1": [
+   {
+    "file": "src/wat/41_stbar.wat",
+    "line": 333,
+    "how": "line"
+   }
+  ],
+  "10 §1.2": [
+   {
+    "file": "src/wat/41_stbar.wat",
+    "line": 111,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/41_stbar.wat",
+    "line": 140,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/41_stbar.wat",
+    "line": 289,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/41_stbar.wat",
+    "line": 322,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/41_stbar.wat",
+    "line": 333,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/41_stbar.wat",
+    "line": 391,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/41_stbar.wat",
+    "line": 403,
+    "how": "explicit"
+   }
+  ],
+  "10 §1.3": [
+   {
+    "file": "src/wat/41_stbar.wat",
+    "line": 296,
+    "how": "explicit"
+   }
+  ],
+  "10 §1.4": [
+   {
+    "file": "src/wat/41_stbar.wat",
+    "line": 111,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/41_stbar.wat",
+    "line": 146,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/41_stbar.wat",
+    "line": 157,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/41_stbar.wat",
+    "line": 239,
+    "how": "explicit"
+   }
+  ],
+  "10 §1.5": [
+   {
+    "file": "src/wat/41_stbar.wat",
+    "line": 105,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/41_stbar.wat",
+    "line": 264,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/41_stbar.wat",
+    "line": 403,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/41_stbar.wat",
+    "line": 412,
+    "how": "explicit"
+   }
+  ],
+  "10 §2": [
+   {
+    "file": "src/wat/42_hud.wat",
+    "line": 1,
+    "how": "explicit"
+   }
+  ],
+  "10 §2.1": [
+   {
+    "file": "src/wat/42_hud.wat",
+    "line": 22,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/42_hud.wat",
+    "line": 67,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/42_hud.wat",
+    "line": 92,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/42_hud.wat",
+    "line": 119,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/42_hud.wat",
+    "line": 137,
+    "how": "explicit"
+   }
+  ],
+  "10 §2.2": [
+   {
+    "file": "src/wat/42_hud.wat",
+    "line": 6,
+    "how": "file"
+   },
+   {
+    "file": "src/wat/42_hud.wat",
+    "line": 180,
+    "how": "explicit"
+   }
+  ],
+  "10 §2.3": [
+   {
+    "file": "src/wat/42_hud.wat",
+    "line": 235,
+    "how": "explicit"
+   }
+  ],
+  "10 §2.4": [
+   {
+    "file": "src/wat/42_hud.wat",
+    "line": 47,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/42_hud.wat",
+    "line": 54,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/42_hud.wat",
+    "line": 165,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/42_hud.wat",
+    "line": 172,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/42_hud.wat",
+    "line": 235,
+    "how": "line"
+   }
+  ],
+  "10 §2.5": [
+   {
+    "file": "src/wat/42_hud.wat",
+    "line": 180,
+    "how": "line"
+   }
+  ],
+  "10 §3": [
+   {
+    "file": "src/wat/43_automap.wat",
+    "line": 1,
+    "how": "explicit"
+   }
+  ],
+  "10 §3.1": [
+   {
+    "file": "src/wat/43_automap.wat",
+    "line": 150,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/43_automap.wat",
+    "line": 160,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/43_automap.wat",
+    "line": 181,
+    "how": "explicit"
+   }
+  ],
+  "10 §3.2": [
+   {
+    "file": "src/wat/43_automap.wat",
+    "line": 216,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/43_automap.wat",
+    "line": 224,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/43_automap.wat",
+    "line": 230,
+    "how": "explicit"
+   }
+  ],
+  "10 §3.3": [
+   {
+    "file": "src/wat/43_automap.wat",
+    "line": 279,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/43_automap.wat",
+    "line": 288,
+    "how": "explicit"
+   }
+  ],
+  "10 §3.4": [
+   {
+    "file": "src/wat/43_automap.wat",
+    "line": 191,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/43_automap.wat",
+    "line": 376,
+    "how": "explicit"
+   }
+  ],
+  "10 §3.5": [
+   {
+    "file": "src/wat/43_automap.wat",
+    "line": 541,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/43_automap.wat",
+    "line": 565,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/43_automap.wat",
+    "line": 596,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/43_automap.wat",
+    "line": 619,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/43_automap.wat",
+    "line": 633,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/43_automap.wat",
+    "line": 649,
+    "how": "explicit"
+   }
+  ],
+  "10 §3.6": [
+   {
+    "file": "src/wat/43_automap.wat",
+    "line": 43,
+    "how": "file"
+   },
+   {
+    "file": "src/wat/43_automap.wat",
+    "line": 512,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/43_automap.wat",
+    "line": 519,
+    "how": "explicit"
+   }
+  ],
+  "10 §3.7": [
+   {
+    "file": "src/wat/43_automap.wat",
+    "line": 398,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/43_automap.wat",
+    "line": 407,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/43_automap.wat",
+    "line": 469,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/43_automap.wat",
+    "line": 504,
+    "how": "explicit"
+   }
+  ],
+  "10 §4": [
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 1,
+    "how": "explicit"
+   }
+  ],
+  "10 §4.1": [
+   {
+    "file": "src/wat/40_video.wat",
+    "line": 136,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 108,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 675,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 682,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 683,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 697,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 713,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 779,
+    "how": "explicit"
+   }
+  ],
+  "10 §4.2": [
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 186,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 192,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 194,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 450,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 451,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 668,
+    "how": "explicit"
+   }
+  ],
+  "10 §4.3": [
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 231,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 241,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 242,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 249,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 256,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 262,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 267,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 273,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 279,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 285,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 291,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 297,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 302,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 308,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 314,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 320,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 324,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 331,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 339,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 344,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 353,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 373,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 391,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 395,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 402,
+    "how": "explicit"
+   }
+  ],
+  "10 §4.4": [
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 379,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 450,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 451,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 668,
+    "how": "line"
+   }
+  ],
+  "10 §4.5": [
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 198,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 450,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 451,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 655,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 668,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 682,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 752,
+    "how": "explicit"
+   }
+  ],
+  "10 §4.6": [
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 108,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 682,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 713,
+    "how": "line"
+   }
+  ],
+  "10 §5": [
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 1,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 721,
+    "how": "explicit"
+   }
+  ],
+  "10 §5.1": [
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 288,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 293,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 299,
+    "how": "explicit"
+   }
+  ],
+  "10 §5.2": [
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 674,
+    "how": "explicit"
+   }
+  ],
+  "10 §5.3": [
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 192,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 200,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 208,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 223,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 232,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 263,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 268,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 711,
+    "how": "explicit"
+   }
+  ],
+  "10 §5.4": [
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 121,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 303,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 315,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 330,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 367,
+    "how": "explicit"
+   }
+  ],
+  "10 §5.5": [
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 130,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 386,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 426,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 469,
+    "how": "explicit"
+   }
+  ],
+  "10 §5.6": [
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 511,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 522,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 541,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 593,
+    "how": "explicit"
+   }
+  ],
+  "10 §5.7": [
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 49,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 141,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 155,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 179,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 637,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 653,
+    "how": "explicit"
+   }
+  ],
+  "10 §6": [
+   {
+    "file": "src/wat/46_finale.wat",
+    "line": 1,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/46_finale.wat",
+    "line": 343,
+    "how": "explicit"
+   }
+  ],
+  "10 §6.1": [
+   {
+    "file": "src/wat/40_video.wat",
+    "line": 73,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/46_finale.wat",
+    "line": 35,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/46_finale.wat",
+    "line": 52,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/46_finale.wat",
+    "line": 213,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/46_finale.wat",
+    "line": 237,
+    "how": "explicit"
+   }
+  ],
+  "10 §6.2": [
+   {
+    "file": "src/wat/46_finale.wat",
+    "line": 261,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/46_finale.wat",
+    "line": 281,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/46_finale.wat",
+    "line": 307,
+    "how": "explicit"
+   }
+  ],
+  "10 §6.3": [
+   {
+    "file": "src/wat/46_finale.wat",
+    "line": 114,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/46_finale.wat",
+    "line": 127,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/46_finale.wat",
+    "line": 152,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/46_finale.wat",
+    "line": 200,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/46_finale.wat",
+    "line": 318,
+    "how": "explicit"
+   }
+  ],
+  "10 §7": [
+   {
+    "file": "src/wat/47_display.wat",
+    "line": 1,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/47_display.wat",
+    "line": 11,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/47_display.wat",
+    "line": 80,
+    "how": "explicit"
+   }
+  ],
+  "11 §1": [
+   {
+    "file": "src/wat/30_sound.wat",
+    "line": 52,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/30_sound.wat",
+    "line": 71,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/30_sound.wat",
+    "line": 76,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/30_sound.wat",
+    "line": 86,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/30_sound.wat",
+    "line": 88,
+    "how": "explicit"
+   }
+  ],
+  "11 §2.2": [
+   {
+    "file": "src/wat/30_sound.wat",
+    "line": 95,
+    "how": "explicit"
+   }
+  ],
+  "11 §2.3": [
+   {
+    "file": "src/wat/30_sound.wat",
+    "line": 95,
+    "how": "line"
+   }
+  ],
+  "11 §3": [
+   {
+    "file": "src/wat/30_sound.wat",
+    "line": 129,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/30_sound.wat",
+    "line": 140,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/30_sound.wat",
+    "line": 158,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/30_sound.wat",
+    "line": 163,
+    "how": "explicit"
+   }
+  ],
+  "11 §3.1": [
+   {
+    "file": "src/wat/30_sound.wat",
+    "line": 195,
+    "how": "file"
+   }
+  ],
+  "11 §4": [
+   {
+    "file": "src/wat/30_sound.wat",
+    "line": 91,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/30_sound.wat",
+    "line": 240,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/30_sound.wat",
+    "line": 262,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/30_sound.wat",
+    "line": 314,
+    "how": "explicit"
+   }
+  ],
+  "11 §5.1": [
+   {
+    "file": "src/wat/30_sound.wat",
+    "line": 293,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/30_sound.wat",
+    "line": 314,
+    "how": "line"
+   }
+  ],
+  "11 §5.2": [
+   {
+    "file": "src/wat/30_sound.wat",
+    "line": 262,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/30_sound.wat",
+    "line": 280,
+    "how": "explicit"
+   }
+  ],
+  "11 §6.1": [
+   {
+    "file": "src/wat/30_sound.wat",
+    "line": 33,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/30_sound.wat",
+    "line": 52,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/30_sound.wat",
+    "line": 209,
+    "how": "file"
+   }
+  ],
+  "11 §6.2": [
+   {
+    "file": "src/wat/30_sound.wat",
+    "line": 318,
+    "how": "explicit"
+   }
+  ],
+  "11 §7.3": [
+   {
+    "file": "src/wat/30_sound.wat",
+    "line": 76,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/30_sound.wat",
+    "line": 86,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/30_sound.wat",
+    "line": 88,
+    "how": "line"
+   }
+  ],
+  "12 §2": [
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 256,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 66,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 77,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 102,
+    "how": "explicit"
+   }
+  ],
+  "12 §3": [
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 17,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 18,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 96,
+    "how": "explicit"
+   }
+  ],
+  "12 §3.1": [
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 24,
+    "how": "explicit"
+   }
+  ],
+  "12 §3.2": [
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 53,
+    "how": "explicit"
+   }
+  ],
+  "12 §3.3": [
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 102,
+    "how": "line"
+   }
+  ],
+  "12 §4": [
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 136,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 137,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 145,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 147,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 149,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 153,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 156,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 159,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 163,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 225,
+    "how": "explicit"
+   }
+  ],
+  "12 §5": [
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 136,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 137,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 145,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 147,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 149,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 153,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 156,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 159,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 163,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 225,
+    "how": "line"
+   }
+  ],
+  "12 §5.1": [
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 168,
+    "how": "explicit"
+   }
+  ],
+  "12 §5.2": [
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 200,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/core.consts",
+    "line": 24,
+    "how": "explicit"
+   }
+  ],
+  "12 §5.3": [
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 215,
+    "how": "explicit"
+   }
+  ],
+  "12 §5.4": [
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 252,
+    "how": "explicit"
+   }
+  ],
+  "12 §5.5": [
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 289,
+    "how": "explicit"
+   }
+  ],
+  "12 §6": [
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 319,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 320,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 370,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 386,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 396,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 425,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/17_main.wat",
+    "line": 372,
+    "how": "explicit"
+   }
+  ],
+  "12 §6.1": [
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 334,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/15_demo.wat",
+    "line": 471,
+    "how": "explicit"
+   }
+  ],
+  "15 §1": [
+   {
+    "file": "src/wat/16_deh.wat",
+    "line": 117,
+    "how": "explicit"
+   }
+  ],
+  "15 §2": [
+   {
+    "file": "src/wat/16_deh.wat",
+    "line": 218,
+    "how": "line"
+   }
+  ],
+  "15 §3": [
+   {
+    "file": "src/wat/16_deh.wat",
+    "line": 87,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/16_deh.wat",
+    "line": 248,
+    "how": "explicit"
+   }
+  ],
+  "15 §4": [
+   {
+    "file": "src/wat/16_deh.wat",
+    "line": 218,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/16_deh.wat",
+    "line": 285,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/16_deh.wat",
+    "line": 300,
+    "how": "explicit"
+   }
+  ],
+  "15 §5": [
+   {
+    "file": "src/wat/16_deh.wat",
+    "line": 359,
+    "how": "explicit"
+   }
+  ],
+  "16 §16.1": [
+   {
+    "file": "src/wat/core.consts",
+    "line": 363,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/core.consts",
+    "line": 440,
+    "how": "explicit"
+   }
+  ],
+  "16 §16.5.1": [
+   {
+    "file": "src/wat/07_mobj.wat",
+    "line": 276,
+    "how": "explicit"
+   }
+  ],
+  "16 §16.6": [
+   {
+    "file": "src/wat/42_hud.wat",
+    "line": 104,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 108,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/45_wi.wat",
+    "line": 733,
+    "how": "explicit"
+   }
+  ],
+  "companion §1": [
+   {
+    "file": "src/wat/51_cmp_core.wat",
+    "line": 83,
+    "how": "explicit"
+   }
+  ],
+  "companion §2": [
+   {
+    "file": "src/wat/14_game.wat",
+    "line": 326,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/17_main.wat",
+    "line": 400,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/17_main.wat",
+    "line": 435,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/17_main.wat",
+    "line": 443,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/17_main.wat",
+    "line": 583,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/51_cmp_core.wat",
+    "line": 1,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/51_cmp_core.wat",
+    "line": 60,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/51_cmp_core.wat",
+    "line": 61,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/51_cmp_core.wat",
+    "line": 67,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/51_cmp_core.wat",
+    "line": 72,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/51_cmp_core.wat",
+    "line": 458,
+    "how": "explicit"
+   }
+  ],
+  "companion §3": [
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 1,
+    "how": "explicit"
+   }
+  ],
+  "companion §3.1": [
+   {
+    "file": "src/wat/06_map.wat",
+    "line": 168,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 88,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 94,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 101,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 150,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 154,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 208,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 220,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 252,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 273,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 317,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 336,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 351,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 360,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 400,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 411,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 417,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 439,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 453,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 456,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 470,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 478,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 480,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 503,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 550,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 573,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 632,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 664,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 785,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 815,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 829,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 849,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 860,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 896,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 935,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 1018,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 1026,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 1073,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 1125,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 1162,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 687,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 713,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 726,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 739,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 745,
+    "how": "explicit"
+   }
+  ],
+  "companion §4": [
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 1,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 564,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 573,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 616,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 643,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/55_cmp_guide.wat",
+    "line": 56,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/55_cmp_guide.wat",
+    "line": 62,
+    "how": "explicit"
+   }
+  ],
+  "companion §4.1": [
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 22,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 38,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 53,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 111,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 534,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 609,
+    "how": "explicit"
+   }
+  ],
+  "companion §4.2": [
+   {
+    "file": "src/wat/53_cmp_route.wat",
+    "line": 1,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/53_cmp_route.wat",
+    "line": 34,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/53_cmp_route.wat",
+    "line": 63,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/53_cmp_route.wat",
+    "line": 220,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/53_cmp_route.wat",
+    "line": 264,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/53_cmp_route.wat",
+    "line": 269,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/53_cmp_route.wat",
+    "line": 276,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/53_cmp_route.wat",
+    "line": 308,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/53_cmp_route.wat",
+    "line": 388,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/53_cmp_route.wat",
+    "line": 417,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/53_cmp_route.wat",
+    "line": 431,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/53_cmp_route.wat",
+    "line": 453,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/53_cmp_route.wat",
+    "line": 513,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/53_cmp_route.wat",
+    "line": 524,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/53_cmp_route.wat",
+    "line": 557,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 124,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 164,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 173,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 203,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 323,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 350,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 363,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 393,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 406,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 442,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 487,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 519,
+    "how": "explicit"
+   }
+  ],
+  "companion §4.3": [
+   {
+    "file": "src/wat/55_cmp_guide.wat",
+    "line": 2,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/55_cmp_guide.wat",
+    "line": 20,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/55_cmp_guide.wat",
+    "line": 72,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/55_cmp_guide.wat",
+    "line": 84,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/55_cmp_guide.wat",
+    "line": 152,
+    "how": "explicit"
+   }
+  ],
+  "companion §4.4": [
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 391,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1481,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1549,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/20_render.wat",
+    "line": 1656,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 643,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/55_cmp_guide.wat",
+    "line": 72,
+    "how": "line"
+   }
+  ],
+  "companion §4.5": [
+   {
+    "file": "src/wat/55_cmp_guide.wat",
+    "line": 195,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/55_cmp_guide.wat",
+    "line": 199,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/55_cmp_guide.wat",
+    "line": 219,
+    "how": "explicit"
+   }
+  ],
+  "companion §4.6": [
+   {
+    "file": "src/wat/55_cmp_guide.wat",
+    "line": 242,
+    "how": "explicit"
+   }
+  ],
+  "companion §5": [
+   {
+    "file": "src/wat/51_cmp_core.wat",
+    "line": 1,
+    "how": "line"
+   }
+  ],
+  "companion §5.1": [
+   {
+    "file": "src/wat/44_menu.wat",
+    "line": 667,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/51_cmp_core.wat",
+    "line": 89,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/51_cmp_core.wat",
+    "line": 199,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/51_cmp_core.wat",
+    "line": 401,
+    "how": "explicit"
+   }
+  ],
+  "companion §5.2": [
+   {
+    "file": "src/wat/51_cmp_core.wat",
+    "line": 199,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/51_cmp_core.wat",
+    "line": 238,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/51_cmp_core.wat",
+    "line": 284,
+    "how": "explicit"
+   }
+  ],
+  "companion §5.3": [
+   {
+    "file": "src/wat/51_cmp_core.wat",
+    "line": 61,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/51_cmp_core.wat",
+    "line": 104,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/51_cmp_core.wat",
+    "line": 226,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/51_cmp_core.wat",
+    "line": 294,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/51_cmp_core.wat",
+    "line": 419,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 844,
+    "how": "line"
+   }
+  ],
+  "companion §5.4": [
+   {
+    "file": "src/wat/51_cmp_core.wat",
+    "line": 130,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/51_cmp_core.wat",
+    "line": 147,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/51_cmp_core.wat",
+    "line": 199,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/51_cmp_core.wat",
+    "line": 294,
+    "how": "line"
+   }
+  ],
+  "companion §5.5": [
+   {
+    "file": "src/wat/51_cmp_core.wat",
+    "line": 472,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/55_cmp_guide.wat",
+    "line": 2,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/55_cmp_guide.wat",
+    "line": 219,
+    "how": "line"
+   }
+  ],
+  "companion §5.6": [
+   {
+    "file": "src/page/page.html",
+    "line": 241,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/51_cmp_core.wat",
+    "line": 137,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/51_cmp_core.wat",
+    "line": 147,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/51_cmp_core.wat",
+    "line": 192,
+    "how": "explicit"
+   }
+  ],
+  "companion §6": [
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 1,
+    "how": "line"
+   }
+  ],
+  "companion §6.1": [
+   {
+    "file": "src/wat/51_cmp_core.wat",
+    "line": 61,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 795,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 833,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 844,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 864,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 909,
+    "how": "explicit"
+   }
+  ],
+  "companion §6.2": [
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 965,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 1043,
+    "how": "explicit"
+   }
+  ],
+  "companion §6.3": [
+   {
+    "file": "src/wat/53_cmp_route.wat",
+    "line": 139,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 265,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 287,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 315,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 867,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 871,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 873,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 877,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 882,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 924,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 940,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 953,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 965,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 1043,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 1055,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 1102,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 1212,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 1320,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 1363,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 1373,
+    "how": "explicit"
+   },
+   {
+    "file": "src/wat/54_cmp_auto.wat",
+    "line": 1392,
+    "how": "explicit"
+   }
+  ],
+  "companion §7": [
+   {
+    "file": "src/wat/51_cmp_core.wat",
+    "line": 458,
+    "how": "line"
+   },
+   {
+    "file": "src/wat/52_cmp_report.wat",
+    "line": 150,
+    "how": "line"
+   }
+  ]
+ },
+ "pending": {},
+ "history": []
+}

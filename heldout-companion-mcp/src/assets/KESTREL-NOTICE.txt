@@ -1,0 +1,12 @@
+Kestrel - a game engine for the Freedoom game files, with a companion (Claude) that can look, guide and play.
+
+Copyright (C) 2026 the Kestrel authors.
+
+This program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public
+License version 2 as published by the Free Software Foundation (see LICENSE-GPLv2.txt). It follows a specification
+derived from GPL-licensed game source code.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied
+warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+The game files (freedoom1.wad) are Freedoom, under their own license: see FREEDOOM-COPYING.txt.
