@@ -20,8 +20,24 @@ Blood 3.17 and 3.63 ms (two runs), Rust 2.17 ms.
   gave almost the same gain in both: 29 % and 27 %.
 - **Threads.** The speed-focused Rust build takes 1.29 s with 12 threads. The speed-focused Blood build draws on one: its agent
   tried threads and measured them slower. Blood has threads, so this says something about that build, not about a limit of the language.
-- **Why Blood is behind is not measured.** Both compile through LLVM. Blood checks for number overflow by default, Rust normally
-  doesn't in release builds; that may be part of it.
+- **Settings explain little of the gap** (next section). Why Blood is behind beyond that is not measured.
+
+## With matching settings (2026-12-28)
+
+Blood uses AVX2 (x86-64-v3) and checks for number overflow by default; our Rust build did neither. So Rust was built again with
+Blood's settings, from the same source (`d8dc406` in the private repo, the version tuned for drawing), each with its own PGO profile.
+CPU seconds for all 8 recordings with every picture drawn, one thread, best of 6 runs, the programs taking turns on a shared machine:
+
+| Program | CPU | Blood needs |
+|---|---|---|
+| Blood, tuned with PGO | 5.41 s | |
+| Rust, tuned with PGO, as above | 4.29 s | 26 % more |
+| Rust + AVX2 | 4.32 s | 25 % more |
+| Rust + overflow checks | 4.38 s | 24 % more |
+| Rust + both | 4.37 s | 24 % more |
+
+Differences of about 1 % are noise. All 634 compared pictures are identical in the four Rust versions. Both programs leave the checks out where
+numbers are meant to wrap around. Rust was matched to Blood, not the other way round, and real play was not measured again.
 
 **Limits.** These are different programs, each written by an agent, so this compares builds and not the languages alone.
 `heldout-blood-fast` also has a known mistake (the face background color in three recordings).
